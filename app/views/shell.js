@@ -10,7 +10,7 @@ const numOf = (s, current) => {
   const cls = s.key === current ? ' now' : s.state === 'done' ? ' done' : s.state === 'attn' ? ' attn' : s.state === 'blocked' ? ' blocked' : '';
   return html`<span class="num${cls}" aria-hidden="true">${s.num}</span>`;   // 一律寫 1～6，看得出共幾步
 };
-const STATE_WORD = { done: '已完成', attn: '待確認', todo: '未開始', blocked: '資料不足' };
+const STATE_WORD = { info: '有資料', done: '已完成', attn: '待確認', todo: '未開始', blocked: '資料不足' };
 /** 目前步驟沒完成時摘要寫「進行中」（模擬頁 第一次準備.html）；完成加 ✓、待確認加 ! */
 const summaryOf = (s, current) => (s.key === current && s.state === 'todo' ? '進行中' : s.state === 'done' ? `✓ ${s.summary}` : s.state === 'attn' ? `! ${s.summary}` : s.summary);
 

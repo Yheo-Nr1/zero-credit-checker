@@ -39,7 +39,7 @@ export function hasAbsenceData(data, classes) {
 
 /**
  * 各步驟狀態。
- * state：done 完成、attn 待確認（摘要寫原因）、todo 未開始、blocked 資料不足（只用在檢核結果）
+ * state：done 完成（沒有阻擋問題才打 ✓）、info 有資料但不代表完成（中性）、attn 待確認、todo 未開始、blocked 資料不足
  * @param {object} data 存檔資料
  * @param {{students?:number, heldSubjects?:number, classHeld?:boolean}|null} [verdicts] 檢核結果（目前範圍）：已達人數、暫停判定科數、是否整班暫停；沒有就不寫
  * @param {{ok: boolean}|null} [final] 能不能定案（app/issues.js 的 finalStatus）：第 6 步摘要和結論卡一致
@@ -88,21 +88,22 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
   const lastImp = imports.reduce((m, x) => (String(x.importedAt ?? '') > m ? String(x.importedAt) : m), '');
   st.leave = attBad ? { state: 'attn', summary: '缺曠驗算不一致' }
     : imports.length ? { state: 'done', summary: `缺曠匯入 ${md(localDate(lastImp))}` }
-    : absences.length ? { state: 'done', summary: `最新請假 ${md(lastAbs)}` }
-    : rolled ? { state: 'done', summary: `週課表補登 ${rolled} 節` } : { state: 'todo', summary: '尚未開始' };
+    // 只有手動資料：不打 ✓，寫明來源與日期（第三批回饋規則 20）
+    : absences.length ? { state: 'info', summary: `缺曠檔未匯入，手動登記到 ${md(lastAbs)}` }
+    : rolled ? { state: 'info', summary: `缺曠檔未匯入，週課表補登 ${rolled} 節` } : { state: 'todo', summary: '尚未開始' };
   const missing = !trackedN ? '需要 0 學分檢核對象' : !semOk ? '需要學期日期' : !schoolN ? '需要課表' : '';
   const hasAtt = hasAbsenceData(data, active);
   st.overview = missing ? { state: 'blocked', summary: missing }
     : !hasAtt ? { state: 'attn', summary: '尚未匯入缺曠' }
     : verdicts?.classHeld ? { state: 'attn', summary: '整班暫停判定' }
     : verdicts?.heldSubjects ? { state: 'attn', summary: `${verdicts.heldSubjects} 科暫停判定` }
-    : { state: 'done', summary: verdicts ? (verdicts.students ? `已達 ${verdicts.students} 人` : '沒有已達') : '可以檢核' };
+    : { state: 'info', summary: verdicts ? (verdicts.students ? `已達 ${verdicts.students} 人` : '沒有已達') : '可以檢核' };   // 結果類資訊用中性樣式
 
   // 第 4、5 步：和待處理頁讀同一份清單
   const slips = issues?.open.filter((x) => x.group === 'slip').length ?? 0;
   if (slips) st.moves = { state: 'attn', summary: `${slips} 件待處理` };
   const roster = issues?.open.filter((x) => x.group === 'roster' && x.students.size && !x.id.endsWith(':ready|moves_imported')).length ?? 0;
-  if (roster && st.leave.state === 'done') st.leave = { state: 'attn', summary: `${roster} 件待處理` };
+  if (roster && ['done', 'info'].includes(st.leave.state)) st.leave = { state: 'attn', summary: `${roster} 件待處理` };
 
   if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: `${issues.open.length} 件待處理` };
 
@@ -122,5 +123,5 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
 export function canGoNext(step) {
   if (!step) return false;
   if (step.key === 'leave') return true;
-  return step.state === 'done' || step.state === 'attn';
+  return step.state === 'done' || step.state === 'info' || step.state === 'attn';
 }

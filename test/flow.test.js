@@ -28,8 +28,8 @@ test('流程：範例資料 → 一次準備完成、摘要帶數字與日期', 
   assert.match(s.timetable.summary, /^全校 \d+ 班$/);
   assert.match(s.calendar.summary, /^\d+\/\d+～\d+\/\d+$/);
   assert.equal(s.overview.summary, '已達 2 人');
-  assert.equal(s.leave.state, 'done');
-  assert.match(s.leave.summary, /^最新請假 \d+\/\d+$/);
+  assert.equal(s.leave.state, 'info');   // 只有手動資料：不打 ✓
+  assert.match(s.leave.summary, /^缺曠檔未匯入，手動登記到 \d+\/\d+$/);
 });
 
 test('流程：挑學生但沒挑人 → 待確認；調課有待確認 → 待確認並計入待處理數', () => {

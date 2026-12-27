@@ -19,7 +19,7 @@ test('沒匯入寫「未匯入」、有資料但沒有匯入時間寫「日期�
   assert.equal(dataDatesText(dataDates(empty()), day), '課表 未匯入・調課單 未匯入・缺曠 未匯入');
   const d = demoData();
   d.school.sources = [];
-  assert.equal(dataDatesText(dataDates(d), day), '課表 日期未知・調課單 日期未知・缺曠 未匯入');
+  assert.match(dataDatesText(dataDates(d), day), /^課表 日期未知・調課單 \d\d-\d\d 發出・缺曠 手動登記到 \d\d-\d\d$/);
   d.attendance = { imports: [{ rows: [] }] };
   assert.equal(dataDates(d).attendance.state, 'unknown');
 });
@@ -31,7 +31,7 @@ test('各取最後一次匯入；手動登記的調課不算匯入', () => {
     { kind: 'moves', importedAt: '2026-10-05T12:00:00' }, { kind: 'calendar', importedAt: '2026-12-01T12:00:00' },
   ];
   d.attendance = { imports: [{ importedAt: '2026-12-10T12:00:00' }, { importedAt: '2026-11-02T12:00:00' }] };
-  assert.equal(dataDatesText(dataDates(d), day), '課表 09-20・調課單 10-05・缺曠 12-10');
+  assert.equal(dataDatesText(dataDates(d), day), '課表 09-20 匯入・調課單 10-05 匯入・缺曠 12-10 匯入');
   const manual = empty();
   manual.school.classes = { 甲: { moves: [{ sheetId: '人工' }] } };
   assert.equal(dataDates(manual).moves.state, 'none');
