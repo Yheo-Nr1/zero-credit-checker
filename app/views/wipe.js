@@ -1,0 +1,41 @@
+// 「全部刪除」的入口（各步驟頁最下方，和匯入鈕分開）與確認視窗
+import { html, raw, icon } from '../ui.js';
+import { WIPE_KINDS, wipeCounts } from '../wipe.js';
+
+const ROUTE_KIND = { calendar: 'calendar', moves: 'moves', timetable: 'timetable', leave: 'attendance' };
+
+export function wipeZone(app, route) {
+  const kind = ROUTE_KIND[route];
+  if (!kind) return '';
+  const { name } = WIPE_KINDS[kind];
+  const n = wipeCounts(app.data, kind);
+  const undo = app.ui.wipeUndo;
+  const canUndo = undo?.kind === kind && undo.rev === app.rev;
+  if (!n.imported && !n.manual && !canUndo) return '';
+  return html`<div class="page wipe-zone no-print">
+    ${canUndo ? html`<div class="note info">● 已刪除全部${name}。<button type="button" class="btn sm" data-action="wipe-undo">復原</button></div>` : ''}
+    ${n.imported || n.manual ? html`<section class="card"><div class="card-head"><h2>整批重新匯入</h2>
+      <button type="button" class="btn row-del" data-action="wipe-open" data-kind="${kind}">${icon('trash', 16)}刪除全部${name}</button></div>
+      <p class="small muted">匯入的資料有錯、要整批重來時使用。按下去會先出現確認視窗。</p></section>` : ''}
+  </div>`;
+}
+
+export function wipeDialog(app) {
+  const w = app.ui.wipe;
+  if (!w) return '';
+  const { name, manual } = WIPE_KINDS[w.kind];
+  const n = wipeCounts(app.data, w.kind);
+  const total = n.imported + (w.manual ? n.manual : 0);
+  return html`<div class="dialog-back no-print"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="wipe-title">
+    <header><h2 id="wipe-title">刪除全部${name}？</h2></header>
+    <div class="body">
+      <p>範圍：<b>全校所有班級</b>，不只目前這一班。</p>
+      <p>匯入的資料：<b>${n.imported} ${n.unit}</b>${manual && n.manual ? html`；${manual}：<b>${n.manual} 筆</b>` : ''}。</p>
+      <p>刪除後，相關的總節數、缺課數與判定會立刻重算；要重新匯入正確的檔案才會恢復。之前手動刪除或停用的紀錄也會一併清掉。</p>
+      ${manual && n.manual ? html`<label class="check"><input type="checkbox" data-action="wipe-manual" ${w.manual ? raw('checked') : ''}>連${manual}一起刪（不勾就保留）</label>` : ''}
+      <p class="small">建議先下載備份：<button type="button" class="btn sm" data-action="export-backup">下載備份</button></p>
+    </div>
+    <footer><button type="button" class="btn" data-action="wipe-cancel">取消</button>
+      <button type="button" class="btn danger" data-action="wipe-confirm" ${total ? '' : raw('disabled')}>確定刪除</button></footer>
+  </section></div>`;
+}
