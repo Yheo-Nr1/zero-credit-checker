@@ -46,7 +46,7 @@ function v2Data() {
 /** 第 2 版的引擎輸入（照舊版 engineInput 組法） */
 function v2Input(d, c) {
   return {
-    semester: { startDate: d.semester.startDate, endDate: d.semester.endDate }, weekRule: 'whole',
+    semester: { startDate: d.semester.startDate, endDate: d.semester.endDate }, weekRule: 'partialActual',
     timetableVersions: c.timetableVersions, moves: c.moves, dayMarks: c.dayMarks, periodMarks: c.periodMarks,
     markTypes: d.settings.markTypes, modeRules: d.settings.modeRules, subjectSettings: c.subjectSettings,
     near: d.settings.near, students: c.students, absences: c.absences,
@@ -63,7 +63,7 @@ test('遷移 v2→v3：課表、調課、行事曆標記搬到全校；手動標
   const old = v2Data();
   const d = normalizeData(structuredClone(old));
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.equal(DATA_VERSION, 7);
+  assert.equal(DATA_VERSION, 8);
   assert.deepEqual(Object.keys(d.school.classes).sort(), ['高一乙', '高一甲']);
   assert.equal(d.school.classes['高一甲'].timetableVersions.length, 2);
   assert.equal(d.school.classes['高一甲'].moves.length, 5);

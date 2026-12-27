@@ -20,7 +20,7 @@ function rulesTab(app) {
   const types = allMarkTypes(app.data);
   const official = officialOf(app.data);
   const mark = (m) => (m === official ? '（正式）' : '');
-  const weeksText = s.weekRule === 'count' ? '指定的週數' : '學期涵蓋週數（開學週、休業式週不滿一週也算整週）';
+  const weeksText = s.weekRule === 'count' ? '指定的週數' : '學期涵蓋週數（開學週、休業式週按實際上課日算）';
   const custom = Object.keys(types).some((k) => !(k in MARK_TYPES));   // 沒有自訂類別就不顯示「操作」欄
   return html`<section class="card">
       <h2>正式判定依哪一種算法</h2>
@@ -79,7 +79,7 @@ function creditsTab(app, cls, result) {
     ${subjectCard(app, cls, result)}
     <section class="card">
       <h2>零星週與週數</h2>
-      ${[['whole', '零星週算整週（預設）', '開學週、休業式週不滿一週也以整週計，例：3 學分、學期跨 21 週＝63 節'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="check" style="align-items:flex-start"><input type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'whole') === k ? 'checked' : ''} style="margin-top:3px"><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
+      ${[['partialActual', '零星週按實際上課日算（預設）', '開學週、休業式週不滿一週時，只算實際有上課那幾天的節數；休業式中午以後不算'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="check" style="align-items:flex-start"><input type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'partialActual') === k ? 'checked' : ''} style="margin-top:3px"><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
       ${s.weekRule === 'count' ? html`<label class="check">週數<input type="number" min="1" max="30" value="${s.weekCount ?? ''}" data-action="set-num" data-key="weekCount" style="width:80px"></label>` : ''}
     </section>`;
 }

@@ -33,6 +33,7 @@ export function baseCells() {
 export function baseInput(overrides = {}) {
   return {
     totalBasis: 'slots',
+    weekRule: 'whole',
     ceremonies: { opening: false, closing: false },
     modeRules: { narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity'] },
     semester: { startDate: '2026-09-07', endDate: '2026-10-30' },

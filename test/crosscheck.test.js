@@ -62,9 +62,9 @@ test('達標與否被改動時，第二套算法抓得到', () => {
 });
 
 test('不支援的週數算法：不比對，回傳略過原因', () => {
-  const input = { ...baseInput(), weekRule: 'partialActual' };
+  const input = { ...baseInput(), weekRule: 'count' };
   assert.match(recompute(input).skipped, /週數算法/);
-  const cc = crossCheck(input, computeClass(input));
+  const cc = crossCheck(input, computeClass(baseInput()));
   assert.equal(cc.ok, true);
   assert.match(cc.skipped, /週數算法/);
 });

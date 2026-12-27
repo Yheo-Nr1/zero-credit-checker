@@ -80,13 +80,14 @@ export function resolveCredits(subject, subjectSettings, versions, semester, cou
  * 來源優先序：行事曆標記（dayMarks／periodMarks 已有 opening／closing 類型）＞ input.ceremonies 設定 ＞ 學期設定（開學日、休業式日期）。
  * input.ceremonies = { opening?: false | { date?, periods?, actual?, actualAt? }, closing?: 同左 }；false＝不自動產生。
  * periods 沒寫＝預設（始業式第 1～3 節、休業式上午第 1～4 節）；null 或 []＝全日。actual 同行事曆標記的單筆指定。
- * 休業式當天下午另外固定加一筆「沒有課」（noClass）：不受停用、指定節次、單筆指定、類別勾選影響。上下午分界＝input.amLast。
- * @returns {{ dayMarks: object[], periodMarks: object[], list: object[] }}
+ * 休業式中午以後學期已結束（2026-12-27）：那些節次回傳在 ended，不列入任何節數；另掛一筆 noClass 標記，只用來說明缺席紀錄。
+ * 不受停用、指定節次、單筆指定、類別勾選影響。上下午分界＝input.amLast。
+ * @returns {{ dayMarks: object[], periodMarks: object[], list: object[], ended: Set<string>, endedDays: Set<string> }}
  */
 export function resolveCeremonies(input, schedule, anomalies) {
   const semester = input.semester;
   const cfg = input.ceremonies ?? {};
-  const out = { dayMarks: [], periodMarks: [], list: [] };
+  const out = { dayMarks: [], periodMarks: [], list: [], ended: new Set(), endedDays: new Set() };
   const fromCalendar = (type) => [...(input.dayMarks ?? []), ...(input.periodMarks ?? [])]
     .filter((m) => (m.type ?? m.kind) === type);
   const checkSchoolDay = (type, date, label) => {
@@ -137,6 +138,8 @@ export function resolveCeremonies(input, schedule, anomalies) {
   for (const date of [...days].sort()) {
     out.periodMarks.push({ date, periods: pm, kind: 'closing', label: CLOSING_PM_LABEL, source: CLOSING_PM_SOURCE, noClass: true });
     out.list.push({ type: 'closing', date, periods: pm, source: 'fixed', noClass: true });
+    out.endedDays.add(date);
+    for (const p of pm) out.ended.add(`${date}#${p}`);
   }
   return out;
 }
@@ -271,7 +274,7 @@ export function computeClass(input) {
   for (const date of eachDay(semester.startDate, semester.endDate)) {
     const day = schedule.days.get(date);
     for (const slot of day.values()) {
-      if (!countedPeriods.has(slot.period)) continue;
+      if (!countedPeriods.has(slot.period) || ceremonies.ended.has(`${date}#${slot.period}`)) continue;
       if (!isCredited(slot.subject, subjectSettings)) {
         nonCredit.add(slot.subject);
         if (!marksAt(date, slot.period).some((d) => isDeducted(d, officialMode, modeRules))) otherEnrolled.add(`${date}#${slot.period}`);
@@ -308,16 +311,26 @@ export function computeClass(input) {
     const days = eachDay(monday, addDays(monday, 6)).filter((d) => d >= semester.startDate && d <= semester.endDate);
     weekPlan.push({ week: w, monday, full: monday >= semester.startDate && addDays(monday, 4) <= semester.endDate, days });
   }
-  // 週數算法：whole（預設，使用者 2026-12-11 定案）＝學期涵蓋的每一週都算整週，零星週也算；
-  // fixed＝使用者輸入行事曆週數；partialActual（舊預設，已被推翻，保留供相容）＝完整週×學分＋零星週依課表實際節數
-  const weekRule = Number.isInteger(semester.weekCount) ? 'fixed' : (input.weekRule ?? 'whole');
+  // 週數算法：partialActual（預設，使用者 2026-12-27 定案）＝完整週×學分＋零星週按實際上課日的課表節數；
+  // fixed＝使用者輸入行事曆週數；whole（2026-12-11～12-26 的預設，保留供相容）＝零星週也算整週
+  const weekRule = Number.isInteger(semester.weekCount) ? 'fixed' : (input.weekRule ?? 'partialActual');
   if (!['fixed', 'partialActual', 'whole'].includes(weekRule)) throw new Error(`weekRule 只能是 fixed、partialActual、whole：${weekRule}`);
   const weeks = weekRule === 'fixed' ? semester.weekCount : weekPlan.length;
   const fullWeeks = weekPlan.filter((w) => w.full).length;
   /** 某科在某些日子依「原始課表」（不含調課）的節數 */
   const baseCount = (subject, dates) => {
     let n = 0;
-    for (const d of dates) for (const slot of schedule.baseDay(d).values()) if (slot.subject === subject && countedPeriods.has(slot.period)) n++;
+    // 週末補課另外加回（added），這裡只算週一到週五；休業式中午以後不算
+    for (const d of dates) {
+      if (weekdayOf(d) > 5) continue;
+      for (const slot of schedule.baseDay(d).values()) if (slot.subject === subject && countedPeriods.has(slot.period) && !ceremonies.ended.has(`${d}#${slot.period}`)) n++;
+    }
+    return n;
+  };
+  /** 某科在這些日子裡、落在休業式中午以後（學期已結束）的原始課表節數 */
+  const endedCount = (subject, dates) => {
+    let n = 0;
+    for (const d of dates) if (weekdayOf(d) <= 5) for (const slot of schedule.baseDay(d).values()) if (slot.subject === subject && countedPeriods.has(slot.period) && ceremonies.ended.has(`${d}#${slot.period}`)) n++;
     return n;
   };
   const basis = input.totalBasis ?? 'credits';
@@ -358,24 +371,26 @@ export function computeClass(input) {
           for (let i = 0; i < weeks; i++) weekAllotment.push({ week: firstWeek + i, full: true, periods: cr.credits });
         } else {
           for (const w of weekPlan) {
-            const periods = w.full || weekRule === 'whole' ? cr.credits : baseCount(s.subject, w.days);
-            weekAllotment.push({ week: w.week, full: w.full, periods });
+            // 完整週＝學分（休業式剛好在週五時，扣掉中午以後的節數）；零星週＝實際上課日的節數
+            const cut = w.full && weekRule === 'partialActual' ? Math.min(cr.credits, endedCount(s.subject, w.days)) : 0;
+            const periods = w.full || weekRule === 'whole' ? cr.credits - cut : baseCount(s.subject, w.days);
+            weekAllotment.push({ week: w.week, full: w.full && !cut, periods });
           }
         }
         const base = weekAllotment.reduce((a, w) => a + w.periods, 0);
         for (const mode of MODES) creditTotals[mode] = base - deducted[mode] + added[mode];
         const partial = weekAllotment.filter((w) => !w.full);
         creditFormula = partial.length && weekRule === 'partialActual'
-          ? `${cr.credits}學分×${fullWeeks}完整週＋零星週${partial.map((w) => `第${w.week}週${w.periods}節`).join('、')}＝${base}`
+          ? `${cr.credits}學分×${weeks - partial.length}完整週＋零星週${partial.map((w) => `第${w.week}週${w.periods}節`).join('、')}＝${base}`
           : partial.length && weekRule === 'whole'
             ? `${cr.credits}學分×${weeks}週（含零星週${partial.length}週，算整週）＝${base}`
             : `${cr.credits}學分×${weeks}週＝${base}`;
         // 核對學分與課表：完整週×學分＋零星週依原始課表的節數，應等於實際課表逐節計數。
         // （整週算法本來就會讓零星週多算，不列為異常）
-        const checkBase = weekRule === 'fixed' ? base
+        const checkBase = weekRule !== 'whole' ? base
           : weekPlan.reduce((a, w) => a + (w.full ? cr.credits : baseCount(s.subject, w.days)), 0);
         if (checkBase + makeupCount !== slotTotals.loose) {
-          const what = (weekRule === 'fixed' ? creditFormula : `${cr.credits}學分×${fullWeeks}完整週＋零星週課表節數＝${checkBase}`)
+          const what = (weekRule !== 'whole' ? creditFormula : `${cr.credits}學分×${fullWeeks}完整週＋零星週課表節數＝${checkBase}`)
             + (makeupCount ? `，加週末補課 ${makeupCount} 節＝${checkBase + makeupCount}` : '');
           anomalies.push({
             code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,
@@ -538,6 +553,7 @@ function computeStudent(student, rawAbsences, ctx) {
     for (const d of rec.deductions) {
       flag(`absence_on_${d.type}`, 'warning', `${a.date} 第${period}節 是「${d.label}」，卻登記${rec.typeLabel}`);
     }
+    if (rec.deductions.some((d) => d.noClass)) { rec.status = 'after_term'; continue; }
     const slot = schedule.days.get(a.date)?.get(period);
     // 不計入 1/3 的節次（第 0、8、9 節）沒課是常態：只記錄（曠課累計照算），不列「沒課」異常
     if (!slot && !countedPeriods.has(period)) {

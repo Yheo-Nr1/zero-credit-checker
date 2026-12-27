@@ -9,7 +9,7 @@ import { canStartInDownloads } from '../pickfile.js';
 
 const ICS = '.ics,text/calendar';
 
-/** 學期涵蓋幾週（零星週算整週） */
+/** 學期涵蓋幾週（含零星週） */
 export function semesterWeeks(startDate, endDate) {
   if (!startDate || !endDate || startDate > endDate) return 0;
   let n = 0;
@@ -76,7 +76,7 @@ export function calendarView(app, cls) {
         <label class="field">開學日<input type="date" value="${sem.startDate}" data-action="sem" data-key="startDate"></label>
         <label class="field">休業式<input type="date" value="${sem.endDate}" data-action="sem" data-key="endDate"></label>
       </div>
-      ${ok ? html`<p class="small muted">學期涵蓋 ${weeks} 週（零星週算整週）。</p>` : html`<div class="note danger">✕ 開學日與休業式還沒填好，或開學日晚於休業式。</div>`}
+      ${ok ? html`<p class="small muted">學期涵蓋 ${weeks} 週（開學週、休業式週按實際上課日算節數）。</p>` : html`<div class="note danger">✕ 開學日與休業式還沒填好，或開學日晚於休業式。</div>`}
     </section>
     ${schoolDeductions(app, cls)}
     ${deductionDialogs(app, cls)}

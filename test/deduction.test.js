@@ -101,7 +101,7 @@ test('始業式、休業式：可切開關、改日期節次、停用；第二�
   // 休業式 10/30（五）第 6 節雙週音樂在下午：固定沒有課，指定節次或指定不扣都不會讓它回來
   for (const ceremonies of [{}, { closing: { periods: [5] } }, { closing: { actual: false } }, { closing: false }]) {
     const m = subjectOf(run(ceremonies), '音樂').totals;
-    assert.deepEqual([m.narrow, m.broad, m.loose], [3, 3, 4], JSON.stringify(ceremonies));
+    assert.deepEqual([m.narrow, m.broad, m.loose], [3, 3, 3], JSON.stringify(ceremonies));
   }
 });
 

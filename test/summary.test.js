@@ -46,11 +46,11 @@ test('總表：只列已達 1/3 的科目，數字和引擎一致', () => {
   const want = result.students[0].subjects.filter((s) => !s.hold?.length && s.modes.narrow.noExclusion.reached).map((s) => s.subject);
   assert.deepEqual(m.rows.map((r) => r.subject), want);
   const math = m.rows.find((r) => r.subject === '數學');
-  assert.deepEqual([math.total, math.numerator, math.threshold, math.over], [71, 24, 24, 0]);
+  assert.deepEqual([math.total, math.numerator, math.threshold, math.over], [69, 24, 23, 1]);
   assert.equal(math.absent + math.personal + math.missing, math.numerator);
   assert.equal(math.majorCount, 4);
   assert.equal(math.stillReached, false);
-  assert.match(math.reachedOn, /115\/12\/11 第1節/);
+  assert.match(math.reachedOn, /115\/12\/10 第3節/);
   assert.equal(m.hasMajor, true);
 });
 
@@ -65,7 +65,7 @@ test('總表 Word／Excel：內容、公式、檔名；全班總表標明不可�
   assert.match(dec.decode(readZip(all.docx.bytes).get('word/document.xml')), /w:orient="landscape"/);
   const sheet = dec.decode(readZip(one.xlsx.bytes).get('xl/worksheets/sheet1.xml'));
   assert.match(sheet, /<f>D6\+E6\+F6<\/f><v>24<\/v>/);
-  assert.match(sheet, /<f>G6-ROUNDUP\(C6\/3,0\)<\/f><v>0<\/v>/);
+  assert.match(sheet, /<f>G6-ROUNDUP\(C6\/3,0\)<\/f><v>1<\/v>/);
 });
 
 test('總表：暫停判定的科目寫在表上，不默默漏掉', () => {
