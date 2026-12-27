@@ -130,19 +130,16 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
     <p class="ded-eq"><b>${r.numerator}</b> <span class="muted">缺課節數</span> ÷ <b>${r.total}</b> <span class="muted">總節數</span> ＝ ${pct}%（${r.numerator} × 3 ＝ ${r.numerator * 3} ${r.reached ? '≥' : '<'} ${r.total}）</p>
     ${held ? html`<p class="small">這一科暫停判定，上面的數字只供核對。</p>`
       : r.level === 'no_sessions' ? '' : html`<p class="small">${r.reached ? `已達門檻。門檻是 ${Math.ceil(r.total / 3)} 節，已缺 ${r.numerator} 節。` : `${remainingText(r.remaining)}。`}</p>`}
-    ${kept ? html`<div class="note info">● 清單上的 ${kept} 筆列為上課：總節數 ${fullTotal} → ${r.total}，缺課 ${fullNum} → ${r.numerator}${held ? '' : fullReached !== r.reached ? `，判定由「${fullReached ? '已達 1/3' : '未達'}」變成「${r.reached ? '已達 1/3' : '未達'}」` : '，判定不變'}（箭頭左邊是清單全部都不列上課的結果）。</div>` : ''}
+    ${kept ? html`<div class="note info">● 有 ${kept} 筆事件算作有上課（沒有扣掉）。現在：總節數 ${r.total}、缺課 ${r.numerator}。假如這 ${kept} 筆也扣掉，會是總節數 ${fullTotal}、缺課 ${fullNum}${held ? '' : fullReached !== r.reached ? `，判定也會從「${r.reached ? '已達 1/3' : '未達'}」變成「${fullReached ? '已達 1/3' : '未達'}」` : '，判定相同'}。</div>` : ''}
   </section>`;
 
   const shown = entries.filter((e) => app.ui.dedZero || impacts.get(e).sessions.length || e.actual != null);
   const zero = entries.length - entries.filter((e) => impacts.get(e).sessions.length || e.actual != null).length;
-  const cats = Object.keys(types).filter((k) => entries.some((e) => e.type === k));
   const list = html`<section class="card">
-    <div class="card-head"><h2>扣除的日期與事項</h2><button type="button" class="btn no-print" data-action="cal-new" data-scope="class">＋ 新增行事曆</button></div>
-    <p class="small muted">「不列上課／列為上課」是這天算不算上課，「${modeLabel('broad')}」「${modeLabel('narrow')}」都照做（「${modeLabel('loose')}」不扣任何日子）。清單和第 3 步是同一份，改了會套到所有適用的班級和科目。</p>
-    ${cats.length ? html`<div class="ded-cats no-print"><span class="small">整類一起設定：勾選的類別不列上課（和「計算設定」的「${modeLabel(mode)}」欄是同一個設定）</span>
-      <div class="actions">${cats.map((k) => html`<label class="check"><input type="checkbox" data-action="rule" data-mode="${mode}" data-type="${k}" ${categoryDeducts(data, k) ? raw('checked') : ''}>${types[k]}不列上課</label>`)}</div></div>` : ''}
+    <div class="card-head"><h2>扣除的日期與事項</h2><a class="btn no-print" href="#/calendar">到行事曆修改 ›</a></div>
+    <p class="small muted">這裡只顯示，改不到任何設定。清單是全校共用的一份，要改到第 3 步「學期與行事曆」（單筆）或「計算設定」（整類）。「本科扣」是依「${modeLabel(mode)}」算的。</p>
     ${shown.length ? html`<div class="scroll"><table class="t stack ded-list">
-      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th>本科扣</th><th>這事件列入上課節數嗎</th><th class="no-print">操作</th></tr></thead>
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th>本科扣（${modeLabel(mode)}）</th><th>這事件列入上課節數嗎</th></tr></thead>
       <tbody>${shown.map((e) => {
         const p = impacts.get(e);
         const on = deductsActual(data, e);
@@ -150,19 +147,17 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
         const absent = p.free.filter((x) => st.absences.some((a) => a.status === 'counted' && a.date === x.date && a.period === x.period)).length;
         return html`<tr>
           <td class="td-head nw">${dateText(e)}</td>
-          <td class="td-full l">${e.label}${scopeText(e) !== '全校' ? html` <span class="tag">${scopeText(e)}</span>` : ''} <span class="small muted">${sourceText(e)}</span>${pinnedNote(data, e)}${examHint(e)}</td>
+          <td class="td-full l">${e.label}${scopeText(e) !== '全校' ? html` <span class="tag">${scopeText(e)}</span>` : ''} <span class="small muted">${sourceText(e)}</span>${switchable(e) && isPinned(data, e) ? html` <span class="tag own">單筆指定</span>` : ''}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}</td>
           <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
           <td class="td-full l" data-label="本科扣"><b>${p.deducted.length} 節</b> <span class="small muted">${p.sessions.length ? `${which}${p.sessions.length > 6 ? ` 等 ${p.sessions.length} 節` : ''}` : '本科沒課'}</span>
             ${on && p.covered.length ? html`<div class="small">${p.covered.length} 節已由另一筆扣除</div>` : ''}
             ${!on && p.covered.length ? html`<div class="small">另一筆仍扣 ${p.covered.length} 節</div>` : ''}
             ${absent ? html`<div class="small ded-absent">! 這幾節有 ${absent} 節缺課，現在計入</div>` : ''}</td>
-          <td data-label="這事件列入上課節數嗎">${switchButton(data, e)}</td>
-          <td class="td-full no-print">${actions(e)}</td></tr>`;
+          <td data-label="這事件列入上課節數嗎">${switchable(e) ? (on ? '不列上課' : '列為上課') : '—'}</td></tr>`;
       })}</tbody></table></div>` : html`<div class="empty-state">沒有扣到本科的項目。</div>`}
     <p class="strong">扣除合計 ${s.deducted[mode]} 節</p>
     ${zero ? html`<p class="no-print"><button type="button" class="link" data-action="ded-zero">${app.ui.dedZero ? '收起' : '顯示'}沒有扣到本科的 ${zero} 筆</button></p>` : ''}
-    ${trashBlock(app)}
   </section>`;
   return html`${formula}${list}`;
 }

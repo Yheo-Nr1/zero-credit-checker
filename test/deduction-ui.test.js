@@ -28,7 +28,7 @@ const recompute = (s) => { s.app.rev += 1; s.result = compute(s.data, s.cls, s.a
 const narrowOf = (result, st, subject) => result.students.find((x) => x.student.id === st.student.id).subjects.find((x) => x.subject === subject).modes.narrow.noExclusion;
 const subjectPage = (s, subject = '數學') => String(subjectView(s.app, s.cls, s.result, s.st.student.id, subject));
 
-test('單科明細：算式、清單、開關；總節數和引擎一致', () => {
+test('單科明細：算式、清單只顯示；總節數和引擎一致', () => {
   const s = setup();
   const out = subjectPage(s);
   const r = narrowOf(s.result, s.st, '數學');
@@ -36,10 +36,10 @@ test('單科明細：算式、清單、開關；總節數和引擎一致', () =>
   assert.match(out, new RegExp(`＝ <b>${r.total}</b> <span class="muted">只算授課總節數`));
   assert.match(out, new RegExp(`${r.numerator} × 3 ＝ ${r.numerator * 3}`));
   assert.match(out, /扣除的日期與事項/);
-  assert.match(out, /data-action="ded-set" data-v="off" aria-pressed="true"/);
-  assert.match(out, /不列上課<\/button>/);
-  assert.match(out, /列為上課<\/button>/);
-  assert.match(out, /＋ 新增行事曆/);
+  assert.doesNotMatch(out, /data-action="(ded-set|rule|cal-new|cal-edit|cal-del)"/, '這頁改不到全校設定');
+  assert.match(out, /href="#\/calendar">到行事曆修改/);
+  assert.match(out, /本科扣（只算授課）/);
+  assert.match(String(calendarView(s.app, s.cls)), /data-action="ded-set" data-v="off" aria-pressed="true"/);
   assert.doesNotMatch(out, /單筆指定<\/span>/);
 });
 
@@ -54,9 +54,9 @@ test('單筆改成不扣：標「單筆指定」、算式多一段前後對照�
   const out = subjectPage(s);
   assert.match(out, /單筆指定<\/span>/);
   // 模擬考預設就列為上課，所以這裡是 2 筆
-  assert.match(out, new RegExp(`清單上的 2 筆列為上課：總節數 ${before - 1} → ${after}`));
-  assert.match(out, /data-action="ded-set" data-v="on" aria-pressed="true"/);
-  assert.match(out, /（列為上課）/);
+  assert.match(out, new RegExp(`有 2 筆事件算作有上課（沒有扣掉）。現在：總節數 ${after}、[\\s\\S]*會是總節數 ${before - 1}、`));
+  assert.match(String(calendarView(s.app, s.cls)), /data-action="ded-set" data-v="on" aria-pressed="true"/);
+  assert.match(out, /列為上課/);
   assert.equal(pinnedCount(s.data), 1);
 });
 
@@ -68,7 +68,7 @@ test('正式判定是到校都算時：開關、算式卡、整類勾選都看�
   const before = broad();
   const out = subjectPage(s);
   assert.match(out, /「到校都算」的總節數怎麼算/);
-  assert.match(out, /data-action="rule" data-mode="broad"/);
+  assert.match(out, /本科扣（到校都算）/);
   const exam = find(s.data, '第一次期中考');
   assert.equal(setActual(s.data, exam.ref, false), true);
   recompute(s);
@@ -101,7 +101,6 @@ test('刪除的項目列在「已刪除」可復原；刪除前的對話框提�
   const out = String(calendarView(s.app, s.cls));
   assert.match(out, /已刪除 1 筆/);
   assert.match(out, /data-action="ded-restore" data-index="0"/);
-  assert.match(subjectPage(s), /已刪除 1 筆/);
 });
 
 test('對話框試算：新增一天會寫出各科總節數的變化；不動原資料', () => {

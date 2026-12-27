@@ -11,7 +11,7 @@ import { allMarkTypes, classView, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { coverageNote, moveAlerts } from './movenote.js';
 import { sheetLabel } from '../../src/schedule.js';
-import { subjectDeductions, deductionDialogs } from './deductions.js';
+import { subjectDeductions } from './deductions.js';
 
 /** 本生的缺曠紀錄來自哪裡（匯入的缺曠檔、週課表補登、手動登記與貼上分開寫） */
 function absenceCounts(st) {
@@ -209,7 +209,6 @@ export function subjectView(app, cls, result, studentId, subject) {
         <div>計算引擎 ${result.meta.engineVersion}・產生於 ${new Date().toLocaleString('zh-TW', { hour12: false })}</div>
       </div>
     </section>
-    ${deductionDialogs(app, cls, st.student)}
   </div>`;
 }
 
