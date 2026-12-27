@@ -128,7 +128,7 @@ function movesTab(app, cls, result) {
     <section class="card main">
       <div class="card-head"><h2 class="title-bar">調課紀錄</h2><span class="small muted">${cls.name}・${moves.length} 筆</span></div>
       ${pendingN ? html`<div class="note warn">! ${pendingN} 筆調課的單據簡稱與課表不符（或原始檔有刪除線），存成「待確認」，確認前不套用。核對後按「確認套用」。</div>` : ''}
-      ${moves.length ? html`<div class="scroll"><table class="t stack">
+      ${moves.length ? html`<div class="scroll"><table class="t stack moves-t">
         <thead><tr><th>序</th><th>單號</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上的科目</th><th>狀態</th><th>操作</th></tr></thead>
         <tbody>${moves.map((m, i) => { const l = log.get(m.id); const odd = !m.pending && l?.mismatch; const [c, t] = m.pending ? ['warn', '! 待確認'] : odd ? ['danger', '✕ 科目與課表不符'] : ST[l?.status] ?? ['info', l?.status ?? '—'];
           const at = isAt(app, m);
@@ -196,7 +196,7 @@ function schoolMoves(app) {
   return html`<section class="card">
     <div class="card-head"><h2 class="title-bar">全校調課紀錄</h2></div>
     ${pendingN ? html`<div class="note warn">! 全校有 ${pendingN} 筆調課簡稱與課表不符（或原始檔有刪除線），存成「待確認」，確認前不套用。</div>` : ''}
-    ${rows.length ? html`${filterBar(app, rows, shown)}<div class="scroll"><table class="t stack">
+    ${rows.length ? html`${filterBar(app, rows, shown)}<div class="scroll"><table class="t stack moves-t">
       <thead><tr><th>序</th><th>班級</th><th>單號</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>狀態</th><th>操作</th></tr></thead>
       <tbody>${shown.map(({ k, name, m, t }, i) => { const by = replaced.get(m); const messages = m.pending ? (m.pendingReason ? [m.pendingReason] : []) : by ? [replacedNote({ ...by.by, issuedDate: issuedDateOf(by.by) })] : []; return html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''} ${messages.length ? 'has-msg' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
         <td class="td-full nw">${isAt(app, m) ? AT_PILL : ''}${m.pending ? html`<span class="pill warn">! 待確認</span>` : by ? html`<span class="pill info">${by.status === 'superseded' ? '● 被後發單取代' : '● 重複，只算一次'}</span>` : m.cancelled ? html`<span class="pill info">● 已取消</span>` : html`<span class="pill ok">✓ 已存入</span>`}</td>

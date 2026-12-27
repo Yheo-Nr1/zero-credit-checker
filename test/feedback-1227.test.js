@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // 使用者 2026-12-27 回饋：新增行事曆對話框的勾選（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,4 +64,10 @@ test('預設列全部調課，檢核班排前面；點膠囊只列那一類，�
 
 test('問題訊息放在該筆下面一整列', () => {
   assert.match(preview(), /<tr class="row-msg row-warn"><td class="l td-full warn" colspan="7"><div>虛構：簡稱不符<\/div>/);
+});
+
+test('調課紀錄的操作欄固定在右邊，刪除鈕不被擠出畫面', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.equal(read('../app/views/moves.js').split('<table class="t stack moves-t">').length - 1, 2);
+  assert.match(read('../app/styles.css'), /table\.t\.moves-t :is\(thead th, tr:not\(\.row-msg\) > td\):last-child \{ position: sticky; right: 0;/);
 });

@@ -1126,6 +1126,13 @@ button.pill.filter-pill:hover { border-color: currentColor; }
 button.pill.filter-pill[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--on-select); font-weight: 700; }
 
 /* 有問題的調課：說明在該筆下面一整列，橫向展開、用提示色 */
+/* 調課紀錄：欄距收窄讓操作鈕放得下；再窄需要左右捲時，操作欄固定在右邊，刪除鈕不會被捲出畫面 */
+@media screen and (min-width: 720px) {
+  table.t.moves-t th, table.t.moves-t td { padding-left: 6px; padding-right: 6px; }
+  table.t.moves-t :is(thead th, tr:not(.row-msg) > td):last-child { position: sticky; right: 0; box-shadow: -1px 0 0 var(--line); }
+  table.t.moves-t thead th:last-child { z-index: 1; }
+  table.t.moves-t tr:not(.row-msg):not(.row-warn) > td:last-child { background: var(--surface); }
+}
 table.t tr.has-msg > td { border-bottom: 0; }
 table.t tr.row-msg > td { text-align: left; padding-top: 0; font-size: 13px; font-weight: 700; color: var(--ink-2); }
 table.t tr.row-msg > td.warn { color: var(--warn-text); }
