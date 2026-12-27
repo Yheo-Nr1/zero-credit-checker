@@ -311,6 +311,10 @@ const BY_EXT = { ics: 'ics', json: 'backup', doc: 'mv' };
 async function isRoster(bytes) {
   try { return (await importers.parseRosterFile(bytes)).classes.length > 0; } catch { return false; }
 }
+/** 同上，Word、PDF 已經讀出內容 */
+function isRosterBlocks(blocks) {
+  try { return importers.parseRosterBlocks(blocks).classes.length > 0; } catch { return false; }
+}
 /** .xls 是不是缺曠檔（有日期、節次欄的標題列） */
 function isAttendance(bytes) {
   try { return readXls(bytes).sheets.some((s) => findHeader(s.rows)); } catch { return false; }
@@ -332,9 +336,10 @@ export async function classifyFile(file) {
   if (ext === 'csv' || ext === 'tsv' || ext === 'txt') return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: '裡面沒有認得出的名單欄位' };
   let blocks;
   try { blocks = await importers.readDocx(bytes); } catch (err) { return { kind: null, reason: err.message }; }
-  const kind = importers.docxKindOf(blocks);
-  if (kind) { parsedBlocks.set(file, blocks); return { kind, blocks }; }   // 接著預覽時沿用，大檔不解析第二次（#180）
-  return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: '看不出是課表、調課單還是名單' };
+  const kind = importers.docxKindOf(blocks) ?? (isRosterBlocks(blocks) ? 'roster' : null);
+  if (!kind) return { kind: null, reason: '看不出是課表、調課單還是名單' };
+  parsedBlocks.set(file, blocks);   // 接著預覽時沿用，大檔不解析第二次（#180）
+  return { kind, blocks };
 }
 
 /**
@@ -342,13 +347,19 @@ export async function classifyFile(file) {
  * 沒有分辨過的檔（按鈕選檔）照常解析。
  */
 const parsedBlocks = new WeakMap();
-async function blocksOf(file) {
+function takeBlocks(file) {
   const blocks = parsedBlocks.get(file);
   parsedBlocks.delete(file);
-  return blocks ?? importers.readDocx(await file.arrayBuffer());
+  return blocks;
 }
+const blocksOf = async (file) => takeBlocks(file) ?? importers.readDocx(await file.arrayBuffer());
 export const readTimetable = async (file, options) => importers.parseTimetableBlocks(await blocksOf(file), options);
 export const readMoves = async (file, options) => importers.parseMovesBlocks(await blocksOf(file), options);
+/** 名單預覽：Word、PDF 分辨時讀過就沿用；Excel、CSV 或沒分辨過的檔照常讀 */
+export async function readRoster(file) {
+  const blocks = takeBlocks(file);
+  return blocks ? importers.parseRosterBlocks(blocks) : importers.parseRosterFile(await file.arrayBuffer());
+}
 
 /** 拖進來的檔案是哪一種。看不出來回傳 null */
 export const kindOfFile = async (file) => (await classifyFile(file)).kind;
