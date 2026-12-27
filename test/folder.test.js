@@ -124,7 +124,7 @@ test('開始頁：沒記住資料夾時「建立新資料」是主按鈕；記�
   for (const ext of ['.docx', '.ics', '.xls', '學號、座號、姓名']) assert.ok(none.includes(ext), `要準備的檔案缺 ${ext}（#145）`);
   assert.doesNotMatch(none, /use-recalled/);
   const has = String(setupView({ data: null, mode: null, ui: {}, recalled: { name: '0學分資料' } }, { folderAccess: true }));
-  assert.match(has, /繼續使用資料夾「0學分資料」/);
+  assert.match(has, /開啟上次的資料夾（0學分資料）/);
   assert.match(has, /開啟其他資料夾/);
   assert.doesNotMatch(has, /btn primary" data-action="pick-folder"/);
   assert.match(has, /<details class="card start-guide">/);

@@ -873,8 +873,6 @@ a.dash-stu:hover { border-color: var(--select); color: var(--ink); }
 .start-steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; position: relative; padding-bottom: 24px; }
 .start-steps > li:last-child { padding-bottom: 0; }
 .start-steps > li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--line); }
-.start-no { width: 28px; height: 28px; border-radius: 999px; border: 2px solid var(--line-strong); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
-.start-steps > li.now > .start-no { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .start-body { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; min-width: 0; }
 .start-body > .full { align-self: stretch; }
 .files code { white-space: nowrap; }
@@ -882,11 +880,9 @@ a.dash-stu:hover { border-color: var(--select); color: var(--ink); }
 .flow-mini > div { display: flex; flex-direction: column; gap: 6px; }
 .flow-mini ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .flow-mini li { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 4px 10px; font-size: 13px; line-height: 20px; }
-.btn.start-jump { display: none; padding: 0; color: var(--accent-text); font-weight: 700; }
 @media screen and (max-width: 899px) {
   .start-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .start-col { gap: 16px; }
-  .btn.start-jump { display: inline-flex; }
 }
 @media screen and (max-width: 719px) {
   .start .card > .btn, .start-body > .btn, .start .card > label.btn { align-self: stretch; justify-content: center; }
@@ -1273,3 +1269,6 @@ table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 .field-error { color: var(--danger-text); font-weight: 700; }
 /* 明細抽屜分頁：已達 1/3 用危險色，另加 ✕（不只靠顏色） */
 .drawer .seg button.tab-danger { color: var(--danger-text); font-weight: 700; }
+.start-entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.start-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.start-when { margin: 0; }
