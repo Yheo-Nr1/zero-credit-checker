@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statTotal, statRecords, isStatPeriod } from '../src/attendance/index.js';
+import { parseLeavePaste, toAbsences, rowEffect } from '../app/leavepaste.js';
+import { applyLeaveRecords } from '../app/model.js';
+import { leavePreviewView } from '../app/views/importview.js';
 
 test('缺曠統計不含第 8、9 節（使用者 2026-12-27）', () => {
   const att = { records: [0, 1, 7, 8, 9].map((period) => ({ period })) };
@@ -9,4 +12,64 @@ test('缺曠統計不含第 8、9 節（使用者 2026-12-27）', () => {
   assert.deepEqual(statRecords(att).map((r) => r.period), [0, 1, 7]);
   assert.equal(isStatPeriod('8'), false);
   assert.equal(statTotal(undefined), 0);
+});
+
+// ───────── 貼上請假（第 16～19 項、規則 14／28） ─────────
+const SEM = { startDate: '2026-08-31', endDate: '2027-01-20' };
+const PUPILS = [1, 2, 3, 4].map((n) => ({ id: `p${n}`, seat: n, studentNo: `99000${n}`, name: `虛構生${n}` }));
+const SLOTS = (date) => (/-(05|06)$/.test(date) && date.startsWith('2026-12') ? [] : [1, 2, 3, 4, 5, 6, 7].map((period) => ({ period, subject: '數學' })));
+const paste = (lines, extra = {}) => parseLeavePaste(lines.join('\n'), { students: PUPILS, absences: [], semester: SEM, slotsOf: SLOTS, ...extra });
+
+test('貼上 8 列（含座號 99、查無姓名、11/31）：套用後留 3 列與原因，摘要節數正確，復原後消失', () => {
+  const lines = [
+    '1\t12/1\t2-4\t事假', '2\t12/2\t全天\t曠課', '3\t12/7\t8\t公假', '4\t12/8\t1-3\t喪假', '1\t12/5\t2\t曠課',
+    '99\t12/1\t1\t事假', '虛構不存在\t12/1\t1\t事假', '2\t11/31\t1\t事假',
+  ];
+  const pv = paste(lines);
+  assert.equal(pv.keep.length, 3);
+  assert.deepEqual(pv.keep, lines.slice(5));
+  assert.equal(pv.rows.filter((r) => r.level === 'error').length, 3);
+  assert.match(pv.rows.find((r) => r.src === lines[7]).message, /「11\/31」這一天不存在/);
+  assert.match(pv.rows.find((r) => r.src === lines[5]).message, /找不到學生「99」.*請改成/);
+  const list = toAbsences(pv);
+  assert.equal(list.length, 3 + 7 + 1 + 3 + 1);   // 15 節
+  const data = { classes: [{ id: 'c', students: PUPILS, absences: [] }] };
+  const before = structuredClone(data);
+  assert.equal(applyLeaveRecords(data, list, 'c').added, 15);
+  assert.equal(data.classes[0].absences.length, 15);
+  assert.equal(before.classes[0].absences.length, 0);   // 復原用的是套用前的副本
+});
+
+test('自動判讀要看得到原文：喪假 → 喜喪假、全天展開成哪幾節', () => {
+  const pv = paste(['4\t12/8\t1\t喪假', '2\t12/2\t全天\t曠課']);
+  assert.equal(pv.rows[0].typeRaw, '喪假');
+  assert.equal(pv.rows[0].type, 'bereavement');
+  assert.deepEqual(pv.rows.filter((r) => r.full).map((r) => r.period), [1, 2, 3, 4, 5, 6, 7]);
+  const out = String(leavePreviewView(pv));
+  assert.match(out, /喪假 → <\/span>喜喪假/);
+  assert.match(out, /全天 → 第 1、2、3、4、5、6、7 節/);
+});
+
+test('同一節已有別的假別：顯示「原為事假」，預設保留、勾了才取代', () => {
+  const old = { id: 'old1', studentId: 'p3', date: '2026-12-01', period: 2, type: 'personal' };
+  const kept = paste(['3\t12/1\t2\t病假'], { absences: [old] });
+  assert.equal(kept.rows[0].level, 'conflict');
+  assert.equal(kept.rows[0].before, '事假');
+  assert.deepEqual(toAbsences(kept), []);
+  assert.match(String(leavePreviewView(kept)), /原為事假/);
+  const rep = paste(['3\t12/1\t2\t病假'], { absences: [old], replace: [kept.rows[0].key] });
+  const data = { classes: [{ id: 'c', students: PUPILS, absences: [old] }] };
+  assert.deepEqual(applyLeaveRecords(data, toAbsences(rep), 'c'), { added: 1, skipped: 0, replaced: 1 });
+  assert.deepEqual(data.classes[0].absences.map((a) => a.type), ['sick']);
+  // 同一種假別＝略過，寫出原本是什麼
+  assert.match(paste(['3\t12/1\t2\t事假'], { absences: [old] }).rows[0].message, /已經登記過（事假）/);
+});
+
+test('影響欄：沒有課要確認日期；正式判定扣掉的節次寫出原因', () => {
+  const result = { subjects: [{ subject: '數學', sessions: [{ date: '2026-12-02', period: '1', inMode: { broad: false }, deductions: [{ label: '期中考' }] }] }] };
+  const at = (date, subject, type = 'absent') => rowEffect({ date, period: 1, subject, type }, { result, mode: 'broad' });
+  assert.equal(at('2026-12-02', '數學').text, '正式判定不計（期中考）');
+  assert.equal(at('2026-12-05', null).text, '沒有課，請確認日期');
+  assert.equal(at('2026-12-02', '班會').text, '不計學分的課，不計入 1/3');
+  assert.equal(at('2026-12-02', '數學', 'sick').text, '病假不計入缺課');
 });

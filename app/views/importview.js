@@ -1,6 +1,6 @@
 // 匯入預覽對話框（DESIGN.md §4，Issue #10）：行事曆 ICS、Word 課表、Word 調課單、缺曠 .xls、備份檔。
 // 選好檔案就開對話框；按「套用」前不改動任何資料，Esc 或取消＝放棄。
-import { html, fmtDate, periodLabel, readableDates, modeLabel, officialOf, splitText } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, readableDates, modeLabel, officialOf, splitText } from '../ui.js';
 import { LEAVE_TYPES as LEAVE } from '../../src/index.js';
 import { SCOPES, normalizeData } from '../model.js';
 import { attendanceCoverage } from '../dashboard.js';
@@ -391,29 +391,37 @@ function backupPreview(app, b) {
   };
 }
 
-const LV = { ok: ['', '●'], warn: ['warn', '!'], skip: ['info', '–'], error: ['danger', '✕'] };
-
-/** 請假貼上的預覽（貼上即預覽，DESIGN.md §4〈貼上即預覽〉） */
+/**
+ * 請假貼上的預覽（貼上即預覽，DESIGN.md §4〈貼上即預覽〉；第三批回饋第 16～19 項）：
+ * 分「可套用」「同一節已有紀錄」「要修正」三區，原因寫在各列。
+ */
 export function leavePreviewView(pv) {
   if (!pv) return html`<div class="empty-state small">貼上後這裡會立刻顯示每一節對到的科目。</div>`;
   if (!pv.rows.length) return html`<div class="empty-state small">沒有讀到資料列。</div>`;
-  const errs = pv.rows.filter((r) => r.level === 'error' && !r.untracked);
-  const untracked = [];
-  const seenU = new Set();
-  for (const r of pv.rows) if ((r.level === 'untracked' || r.untracked) && r.student && !seenU.has(r.student.id)) { seenU.add(r.student.id); untracked.push(r); }
   const multi = pv.multi;
+  const who = (r) => (r.student ? `${r.student.seat ?? ''} ${r.student.name}` : r.raw);
+  const typeCell = (r) => html`${r.typeRaw && r.typeRaw !== LEAVE[r.type] ? html`<span class="muted">${r.typeRaw} → </span>` : ''}${LEAVE[r.type]}${r.majorEvent ? '（重大變故）' : ''}`;
+  const good = pv.rows.filter((r) => r.level === 'ok' || r.level === 'warn' || r.level === 'skip');
+  const conflicts = pv.rows.filter((r) => r.level === 'conflict' || r.replaceId);
+  const plain = good.filter((r) => !r.replaceId);
+  const bad = pv.rows.filter((r) => r.level === 'error' || r.level === 'untracked');
+  const badLines = new Set(bad.map((r) => r.line)).size;
+  const n = pv.ok + pv.warn;
+  // 「全天」展開成哪幾節（規則 28）
+  const fulls = [...new Map(pv.rows.filter((r) => r.full && r.student && r.date).map((r) => [`${r.line}`, r])).values()]
+    .map((r) => `${who(r)} ${fmtDate(r.date)} 全天 → 第 ${pv.rows.filter((x) => x.line === r.line).map((x) => x.period).join('、')} 節`);
   const addBtn = (r) => html`<button class="btn sm" data-action="leave-track" data-class="${r.cls.id}" data-id="${r.student.id}">加入並設為檢核對象</button>`;
-  return html`<div class="actions"><span class="pill ok">✓ 可套用 ${pv.ok + pv.warn} 節</span>${pv.warn ? html`<span class="pill warn">! 其中 ${pv.warn} 節該節沒課（會記錄、不計入）</span>` : ''}${pv.untracked ? html`<span class="pill warn">! ${pv.untracked} 人不在 0 學分檢核對象</span>` : ''}${pv.skip ? html`<span class="pill info">● 略過 ${pv.skip} 節</span>` : ''}${errs.length ? html`<span class="pill danger">✕ 無法套用 ${errs.length} 列</span>` : ''}</div>
-    ${untracked.length ? html`<div class="note warn">! ${untracked.slice(0, 3).map((r) => `「${seatName(r.student)}」（${r.cls.name}）`).join('、')}${untracked.length > 3 ? ` 等 ${untracked.length} 人` : ''}不在 0 學分檢核對象，這些列先不套用。按「加入並設為檢核對象」會把他們加進該班的挑選名單，這些列就能套用。</div>` : ''}
-    ${errs.length ? html`<div class="note danger">✕ ${errs.slice(0, 3).map((r) => `${r.raw}：${readableDates(r.message)}`).join('；')}${errs.length > 3 ? ` 等 ${errs.length} 列` : ''}。這些列不會套用，修正貼上內容後預覽會自動更新。</div>` : ''}
-    <div class="scroll"><table class="t stack">
-      <thead><tr><th></th>${multi ? html`<th>班級</th>` : ''}<th>學生</th><th>日期</th><th>節次</th><th>科目（依當天實際課表）</th><th>假別</th><th>備註</th><th>說明</th></tr></thead>
-      <tbody>${pv.rows.map((r) => { const u = r.level === 'untracked' || r.untracked; return html`<tr class="${r.level === 'error' && !u ? 'row-danger' : r.level === 'warn' || u ? 'row-warn' : ''}">
-        <td><span class="${r.level === 'error' ? 'strong' : ''}">${u ? '!' : LV[r.level][1]}</span></td>
-        ${multi ? html`<td>${r.cls?.name ?? '—'}</td>` : ''}
-        <td class="td-head">${r.student ? `${r.student.seat ?? ''} ${r.student.name}` : html`<span class="muted">${r.raw}</span>`}</td>
-        <td>${r.date ? fmtDate(r.date) : '—'}</td><td>${r.period != null ? periodLabel(r.period) : '—'}</td><td>${u ? '—' : r.subject ?? '—'}</td>
-        <td>${r.type ? LEAVE[r.type] : '—'}${r.majorEvent ? '（重大變故）' : ''}</td><td class="small" data-label="備註">${r.note}</td>
-        <td class="small td-full">${readableDates(r.message)}${u && r.cls && r.student ? html` ${addBtn(r)}` : ''}</td></tr>`; })}</tbody>
-    </table></div>`;
+  const table = (rows, extra) => html`<div class="scroll"><table class="t stack leave-prev">
+    <thead><tr>${multi ? html`<th>班級</th>` : ''}<th>學生</th><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>影響</th><th>${extra ? '原紀錄' : '備註'}</th></tr></thead>
+    <tbody>${rows.map((r) => html`<tr class="${r.level === 'warn' || r.effect?.warn ? 'row-warn' : r.level === 'skip' ? 'row-skip' : ''}">
+      ${multi ? html`<td>${r.cls?.name ?? '—'}</td>` : ''}<td class="td-head">${who(r)}</td><td class="nw">${fmtDate(r.date)}</td><td class="nw">${periodLabel(r.period)}</td><td data-label="科目">${r.subject ?? '—'}</td>
+      <td class="nw" data-label="假別">${typeCell(r)}</td><td class="small" data-label="影響">${r.level === 'skip' ? r.message : r.effect ? html`${r.effect.warn ? '! ' : ''}${r.effect.text}` : r.message}</td>
+      <td class="small" data-label="${extra ? '原紀錄' : '備註'}">${extra ? html`原為${r.before}<label class="check"><input type="checkbox" data-action="leave-replace" data-key="${r.key}" ${r.replaceId ? raw('checked') : ''}>取代（不勾就保留原紀錄）</label>` : r.note}</td></tr>`)}</tbody></table></div>`;
+  return html`<div class="actions"><span class="pill ok">✓ 可套用 ${n} 節</span>${badLines ? html`<span class="pill danger">✕ 要修正 ${badLines} 列</span>` : ''}${pv.skip ? html`<span class="pill info">● 略過 ${pv.skip} 節</span>` : ''}${pv.conflict ? html`<span class="pill warn">! ${pv.conflict} 節已有別的假別</span>` : ''}</div>
+    ${plain.length ? html`<h3>可套用（${n} 節${pv.skip ? `，另略過 ${pv.skip} 節` : ''}）</h3>${fulls.length ? html`<p class="small">${fulls.map((t) => html`<span style="display:block">${t}</span>`)}</p>` : ''}${table(plain, false)}` : ''}
+    ${conflicts.length ? html`<h3>同一節已有紀錄（${conflicts.length} 節）</h3>${table(conflicts, true)}` : ''}
+    ${bad.length ? html`<h3>要修正（${badLines} 列）</h3><p class="small muted">套用後這幾列會留在貼上框裡，改好再套用一次。</p>
+      <div class="scroll"><table class="t stack leave-prev"><thead><tr><th>貼上的內容</th><th>原因與改法</th></tr></thead>
+      <tbody>${[...new Map(bad.map((r) => [r.line, r])).values()].map((r) => html`<tr class="row-danger"><td class="td-head">✕ ${r.src}</td>
+        <td class="small" data-label="原因">${readableDates(r.message)}${(r.level === 'untracked' || r.untracked) && r.cls && r.student ? html`：「${seatName(r.student)}」（${r.cls.name}） ${addBtn(r)}` : ''}</td></tr>`)}</tbody></table></div>` : ''}`;
 }

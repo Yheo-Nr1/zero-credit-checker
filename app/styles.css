@@ -488,6 +488,14 @@ span.num.blocked { border-style: dashed; }
 .paste-pair { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .paste-pair > :first-child { flex: 1 1 320px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .paste-pair > :last-child { flex: 2 1 420px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* 貼上請假預覽：欄寬依內容，原因欄才換行（第三批回饋第 17 項） */
+table.t.leave-prev { width: 100%; }
+table.t.leave-prev th, table.t.leave-prev td { vertical-align: top; }
+table.t.leave-prev tr.row-skip td { color: var(--muted); }
+.paste-pair h3 { margin: 4px 0 0; font-size: 15px; }
+/* 套用後的摘要列（復原這次套用） */
+.undo-bar { padding-bottom: 0; }
+.undo-bar .note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .row-warn td { background: var(--warn-soft); }
 .row-danger td { background: var(--danger-soft); }
 /* 「前往處理」指到的那一列 */

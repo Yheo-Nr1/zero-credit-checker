@@ -499,14 +499,19 @@ export function canCompute(data, cls) {
  * @returns {{ added: number, skipped: number }}
  */
 export function applyLeaveRecords(data, list, currentClassId) {
-  let added = 0, skipped = 0;
-  for (const { classId, ...a } of list) {
+  let added = 0, skipped = 0, replaced = 0;
+  for (const { classId, replaceOf, ...a } of list) {
     const k = data.classes.find((x) => x.id === (classId ?? currentClassId));
     if (!k || !(k.students ?? []).some((s) => s.id === a.studentId)) { skipped++; continue; }
+    if (replaceOf) {
+      const before = (k.absences ?? []).length;
+      k.absences = (k.absences ?? []).filter((x) => x.id !== replaceOf);
+      replaced += before - k.absences.length;
+    }
     k.absences = [...(k.absences ?? []), { id: uid('a'), ...a }];
     added++;
   }
-  return { added, skipped };
+  return { added, skipped, ...(replaced ? { replaced } : {}) };
 }
 
 const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);

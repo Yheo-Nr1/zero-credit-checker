@@ -1,8 +1,9 @@
 // 請假紀錄批次貼上：從 Excel 或文字貼上，每列「學生、日期、節次、假別、備註」。
 // 學生可填座號、學號或姓名；日期可用 2026-11-03、2026/11/3、115/11/3、11/3；
 // 節次可用 3、3-5、3~5、3,5、3、5、第3節、全天（＝當天第 1～7 節中有課的節次）。
-// 解析結果逐節列出，紅色（error）不套用，黃色（warn）照常套用但提醒。
-import { normalizeLeaveType, LEAVE_TYPES } from '../src/index.js';
+// 解析結果逐節列出。每一列只有三種下場（第三批回饋規則 14）：套用、待修正（error／untracked，套用後留在貼上框）、略過（skip／conflict，附原因）。
+// 自動判讀（假別改名、全天展開）一律讓使用者看得到原文（規則 28）；同一節已有別的假別時，由使用者選取代或保留。
+import { normalizeLeaveType, LEAVE_TYPES, COUNTED_LEAVE_TYPES } from '../src/index.js';
 
 const FULL_DAY = /^(全天|整天|全日|1-7|1~7)$/;
 
@@ -102,19 +103,31 @@ export function makeResolver(classes, currentId) {
   return resolve;
 }
 
+const notADate = (s) => {
+  const t = String(s ?? '').trim();
+  if (!t) return '沒有填日期。請寫 11/3、115/11/3 或 2026-11-03';
+  return /^(\d{2,4}[\/.-])?\d{1,2}[\/.-]\d{1,2}$/.test(t) ? `「${t}」這一天不存在。請改成正確的日期` : `日期「${t}」看不懂。可寫 11/3、115/11/3 或 2026-11-03`;
+};
+
+/** 紀錄的識別：同一人、同一天、同一節 */
+export const slotKey = (studentId, date, period) => `${studentId}|${date}|${period}`;
+
 /**
  * 解析貼上的請假紀錄。
  * @param {string} text
- * @param {{students?, resolve?, absences, semester, slotsOf: (date, cls)=>[{period, subject}]}} ctx
- *   只給 students＝單班（舊用法）；給 resolve（makeResolver）＝跨班。
- * @returns {{ rows: Array, ok: number, warn: number, skip: number, error: number, untracked: number, classes: number }}
+ * @param {{students?, resolve?, absences, semester, slotsOf: (date, cls)=>[{period, subject}], replace?: Iterable<string>, effectOf?: (row)=>{text, warn}|null}} ctx
+ *   只給 students＝單班（舊用法）；給 resolve（makeResolver）＝跨班。replace＝使用者勾了「取代原紀錄」的 slotKey。
+ * @returns {{ rows: Array, ok, warn, skip, error, conflict: number, untracked: number, classes: number, keep: string[] }} keep＝套用後要留在貼上框的原文列
  */
 export function parseLeavePaste(text, ctx) {
   const rows = [];
-  const existing = new Set((ctx.absences ?? []).map((a) => `${a.studentId}|${a.date}|${a.period}`));
+  const lines = String(text ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const existing = new Map((ctx.absences ?? []).map((a) => [slotKey(a.studentId, a.date, a.period), a]));
+  const replace = new Set(ctx.replace ?? []);
   const seen = new Set();
   const resolve = ctx.resolve ?? ((who) => { const r = findStudent(ctx.students ?? [], who); return r.error ? r : { ...r, cls: null, tracked: true }; });
-  for (let cells of splitRows(text)) {
+  for (const [line, split] of splitRows(text).entries()) {
+    let cells = split;
     // 沒用 Tab 分隔時「高一乙班 7」會被切成兩欄：班級名稱單獨一欄就跟下一欄合併
     if (resolve.isClassName?.(cells[0]) && cells.length >= 5) cells = [`${cells[0]} ${cells[1]}`, ...cells.slice(2)];
     const raw = cells.join(' ');
@@ -122,33 +135,41 @@ export function parseLeavePaste(text, ctx) {
     if (/日期/.test(cells[1] ?? '') || /^(座號|學號|姓名|學生)$/.test(cells[0] ?? '')) continue;
     const [who, dateS, perS, typeS, ...rest] = cells;
     const note = rest.join(' ').trim();
-    const base = { raw, note };
+    const base = { line, raw, src: lines[line], note, typeRaw: String(typeS ?? '').trim() };
     const st = resolve(who);
     const date = parseDate(dateS, ctx.semester);
     const type = normalizeLeaveType(typeS);
     let periods = parsePeriods(perS);
     const errs = [];
-    if (st.error) errs.push(st.error);
-    if (!date) errs.push(`日期「${dateS ?? ''}」看不懂`);
-    else if (ctx.semester?.startDate && (date < ctx.semester.startDate || date > ctx.semester.endDate)) errs.push('日期不在學期內');
-    if (!type) errs.push(`假別「${typeS ?? ''}」看不懂（可用：${Object.values(LEAVE_TYPES).join('、')}）`);
-    if (!periods) errs.push(`節次「${perS ?? ''}」看不懂`);
+    if (st.error) errs.push(`${st.error}。請改成名單上的座號、學號或姓名`);
+    if (!date) errs.push(notADate(dateS));
+    else if (ctx.semester?.startDate && (date < ctx.semester.startDate || date > ctx.semester.endDate)) errs.push('日期不在學期內。請改日期');
+    if (!type) errs.push(`假別「${typeS ?? ''}」看不懂。可用：${Object.values(LEAVE_TYPES).join('、')}`);
+    if (!periods) errs.push(`節次「${perS ?? ''}」看不懂。可寫 3、3-5 或「全天」`);
     const who2 = { student: st.student ?? null, cls: st.cls ?? null };
     if (errs.length) { rows.push({ ...base, ...who2, level: 'error', message: errs.join('；'), date, type, period: null }); continue; }
     const slots = ctx.slotsOf ? ctx.slotsOf(date, st.cls) : [];
     const subj = new Map(slots.map((s) => [Number(s.period), s.subject]));
-    if (periods === 'full') {
+    const full = periods === 'full';
+    if (full) {
       periods = [1, 2, 3, 4, 5, 6, 7].filter((p) => subj.has(p));
-      if (!periods.length) { rows.push({ ...base, ...who2, level: 'error', message: st.tracked ? '這天沒有課（全天無法展開）' : '不在 0 學分檢核對象，無法展開「全天」；加入後再看', date, type, period: null, untracked: !st.tracked }); continue; }
+      if (!periods.length) { rows.push({ ...base, ...who2, level: 'error', message: st.tracked ? '這天沒有課，「全天」展不開。請確認日期，或直接寫節次' : '不在 0 學分檢核對象，無法展開「全天」；加入後再看', date, type, period: null, untracked: !st.tracked }); continue; }
     }
     const majorEvent = type === 'personal' && /重大變故/.test(note);
     for (const p of periods) {
-      const key = `${st.student.id}|${date}|${p}`;
-      const row = { ...base, ...who2, date, period: p, type, majorEvent, subject: subj.get(p) ?? null, level: 'ok', message: '' };
-      if (existing.has(key)) Object.assign(row, { level: 'skip', message: '已經登記過，略過' });
-      else if (seen.has(key)) Object.assign(row, { level: 'skip', message: '貼上內容重複，略過' });
+      const key = slotKey(st.student.id, date, p);
+      const row = { ...base, ...who2, key, date, period: p, type, full, majorEvent, subject: subj.get(p) ?? null, level: 'ok', message: '' };
+      const old = existing.get(key);
+      if (seen.has(key)) Object.assign(row, { level: 'skip', message: '貼上內容重複，略過' });
+      else if (old && normalizeLeaveType(old.type) === type) Object.assign(row, { level: 'skip', message: `已經登記過（${LEAVE_TYPES[type]}），略過` });
       else if (!st.tracked) Object.assign(row, { level: 'untracked', message: '不在 0 學分檢核對象' });
-      else if (!row.subject) Object.assign(row, { level: 'warn', message: '該節沒有課，會記錄但不計入' });
+      else if (old) {
+        const before = LEAVE_TYPES[normalizeLeaveType(old.type)] ?? String(old.type);
+        row.before = before;
+        if (replace.has(key)) Object.assign(row, { replaceId: old.id, message: `取代原本的${before}` });
+        else Object.assign(row, { level: 'conflict', message: `原為${before}，保留原紀錄` });
+      } else if (!row.subject) Object.assign(row, { level: 'warn', message: '該節沒有課，會記錄但不計入' });
+      if (row.level === 'ok' || row.level === 'warn' || row.level === 'conflict') row.effect = ctx.effectOf?.(row) ?? null;
       seen.add(key);
       rows.push(row);
     }
@@ -156,13 +177,31 @@ export function parseLeavePaste(text, ctx) {
   const count = (l) => rows.filter((r) => r.level === l).length;
   const untrackedPeople = new Set(rows.filter((r) => r.untracked || r.level === 'untracked').map((r) => r.student?.id));
   const classIds = new Set(rows.map((r) => r.cls?.id).filter(Boolean));
-  return { rows, ok: count('ok'), warn: count('warn'), skip: count('skip'), error: count('error'), untracked: untrackedPeople.size, classes: classIds.size };
+  const keep = [...new Set(rows.filter((r) => r.level === 'error' || r.level === 'untracked').map((r) => r.line))].sort((a, b) => a - b).map((i) => lines[i]);
+  return { rows, ok: count('ok'), warn: count('warn'), skip: count('skip'), error: count('error'), conflict: count('conflict'), untracked: untrackedPeople.size, classes: classIds.size, keep };
 }
 
-/** 可套用的列 → 請假紀錄（不含 id） */
+/**
+ * 這一節登記下去有什麼影響（預覽的「影響」欄，規則 28、免學習方案 6）。
+ * @param {object} row 解析出的一節
+ * @param {{ result, mode: string, covered?: (row)=>boolean }} ctx result＝這位學生那一班的計算結果；covered＝缺曠檔已有這一節
+ */
+export function rowEffect(row, { result, mode, covered } = {}) {
+  if (covered?.(row)) return { text: '缺曠檔已有這一節，以缺曠檔為準', warn: true };
+  if (![1, 2, 3, 4, 5, 6, 7].includes(Number(row.period))) return { text: `第 ${row.period} 節不列入計算`, warn: true };
+  if (!row.subject) return { text: '沒有課，請確認日期', warn: true };
+  const subject = result?.subjects?.find((x) => x.subject === row.subject);
+  if (!subject) return { text: '不計學分的課，不計入 1/3', warn: false };
+  if (!COUNTED_LEAVE_TYPES.includes(row.type)) return { text: `${LEAVE_TYPES[row.type]}不計入缺課`, warn: false };
+  const session = subject.sessions.find((x) => x.date === row.date && String(x.period) === String(row.period));
+  if (session && !session.inMode[mode]) return { text: `正式判定不計（${[...new Set(session.deductions.map((d) => d.label))].join('、')}）`, warn: true };
+  return { text: '計入缺課', warn: false };
+}
+
+/** 可套用的列 → 請假紀錄（不含 id）；replaceOf＝要被取代的那一筆 */
 export function toAbsences(parsed) {
   return parsed.rows.filter((r) => r.level === 'ok' || r.level === 'warn').map((r) => ({
     studentId: r.student.id, ...(r.cls ? { classId: r.cls.id } : {}), date: r.date, period: r.period, type: r.type,
-    ...(r.majorEvent ? { majorEvent: true } : {}), ...(r.note ? { note: r.note } : {}), source: '批次貼上',
+    ...(r.majorEvent ? { majorEvent: true } : {}), ...(r.note ? { note: r.note } : {}), ...(r.replaceId ? { replaceOf: r.replaceId } : {}), source: '批次貼上',
   }));
 }

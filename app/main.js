@@ -40,7 +40,8 @@ import { scopePicker } from './views/scopepicker.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
 import { draftFromData, draftSetScope, draftToggleStudent, applyDraft, scopeShort } from './scope.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
-import { parseLeavePaste, toAbsences, makeResolver } from './leavepaste.js';
+import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
+import { undoBar } from './views/undo.js';
 import { readAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
 import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
@@ -73,6 +74,27 @@ function change(fn, { rerender = true } = {}) {
   if (app.mode === 'folder' && app.saver) app.saver.schedule(app.data);
   else if (app.mode === 'manual') app.manualDirty++;
   if (rerender) render();
+}
+/**
+ * 套用類動作（匯入、貼上、手動新增）：先留一份套用前的資料；之後沒再改過就能整批復原（規則 14）。
+ * summary 在套用完才知道，所以由呼叫端事後填 app.ui.undo.label。
+ * @param {() => void} [restoreUi] 復原時一併還原畫面暫存（例如貼上框的內容）
+ */
+function applyUndoable(fn, restoreUi) {
+  const before = structuredClone(app.data);
+  change(fn, { rerender: false });
+  app.ui.undo = { label: '已套用', before, rev: app.rev, restore: restoreUi };
+  return app.ui.undo;
+}
+function undoApply() {
+  const u = app.ui.undo;
+  app.ui.undo = null;
+  if (!u || u.rev !== app.rev) { toast('套用之後又改過資料，沒辦法整批復原'); render(); return; }
+  app.data = u.before;
+  change(() => {}, { rerender: false });
+  u.restore?.();
+  render();
+  toast('已復原，回到套用前');
 }
 const pendAt = (key) => app.pendingList?.find((a) => pendKey(a) === key);
 /** 畫面上（篩選後）的待確認行事曆項目；給類型就只取那一類 */
@@ -419,7 +441,7 @@ function render() {
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
   const rangeOnPage = r.name === 'overview' && String(body).includes('class="scope-card"');   // 範圍在頁面的卡片上切換，頂端列不再放一份
-  root.innerHTML = String(nav(r.name, flow, rangeOnPage)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
+  root.innerHTML = String(nav(r.name, flow, rangeOnPage)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(importDialog(app)) + String(scopePicker(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, app.data.classes.length ? scopeShort(app.data) : '', app.theme, app.mode === 'folder')) : '');
@@ -1089,12 +1111,20 @@ root.addEventListener('click', async (e) => {
 
       // 請假紀錄批次貼上
       case 'leave-apply': {
-        const list = toAbsences(app.ui.leavePreview ?? { rows: [] });
+        const pv = app.ui.leavePreview;
+        if (!pv) break;
+        const list = toAbsences(pv);
+        const text = app.ui.leaveText;
+        const keep = pv.keep;
         let n = { added: 0, skipped: 0 };
-        change((data) => { n = applyLeaveRecords(data, list, c?.id); }, { rerender: false });
-        app.ui.leavePreview = null; app.ui.leaveText = ''; render();
-        toast(`已加入 ${n.added} 節請假紀錄${n.skipped ? `；${n.skipped} 節的班級或學生已不在名單裡，沒有加入` : ''}`); break;
+        const undo = applyUndoable((data) => { n = applyLeaveRecords(data, list, c?.id); }, () => { app.ui.leaveText = text; app.ui.leavePaste = true; refreshLeavePreview(); });
+        undo.label = `已登記 ${n.added} 節${n.replaced ? `（其中取代 ${n.replaced} 節）` : ''}${keep.length ? `，${keep.length} 列待修正（留在貼上框）` : ''}${pv.skip ? `，略過 ${pv.skip} 節` : ''}${n.skipped ? `；${n.skipped} 節的班級或學生已不在名單裡，沒有加入` : ''}`;
+        app.ui.leaveReplace = [];
+        app.ui.leaveText = keep.join('\n'); app.ui.leavePaste = keep.length > 0;
+        refreshLeavePreview(); render(); break;
       }
+      case 'apply-undo': undoApply(); break;
+      case 'apply-undo-close': app.ui.undo = null; render(); break;
       case 'leave-track': {
         // 預覽裡「加入並設為檢核對象」：不檢核的班改成挑學生，再把這位加進挑選名單；整班的班本來就在內
         change((data) => {
@@ -1105,7 +1135,7 @@ root.addEventListener('click', async (e) => {
         }, { rerender: false });
         refreshLeavePreview(); render(); toast('已加入 0 學分檢核對象'); break;
       }
-      case 'leave-clear': app.ui.leavePreview = null; app.ui.leaveText = ''; app.ui.leavePaste = false; render(); break;
+      case 'leave-clear': app.ui.leavePreview = null; app.ui.leaveText = ''; app.ui.leaveReplace = []; app.ui.leavePaste = false; render(); break;
       case 'att-sort': if (app.ui.attSort === d.value) app.ui.attDir = -(app.ui.attDir ?? 1); else { app.ui.attSort = d.value; app.ui.attDir = d.value === 'seat' ? 1 : -1; } render(); break;
       case 'att-sel': app.ui.attSel = d.type ? { sid: parseRoute().args[0], type: d.type, period: d.period === '' || d.period == null ? null : Number(d.period) } : null; render(); break;
       case 'att-apply': applyAttendance(); break;
@@ -1268,12 +1298,18 @@ function refreshLeavePreview() {
   if (!app.ui.leaveText?.trim() || !result || result.error) { app.ui.leavePreview = null; return; }
   const withRoster = app.data.classes.filter((x) => x.students?.length);
   const classes = withRoster.map((x) => ({ id: x.id, name: x.name, classKey: x.classKey, students: x.students, trackedIds: new Set(trackedStudents(x).map((s) => s.id)) }));
+  const resultOf = (k) => (!k || k.id === c.id ? result : compute(app.data, app.data.classes.find((x) => x.id === k.id), app.rev));
   const slotsOf = (date, k) => {
-    const r = !k || k.id === c.id ? result : compute(app.data, app.data.classes.find((x) => x.id === k.id), app.rev);
+    const r = resultOf(k);
     return r?.schedule ? daySlots(r.schedule, date) : [];
   };
+  const effectOf = (row) => {
+    const r = resultOf(row.cls);
+    const covered = (x) => !!r?.attendance?.covered?.has(cellKey(x.student.id, x.date, x.period));
+    return rowEffect(row, { result: r, mode: officialOf(app.data), covered });
+  };
   app.ui.leavePreview = parseLeavePaste(app.ui.leaveText, {
-    resolve: makeResolver(classes, c.id), absences: withRoster.flatMap((x) => x.absences ?? []), semester: app.data.semester, slotsOf,
+    resolve: makeResolver(classes, c.id), absences: withRoster.flatMap((x) => x.absences ?? []), semester: app.data.semester, slotsOf, effectOf, replace: app.ui.leaveReplace,
   });
   app.ui.leavePreview.multi = trackedClasses(app.data).length > 1 || app.ui.leavePreview.classes > 1 || app.ui.leavePreview.untracked > 0;
 }
@@ -1730,6 +1766,7 @@ root.addEventListener('change', async (e) => {
       case 'att-same': { const s = new Set(app.ui.impAttSame ?? []); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impAttSame = [...s]; render(); break; }
       case 'att-diff-name': { app.ui.impAttDiffNames = { ...app.ui.impAttDiffNames, [d.key]: t.value }; break; }
       case 'att-roster': { const s = new Set(app.ui.impAttRoster ?? []); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impAttRoster = [...s]; reprepareAttendance(); render(); break; }
+      case 'leave-replace': { const set = new Set(app.ui.leaveReplace ?? []); if (t.checked) set.add(d.key); else set.delete(d.key); app.ui.leaveReplace = [...set]; refreshLeavePreview(); render(); break; }
       case 'mv-confirm': { const s = new Set(app.ui.impMvConfirm ?? []); for (const k of d.id.split(',').flatMap((id) => sheetKeys(app.ui.imp.mv, id))) if (t.checked) s.add(k); else s.delete(k); app.ui.impMvConfirm = [...s]; render(); break; }
       case 'mv-restore': { const s = new Set(app.ui.impMvRestore ?? []); if (t.checked) s.add(d.id); else s.delete(d.id); app.ui.impMvRestore = [...s]; render(); break; }
       default: break;
