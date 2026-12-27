@@ -7,7 +7,7 @@ import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
 import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature } from './model.js';
-import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles } from './school.js';
+import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
@@ -222,7 +222,7 @@ async function useFolder(dir, { fresh = false, intent = '' } = {}) {
   const store = new FolderStore(dir, { appVersion: ENGINE_VERSION });
   if (!(await store.ensurePermission(true))) { problem('沒有取得資料夾的存取權限'); return; }
   let data = null;
-  try { data = await store.load(); if (data) data = normalizeData(data); } catch (e) { problem(`讀取失敗：${e.message}`); return; }
+  try { data = await store.load(); if (data) data = loadData(data); } catch (e) { problem(`讀取失敗：${e.message}`); return; }
   // 要接著做之前的工作卻選到空資料夾：不建立任何東西，請使用者重選
   if (!data && intent === 'open') { problem(`資料夾「${dir.name}」裡沒有 0學分資料.json，請選放資料的那個資料夾。要建立新資料請按「選資料夾，建立新資料」。`); return; }
   await rememberFolder(dir).catch(() => {});
@@ -1020,10 +1020,11 @@ root.addEventListener('click', async (e) => {
           const cls2 = data.classes.find((x) => x.id === d.class);
           if (!cls2) return;
           const all = { ...(cls2.activityDecisions ?? {}) };
-          if (d.value) all[d.key] = d.value; else delete all[d.key];
+          // 同一天的幾個活動一起決定（規則 31）：key 以換行分隔
+          for (const key of String(d.key).split('\n')) { if (d.value) all[key] = d.value; else delete all[key]; }
           cls2.activityDecisions = all;
         });
-        toast(d.value === 'skip' ? '這個活動上的曠課改為不計' : d.value === 'count' ? '照原本的登記計算' : '已改回未決定');
+        toast(d.value === 'skip' ? '這天活動上的曠課改為不計' : d.value === 'count' ? '照原本的登記計算' : '已改回未決定');
         break;
       }
       case 'alias-delete': change((data) => { forgetAlias(data, Number(d.i)); }); toast('已刪除這筆對應'); break;
@@ -1326,7 +1327,7 @@ root.addEventListener('click', async (e) => {
       case 'import-next': if (app.ui.imp.next) await nextImport(app.ui.imp.next); break;
       case 'backup-apply': {
         const b = app.ui.imp.backup;
-        const restored = normalizeData(b.data);   // 先確認讀得進來，再備份、清畫面
+        const restored = loadData(b.data);   // 先確認讀得進來，再備份、清畫面
         if (!(await backupBeforeReplace())) break;
         app.ui = resetUi(app.ui);   // 換整份資料：清掉舊資料的預覽、表單、草稿與日期
         change(() => { app.data = restored; }, { rerender: location.hash === '#/overview' });
@@ -1797,7 +1798,7 @@ root.addEventListener('change', async (e) => {
         const f = t.files?.[0]; if (!f) return;
         t.value = '';
         if (!(await okToSwitchSource('manual-open'))) return;
-        try { app.data = normalizeData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.rev++; location.hash = '#/overview'; render(); }
+        try { app.data = loadData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.rev++; location.hash = '#/overview'; render(); }
         catch (err) { problem(err.message); } break;
       }
       case 'import-file': { const files = [...(t.files ?? [])]; t.value = ''; app.ui.folderPop = false; await readImport(d.kind, files); break; }

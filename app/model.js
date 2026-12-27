@@ -647,7 +647,8 @@ export function readableDates(text, semester) {
     // 程式內部代號不可以出現在畫面上（第三批回饋第 01 項）
     .replace(/\bnoExclusion\b/g, '不排除重大事假').replace(/\bmajorExcluded\b/g, '重大事假除外')
     .replace(/\b(narrow|broad|loose)\b/g, (m) => MODE_LABELS[m])
-    .replace(/(\d{4})-(\d{2})-(\d{2})( (?=第))?/g, (all, y, m, d) => {
+    // 原文日期後面已經寫了星期（「（週五）」「(五)」）就併掉，只輸出一次（規則 36）
+    .replace(/(\d{4})-(\d{2})-(\d{2})(?:[（(]週?[一二三四五六日][）)])?( (?=第))?/g, (all, y, m, d) => {
       const iso = `${y}-${m}-${d}`;
       if (!dates.isValidDate(iso)) return all;   // 打錯的日期照原文顯示，看得出哪裡錯
       const outside = semester?.startDate && semester?.endDate && (iso < semester.startDate || iso > semester.endDate);

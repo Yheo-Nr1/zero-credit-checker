@@ -4,7 +4,7 @@ import { mergeImport, markKey, isImported } from './calendar-list.js';
 import { importers } from '../src/index.js';
 import { classKey, termYearFor, nearestYearDate, ymd, toHalfWidth } from '../src/import/common.js';
 import { leftoverMoves } from '../src/schedule.js';
-import { newClass, ensureSchoolClass, trackedStudents, marksOf, uid as makeId } from './model.js';
+import { newClass, ensureSchoolClass, trackedStudents, marksOf, normalizeData, uid as makeId } from './model.js';
 
 /** 課表匯入預覽的「檢核」欄預設：已在檢核的班級勾；尚無任何班級時全不勾（2026-12-11 調度員決定） */
 export function defaultTimetableChoice(data, tt) {
@@ -445,6 +445,51 @@ export function missingMoves(data, files) {
   return Object.entries(data.school?.classes ?? {}).flatMap(([ck, sc]) => (sc.moves ?? [])
     .filter((m) => m.issuedDate && !m.cancelled && m.from && m.to && slips.has(`${m.source}|${m.issuedDate}`) && !inFile.has(sig(m)))
     .map((m) => ({ classKey: ck, className: sc.className, id: m.id, subject: m.subject, from: m.from, to: m.to, fileName: m.source })));
+}
+
+/**
+ * 「待確認」不是匯入當下的定論（規則 30）：載入資料時依目前的核對規則，把存成待確認的調課重新核對一次。
+ * 一張單整張一起核對（同來源、同單號的其他列也帶進去），其他已存的調課當背景。
+ * 現在核對相符的就解除待確認；仍不符的維持待確認並換成目前的原因。
+ * 使用者做過的決定（確認、取消）不在待確認裡，一律不動。
+ * @returns {number} 解除待確認的筆數
+ */
+export function recheckPendingMoves(data) {
+  const { startDate, endDate } = data.semester ?? {};
+  if (!startDate || !endDate || startDate > endDate) return 0;
+  const sheets = [];
+  for (const [ck, sc] of Object.entries(data.school?.classes ?? {})) {
+    const moves = sc.moves ?? [];
+    const held = moves.filter((m) => m.pending && !m.confirmed && !m.cancelled && m.from && m.to);
+    if (!held.length || !sc.timetableVersions?.length) continue;
+    const slipOf = (m) => `${m.source ?? ''}|${m.sheetId ?? m.id}`;
+    for (const slip of new Set(held.map(slipOf))) {
+      const rows = moves.filter((m) => slipOf(m) === slip && !m.cancelled && m.from && m.to);
+      sheets.push({ id: rows[0].sheetId ?? rows[0].id, classKey: ck, className: sc.className, issuedDate: rows[0].issuedDate ?? null, warnings: [],
+        moves: rows.map((m) => ({ id: m.id, subject: m.subject, from: m.from, to: m.to, ...(m.note ? { note: m.note } : {}), warnings: [] })) });
+    }
+  }
+  if (!sheets.length) return 0;
+  const { results } = importers.checkMovesAgainstTimetable({ sheets, warnings: [], skipped: [] }, versionsByClass(data), { startDate, endDate }, movesContext(data), { learned: data.school?.learnedAliases ?? [] });
+  const byKey = new Map(results.map((r) => [`${r.sheetId}|${r.moveId}`, r]));
+  let freed = 0;
+  for (const s of sheets) {
+    const sc = data.school.classes[s.classKey];
+    sc.moves = sc.moves.map((m) => {
+      if (!m.pending || m.confirmed || m.cancelled || (m.sheetId ?? m.id) !== s.id || !s.moves.some((x) => x.id === m.id)) return m;
+      const r = byKey.get(`${s.id}|${m.id}`);
+      if (r?.accepted) { const { pending, pendingReason, seen, ...rest } = m; freed++; return rest; }
+      return r?.status === 'mismatch' && r.message && r.message !== m.pendingReason ? { ...m, pendingReason: r.message } : m;
+    });
+  }
+  return freed;
+}
+
+/** 讀進來的資料：補齊欄位、遷移版本，再依目前規則重新核對待確認的調課 */
+export function loadData(raw) {
+  const data = normalizeData(raw);
+  recheckPendingMoves(data);
+  return data;
 }
 
 /** 調課核對用：每班已存的調課與補課日（checkMovesAgainstTimetable 的 context） */

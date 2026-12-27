@@ -1,7 +1,8 @@
 // 換資料夾（Issue #146）：讀兩邊、比較、決定要寫什麼。不碰畫面。
 // 原則：使用者按下決定之前不寫任何檔案；換過去之後原資料夾的內容不動。
 import { unwrap } from './storage.js';
-import { normalizeData, trackedClasses, trackedStudents } from './model.js';
+import { trackedClasses, trackedStudents } from './model.js';
+import { loadData } from './school.js';
 import { attendanceCoverage } from './dashboard.js';
 
 /** 一份資料的摘要：檢核班級數、學生數、缺曠紀錄到哪一天 */
@@ -17,7 +18,7 @@ export async function readFolder(store) {
   const text = await store.readCurrent();
   if (text === null) return null;
   const obj = unwrap(text);
-  return { text, data: normalizeData(obj.data), savedAt: obj.savedAt ?? '' };
+  return { text, data: loadData(obj.data), savedAt: obj.savedAt ?? '' };
 }
 
 /**

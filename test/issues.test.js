@@ -113,3 +113,24 @@ test('活動合併項目列出的筆數＝按下去會影響的曠課筆數（�
   assert.match(item.title, /（3 筆）/);
   assert.equal(item.lines.some((l) => l.includes('事假')), false);
 });
+
+test('規則 31：同一天幾個活動上的曠課合併成一項，同一節只算一次，不列不計入的節次', () => {
+  const data = demoData();
+  const cls = data.classes[0];
+  data.school.calendar.dayMarks = [...(data.school.calendar.dayMarks ?? []), { id: 'd1', date: '2026-11-04', type: 'mock', label: '虛構模擬考' }];
+  data.school.calendar.periodMarks = [{ id: 'p1', date: '2026-11-04', periods: ['6', '7'], type: 'activity', label: '虛構典禮' }];
+  const rec = (id, period) => ({ id, type: 'absent', date: '2026-11-04', period, status: 'counted' });
+  const anomaly = (id, period, code) => ({ code, severity: 'warning', date: '2026-11-04', period, message: '虛構', studentId: 'x', absenceId: id });
+  const result = stub({ students: [student('x', '甲生', {
+    anomalies: [anomaly('a', '7', 'absence_on_mock'), anomaly('a', '7', 'absence_on_activity'), anomaly('b', '8', 'absence_on_mock')],
+    absences: [rec('a', '7'), rec('b', '8')],
+  })] });
+  const items = issuesFor(appOf(data), cls, result).open.filter((x) => x.id.includes('activity|'));
+  assert.equal(items.length, 1, '同一天只有一項');
+  assert.match(items[0].title, /「虛構模擬考」、「虛構典禮」上有曠課登記（1 筆）/);
+  assert.equal(items[0].lines.some((l) => l.includes('8')), false, '第 8 節不列');
+  const keys = items[0].actions[0].data.key.split('\n');
+  assert.deepEqual(keys.sort(), [activityKey('2026-11-04', '虛構典禮'), activityKey('2026-11-04', '虛構模擬考')].sort());
+  cls.activityDecisions = Object.fromEntries(keys.map((k) => [k, 'skip']));
+  assert.equal(issuesFor(appOf(data), cls, result).open.some((x) => x.id.includes('activity|')), false, '一次決定整天');
+});

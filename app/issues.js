@@ -4,7 +4,7 @@
 import { noticeKey, isMoveProblem } from '../src/move-notices.js';
 import { sheetLabel } from '../src/schedule.js';
 import { ELECTIVE_NOTE, LEAVE_TYPES } from '../src/index.js';
-import { MARK_TYPES } from '../src/constants.js';
+import { MARK_TYPES, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
 import { movesOf, dismissedNotices, activityKey, marksOf, SKIPPABLE_TYPES } from './model.js';
 import { openItems, seatName } from './views/overview.js';
 import { fmtDate, periodLabel, readableDates } from './ui.js';
@@ -15,6 +15,19 @@ export const GROUPS = [['slip', '調課單'], ['crosscheck', '驗算不一致'],
 const sheetOf = (m) => (m.sheetId && m.sheetId !== '人工' ? `${m.source ?? ''}|${m.sheetId}` : `id|${m.id}`);
 const slotKey = (date, period) => `${date}#${String(period).trim()}`;
 const short = (date, period) => `${fmtDate(date)} ${periodLabel(period)}`;
+
+/**
+ * 一張單有 n 處要核對（規則 35）：第二行列出各處的日期節次（超過 3 處寫「等 n 處」），
+ * 展開的每一行拿掉標題已有的單號，不重複寫。
+ */
+function slipDetail(list, sheetNames) {
+  const strip = (t) => sheetNames.reduce((x, name) => x.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(調課單)?：`), ''), t);
+  const lines = [...new Set(list.map((f) => strip(f.text)))];
+  const at = (f) => (f.anomaly?.date ? [f.anomaly.date, f.anomaly.period] : f.pending?.from?.date ? [f.pending.from.date, f.pending.from.period] : null);
+  const places = [...new Set(list.map(at).filter(Boolean).sort((a, b) => `${a[0]}#${a[1]}`.localeCompare(`${b[0]}#${b[1]}`)).map(([d, p]) => short(d, p)))];
+  const detail = places.length > 1 ? `${places.slice(0, 3).join('、')}${places.length > 3 ? ` 等 ${places.length} 處` : ''}` : lines[0];
+  return { detail, lines };
+}
 // 原因清單的標題要短：整段訊息放到說明行
 const HEADLINES = { total_basis_mismatch: (a) => `${a.subject}：學分公式和實際課表節數對不起來` };
 const clip = (s) => { const head = String(s).split(/[；。]/)[0]; return head.length > 44 ? `${head.slice(0, 43)}…` : head; };
@@ -92,7 +105,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const issued = first?.issuedDate ? `${fmtDate(first.issuedDate)} 發的` : '';
     const item = make('slip', root, {
       title: `${issued}調課單${sheetNames.length ? ` ${sheetNames.join('、')}` : ''}：${pending.length ? `整張待確認（${pending.length} 筆還沒套用）` : `有 ${list.length} 處要核對`}`,
-      detail: list[0].text, lines: [...new Set(list.map((f) => f.text))], moveIds: ids, noticeKeys: keys,
+      ...slipDetail(list, sheetNames), moveIds: ids, noticeKeys: keys,
       href: `#/moves?move=${ids.map(encodeURIComponent).join(',')}`,
     });
     item.acks = list.filter((f) => f.anomaly && !(f.anomaly.severity === 'error' && !isMoveProblem(f.anomaly))).map((f) => f.anomaly);
@@ -137,36 +150,51 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const item = make('roster', 'attendance', { title: `缺曠匯入驗算不一致（${pend.length} 位學生）`, detail: pend.map(who).join('、'), href: '#/leave' });
     for (const st of pend) for (const sr of st.subjects) touch(item, st, sr.subject);
   }
-  // 規則 9：同一個活動上的曠課登記合併成一項
+  // 規則 9＋31：活動上的曠課登記以「日期」合併成一項：同一天對到幾個活動都只列一次，一鍵決定整天
   const acts = new Map();
   const labels = marksOf(app.data, real);
   const marksAt = (date, period) => [...labels.dayMarks, ...labels.periodMarks].filter((m) => m.date <= date && date <= (m.endDate ?? m.date) && (!m.periods?.length || m.periods.map(String).includes(String(period))));
+  // 不計入 1/3 的節次（第 0、8、9 節）怎麼決定都不影響結果，不列
+  const counted = new Set((result.meta?.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(String));
   // 只有曠課（含缺）要導師決定算不算；事假、病假、公假是請過的假，照原假別計算，不列進這一項
   const typeOf = (a) => students.find((x) => x.student.id === a.studentId)?.absences?.find((x) => x.id === a.absenceId)?.type;
-  for (const a of rest.filter((x) => onEvent(x) && SKIPPABLE_TYPES.includes(typeOf(x) ?? 'absent'))) {
-    const here = marksAt(a.date, a.period);
-    const m = here.find((x) => String(a.message).includes(`「${x.label}」`)) ?? here[0];
-    const key = activityKey(m?.date ?? a.date, m?.label ?? '');
-    if (!acts.has(key)) acts.set(key, { date: m?.date ?? a.date, label: m?.label ?? '活動', list: [] });
-    acts.get(key).list.push(a);
+  for (const a of rest.filter((x) => onEvent(x) && counted.has(String(x.period)) && SKIPPABLE_TYPES.includes(typeOf(x) ?? 'absent'))) {
+    for (const m of marksAt(a.date, a.period)) {
+      const key = activityKey(m.date, m.label ?? '');
+      if (!acts.has(key)) acts.set(key, { date: m.date, label: m.label ?? '活動', list: [] });
+      acts.get(key).list.push(a);
+    }
   }
   const decided = real.activityDecisions ?? {};
   // 列出的筆數＝按「全部改為不計」會影響的筆數（含之前按過解除的），和 model.js 的套用範圍一致
   const allMarks = [...labels.dayMarks, ...labels.periodMarks];
   const onActivity = (key) => students.flatMap((st) => (st.absences ?? [])
-    .filter((a) => SKIPPABLE_TYPES.includes(a.type) && !['duplicate', 'invalid', 'outside_semester'].includes(a.status)
+    .filter((a) => SKIPPABLE_TYPES.includes(a.type) && counted.has(String(a.period)) && !['duplicate', 'invalid', 'outside_semester'].includes(a.status)
       && allMarks.some((m) => activityKey(m.date, m.label ?? '') === key && m.date <= a.date && a.date <= (m.endDate ?? m.date) && (!m.periods?.length || m.periods.map(String).includes(String(a.period)))))
-    .map((a) => ({ who: who(st), date: a.date, period: a.period, type: a.type })));
+    .map((a) => ({ who: who(st), sid: st.student.id, date: a.date, period: a.period, type: a.type })));
+  const byDay = new Map();
   for (const [key, g] of acts) {
     if (decided[key]) continue;
-    const found = onActivity(key);
-    const list = found.length ? found : g.list.map((a) => ({ ...a, type: typeOf(a) ?? 'absent' }));
-    const item = make('roster', `activity|${key}`, {
-      title: `${fmtDate(g.date)}「${g.label}」上有曠課登記（${list.length} 筆）`,
+    if (!byDay.has(g.date)) byDay.set(g.date, []);
+    byDay.get(g.date).push([key, g]);
+  }
+  for (const [date, groups] of byDay) {
+    const seen = new Map();
+    for (const [key, g] of groups) {
+      const found = onActivity(key);
+      const list = found.length ? found : g.list.map((a) => ({ who: a.who ?? '', sid: a.studentId, date: a.date, period: a.period, type: typeOf(a) ?? 'absent' }));
+      for (const a of list) seen.set(`${a.sid ?? a.who}|${a.date}|${a.period}`, a);
+    }
+    const list = [...seen.values()];
+    const keys = groups.map(([key]) => key);
+    const names = groups.map(([, g]) => `「${g.label}」`).join('、');
+    const item = make('roster', `activity|${date}`, {
+      title: `${fmtDate(date)}${names}上有曠課登記（${list.length} 筆）`,
       detail: byPerson(list).join('、'),
       lines: byPerson(list),
     });
-    item.actions.push({ label: '全部改為不計', action: 'activity-decide', data: { class: cls.id, key, value: 'skip' } }, { label: '全部照登記', action: 'activity-decide', data: { class: cls.id, key, value: 'count' } });
+    const all = keys.join('\n');
+    item.actions.push({ label: '全部改為不計', action: 'activity-decide', data: { class: cls.id, key: all, value: 'skip' } }, { label: '全部照登記', action: 'activity-decide', data: { class: cls.id, key: all, value: 'count' } });
   }
   for (const [key, value] of Object.entries(decided)) {
     const [date, label] = key.split('|');

@@ -71,11 +71,14 @@ function replacedNote(by, status) {
 }
 
 /** 這筆調課的問題：撞課時寫出另一筆並可一起看；附「確認，解除提示」。已解除的不再列 */
-function problemNotes(app, cls, result, m) {
+export function problemNotes(app, cls, result, m) {
   const open = new Set((result?.moveNotices ?? []).map((n) => n.key));
   return (result?.anomalies ?? []).filter((a) => a.severity === 'error' && (a.moveId === m.id || a.moveIds?.includes(m.id) || a.relatedIds?.includes(m.id)))
     .map((a) => ({ a, key: noticeKey({ ...a, classId: cls.id }) })).filter((x) => open.has(x.key))
     .map(({ a, key }) => {
+      // 同一個問題牽到幾筆調課（規則 32）：完整說明只寫在一筆，其他筆只指過去
+      const anchor = (cls.moves ?? []).find((x) => x.id === (a.moveId ?? a.relatedIds?.[0] ?? a.moveIds?.[0]));
+      if (anchor && anchor.id !== m.id) return html`同一節的提示寫在另一筆（${sheetLabel(anchor) || '另一張單'}，原訂 ${fmtDate(anchor.from.date)} ${periodLabel(anchor.from.period)}）<span class="move-msg-acts no-print"><a class="btn sm" href="#/moves?move=${anchor.id}">看那一筆</a></span>`;
       const others = (cls.moves ?? []).filter((x) => x.id !== m.id && a.relatedIds?.includes(x.id));
       return html`${a.message}${others.map((x) => html`<span class="move-other">　另一筆：${sheetLabel(x)}，原訂 ${fmtDate(x.from.date)} ${periodLabel(x.from.period)} → 改訂 ${fmtDate(x.to.date)} ${periodLabel(x.to.period)}</span>`)}
         <span class="move-msg-acts no-print">${others.length ? html`<a class="btn sm" href="#/moves?move=${a.relatedIds.join(',')}">兩筆一起看</a>` : ''}<button type="button" class="btn sm" data-action="movenote-ok" data-key="${key}">確認，解除提示</button></span>`;
