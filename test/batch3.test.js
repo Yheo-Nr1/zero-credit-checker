@@ -17,6 +17,7 @@ import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';
+import { splitByMonth } from '../app/views/subject.js';
 import { calendarView } from '../app/views/calendar.js';
 import { wholeDayExams, examsToPeriods } from '../app/calendar-list.js';
 import { todoView } from '../app/views/todo.js';
@@ -207,4 +208,16 @@ test('整天考試可一次改成勾選節次；沒按之前判定不變；事�
   assert.equal(wholeDayExams(d).length, 0);
   const after = compute(d, c, 7502).subjects.map((s) => s.totals.broad);
   assert.ok(after.some((x, i) => x > before[i]));
+});
+
+// ───────── 月小計依上課日期歸月（第 21 項） ─────────
+test('跨月的週拆成兩列，月小計只含當月的上課日，合計不變', () => {
+  const semester = { startDate: '2026-08-31', endDate: '2027-01-20' };
+  const day = (date, on = true) => ({ week: 14, date, period: '1', inMode: { narrow: on, broad: on, loose: true }, deductions: [] });
+  const s = { sessions: [day('2026-11-30'), day('2026-12-02'), day('2026-12-03')] };
+  const week = { week: 14, monday: '2026-11-30', allotted: null, narrow: 3, broad: 3, loose: 3, ded: '', absences: [{ date: '2026-12-02', type: 'absent', countsTowardThird: true }] };
+  const [a, b] = splitByMonth([week], s, {}, semester, { mode: 'broad', rules: {} });
+  assert.deepEqual([a.month, a.broad, a.counted, b.month, b.broad, b.counted], ['2026-11', 1, 0, '2026-12', 2, 1]);
+  assert.equal(a.last, '2026-11-30');
+  assert.equal(b.first, '2026-12-01');
 });
