@@ -1172,6 +1172,7 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .reason:last-child { border-bottom: 0; }
 .reason .what { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
 .reason.done .what b { text-decoration: line-through; color: var(--muted); }
+.reason .what .pill { align-self: flex-start; }   /* 不被直欄拉成整行寬 */
 .reason .dot.danger { color: var(--danger); }
 .reason .dot.warn { color: var(--warn); }
 .reason .dot.ok { color: var(--ok); }
@@ -1234,6 +1235,8 @@ html { scroll-padding-top: 96px; }
 @media screen and (min-width: 720px) {
   body.scrolled .nav > .flow, body.scrolled .nav > .data-dates { display: none; }
   body.scrolled .top-menu { display: inline-flex; }
+  body.scrolled .top-menu .m-label, body.scrolled .top-menu .right { display: none; }
+  body.scrolled .top .theme-seg, body.scrolled .top .scope-text, body.scrolled .top .top-dash { display: none; }   /* 捲動後收成一行；儀表板與配色在步驟選單裡 */
 }
 @media screen and (max-width: 719px) {
   .top { flex-wrap: nowrap; }
