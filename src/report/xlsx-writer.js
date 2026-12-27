@@ -1,6 +1,7 @@
 // 極簡 .xlsx 產生器（無相依套件）：支援文字、數字、公式（附計算結果）、樣式、合併儲存格、欄寬、凍結窗格、A4 列印設定。
 
 import { createZip } from './zip.js';
+import { INK, MUTE, LINE, HEAD, ZEBRA, STATUS, NOTE_BG, WHITE } from './palette.js';
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   // XML 1.0 不允許的字元：控制字元、U+FFFE／U+FFFF、落單的代理字元（UTF-16 surrogate）
@@ -37,11 +38,11 @@ export function parseRef(a) {
 const FONT = 'Microsoft JhengHei';
 // [名稱, 字型, 填色, 框線, 對齊, 數字格式]
 const FONTS = [
-  { sz: 10 }, { sz: 10, b: true }, { sz: 16, b: true, color: '1F3A5F' }, { sz: 9, color: '667085' },
-  { sz: 10, b: true, color: 'FFFFFF' }, { sz: 12, b: true, color: '1F3A5F' }, { sz: 10, b: true, color: 'B42318' },
-  { sz: 10, b: true, color: '027A48' }, { sz: 10, b: true, color: 'B54708' }, { sz: 9, color: '475467' }, { sz: 13, b: true, color: 'FFFFFF' },
+  { sz: 10 }, { sz: 10, b: true }, { sz: 16, b: true, color: INK }, { sz: 9, color: MUTE },
+  { sz: 10, b: true, color: INK }, { sz: 12, b: true, color: INK }, { sz: 10, b: true, color: STATUS.reached.text },
+  { sz: 10, b: true, color: STATUS.ok.text }, { sz: 10, b: true, color: STATUS.near.text }, { sz: 9, color: MUTE }, { sz: 13, b: true, color: WHITE },
 ];
-const FILLS = [null, 'gray125', '1F3A5F', 'EEF2F6', 'FEE4E2', 'D1FADF', 'FEF0C7', 'F8FAFC', 'E8F0FB', 'B42318', '027A48', 'B54708', '667085'];
+const FILLS = [null, 'gray125', HEAD, ZEBRA, STATUS.reached.bg, STATUS.ok.bg, STATUS.near.bg, ZEBRA, NOTE_BG, STATUS.reached.strong, STATUS.ok.strong, STATUS.near.strong, STATUS.paused.strong];
 const STYLES = {
   default: [0, 0, 0, null],
   title: [2, 0, 0, { v: 'center' }],
@@ -84,7 +85,7 @@ function stylesXml() {
   const fills = FILLS.map((f) => (f === null ? '<fill><patternFill patternType="none"/></fill>'
     : f === 'gray125' ? '<fill><patternFill patternType="gray125"/></fill>'
       : `<fill><patternFill patternType="solid"><fgColor rgb="FF${f}"/><bgColor indexed="64"/></patternFill></fill>`)).join('');
-  const side = (n) => `<${n} style="thin"><color rgb="FFD0D5DD"/></${n}>`;
+  const side = (n) => `<${n} style="thin"><color rgb="FF${LINE}"/></${n}>`;
   const borders = `<border><left/><right/><top/><bottom/><diagonal/></border><border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border>`;
   const xfs = STYLE_NAMES.map((n) => {
     const [font, fill, border, al, fmt] = STYLES[n];
@@ -101,6 +102,7 @@ export function textWidth(str) {
   let w = 0;
   for (const ch of String(str ?? '')) {
     const c = ch.codePointAt(0);
+    if (c === 0x2060 || c === 0x200B) continue;   // 不佔寬的連接字元（日期不斷行用）
     const wide = (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF)
       || (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6)
       || (c >= 0x2010 && c <= 0x2027) || (c >= 0x2190 && c <= 0x21FF) || (c >= 0x25A0 && c <= 0x27BF) || c >= 0x1F000;

@@ -179,7 +179,7 @@ export function classesView(app) {
     ${scopeSection(app)}
     ${cls ? rosterCard(app, cls) : ''}
     <details class="card cls-add"><summary class="strong">新增課表裡沒有的班級</summary>
-      <div class="toolbar"><label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label><button class="btn" data-action="class-add" style="align-self:flex-end">＋ 新增班級</button></div>
+      <div class="toolbar"><label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label><button class="self-end btn" data-action="class-add">＋ 新增班級</button></div>
     </details>
   </div>`;
 }
@@ -212,13 +212,13 @@ function rosterCard(app, cls) {
         </div>
         <div aria-live="polite">${rosterPreview(pasteRows)}</div>
       </div>
-      <div class="actions" style="justify-content:flex-end"><span class="small muted" style="margin-right:auto">按加入前不會改動名單。</span><button class="btn" data-action="paste-clear">取消</button><button class="btn primary" data-action="paste-apply" ${pasteRows?.length ? '' : 'disabled'}>加入名單${pasteRows?.length ? `（${pasteRows.length} 位）` : ''}</button></div>
+      <div class="justify-end actions"><span class="mr-auto small muted">按加入前不會改動名單。</span><button class="btn" data-action="paste-clear">取消</button><button class="btn primary" data-action="paste-apply" ${pasteRows?.length ? '' : 'disabled'}>加入名單${pasteRows?.length ? `（${pasteRows.length} 位）` : ''}</button></div>
     </div>` : ''}
     ${cls.students.length ? html`<div class="scroll"><table class="t roster stack">
-      <thead><tr>${picking ? html`<th style="width:64px">檢核</th>` : ''}<th style="width:100px">座號</th><th>學號</th><th>姓名</th><th></th></tr></thead>
+      <thead><tr>${picking ? html`<th class="w64">檢核</th>` : ''}<th class="w100">座號</th><th>學號</th><th>姓名</th><th></th></tr></thead>
       <tbody>${[...cls.students].sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999)).map((s) => html`<tr>
         ${picking ? html`<td><input type="checkbox" data-action="track-student" data-id="${s.id}" ${tracked.has(s.id) ? 'checked' : ''} aria-label="檢核 ${s.name}"></td>` : ''}
-        <td data-label="座號"><input type="number" min="1" value="${s.seat ?? ''}" aria-label="座號" data-action="student-field" data-id="${s.id}" data-key="seat" style="width:80px"></td>
+        <td data-label="座號"><input class="w80" type="number" min="1" value="${s.seat ?? ''}" aria-label="座號" data-action="student-field" data-id="${s.id}" data-key="seat"></td>
         <td class="td-no" data-label="學號"><input type="text" value="${s.studentNo ?? ''}" aria-label="學號" data-action="student-field" data-id="${s.id}" data-key="studentNo"></td>
         <td class="td-name" data-label="姓名"><input type="text" value="${s.name ?? ''}" aria-label="姓名" data-action="student-field" data-id="${s.id}" data-key="name"></td>
         <td class="td-end"><button class="btn sm row-del ${app.ui.confirmDelStudent === s.id ? 'confirm' : ''}" data-action="student-del" data-id="${s.id}">${app.ui.confirmDelStudent === s.id ? '確定刪除？' : '刪除'}</button></td></tr>`)}</tbody>
@@ -237,6 +237,6 @@ function rosterPreview(rows) {
   const warnOf = (r) => (!r.name ? '沒有姓名' : !r.studentNo ? '沒有學號' : r.autoSeat ? '座號自動編' : '');
   const warnN = rows.filter((r) => warnOf(r) && !r.autoSeat).length;
   return html`<div class="actions"><span class="pill ok">✓ 讀到 ${rows.length} 位</span>${warnN ? html`<span class="pill warn">! ${warnN} 位缺資料</span>` : ''}${rows.some((r) => r.autoSeat) ? html`<span class="pill info">● ＊為自動編的座號</span>` : ''}</div>
-    <div class="scroll" style="max-height:320px"><table class="t"><thead><tr><th>座號</th><th>學號</th><th>姓名</th><th>說明</th></tr></thead>
+    <div class="maxh320 scroll"><table class="t"><thead><tr><th>座號</th><th>學號</th><th>姓名</th><th>說明</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr class="${warnOf(r) && !r.autoSeat ? 'row-warn' : ''}"><td>${r.seat ?? '—'}${r.autoSeat ? '＊' : ''}</td><td>${r.studentNo || '—'}</td><td>${r.name || '—'}</td><td class="small">${warnOf(r)}</td></tr>`)}</tbody></table></div>`;
 }

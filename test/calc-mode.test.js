@@ -19,22 +19,19 @@ const app = (reportMode) => ({ data, rev: 1, ui: { ...freshUi(), reportMode } })
 const stu = (mode) => String(studentView(app(mode), view, result, id));
 const sub = (mode) => String(subjectView(app(mode), view, result, id, '數學'));
 
-test('學生頁：參考算法時標參考試算、突出該欄、證據報告停用', () => {
-  assert.doesNotMatch(stu(), /參考試算<\/span>/);
-  assert.doesNotMatch(stu(), /data-action="report-bundle"[^>]*disabled/);
-  const s = stu(other);
-  assert.match(s, /pill info">參考試算/);
-  assert.ok(s.includes(`判定（參考試算：${modeLabel(other)}）`));
-  assert.ok(s.includes(`class="num on">${modeLabel(other)}`));
-  assert.match(s, /data-action="report-bundle"[^>]*disabled/);
+test('學生頁、單科頁一律依正式算法，標題下標「依…（正式）・改算法」，頁面上沒有算法下拉（設計稿第 9 項）', () => {
+  for (const page of [stu(other), sub(other)]) {
+    assert.doesNotMatch(page, /pill info">參考試算|data-action="report-mode"/);
+    assert.ok(page.includes(`依「${modeLabel(official)}」（正式）<a href="#/settings?tab=rules">改算法</a>`));
+  }
+  assert.doesNotMatch(stu(other), /data-action="report-bundle"[^>]*disabled/);
+  assert.ok(sub(other).includes(`正式判定：`));
 });
 
-test('單科頁：判定與累計依所選算法，證據報告停用', () => {
-  assert.ok(sub().includes(`正式判定：`));
-  const s = sub(other);
-  assert.ok(s.includes(`依「${modeLabel(other)}」`));
-  assert.ok(s.includes(`計入「${modeLabel(other)}」的缺課`));
-  assert.match(s, /data-action="report" data-kind="docx"[^>]*disabled/);
+test('重大變故事假的切換只在「看其他算法比較」展開後出現', () => {
+  assert.doesNotMatch(stu(), /data-key="variant"/);
+  const open = String(studentView({ data, rev: 1, ui: { ...freshUi(), allModes: true } }, view, result, id));
+  assert.match(open, /data-key="variant"/);
 });
 
 test('學生頁摘要：標籤與數值兩欄條列，班級不重複，驗算結果獨立標示', () => {

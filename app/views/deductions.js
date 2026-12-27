@@ -221,7 +221,7 @@ export function schoolDeductions(app, cls) {
       <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? real.name : '所選班級'}共扣</th><th>這事件列入上課節數嗎</th><th class="no-print">操作</th></tr></thead>
       <tbody>${rows.map((e) => html`<tr class="${e.pending ? 'row-warn' : ''}">
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
-          <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="small" style="color:var(--warn-text)">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
+          <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
           <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
           <td class="col-scope" data-label="適用">${scopeText(e)}</td>
@@ -306,7 +306,7 @@ function formDialog(app, cls, student) {
         ${v.byGrade ? html`${[1, 2, 3].map((n) => html`<fieldset><legend>${box('cal-grade-on', n, `${GRADE[n]}適用`, !!v.byGrade[n])}　節次</legend>${periodRow(`cal-period-g${n}`, v.byGrade[n] ?? ALL_PERIODS, n)}</fieldset>`)}` : html`
         <fieldset><legend>節次</legend>${periodRow('cal-period', v.periods)}</fieldset>
         <fieldset><legend>適用年級</legend><div class="actions">${box('cal-grade-all', 'all', '全校', v.allSchool)}${[1, 2, 3].map((n) => box('cal-grade', n, GRADE[n], v.grades.includes(n)))}</div></fieldset>
-        <details ${v.classes.length ? raw('open') : ''}><summary class="strong" style="min-height:40px;cursor:pointer">只適用特定班級（勾了就以班級為準）</summary>
+        <details ${v.classes.length ? raw('open') : ''}><summary class="pick-row strong">只適用特定班級（勾了就以班級為準）</summary>
           <div class="actions">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></details>`}
         <fieldset><legend>這事件列入上課節數嗎</legend><div class="actions">${radio('follow', '跟類別')}${radio('yes', '不列上課')}${radio('no', '列為上課')}</div></fieldset>
         <div id="cal-preview">${formPreview(app, cls, v, f.ref, student)}</div>
@@ -351,4 +351,21 @@ export function carryBlock(app, cal) {
         <label class="check"><input type="checkbox" data-action="ics-carry" data-key="${c.key}" ${drop.has(c.key) ? '' : raw('checked')}>把「${word(c)}」帶到新日期（不勾＝新日期照類別）</label>`
       : c.targets.length ? `✓ ${fmtDate(c.date)} ${c.label}：保留「${word(c)}」`
         : `● ${fmtDate(c.date)} ${c.label}：新檔沒有對得到的項目，不帶過去`}</li>`)}</ul></div>`;
+}
+
+// ---------- 側邊查看（設計稿第 10 項）：在原頁看扣除清單，不跳頁 ----------
+
+/** ui.peek＝'ded' 時畫右側面板；唯讀，修改請到第 3 步 */
+export function peekView(app) {
+  if (app.ui.peek !== 'ded') return '';
+  const data = app.data;
+  const types = allMarkTypes(data);
+  const rows = countedEntries(data);
+  return html`<div class="drawer-back no-print" data-action="peek-close"></div>
+  <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="pk-title">
+    <div class="row"><h2 id="pk-title" tabindex="-1">扣除清單（${rows.length} 筆）</h2><button type="button" class="btn ghost sm" data-action="peek-close" aria-label="關閉扣除清單">✕</button></div>
+    <p class="small muted">依「${modeLabel(officialOf(data))}」（正式）。這裡只能看，要修改請到第 3 步。</p>
+    ${rows.length ? html`<ul class="peek-list">${rows.map((e) => html`<li><span class="nw">${dateText(e)}</span> <b>${e.label || typeName(types, e.type)}</b> <span class="small muted">${typeName(types, e.type)}・${periodText(e.periods)}・${scopeText(e)}${isPinned(data, e) ? '・單筆指定' : ''}</span></li>`)}</ul>` : html`<p class="muted">清單上沒有項目。</p>`}
+    <div class="actions"><a class="btn sm" href="#/calendar">到第 3 步修改 ›</a></div>
+  </section>`;
 }

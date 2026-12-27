@@ -69,7 +69,7 @@ function toolBar(app) {
     <span class="small">標示工具：選一種，再點格子（點星期＝整天）</span>
     ${Object.entries(types).map(([k, l]) => html`<button class="btn sm" aria-pressed="${t === k}" data-action="ui" data-key="ttTool" data-value="${t === k ? '' : k}">${t === k ? '✓ ' : ''}${l}</button>`)}
     <button class="btn sm" aria-pressed="${t === 'clear'}" data-action="ui" data-key="ttTool" data-value="${t === 'clear' ? '' : 'clear'}">${t === 'clear' ? '✓ ' : ''}清除標示</button>
-    ${t && t !== 'clear' ? html`<label class="check small">名稱<input type="text" value="${app.ui.ttLabel}" placeholder="${types[t]}" data-action="ui-input" data-key="ttLabel" style="min-height:36px;width:160px"></label>` : ''}
+    ${t && t !== 'clear' ? html`<label class="check small">名稱<input class="w160 h36" type="text" value="${app.ui.ttLabel}" placeholder="${types[t]}" data-action="ui-input" data-key="ttLabel"></label>` : ''}
   </div>`;
 }
 
@@ -144,10 +144,10 @@ function actual(app, cls, result) {
         <div class="ph"></div>${header}
         ${rows.map((p) => html`<div class="ph ${counted(p) ? '' : 'nc'}"><span class="strong m-long">${periodLabel(p)}</span><span class="strong m-short">${p}</span>${counted(p) ? '' : html`<span class="small m-long">不計入</span>`}</div>${cells(p)}`)}
       </div></div>
-      <div class="small" style="display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--ink-2)">
-        <span><b style="color:var(--swap-text)">⇄ 調來</b>：實線框</span><span><s>已調走</s>：劃掉</span>
-        <span style="background:var(--holiday-soft);padding:0 6px">放假</span><span style="background:var(--exam-soft);color:var(--exam-text);padding:0 6px">考試／模擬考</span><span style="background:var(--event-soft);color:var(--event-text);padding:0 6px">活動停課</span>
-        <span style="color:var(--alt-text)">單週／雙週</span><span class="muted">灰底節次不計入（第 0 節、課後）</span>
+      <div class="legend-row small">
+        <span><b class="t-swap">⇄ 調來</b>：實線框</span><span><s>已調走</s>：劃掉</span>
+        <span class="key key-holiday">放假</span><span class="key key-exam">考試／模擬考</span><span class="key key-event">活動停課</span>
+        <span class="t-alt">單週／雙週</span><span class="muted">灰底節次不計入（第 0 節、課後）</span>
       </div>
     </section>
     <aside class="card side">${sel ? cellPanel(app, cls, result, sel, absAt) : html`<h2>這一節</h2><p class="muted">點一格看這節的詳細（原課表、調課、標記、當節缺席）。</p>`}</aside>
@@ -172,7 +172,7 @@ function cellPanel(app, cls, result, sel, absAt) {
     <div class="small">標記：${[...dm.map((m) => `整天：${m.label}`), ...pm.map((m) => `本節：${m.label}`)].join('、') || '一般上課'}</div>
     ${pm.length ? html`<button class="btn sm" data-action="tt-unmark" data-date="${date}" data-period="${p}">移除本節標記</button>` : ''}
     <div class="small">這節的缺席：${abs.length ? abs.map((x) => `${x.name} ${x.type}`).join('、') : '無'}</div>
-    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <hr class="rule">
     <button class="btn sm" data-action="tt-edit-base" data-date="${date}" data-wd="${wd}" data-period="${p}">到課表版本修改這一格</button>
     <a class="btn sm" href="#/moves">新增或修改調課</a>`;
 }
@@ -219,7 +219,7 @@ function versions(app, cls) {
         <label class="field">結束<input type="date" value="${v.endDate}" data-action="ver-field" data-id="${v.id}" data-key="endDate"></label>
       </div>
       <div class="scroll"><div class="tt">
-        <div class="ph"></div>${[1, 2, 3, 4, 5].map((wd) => html`<div class="ph" style="align-items:center">${wdName(wd)}</div>`)}
+        <div class="ph"></div>${[1, 2, 3, 4, 5].map((wd) => html`<div class="items-center ph">${wdName(wd)}</div>`)}
         ${PERIODS.map((p) => html`<div class="ph ${counted(p) ? '' : 'nc'}"><span class="strong m-long">${periodLabel(p)}</span><span class="strong m-short">${p}</span></div>
           ${[1, 2, 3, 4, 5].map((wd) => html`<button class="cell ${counted(p) ? '' : 'nc'} ${sel === `${wd}#${p}` ? 'sel' : ''}" data-action="ui" data-key="ttVCell" data-value="${wd}#${p}">${show(cellOf(wd, p))}</button>`)}`)}
       </div></div>` : html`<div class="empty-state">這班還沒有課表。${fileButton('tt', Object.values(app.data.school?.classes ?? {}).some((x) => x.timetableVersions?.length) ? '新增班級課表…' : '匯入課表檔…', '.docx', true)}<button class="btn" data-action="ver-add">手動建立空白課表</button></div>`}

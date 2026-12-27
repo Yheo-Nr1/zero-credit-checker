@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { demoData } from './helpers/demo-fixture.js';
 import { computeAll, compute, classView, trackedClasses, ensureSchoolClass } from '../app/model.js';
-import { overviewRange, rangeClasses, rangeName } from '../app/views/rangecard.js';
+import { rangeClasses, rangeName, crossOptions } from '../app/views/rangecard.js';
+import { classSelect } from '../app/views/shell.js';
 import { overviewView } from '../app/views/overview.js';
 import { timetableView } from '../app/views/timetable.js';
 import { freshUi } from '../app/ui.js';
@@ -15,15 +16,16 @@ const setup = () => {
   return { data, app, cls };
 };
 
-test('範圍卡：不再放第二個班級選單，範例有兩個以上檢核班級時有整批按鈕', () => {
+test('範圍只在頂端選單：全校、各年級、各班都在同一個選單裡，頁面不再有範圍卡（設計稿第 8 項）', () => {
   const { data, app, cls } = setup();
-  const out = String(overviewRange(app, cls));
-  assert.match(out, /目前範圍/);
-  assert.doesNotMatch(out, /<select/);
-  if (trackedClasses(data).length > 1) {
-    assert.match(out, /data-kind="all"[^>]*aria-pressed="false"/);
-    assert.match(out, /data-kind="pick"/);
-  }
+  const opts = crossOptions(data);
+  assert.equal(opts[0].value, '__all__');
+  assert.match(opts[0].label, /^全校（\d+ 人）$/);
+  const sel = String(classSelect(data, { allowCross: true, cross: true, range: null }));
+  if (trackedClasses(data).length > 1) assert.match(sel, /<option value="__all__" selected>全校（/);
+  const out = String(overviewView(app, classView(data, cls), compute(data, cls, 1)));
+  assert.doesNotMatch(out, /scope-card|data-action="range"/);
+  assert.match(out, /<h1>檢核結果・/);
 });
 
 test('範圍：自選班級只算勾到的班，全部勾掉或班級不存在就退回全部', () => {
@@ -33,6 +35,7 @@ test('範圍：自選班級只算勾到的班，全部勾掉或班級不存在�
   assert.equal(rangeClasses(data, { ids: ['沒有這班'] }).length, all.length);
   assert.equal(rangeClasses(data, null).length, all.length);
   assert.equal(rangeName(data, { cross: true, range: { ids: [all[0].id] } }), '自選 1 班');
+  assert.equal(rangeName(data, { cross: true, range: null }), '全校');
 });
 
 test('範圍：computeAll 只算指定的班', () => {

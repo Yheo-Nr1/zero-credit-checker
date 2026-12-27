@@ -87,7 +87,7 @@ test('各頁文字與判定跟著正式算法：單科明細、學生頁、總�
     assert.ok(subject.includes(`「${MODE_LABELS[mode === 'loose' ? 'narrow' : mode]}」的總節數怎麼算`), `${mode} 扣除清單卡跟著正式算法`);
     assert.equal(subject.includes('下面清單的「不列上課／列為上課」不影響正式判定'), mode === 'loose', `${mode} 扣除清單提示`);
     assert.ok(String(studentView(s.app, s.cls, s.result, s.st.student.id)).includes(`${MODE_LABELS[mode]}（正式）`), `${mode} 學生頁`);
-    assert.ok(String(overviewView(s.app, s.cls, s.result)).includes(`>${MODE_LABELS[mode]}（正式）</button>`), `${mode} 總覽`);
+    assert.ok(String(overviewView(s.app, s.cls, s.result)).includes(`依「${MODE_LABELS[mode]}」（正式）`), `${mode} 總覽`);
     s.app.ui.setTab = 'rules';
     assert.match(String(settingsView(s.app, s.cls, s.result)), new RegExp(`value="${mode}" checked`), `${mode} 計算設定`);
     assert.equal(dashboardData(s.data, 1).classes[0].students[0].slip?.mode ?? mode, mode, `${mode} 儀表板`);

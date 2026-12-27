@@ -3,7 +3,7 @@ import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates } from '
 import { moveNote } from './movenote.js';
 import { movesStatus } from './movesconfirm.js';
 import { manualCheck, sideNote, goBlock } from './movecheck.js';
-import { stepHead, choiceCards, fileButton } from './shell.js';
+import { stepHead, choiceCards, fileButton, noteStack } from './shell.js';
 import { trackedKeys, leftoverMovesOf } from '../school.js';
 import { schoolClassOf } from '../model.js';
 import { resolveMoves, issuedDateOf, sheetLabel } from '../../src/schedule.js';
@@ -17,7 +17,7 @@ const isAt = (app, m) => (app.ui.moveAt === 'pending' ? !!m.pending : !!app.ui.m
 const AT_PILL = html`<span class="pill info no-print">● 前往的這一筆</span> `;
 
 export function movesView(app, cls, result) {
-  const head = () => stepHead('moves', '調課單', '調課單套用在全校每日課表；這裡列出目前班級的調課。學校每週發的調課單匯入後，系統依日期節次核對課表。在電腦上也可以把檔案直接拖進視窗。', cls ? html`${manualButton}${fileButton('mv', '匯入調課單…', '.docx', true)}` : fileButton('mv', '匯入調課單…', '.docx', true));
+  const head = () => stepHead('moves', '調課單', '調課單套用在全校每日課表；這裡列出目前班級的調課。學校每週發的調課單匯入後，系統依日期節次核對課表。在電腦上也可以把檔案直接拖進視窗。', fileButton('mv', '匯入調課單…', '.docx', true), cls ? [manualButton] : []);
   if (!cls) return html`<div class="page">${head()}<div class="card empty-state">請先到第 1 步建立班級，或到第 2 步匯入課表。</div></div>`;
   const noMoves = app.data.settings.noMoves;
   const all = app.ui.movesAll;
@@ -38,7 +38,7 @@ export function movesView(app, cls, result) {
   }
   const schoolN = Object.values(app.data.school?.classes ?? {}).reduce((n, sc) => n + (sc.moves?.length ?? 0), 0);
   const toggle = html`<div class="seg" role="group" aria-label="顯示範圍"><button aria-pressed="${!all}" data-action="ui" data-key="movesAll" data-value="">${cls.name}（${cls.moves.length} 筆）</button><button aria-pressed="${!!all}" data-action="ui" data-key="movesAll" data-value="1">全校（${schoolN} 筆）</button></div>`;
-  return html`<div class="page">${head()}<div class="toolbar no-print"><span class="small muted">顯示</span>${toggle}</div>${movesStatus(app.data)}${leftoverNotes(app, all ? Object.keys(app.data.school?.classes ?? {}) : [cls.classKey])}${all ? schoolMoves(app) : html`${elsewhere}${moveNote(app)}${movesTab(app, cls, result)}`}${manualDialog(app, cls)}</div>`;
+  return html`<div class="page">${head()}<div class="toolbar no-print"><span class="small muted">顯示</span>${toggle}</div>${noteStack(movesStatus(app.data), all ? '' : elsewhere, all ? '' : moveNote(app))}${leftoverNotes(app, all ? Object.keys(app.data.school?.classes ?? {}) : [cls.classKey])}${all ? schoolMoves(app) : movesTab(app, cls, result)}${manualDialog(app, cls)}</div>`;
 }
 
 /** 導覽列的「N 筆待確認」算的是所有檢核班；不在目前班級的要指出是哪一班 */
@@ -159,7 +159,7 @@ function manualForm(app, cls) {
 /** 「9/4（五）第 7 節 → 9/4（五）第 1 節」 */
 const moveSpan = (m) => html`<span class="nw">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</span> → <span class="nw">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</span>`;
 
-const manualButton = html`<button type="button" class="btn" data-action="mv-open">＋ 手動新增調課…</button>`;
+const manualButton = html`<button type="button" class="btn ghost" data-action="mv-open">＋ 手動新增調課…</button>`;
 
 /** 手動新增用視窗：整張表單一個畫面做完，不用捲動（第四批第 5 項）；新增後不關，方便接著填下一筆 */
 const manualDialog = (app, cls) => (app.ui.mvOpen ? html`<div class="dialog-back no-print" data-action="mv-backdrop"><section class="dialog mv-manual" role="dialog" aria-modal="true" aria-labelledby="mv-title">
@@ -217,7 +217,7 @@ function filterBar(app, rows, shown) {
   const active = Object.values(f).some(Boolean);
   return html`<div class="toolbar move-filter" role="search" aria-label="篩選調課">
     <label class="field">班級<select data-action="mv-filter" data-key="cls">${opt('', '全部', f.cls)}${classes.map(([k, n]) => opt(k, n, f.cls))}</select></label>
-    <label class="field">單據科目<input type="search" id="mvf-subj" value="${f.subj ?? ''}" data-action="mv-filter" data-key="subj" placeholder="例如：數" style="width:120px"></label>
+    <label class="field">單據科目<input class="w120" type="search" id="mvf-subj" value="${f.subj ?? ''}" data-action="mv-filter" data-key="subj" placeholder="例如：數"></label>
     <label class="field">日期從<input type="date" value="${f.from ?? ''}" data-action="mv-filter" data-key="from"></label>
     <label class="field">到<input type="date" value="${f.to ?? ''}" data-action="mv-filter" data-key="to"></label>
     <label class="field">狀態<select data-action="mv-filter" data-key="state">${opt('', '全部', f.state)}${Object.entries(STATE_NAMES).map(([k, n]) => opt(k, n, f.state))}</select></label>

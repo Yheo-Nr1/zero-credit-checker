@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { needsAppendix } from '../src/report/warning.js';
+import { needsAppendix, monthsOf } from '../src/report/warning.js';
 import { buildWarningSlip, renderWarningDocx, renderWarningXlsx, readZip } from '../src/report/index.js';
 const unzipText = (bytes) => [...readZip(bytes).values()].map((d) => new TextDecoder().decode(d.data ?? d)).join('');
 
@@ -38,7 +38,7 @@ test('第一頁列不下：另附明細頁，全部日期都列出，不省略�
   for (const text of [word, excel]) {
     assert.match(text, /缺曠日期明細（附頁）/);
     assert.doesNotMatch(text, /未列/);
-    assert.ok(text.includes(m.detail[0].dates));
+    for (const [, list] of monthsOf(m.detail[0])) for (const it of list) assert.ok(text.includes(it), it);
   }
   assert.match(word, /<w:pageBreakBefore\/>/);
   assert.match(excel, /fitToHeight="0"/);

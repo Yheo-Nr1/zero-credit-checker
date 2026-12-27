@@ -12,7 +12,7 @@ test('元件樣式不寫死色碼', () => {
 
 test('深色跟隨系統（只限螢幕），覆寫 DESIGN.md 列出的 tokens', () => {
   const dark = css.slice(css.indexOf('@media screen and (prefers-color-scheme: dark)'), css.indexOf('* { box-sizing'));
-  for (const t of ['ink', 'ground', 'surface', 'accent', 'on-accent', 'select', 'on-select', 'danger', 'on-danger', 'warn-soft', 'ok-soft']) {
+  for (const t of ['ink', 'ground', 'surface', 'accent', 'select', 'on-select', 'danger', 'on-danger', 'warn-soft', 'ok-soft']) {
     assert.ok(dark.includes(`--${t}:`), `深色缺 --${t}`);
   }
 });

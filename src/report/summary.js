@@ -3,6 +3,7 @@
 
 import { noticeSummary } from '../move-notices.js';
 import { buildDocx, para, table } from './docx-writer.js';
+import { INK, MUTE, HEAD, STATUS, SZ } from './palette.js';
 import { Sheet, buildXlsx, colName } from './xlsx-writer.js';
 import { MODES, MODE_LABELS, officialModeOf, deductionText } from '../constants.js';
 import { formatDate, formatDateTime, TRIAL_TEXT, COUNTED_LEAVE_TEXT, dataFingerprint } from './model.js';
@@ -140,13 +141,13 @@ export function renderSummaryDocx(m) {
   const sum = cols.reduce((a, c) => a + c.width, 0);
   const widths = cols.map((c) => Math.floor((W * c.width) / sum));
   widths[widths.length - 1] += W - widths.reduce((a, b) => a + b, 0);
-  const th = (content) => ({ content, fill: '1F3A5F', color: 'FFFFFF', b: true, align: 'center', sz: 16 });
+  const th = (content) => ({ content, fill: HEAD, color: INK, b: true, align: 'center', sz: 16 });
   const td = (content, c) => ({ content: content ?? '', sz: 17, align: c.num ? 'center' : undefined });
   const body = [
-    para({ text: [m.schoolName, m.termLabel].filter(Boolean).join('　'), color: '667085', sz: 20 }, { align: 'center', after: 40 }),
-    para({ text: m.title, b: true, sz: 32, color: m.trial ? 'B54708' : '1F3A5F' }, { align: 'center', after: 60 }),
+    para({ text: [m.schoolName, m.termLabel].filter(Boolean).join('　'), color: MUTE, sz: SZ.meta }, { align: 'center', after: 40 }),
+    para({ text: m.title, b: true, sz: SZ.title, color: m.trial ? STATUS.near.text : INK }, { align: 'center', after: 60 }),
     para({ text: who(m), sz: 22 }, { align: 'center', after: 40 }),
-    para({ text: [m.dataDates, `製表 ${m.generatedAtText}`].filter(Boolean).join('　｜　'), color: '667085', sz: 16 }, { align: 'center', after: 120 }),
+    para({ text: [m.dataDates, `製表 ${m.generatedAtText}`].filter(Boolean).join('　｜　'), color: MUTE, sz: SZ.meta }, { align: 'center', after: 120 }),
     table([
       cols.map((c) => th(c.label)),
       ...(m.rows.length ? m.rows.map((r) => cols.map((c) => td(cellOf(r, c.key), c))) : [[{ content: emptyText(m), span: cols.length, align: 'center', sz: 18 }]]),
@@ -156,9 +157,9 @@ export function renderSummaryDocx(m) {
       table([DETAIL_HEAD.map(th), ...detailLines(m).map((d) => d.map((v, i) => ({ content: v, sz: 17, align: i === 3 ? 'center' : undefined })))],
         [0.09, 0.13, 0.13, 0.11].map((k) => Math.floor(W * k)).concat(W - [0.09, 0.13, 0.13, 0.11].reduce((a, k) => a + Math.floor(W * k), 0)), { headerRows: 1 }),
     ] : []),
-    ...m.notes.map((n) => para({ text: n, color: '667085', sz: 16 }, { before: 60, after: 0 })),
-    ...(m.skipped.length ? [para({ text: skippedText(m), color: 'B42318', sz: 17, b: true }, { before: 80, after: 0 })] : []),
-    para({ text: `資料指紋 ${m.fingerprintShort || '—'}`, color: '667085', sz: 14 }, { before: 80, after: 0 }),
+    ...m.notes.map((n) => para({ text: n, color: MUTE, sz: 16 }, { before: 60, after: 0 })),
+    ...(m.skipped.length ? [para({ text: skippedText(m), color: STATUS.reached.text, sz: 17, b: true }, { before: 80, after: 0 })] : []),
+    para({ text: `資料指紋 ${m.fingerprintShort || '—'}`, color: MUTE, sz: 14 }, { before: 80, after: 0 }),
   ];
   return buildDocx({ body, landscape, margins: { top: 800, bottom: 800, left: 720, right: 720 }, title: m.title, created: m.generatedAt });
 }

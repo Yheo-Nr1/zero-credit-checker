@@ -72,8 +72,8 @@ export function icon(name, size = 20) {
   return raw(`<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}<path d="${paths[name]}"></path></svg>`);
 }
 
-/** 下載報告用的算法：沒另外選就是學校正式判定的算法 */
-export const reportModeOf = (app) => app.ui.reportMode ?? officialOf(app.data);
+/** 各頁一律用正式算法（設計稿第 9 項）；要比較其他算法，在學生頁、科目頁的「看其他算法比較」 */
+export const reportModeOf = (app) => officialOf(app.data);
 
 /** 學生頁、單科頁的下載限制：參考試算或調課單未確認時不能下載證據報告；回傳提示與停用原因 */
 export function reportGate(app, confirmed) {
@@ -86,12 +86,6 @@ export function reportGate(app, confirmed) {
   return { reason: '', note: '' };
 }
 
-/** 「報告算法」下拉：證據報告與總表只輸出選到的這一種 */
-export function reportModeSelect(app) {
-  const current = reportModeOf(app);
-  const official = officialOf(app.data);
-  return html`<label class="check report-mode">怎麼算總節數<select data-action="report-mode">${MODES.map((m) => html`<option value="${m}" ${m === current ? raw('selected') : ''}>${modeLabel(m)}${m === official ? '（正式）' : '（參考試算）'}</option>`)}</select></label>`;
-}
 
 /**
  * 正式判定（依學校選定的算法，預設「到校都算」）→ 樣式與文字。
@@ -207,7 +201,7 @@ export function freshUi() {
 }
 
 /** 換整份資料時保留的顯示偏好（不指向任何一筆資料）；其餘暫存（預覽、表單、草稿、日期、選取）一律清掉 */
-const UI_PREFS = ['mode', 'variant', 'overviewView', 'mobileView', 'onlyAlerts', 'slipMode', 'pickMode', 'pickModeSet', 'pickWord', 'pickExcel', 'attSort', 'attDir'];
+const UI_PREFS = ['mode', 'variant', 'overviewView', 'mobileView', 'onlyAlerts', 'pickMode', 'pickModeSet', 'pickWord', 'pickExcel', 'attSort', 'attDir'];
 export function resetUi(ui = {}) {
   const out = freshUi();
   for (const k of UI_PREFS) if (k in ui) out[k] = ui[k];

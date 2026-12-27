@@ -100,21 +100,19 @@ test('打包清單跟著所選算法；打包另附每位達標學生的總表',
   assert.ok(!names.some((n) => n.includes('全班')), '打包檔不放全班總表（可能發給家長）');
 });
 
-test('畫面：三個下載處都能選算法（檢核結果是三段切換）；總表按鈕在學生頁與檢核結果', () => {
+test('畫面：下載集中兩處（設計稿第 14 項）：學生頁個人檔案、檢核結果「整批下載」；頁面上沒有算法下拉', () => {
   const s = app();
   const st = s.result.students[0];
-  s.app.ui.reportMode = 'broad';
+  s.app.ui.reportMode = 'broad';   // 舊的暫存值不再有作用
   const pages = {
     overview: String(overviewView(s.app, s.cls, s.result)),
     student: String(studentView(s.app, s.cls, s.result, st.student.id)),
     subject: String(subjectView(s.app, s.cls, s.result, st.student.id, '數學')),
   };
-  for (const [name, html] of Object.entries(pages).filter(([n]) => n !== 'overview')) assert.match(html, /data-action="report-mode"[^>]*>.*<option value="broad" selected>到校都算（參考試算）/s, name);
-  // 檢核結果：選了參考算法整頁跟著變、標明參考試算，證據報告不能下載
-  assert.match(pages.overview, /aria-pressed="true" data-action="calc-mode" data-value="broad">到校都算（參考）/);
-  assert.match(pages.overview, /pill info">參考試算/);
-  assert.doesNotMatch(pages.overview, /data-action="report-bundle"[^>]*data-scope="(flagged|student-flagged)"(?![^>]*disabled)/);
-  assert.match(pages.overview, /data-action="report-summary" data-scope="class" data-kind="xlsx"/);
+  for (const html of Object.values(pages)) assert.doesNotMatch(html, /data-action="(report-mode|calc-mode)"|pill info">參考試算/);
+  assert.match(pages.overview, /整批下載 ▾[\s\S]*data-action="report-bundle" data-scope="flagged"[\s\S]*data-action="slip-all"[\s\S]*data-action="report-summary" data-scope="class" data-kind="xlsx"/);
+  assert.doesNotMatch(pages.overview, /data-scope="student-flagged"|data-action="slip-dl"/);
   assert.match(pages.student, /data-action="report-summary" data-scope="student"/);
+  assert.match(pages.subject, /下載這科證據報告 ▾/);
   assert.ok(summaryReport(s.data, s.cls, s.result, st.student.id).model.scope === 'student');
 });

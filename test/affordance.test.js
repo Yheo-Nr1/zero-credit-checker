@@ -29,9 +29,9 @@ const classesOf = (tag) => attr(tag, 'class').replace(/\$\{[^}]*\}/g, ' ').split
 
 /** 本身看得出可點的樣式 */
 const CLICKABLE = ['btn', 'cellbtn', 'link', 'dash-link', 'st-link', 'fix-link', 'chip', 'bb', 'cell', 'dh', 'ph', 'rc', 'rs', 'rseat', 'pill',
-  'brand', 'month-toggle', 'pend-title', 'ov-name', 'ov-bar', 'ov-line', 'rm-x', 'dash-pick', 'dash-stu', 'dash-name', 'risk-row', 'sline', 'scard-name', 'st', 'sr', 'c', 'mx-head'];
+  'brand', 'month-toggle', 'pend-title', 'ov-name', 'ov-bar', 'ov-line', 'rm-x', 'dash-pick', 'dash-stu', 'sline', 'scard-name', 'st', 'sr', 'c', 'mx-head'];
 /** 沒有 class 的按鈕只能是分段切換、分頁籤裡的選項（外框在父層） */
-const SEGMENT = ['theme', 'ui', 'calc-mode', 'drawer', 'ded-set', 'pick-mode', 'scope-set', 'scope-seg', 'scope-tab'];
+const SEGMENT = ['theme', 'ui', 'drawer', 'ded-set', 'pick-mode', 'scope-set', 'scope-seg', 'scope-tab'];
 /** 只調字的 class，連結仍保有底線 */
 const TEXT_ONLY = ['strong', 'small', 'muted', 'st-warn'];
 
@@ -50,7 +50,7 @@ test('每顆按鈕、每個連結都有看得出可點的外觀', () => {
 test('名單上的樣式在 CSS 裡真的有框線、底色、底線或 ›', () => {
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel, body }));
   const cue = /(?:^|;)\s*(?:border(?:-[a-z]+)?:\s*(?!0|none|transparent|radius)\S|box-shadow:|background(?:-color)?:\s*(?!none|transparent)\S|text-decoration:\s*underline|content:\s*'›')/;
-  const linkOnly = ['dash-name', 'scard-name', 'fix-link'];   // 只用在 <a>，保留預設底線
+  const linkOnly = ['scard-name', 'fix-link'];   // 只用在 <a>，保留預設底線
   for (const name of CLICKABLE) {
     const own = rules.filter((r) => new RegExp(`\\.${name}(?![\\w-])`).test(r.sel));
     if (linkOnly.includes(name)) assert.ok(!own.some((r) => /text-decoration:\s*none/.test(r.body)), `.${name} 拿掉了底線`);
@@ -61,9 +61,9 @@ test('名單上的樣式在 CSS 裡真的有框線、底色、底線或 ›', ()
   assert.match(css.match(/summary:not\(\.btn\) \{[^}]*\}/)[0], /border:\s*1px solid/);
 });
 
-test('頂端列：儀表板與計算設定是圖示＋文字的按鈕，配色切換在最右邊', () => {
+test('頂端列：計算設定是圖示＋文字的按鈕，配色切換在最右邊；缺曠儀表板已併入檢核結果，不再有按鈕', () => {
   const top = main.slice(main.indexOf('<div class="top">'), main.indexOf('${flowNav(flow, cur)}'));
-  assert.match(top, /class="btn sm top-dash [^>]*>\$\{icon\('chart', 16\)\} 缺曠儀表板<\/a>/);
+  assert.doesNotMatch(main, /href="#\/dashboard"|缺曠儀表板<\/a>/);
   assert.match(top, /class="btn sm top-settings [^>]*>\$\{icon\('gear', 16\)\} 計算設定<\/a>/);
   assert.match(top, /\$\{themeSwitch\(app\.theme\)\}\n\s*<\/div>/);
 });

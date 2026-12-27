@@ -1,9 +1,10 @@
 // 外框（DESIGN.md §3、§4）：頂部第一列、流程導覽列、手機步驟選單、步驟頁首、空白狀態選擇卡、上一步／下一步列
-import { html, icon, raw } from '../ui.js';
+import { html, icon, raw, modeLabel, officialOf } from '../ui.js';
 import { STEPS, canGoNext } from '../flow.js';
 import { trackedStudents, trackedClasses } from '../model.js';
 import { scopeSummary, scopeDetail } from './classes.js';
 import { MULTI_KINDS } from '../importbatch.js';
+import { crossOptions } from './rangecard.js';
 
 const numOf = (s, current) => {
   const cls = s.key === current ? ' now' : s.state === 'done' ? ' done' : s.state === 'attn' ? ' attn' : s.state === 'blocked' ? ' blocked' : '';
@@ -15,7 +16,7 @@ const summaryOf = (s, current) => (s.key === current && s.state === 'todo' ? '�
 
 function stepLink(s, current) {
   const cur = s.key === current;
-  return html`<a href="${s.route}" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}" title="${s.label}：${s.summary}">${numOf(s, current)}<span><b>${s.label}</b><small>${summaryOf(s, current)}</small></span></a>`;
+  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}" title="${s.label}：${s.summary}">${numOf(s, current)}<span><b>${s.label}</b><small>${summaryOf(s, current)}</small></span></a>`;
 }
 
 /** 桌機流程導覽列（DESIGN.md §4）：六步永遠全部顯示，分「一次準備」「每週例行」兩組 */
@@ -44,7 +45,7 @@ export function themeSwitch(theme = 'system') {
 }
 
 export function stepMenu(flow, current, scope = '', theme = 'system', folder = false, extra = '') {
-  const row = (s) => html`<a href="${s.route}" class="sr" aria-current="${s.key === current ? 'page' : 'false'}" data-action="close-menu">${numOf(s, current)}<span><span class="${s.key === current ? 'strong' : ''}">${s.label}</span><span class="small muted" style="display:block">${summaryOf(s, current)}</span></span></a>`;
+  const row = (s) => html`<a href="${s.route}" data-nav="root" class="sr" aria-current="${s.key === current ? 'page' : 'false'}" data-action="close-menu">${numOf(s, current)}<span><span class="${s.key === current ? 'strong' : ''}">${s.label}</span><span class="block small muted">${summaryOf(s, current)}</span></span></a>`;
   const weekly = flow.steps.filter((s) => s.phase === 'weekly');
   const prep = flow.steps.filter((s) => s.phase === 'prep');
   return html`<div class="sheet-back" data-action="close-menu"></div>
@@ -55,21 +56,45 @@ export function stepMenu(flow, current, scope = '', theme = 'system', folder = f
     <div class="lbl">每週例行</div>${weekly.map(row)}
     ${extra}
     <div class="sheet-theme"><span class="small muted">配色</span>${themeSwitch(theme)}</div>
-    <div class="actions"><a class="btn" href="#/settings" data-action="close-menu">計算設定</a><a class="btn" href="#/settings?backup=1" data-action="close-menu">備份與還原</a>${folder ? html`<button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>` : ''}</div>
+    <div class="actions"><a class="btn" href="#/settings" data-nav="root" data-action="close-menu">計算設定</a><a class="btn" href="#/settings?backup=1" data-nav="root" data-action="close-menu">備份與還原</a>${folder ? html`<button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>` : ''}</div>
   </section>`;
 }
 
-/** 步驟頁首：「第 N 步，共 6 步」→ h1 → 一句說明；右邊放頁首按鈕 */
+/** 步驟頁首：h1 → 一句說明；右邊放頁首按鈕。「第 N 步」寫在上面的位置列（設計稿第 7 項） */
 /** 有檔案可匯入的步驟都能一次選整個資料夾 */
 const FOLDER_STEPS = new Set(['timetable', 'moves', 'calendar', 'leave']);
 const folderButton = () => html`<label class="btn ghost" title="瀏覽器可能問「要上傳檔案嗎」：檔案只在這台電腦讀取，不會傳出去。也可以把資料夾拖進視窗。">${icon('upload', 18)} 匯入整個資料夾…<input type="file" class="hidden" data-action="import-folder" webkitdirectory multiple></label>`;
 
-export function stepHead(key, title, desc, actions = '') {
-  const s = STEPS.find((x) => x.key === key);
+/**
+ * 同一區的提示合成一則（設計稿第 19 項）：依嚴重度排序，先「要處理」（danger、warn）再「資訊」（info、ok）。
+ * 傳入各則提示的 html（空字串略過）；只有一則時原樣回傳。
+ */
+const NOTE_RANK = { danger: 0, warn: 1, info: 2, ok: 3 };
+export function noteStack(...parts) {
+  const list = parts.map(String).filter((x) => x.trim());
+  if (list.length < 2) return raw(list[0] ?? '');
+  const rank = (x) => NOTE_RANK[/class="note (danger|warn|info|ok)\b/.exec(x)?.[1]] ?? 2;
+  return raw(`<div class="note-stack">${list.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([x]) => x).join('')}</div>`);
+}
+
+/** 頁首次要做法收進「其他方式 ▾」（設計稿第 19 項）：一頁只有一顆主要按鈕 */
+export function moreMenu(items, label = '其他方式') {
+  const list = items.filter(Boolean);
+  return list.length ? html`<details class="more"><summary class="btn">${label} ▾</summary><div class="pop more-menu">${list}</div></details>` : '';
+}
+
+/** 步驟頁頁首：actions 放這一步最該做的事（主要按鈕）；more 是其他做法，連同「匯入整個資料夾」收進選單 */
+export function stepHead(key, title, desc, actions = '', more = []) {
+  const menu = moreMenu([...more, FOLDER_STEPS.has(key) ? folderButton() : '']);
   return html`<div class="page-head">
-    <div><span class="lbl">${s ? `第 ${s.num} 步，共 6 步` : '設定'}</span><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}</div>
-    ${actions || FOLDER_STEPS.has(key) ? html`<div class="actions no-print">${actions}${FOLDER_STEPS.has(key) ? folderButton() : ''}</div>` : ''}
+    <div><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}${DONE_WHEN[key] ? html`<p class="small muted step-done">做到這樣就完成：${DONE_WHEN[key]}。</p>` : ''}</div>
+    ${actions || menu ? html`<div class="actions no-print">${actions}${menu}</div>` : ''}
   </div>`;
+}
+
+/** 標題下的算法標示（設計稿第 9 項）：各頁只顯示用哪一種，要改到計算設定 */
+export function modeTag(app) {
+  return html`<span class="mode-tag no-print">依「${modeLabel(officialOf(app.data))}」（正式）<a href="#/settings?tab=rules">改算法</a></span>`;
 }
 
 /** 空白狀態兩張選擇卡：建議做法（accent 框＋建議標籤）與替代做法 */
@@ -85,8 +110,9 @@ export function choiceCards(recommended, alternative) {
 /** 選檔按鈕：選好檔案就開預覽對話框（DESIGN.md §1 第 5 條）；調課單、缺曠檔可以一次選多個 */
 /** 課表、調課單一律收 Word 和 PDF */
 const ACCEPT = { tt: '.docx,.pdf', mv: '.docx,.pdf' };
+/** primary：true＝主要按鈕、'ghost'＝選單裡的項目、false＝一般 */
 export function fileButton(kind, label, accept, primary = false) {
-  return html`<label class="btn ${primary ? 'primary' : ''}">${icon('upload', 18)} ${label}<input type="file" class="hidden" accept="${ACCEPT[kind] ?? accept}" data-action="import-file" data-kind="${kind}" ${MULTI_KINDS.has(kind) ? 'multiple' : ''}></label>`;
+  return html`<label class="btn ${primary === 'ghost' ? 'ghost' : primary ? 'primary' : ''}">${icon('upload', 18)} ${label}<input type="file" class="hidden" accept="${ACCEPT[kind] ?? accept}" data-action="import-file" data-kind="${kind}" ${MULTI_KINDS.has(kind) ? 'multiple' : ''}></label>`;
 }
 
 /** 還沒開始時缺的是什麼 */
@@ -110,9 +136,9 @@ export function prevNextBar(flow, current) {
   const href = next ? fixRoute(cur) : '';
   const nextText = next ? `下一步：第 ${next.num} 步 ${next.label}` : '';
   return html`<footer class="stepbar no-print">
-    ${prev ? html`<a href="${prev.route}" class="btn ghost">${icon('left', 18)} 上一步：${prev.label}</a>` : html`<span></span>`}
-    <span class="actions">${!next ? '' : complete ? html`<a href="${next.route}" class="btn primary">${nextText} ${icon('right', 18)}</a>`
-      : html`${canGoNext(cur) ? html`<a href="${next.route}" class="btn ghost stepbar-skip">先到${nextText.slice(4)}</a>` : ''}<a href="${href}" class="btn primary" ${href === cur.route ? raw('data-action="page-top"') : ''}>還差：${need} ${icon('right', 18)}</a>`}</span>
+    ${prev ? html`<a href="${prev.route}" data-nav="root" class="btn ghost">${icon('left', 18)} 上一步：${prev.label}</a>` : html`<span></span>`}
+    <span class="actions">${!next ? '' : complete ? html`<a href="${next.route}" data-nav="root" class="btn primary">${nextText} ${icon('right', 18)}</a>`
+      : html`${canGoNext(cur) ? html`<a href="${next.route}" data-nav="root" class="btn ghost stepbar-skip">先到${nextText.slice(4)}</a>` : ''}<a href="${href}" data-nav="root" class="btn primary" ${href === cur.route ? raw('data-action="page-top"') : ''}>還差：${need} ${icon('right', 18)}</a>`}</span>
   </footer>`;
 }
 
@@ -142,18 +168,14 @@ export function nextTask(flow, open = 0, final = null) {
   return { text: '資料都到齊了', label: '看檢核結果', href: '#/overview' };
 }
 
-/** 頁首底下的提示卡：這一步要做到什麼（只有步驟頁）＋現在該做什麼。已經在目的地就不重複放按鈕 */
-export function nowCard(flow, route, { open = 0, final = null } = {}) {
-  const cur = flow.steps.find((s) => s.key === route);
-  const task = nextTask(flow, open, final);
-  const ok = cur && (cur.key === 'overview' ? Boolean(final?.ok) : cur.state === 'done');
-  const lack = !cur ? '' : cur.key === 'overview' ? (open ? `${open} 件待處理` : cur.summary) : cur.state === 'todo' ? TODO_NEED[cur.key] : cur.summary;
-  const state = !cur ? '' : ok ? html`<b class="st-ok">✓ 已達成</b>` : cur.state === 'info' && cur.key !== 'overview' ? html`<span class="muted">● ${lack}</span>` : html`<b class="st-warn">! 還差：${lack}</b>`;
-  const here = task.href === `#/${route}`;
-  return html`<aside class="now-card no-print" aria-label="現在該做什麼">
-    ${cur ? html`<p class="small">這一步要做到：${DONE_WHEN[cur.key]}　${state}</p>` : ''}
-    <p class="now-task"><span><span class="small muted">現在該做什麼</span> <b>${task.text}</b></span>${here ? '' : html`<a class="btn sm" href="${task.href}">${task.label} ›</a>`}</p>
-  </aside>`;
+/**
+ * 頂端一行待辦（設計稿第 13 項）：只有在有事時出現，待處理頁是唯一的待辦清單。
+ * final.ok＝影響結論的事都處理完，剩下的只是可再核對。
+ */
+export function nowLine(route, { open = 0, final = null } = {}) {
+  if (!open || route === 'todo') return '';
+  const text = final?.ok ? `還有 ${open} 件要核對（不影響結論）` : `還有 ${open} 件要處理`;
+  return html`<p class="now-line no-print"><span>${final?.ok ? '●' : '!'} ${text}</span><a href="#/todo">看待處理 ›</a></p>`;
 }
 
 /** 頂部只用文字寫檢核對象人數；設定在第 1 步（第三批回饋第 03 項） */
@@ -164,10 +186,10 @@ export function scopeText(data) {
 }
 
 /**
- * 頂部第一列的目前班級選單（DESIGN.md §3）：跨班（只有檢核結果有）、檢核中的班、不檢核的班、全校課表裡其他班（只看課表）
+ * 頂部第一列的目前班級選單（DESIGN.md §3）：全校與各年級（檢核結果、待處理有）、檢核中的班、不檢核的班、全校課表裡其他班（只看課表）
  * @param {{ label?: string, allowCross?: boolean, cross?: boolean }} opts
  */
-export function classSelect(data, { label = '班級', allowCross = false, cross = false, id = 'class-switch' } = {}) {
+export function classSelect(data, { label = '班級', allowCross = false, cross = false, range = null, id = 'class-switch' } = {}) {
   const others = Object.entries(data.school?.classes ?? {}).filter(([k]) => !data.classes.some((c) => c.classKey === k));
   if (!data.classes.length && !others.length) return '';
   const on = data.classes.filter((c) => c.scope !== 'none');
@@ -176,7 +198,7 @@ export function classSelect(data, { label = '班級', allowCross = false, cross 
   const opt = (c) => html`<option value="${c.id}" ${!isCross && c.id === data.currentClassId ? 'selected' : ''}>${c.name}${c.scope === 'students' ? `（挑 ${trackedStudents(c).length} 位）` : c.scope === 'class' ? '（整班）' : ''}</option>`;
   return html`<select id="${id}" class="class-pick" data-action="class-switch" aria-label="${label}" title="${label}">
     ${!isCross && !data.classes.some((c) => c.id === data.currentClassId) ? html`<option value="" disabled selected>選一班</option>` : ''}
-    ${allowCross && (trackedClasses(data).length > 1 || cross) ? html`<option value="__all__" ${isCross ? 'selected' : ''}>所有 0 學分檢核對象（跨班）</option>` : ''}
+    ${allowCross && (trackedClasses(data).length > 1 || cross) ? html`<optgroup label="整批">${crossOptions(data).map((o) => html`<option value="${o.value}" ${isCross && (o.range?.grade ?? null) === (range?.grade ?? null) ? 'selected' : ''}>${o.label}</option>`)}</optgroup>` : ''}
     ${on.length ? html`<optgroup label="檢核中">${on.map(opt)}</optgroup>` : ''}
     ${off.length ? html`<optgroup label="不檢核">${off.map(opt)}</optgroup>` : ''}
     ${others.length ? html`<optgroup label="其他班（只看課表）">${others.map(([k, sc]) => html`<option value="school:${k}">${sc.className}</option>`)}</optgroup>` : ''}

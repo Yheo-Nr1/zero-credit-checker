@@ -2,16 +2,17 @@
 
 import { buildDocx, para, table, run } from './docx-writer.js';
 import { MODE_LABELS } from '../constants.js';
+import { INK, MUTE, LINE, HEAD, ZEBRA, STATUS, SZ } from './palette.js';
 import { COUNTED_LEAVE_TEXT, TRIAL_TEXT, confidenceText } from './model.js';
 
 const W = 9866; // A4 寬 11906 − 左右邊界 1020×2
 const C = {
-  navy: '1F3A5F', ink: '1D2939', mute: '667085', line: 'D0D5DD', head: 'EEF2F6', zebra: 'F8FAFC', blue: 'E8F0FB',
-  red: 'B42318', redBg: 'FEE4E2', green: '027A48', greenBg: 'D1FADF', amber: 'B54708', amberBg: 'FEF0C7',
+  navy: INK, ink: INK, mute: MUTE, line: LINE, head: HEAD, zebra: ZEBRA, blue: ZEBRA,
+  red: STATUS.reached.text, redBg: STATUS.reached.bg, green: STATUS.ok.text, greenBg: STATUS.ok.bg, amber: STATUS.near.text, amberBg: STATUS.near.bg,
 };
 const TONE = { bad: [C.red, C.redBg], ok: [C.green, C.greenBg], warn: [C.amber, C.amberBg], muted: [C.mute, C.head] };
 
-const th = (content, extra = {}) => ({ content, fill: C.navy, color: 'FFFFFF', b: true, align: 'center', sz: 17, ...extra });
+const th = (content, extra = {}) => ({ content, fill: C.head, color: C.ink, b: true, align: 'center', sz: 17, ...extra });
 const th2 = (content, extra = {}) => ({ content, fill: C.blue, color: C.navy, b: true, align: 'center', sz: 17, ...extra });
 const td = (content, extra = {}) => ({ content: content ?? '', sz: 18, ...extra });
 const tc = (content, extra = {}) => td(content, { align: 'center', ...extra });
@@ -37,9 +38,9 @@ export function renderDocx(model) {
   const subjTitle = `${h.subject}`;
 
   // ---------- 標題 ----------
-  body.push(para({ text: [h.schoolName, h.termLabel].filter(Boolean).join('　'), color: C.mute, sz: 20 }, { align: 'center', after: 40 }));
-  body.push(para({ text: h.title, b: true, sz: 40, color: C.navy }, { align: 'center', after: 60 }));
-  body.push(para({ text: `${subjTitle}　｜　${h.student.name}　｜　${h.className}`, sz: 22, color: C.ink }, { align: 'center', after: 200 }));
+  body.push(para({ text: [h.schoolName, h.termLabel].filter(Boolean).join('　'), color: C.mute, sz: SZ.meta }, { align: 'center', after: 40 }));
+  body.push(para({ text: h.title, b: true, sz: SZ.title, color: C.ink }, { align: 'center', after: 60 }));
+  body.push(para({ text: `${subjTitle}　｜　${h.student.name}　｜　${h.className}`, sz: SZ.meta, color: C.mute }, { align: 'center', after: 200 }));
 
   // 基本資料
   const lab = (t) => td(t, { fill: C.head, b: true, color: C.navy });

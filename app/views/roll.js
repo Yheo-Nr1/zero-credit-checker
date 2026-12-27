@@ -70,7 +70,7 @@ function badge(w) {
 }
 
 export function rollView(app, cls, result) {
-  const head = (acts = '') => stepHead('leave', '週課表補登', '點名不確實時，在這裡直接補登學生出缺。補登疊在學務處的缺曠檔上，不會改到匯入的原始資料。', acts);
+  const head = (acts = '') => stepHead('roll', '週課表補登', '點名不確實時，在這裡直接補登學生出缺。補登疊在學務處的缺曠檔上，不會改到匯入的原始資料。', acts);
   if (!cls) return html`<div class="page">${head()}<div class="card empty-state">請先到第 1 步建立班級、設定 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   if (!result || result.error || !result.schedule) {
     return html`<div class="page">${head()}<div class="card empty-state">還不能排出實際課表：需要學期日期與課表。<div class="actions"><a class="btn" href="#/calendar">設定學期與行事曆</a><a class="btn" href="#/timetable">匯入課表</a></div></div></div>`;

@@ -6,7 +6,7 @@ import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_SHORT
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
 import { uncertainNote } from '../../src/uncertainty.js';
-import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportModeSelect, reportGate, splitText, countTypes } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportGate, splitText, countTypes } from '../ui.js';
 import { subjectOrder, attendanceOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
@@ -15,6 +15,8 @@ import { effectiveAttendance, cellKey } from '../roll.js';
 import { rowEffect } from '../leavepaste.js';
 import { halfStudentNote } from '../half.js';
 import { backTo } from '../backto.js';
+import { modeTag } from './shell.js';
+import { locBar } from '../trail.js';
 
 export const STATUS = { counted: '', not_counted_type: '不計入（假別）', activity_skipped: '活動上的曠課，已設為不計', no_class: '該節沒課', non_counted_period: '不計入的節次', non_credit: '無學分科目', duplicate: '重複登記', outside_semester: '學期外', after_term: '學期已結束', not_enrolled: '轉入前／休學期間', superseded: '缺曠檔沒有這筆，未計入', unknown_type: '假別無法辨識', invalid: '資料有誤' };
 
@@ -25,7 +27,7 @@ export function warnedSubjects(st, mode, variant) {
 
 /** 匯出這位學生的資料（第四批第 11 項）：三種文件各一列，寫明內容與不能下載的原因 */
 function exportCard(app, st, subs, variant, pend, gate) {
-  const mode = app.ui.slipMode ?? reportModeOf(app);   // 這頁只有一個算法選擇，三種文件都跟著它
+  const mode = reportModeOf(app);   // 一律正式算法（設計稿第 9 項）
   const id = st.student.id;
   const held = st.subjects.filter((s) => s.hold?.length);
   const flagged = subs.some((sr) => !sr.hold?.length && sr.modes[reportModeOf(app)].noExclusion.reached);
@@ -93,29 +95,29 @@ export function studentView(app, cls, result, studentId) {
   const TABS = [['subjects', '各科判定'], ['att', '缺曠檢核'], ['leave', `請假紀錄（${st.absences.length}）`]];
   const tabName = { att: '缺曠檢核', leave: '請假紀錄' }[tab] ?? '各科判定';
   const from = backTo(app);
-  const warned = pend ? [] : warnedSubjects(st, app.ui.slipMode ?? mode, variant).filter((s) => !s.hold?.length);
+  const warned = pend ? [] : warnedSubjects(st, mode, variant).filter((s) => !s.hold?.length);
   const absences = [...st.absences].sort((a, b) => (b.date + String(b.period).padStart(2, '0')).localeCompare(a.date + String(a.period).padStart(2, '0')));
 
   return html`<div class="page">
-    <nav class="crumbs no-print" aria-label="位置"><a href="${from.hash}">‹ ${from.label}</a><span>›</span><span>${seatName(st.student)}</span><span>›</span><span>${tabName}</span></nav>
+    ${locBar(from, [seatName(st.student), tabName])}
     <div class="page-head">
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${tabName}</h1></div>
       <div class="actions no-print">
         ${tab === 'subjects' ? html`<button type="button" class="btn export-jump" data-action="export-jump">${icon('download', 18)}匯出資料</button>` : ''}
-        ${prev ? html`<a class="btn" href="#/student/${encodeURIComponent(prev.student.id)}" aria-label="上一位：${seatName(prev.student)}">${icon('left', 18)}${seatName(prev.student)}</a>` : ''}
-        ${next ? html`<a class="btn" href="#/student/${encodeURIComponent(next.student.id)}" aria-label="下一位：${seatName(next.student)}">${seatName(next.student)}${icon('right', 18)}</a>` : ''}
+        ${prev ? html`<a class="btn" href="#/student/${encodeURIComponent(prev.student.id)}" data-nav="same" aria-label="上一位：${seatName(prev.student)}">${icon('left', 18)}${seatName(prev.student)}</a>` : ''}
+        ${next ? html`<a class="btn" href="#/student/${encodeURIComponent(next.student.id)}" data-nav="same" aria-label="下一位：${seatName(next.student)}">${seatName(next.student)}${icon('right', 18)}</a>` : ''}
       </div>
     </div>
     <div class="tabs no-print" role="tablist" aria-label="學生資料">${TABS.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="stuTab" data-value="${k}">${l}</button>`)}</div>
     ${tab === 'att' ? attendanceTab(app, cls, st, att) : ''}
     ${tab === 'subjects' ? html`
-    ${warned.length ? html`<div class="note warn">! ${warned.length} 科缺課達預警門檻以上（${warned.map((s) => `${s.subject}${s.modes[app.ui.slipMode ?? mode][variant].level === 'reached' ? '已達 1/3' : '達預警門檻'}`).join('、')}）。</div>` : ''}
+    ${warned.length ? html`<div class="note warn">! ${warned.length} 科缺課達預警門檻以上（${warned.map((s) => `${s.subject}${s.modes[mode][variant].level === 'reached' ? '已達 1/3' : '達預警門檻'}`).join('、')}）。</div>` : ''}
     ${gate.note}
     ${pend ? html`<div class="note danger">✕ 這位學生的缺曠驗算不一致（${pend}），各科判定先標「待驗算」，不出報告。<button class="btn ghost sm" data-action="ui" data-key="stuTab" data-value="att">看缺曠檢核</button></div>` : ''}
     ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}
     <div class="cols stu-main">
     <section class="card main">
-      <div class="card-head"><h2>各科判定</h2><span class="no-print actions">${variantSeg(app.ui)}${reportModeSelect(app)}</span></div>
+      <div class="card-head"><h2>各科判定</h2>${modeTag(app)}</div>
       <div class="scroll ${app.ui.allModes ? '' : 'ref-hidden'}"><table class="t stack stu-subj">
         <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">還能再缺（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
         <tbody>${subs.map((sr) => { const v = verdictView(sr, variant, mode); const m = (k) => sr.modes[k][variant];
@@ -124,11 +126,11 @@ export function studentView(app, cls, result, studentId) {
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
           return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待處理</div>` : ''}${doubtMark(doubts.get(sr.subject))}</td>
-            ${MODES.map((k) => html`<td class="num td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}" style="${k !== official ? 'color:var(--muted)' : m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
+            ${MODES.map((k) => html`<td class="num td-num${on(k)}${ref(k)}${k !== official ? ' muted' : m(k).reached ? ' t-danger strong' : ''}" data-label="${MODE_SHORT[k]}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
             <td class="num td-rest" data-label="還能再缺">${officialResult(sr, variant, mode).reached ? 0 : officialResult(sr, variant, mode).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>
       </table></div>
-      <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button></div>
+      <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button>${app.ui.allModes ? variantSeg(app.ui) : ''}</div>
     </section>
     ${exportCard(app, st, subs, variant, pend, gate)}
     </div>
@@ -151,7 +153,7 @@ export function studentView(app, cls, result, studentId) {
         <h2>登記請假</h2>
         <label class="field">日期<input type="date" value="${date}" data-action="ui-input" data-key="absDate" min="${app.data.semester.startDate}" max="${app.data.semester.endDate}"></label>
         <div class="field">節次（勾選；科目依當天實際課表自動對應）
-          <div style="display:flex;flex-direction:column;gap:2px">
+          <div class="stack-2">
             ${slots.length ? slots.map((s) => slotChoice(app, cls, result, att, studentId, date, s)) : html`<span class="muted">這天沒有課（非上課日或沒有課表）。</span>`}
           </div>
           <span class="small muted">右邊是登記曠課、事假、缺時的影響；其他假別只記錄，不計入缺課。</span>

@@ -64,10 +64,10 @@ function rosterFilePreview(app, roster) {
       ${groups.length ? html`<div class="toolbar"><button class="btn sm" data-action="roster-all" data-value="1" ${picked.length === groups.length ? 'disabled' : ''}>全選</button><button class="btn sm" data-action="roster-all" data-value="" ${picked.length ? '' : 'disabled'}>全部不選</button><span class="small muted">已勾 ${picked.length}／${groups.length} 班</span></div>` : html`<div class="note info">● 沒有可以加入的學生。</div>`}
       ${groups.map((g) => html`<div>
         <label class="check"><input type="checkbox" data-action="roster-choose" data-key="${g.key}" ${chosen.has(g.key) ? 'checked' : ''}> <span class="strong">${g.name}</span> <span class="small muted">加入 ${g.students.length} 人${g.classId ? '' : '（新增班級）'}${g.unnamed ? '（檔案沒寫班名，加到目前的班級）' : ''}</span></label>
-        <details><summary class="small" style="min-height:40px;cursor:pointer">看 ${g.name} 的 ${g.students.length} 位</summary>
+        <details><summary class="pick-row small">看 ${g.name} 的 ${g.students.length} 位</summary>
           <div class="scroll"><table class="t"><thead><tr><th class="num">座號</th><th>學號</th><th>姓名</th></tr></thead>
           <tbody>${g.students.map((s) => html`<tr><td class="num">${s.seat ?? ''}</td><td>${s.studentNo}</td><td>${s.name}</td></tr>`)}</tbody></table></div></details></div>`)}
-      ${skipped.length ? html`<details><summary class="strong" style="min-height:40px;cursor:pointer">重複或無法加入、略過的學生（${skipped.length}）</summary>
+      ${skipped.length ? html`<details><summary class="pick-row strong">重複或無法加入、略過的學生（${skipped.length}）</summary>
         <div class="scroll"><table class="t"><thead><tr><th>班級</th><th class="num">座號</th><th>姓名</th><th>原因</th></tr></thead>
         <tbody>${skipped.map((s) => html`<tr><td>${s.className}</td><td class="num">${s.seat ?? ''}</td><td>${s.name}</td><td class="small">${WHY[s.reason] ?? s.reason}</td></tr>`)}</tbody></table></div></details>` : ''}`,
     note: '按套用前不會改動任何資料。已在名單上的學生不會重複加入，也不會被改掉或刪除。',
@@ -112,13 +112,13 @@ function changesView({ list, held }, official) {
       ${held ? html`<div class="note warn">! 另有 ${held} 人次暫停判定，沒辦法比較，不在清單裡。</div>` : ''}`,
     note: `匯入已經完成。缺課／總節數是正式判定的「${official}」。`,
     close: '關閉',
-    apply: html`<button class="btn primary" data-action="changes-dashboard">看缺曠儀表板</button>`,
+    apply: html`<button class="btn primary" data-action="changes-overview">看全校檢核結果</button>`,
   };
 }
 
 function warnList(ws) {
   if (!ws?.length) return '';
-  return html`<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px">${ws.map((w) => html`<li class="note ${SEV[w.severity] ?? 'info'}">${w.severity === 'error' ? '✕' : w.severity === 'warning' ? '!' : '●'} ${w.message}</li>`)}</ul>`;
+  return html`<ul class="plain-list tight">${ws.map((w) => html`<li class="note ${SEV[w.severity] ?? 'info'}">${w.severity === 'error' ? '✕' : w.severity === 'warning' ? '!' : '●'} ${w.message}</li>`)}</ul>`;
 }
 
 function icsPreview(app, cal) {
@@ -162,10 +162,10 @@ function icsPreview(app, cal) {
         <div class="scroll"><table class="t"><thead><tr><th>採用</th><th>日期</th><th>判讀</th><th>名稱</th><th>理由</th><th>適用</th><th>節次</th></tr></thead>
         <tbody>${review.map((i) => { const src = srcOf(i); return html`<tr class="row-warn"><td><input type="checkbox" data-action="ics-accept" data-src="${src}" ${accepted.has(src) ? 'checked' : ''} aria-label="採用 ${i.event.summary}"></td>
           <td class="nw">${fmtDate(i.startDate)}</td><td class="nw">${DEC[i.decision] ?? i.decision}</td><td>${i.event.summary}</td><td class="small">${i.reason ?? ''}</td><td class="small">${scope(i)}</td><td class="small">${i.periods?.length ? i.periods.join('、') : '整天'}</td></tr>`; })}</tbody></table></div>` : ''}
-      <details ${review.length ? '' : 'open'}><summary class="strong" style="min-height:40px;cursor:pointer">自動採用的項目（${auto.length}）</summary>
+      <details ${review.length ? '' : 'open'}><summary class="pick-row strong">自動採用的項目（${auto.length}）</summary>
         <div class="scroll"><table class="t"><thead><tr><th>日期</th><th>判讀</th><th>名稱</th><th>適用</th><th>節次</th></tr></thead>
         <tbody>${auto.map((i) => html`<tr><td class="nw">${fmtDate(i.startDate)}${i.endDate !== i.startDate ? `～${fmtDate(i.endDate)}` : ''}</td><td>${DEC[i.decision] ?? i.decision}</td><td>${i.event.summary}</td><td class="small">${scope(i)}</td><td class="small">${i.periods?.length ? i.periods.join('、') : '整天'}</td></tr>`)}</tbody></table></div></details>
-      ${ignored.length ? html`<details><summary class="strong" style="min-height:40px;cursor:pointer">略過的項目（${ignored.length}）：不扣任何節數</summary>
+      ${ignored.length ? html`<details><summary class="pick-row strong">略過的項目（${ignored.length}）：不扣任何節數</summary>
         <div class="scroll"><table class="t"><thead><tr><th>日期</th><th>名稱</th><th>略過理由</th></tr></thead>
         <tbody>${ignored.map((i) => html`<tr><td class="nw">${fmtDate(i.startDate)}${i.endDate !== i.startDate ? `～${fmtDate(i.endDate)}` : ''}</td><td>${i.event.summary}</td><td class="small">${i.reason ?? ''}</td></tr>`)}</tbody></table></div></details>` : ''}
       ${outside > 0 ? html`<p class="small muted">另有 ${outside} 個事件不在學期起訖內，沒有列出。</p>` : ''}`,
@@ -290,7 +290,7 @@ function ttListPreview(app, tts) {
           <td class="small l">${result(i)}${typed[i] && !inSem(typed[i]) ? html`<div>! ${typed[i]} 不在學期內，沒有採用</div>` : ''}</td></tr>`)}</tbody></table></div>
       ${conflicts ? html`<div class="note warn tt-same" role="radiogroup" aria-label="同一生效日的舊版本"><span class="strong">! ${conflicts} 班次同一生效日已有內容不同的課表，要取代舊版本嗎？</span>
         ${option('replace', '取代舊版本（照生效日順序，後面的蓋掉前面的）')}${option('keep', '兩份都保留（日期重疊，相關班級會暫停判定）')}</div>` : ''}
-      <details><summary class="strong" style="min-height:40px;cursor:pointer">整班檢核的班級（已勾 ${chosen.size} 班）</summary>
+      <details><summary class="pick-row strong">整班檢核的班級（已勾 ${chosen.size} 班）</summary>
         <div class="chips">${classes.map((c) => html`<label class="check small"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''}> ${c.className}</label>`)}</div></details>`,
     note: needDate ? '請先填缺的生效日。按套用前不會改動任何資料。' : conflicts && !choice ? '請先選擇要不要取代舊版本。按套用前不會改動任何資料。' : '按套用前不會改動任何資料。',
     apply: html`<button class="btn primary" data-action="tt-apply-many" ${ready ? '' : 'disabled'}>套用 ${tts.length} 份課表${chosen.size ? `（檢核 ${chosen.size} 班）` : ''}</button>`,
@@ -349,7 +349,7 @@ function mvPreview(app, mv) {
       ${warnList(mv.warnings)}
       ${reviewBlock(mv, need, moveN, confirmed, app.ui.impMvPrev ?? [])}
       <p class="small muted">點上方的標籤只列那一類。沒有 0 學分檢核對象的班排在後面，一樣會存進全校調課。</p>
-      <div class="scroll"><table class="t" style="min-width:760px"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
+      <div class="scroll"><table class="minw760 t"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
         <tbody>${rows.map((r) => { const [c, t, message] = st(r); const more = [message, r.targetWarning, r.weekdayWarning].filter(Boolean); const tone = c === 'danger' ? 'danger' : 'warn'; const bg = c === 'danger' ? 'row-danger' : c === 'warn' ? 'row-warn' : ''; return html`<tr class="${bg} ${more.length ? 'has-msg' : ''}">
           ${mv.many ? html`<td class="small">${r.fileName}</td>` : ''}<td class="nw">${r.className}</td><td class="strong">${r.subject ?? ''}</td><td class="nw">${r.from ? `${fmtDate(r.from.date)} ${periodLabel(r.from.period)}` : '—'}</td><td class="nw">${r.to ? `${fmtDate(r.to.date)} ${periodLabel(r.to.period)}` : '—'}</td>
           <td>${r.timetableSubject ?? '—'}</td><td class="small nw">${t}</td>
@@ -418,7 +418,7 @@ export function leavePreviewView(pv) {
       <td class="nw" data-label="假別">${typeCell(r)}</td><td class="small" data-label="影響">${r.level === 'skip' ? r.message : r.effect ? html`${r.effect.warn ? '! ' : ''}${r.effect.text}` : r.message}</td>
       <td class="small" data-label="${extra ? '原紀錄' : '備註'}">${extra ? html`原為${r.before}<label class="check"><input type="checkbox" data-action="leave-replace" data-key="${r.key}" ${r.replaceId ? raw('checked') : ''}>取代（不勾就保留原紀錄）</label>` : r.note}</td></tr>`)}</tbody></table></div>`;
   return html`<div class="actions"><span class="pill ok">✓ 可套用 ${n} 節</span>${badLines ? html`<span class="pill danger">✕ 要修正 ${badLines} 列</span>` : ''}${pv.skip ? html`<span class="pill info">● 略過 ${pv.skip} 節</span>` : ''}${pv.conflict ? html`<span class="pill warn">! ${pv.conflict} 節已有別的假別</span>` : ''}</div>
-    ${plain.length ? html`<h3>可套用（${n} 節${pv.skip ? `，另略過 ${pv.skip} 節` : ''}）</h3>${fulls.length ? html`<p class="small">${fulls.map((t) => html`<span style="display:block">${t}</span>`)}</p>` : ''}${table(plain, false)}` : ''}
+    ${plain.length ? html`<h3>可套用（${n} 節${pv.skip ? `，另略過 ${pv.skip} 節` : ''}）</h3>${fulls.length ? html`<p class="small">${fulls.map((t) => html`<span class="block">${t}</span>`)}</p>` : ''}${table(plain, false)}` : ''}
     ${conflicts.length ? html`<h3>同一節已有紀錄（${conflicts.length} 節）</h3>${table(conflicts, true)}` : ''}
     ${bad.length ? html`<h3>要修正（${badLines} 列）</h3><p class="small muted">套用後這幾列會留在貼上框裡，改好再套用一次。</p>
       <div class="scroll"><table class="t stack leave-prev"><thead><tr><th>貼上的內容</th><th>原因與改法</th></tr></thead>

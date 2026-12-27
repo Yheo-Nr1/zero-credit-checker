@@ -87,7 +87,7 @@ test('離線或讀不到：靜默，之後還會再試', async () => {
 });
 
 test('提示列沿用提示元件與按鈕樣式；版號檔不 import 任何東西；頁面有放置點且 CSP 沒放寬', () => {
-  assert.match(updateNotice('1.8.3'), /class="note info no-print"[^]*class="btn sm"/);
+  assert.match(updateNotice('1.8.3'), /class="note info no-print[^"]*"[^]*class="btn sm[^"]*"/);
   assert.equal(ENGINE_VERSION, VERSION);
   assert.doesNotMatch(readFileSync(new URL('../src/version.js', import.meta.url), 'utf8'), /^\s*import\b/m);
   const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');

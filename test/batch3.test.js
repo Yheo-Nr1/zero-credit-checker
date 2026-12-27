@@ -1,7 +1,7 @@
 // 第三批回饋（docs/交接-2026-12-27-第三批回饋清單.md）的測試案例。資料全部虛構。
 import { studentView } from '../app/views/student.js';
 import { errorHelp, hasHelp } from '../app/errorhelp.js';
-import { nowCard, nextTask } from '../app/views/shell.js';
+import { nowLine, nextTask, stepHead } from '../app/views/shell.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statTotal, statRecords, isStatPeriod } from '../src/attendance/index.js';
@@ -20,7 +20,8 @@ import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
 import { overviewView, openItems } from '../app/views/overview.js';
-import { dashboardView } from '../app/views/dashboard.js';
+import { crossPanel } from '../app/views/crosspanel.js';
+import { trackedClasses } from '../app/model.js';
 import { splitByMonth } from '../app/views/subject.js';
 import { calendarView } from '../app/views/calendar.js';
 import { wholeDayExams, examsToPeriods } from '../app/calendar-list.js';
@@ -227,11 +228,10 @@ test('跨月的週拆成兩列，月小計只含當月的上課日，合計不�
 });
 
 // ───────── 儀表板：差額有原因、時間軸從開學日（第 23 項） ─────────
-test('儀表板：登記與計入的節數差額列原因；時間軸第一個標籤是開學日', () => {
+test('檢核結果看全校時：登記與計入的節數差額列原因（缺曠儀表板已併入）', () => {
   const d = sample();
-  const page = String(dashboardView({ data: d, rev: 7600, ui: freshUi() }));
+  const page = String(crossPanel({ data: d, rev: 7600, ui: freshUi() }, trackedClasses(d)));
   assert.match(page, /缺曠紀錄共 \d+ 節：計入 \d+ 節，另外 \d+ 節不計入/);
-  assert.match(page, /\d+\/\d+ 開學/);
 });
 
 // ───────── 同一天同一事件合併成一列（第 24 項） ─────────
@@ -259,15 +259,17 @@ test('提示不蓋住底部按鈕；錯誤訊息持續顯示在操作位置', ()
 });
 
 // ───────── 免學習：現在該做什麼、完成條件 ─────────
-test('現在該做什麼只顯示一件事；步驟頁寫完成條件', () => {
+test('待辦縮成頂端一行、只在有事時出現；步驟頁標題下寫完成條件（設計稿第 13 項）', () => {
   const d = sample();
   const flow = flowStatus(d);
   assert.equal(nextTask(flowStatus(emptyData())).href, '#/classes');
   assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 3).text, /有 3 件待處理/);
   assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 0, { ok: true }).text, /可以定案/);
-  const card = String(nowCard(flow, 'timetable'));
-  assert.match(card, /這一步要做到：每班都有課表，學分合計符合規定/);
-  assert.match(card, /現在該做什麼/);
+  assert.match(String(stepHead('timetable', '課表', '說明')), /做到這樣就完成：每班都有課表，學分合計符合規定/);
+  assert.equal(String(nowLine('timetable', { open: 0 })), '');
+  assert.equal(String(nowLine('todo', { open: 3 })), '');
+  assert.match(String(nowLine('leave', { open: 2, final: { ok: true } })), /還有 2 件要核對（不影響結論）[\s\S]*href="#\/todo">看待處理 ›/);
+  assert.match(String(nowLine('leave', { open: 1 })), /! 還有 1 件要處理/);
 });
 
 // ───────── 畫面組合：下一步列、對話框、步驟選單都要在同一次 innerHTML 裡 ─────────

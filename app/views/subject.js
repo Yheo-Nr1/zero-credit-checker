@@ -1,10 +1,12 @@
 // 單科證據明細：判定、三模式算式、逐週表（含小計與總計）、每筆缺席追溯、調課紀錄、依據與資料版本
 import { backTo } from '../backto.js';
+import { modeTag } from './shell.js';
+import { locBar } from '../trail.js';
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
 import { weeklyBreakdown, LEAVE_TYPES, MODES, dates, isDeducted, deductionText } from '../../src/index.js';
-import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeSelect, reportModeOf, reportGate, provisionalText } from '../ui.js';
+import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeOf, reportGate, provisionalText, icon } from '../ui.js';
 import { ELECTIVE_NAMES, ELECTIVE_NOTE } from '../../src/constants.js';
 import { enrollmentText, isEnrolled } from '../../src/enrollment.js';
 import { rangeText, uncertainNote } from '../../src/uncertainty.js';
@@ -84,7 +86,7 @@ export function subjectView(app, cls, result, studentId, subject) {
     return html`<div class="mode-card${m === official || m === shown ? '' : ' ref-mode'}">
       <div class="card-head"><h3>${modeLabel(m)}（${deductionText(rules, markNames, m)}）${m === official ? html` <span class="pill info">正式</span>` : ''}</h3>
         ${held ? html`<span class="pill danger">✕ 暫停判定</span>` : html`<span class="badge ${r.reached ? 'v-all' : r.level === 'near' ? 'v-near' : r.level === 'remind' ? 'v-remind' : 'v-safe'}">${r.reached ? '✕ 已達' : r.level === 'near' ? '! 預警' : r.level === 'remind' ? '△ 提醒' : '未達'}</span>`}</div>
-      <div class="big">${r.numerator} <span class="muted" style="font-size:15px;font-weight:400">／ ${r.total} 節</span></div>
+      <div class="big">${r.numerator} <span class="unit muted">／ ${r.total} 節</span></div>
       <div class="small">${r.formula}</div>
       <div class="small">總節數：${base}${s.basis === 'credits' && dedText ? ` − 扣除 ${s.deducted[m]}（${dedText}）` : ''}${sr.removed?.[m] ? ` − 轉入前／休學期間 ${sr.removed[m]}` : ''} ＝ ${r.total}</div>
       ${held ? '' : html`<div class="small">${r.reached ? `達標時間點：${cross}` : remainingText(r.remaining)}</div>`}
@@ -127,16 +129,17 @@ export function subjectView(app, cls, result, studentId, subject) {
   const moves = (result.moveLog ?? []).filter((m) => m.resolvedSubject === subject);
 
   return html`<div class="page">
-    <nav class="crumbs no-print" aria-label="位置"><a href="${backTo(app).hash}">${backTo(app).label}</a><span>›</span><a href="#/student/${encodeURIComponent(studentId)}">${seatName(st.student)}</a><span>›</span><span>${subject}</span></nav>
+    ${(() => { const stu = { href: `#/student/${encodeURIComponent(studentId)}`, label: seatName(st.student) }; return locBar(backTo(app, [stu]), [stu, subject]); })()}
     <div class="page-head">
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${subject}</h1>
-        <p class="sub">${st.student.studentNo ? `學號 ${st.student.studentNo}・` : ''}${s.credits ?? '?'} 學分・任課 ${(s.teachers ?? []).join('、') || '—'}・${app.data.semester.label || ''}</p></div>
+        <p class="sub">${st.student.studentNo ? `學號 ${st.student.studentNo}・` : ''}${s.credits ?? '?'} 學分・任課 ${(s.teachers ?? []).join('、') || '—'}・${app.data.semester.label || ''}${modeTag(app)}</p></div>
       <div class="actions no-print">
-        <button class="btn" data-action="print">列印</button>
-        ${reportModeSelect(app)}
-        <button class="btn" data-action="pick-open" data-scope="subject" data-student="${studentId}" data-subject="${subject}" aria-expanded="${app.ui.pick?.scope === 'subject'}" ${gate.reason ? 'disabled' : ''} title="${gate.reason}">選擇項目…</button>
-        <button class="btn" data-action="report" data-kind="xlsx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">下載 Excel</button>
-        <button class="btn primary" data-action="report" data-kind="docx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">下載 Word 證據報告</button>
+        <details class="more"><summary class="btn primary">${icon('download', 18)} 下載這科證據報告 ▾</summary><div class="pop more-menu">
+          <button class="btn sm ghost" data-action="report" data-kind="docx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">Word</button>
+          <button class="btn sm ghost" data-action="report" data-kind="xlsx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">Excel</button>
+          <button class="btn sm ghost" data-action="pick-open" data-scope="subject" data-student="${studentId}" data-subject="${subject}" aria-expanded="${app.ui.pick?.scope === 'subject'}" ${gate.reason ? 'disabled' : ''} title="${gate.reason}">選擇項目…</button>
+          <button class="btn sm ghost" data-action="print">列印這頁</button>
+        </div></details>
       </div>
     </div>
 
@@ -144,26 +147,25 @@ export function subjectView(app, cls, result, studentId, subject) {
     ${coverageNote(app, [cls])}
     ${moveAlerts(sr.notices, { showSubjects: false })}
     ${sr.uncertain?.length && !held ? html`<div class="note info">▲ ${uncertainNote(sr, official, variant)}。${rangeText(sr.range?.[official]?.[variant])}
-      <ul style="margin:4px 0 0;padding-left:20px">${sr.uncertain.map((i) => html`<li>${i.title} <a class="fix-link" href="${i.href}">去確認</a></li>`)}</ul></div>` : ''}
+      <ul class="list-tight">${sr.uncertain.map((i) => html`<li>${i.title} <a class="fix-link" href="${i.href}">去確認</a></li>`)}</ul></div>` : ''}
     ${enrollmentText(st.student) ? html`<div class="note info">● 在校期間：${enrollmentText(st.student)}；總節數與缺課只算在校期間。</div>` : ''}
     ${!s.elective ? '' : app.data.electiveChecked?.[`${cls.id}|${subject}`]
       ? html`<div class="note info">● ${ELECTIVE_NAMES[s.elective]}：已對照修課名單。<button type="button" class="btn sm no-print" data-action="elective-ok" data-key="${cls.id}|${subject}">取消這個註記</button></div>`
       : html`<div class="note warn">! ${ELECTIVE_NAMES[s.elective]}：${ELECTIVE_NOTE}。<button type="button" class="btn sm no-print" data-action="elective-ok" data-key="${cls.id}|${subject}">已對照名單，收起提醒</button></div>`}
     ${!held && v.text && officialResult(sr, variant, shown).provisionalMissing ? html`<div class="note warn">! ${provisionalText(officialResult(sr, variant, shown))}。「缺」自返校日起超過一個月仍未請假才轉曠課。</div>` : ''}
     ${held ? html`<div class="note danger">✕ 這一科暫停判定，不顯示是否達 1/3，也不出證據報告。下面的數字只供核對，處理好以下問題後會自動重新判定：
-      <ul style="margin:4px 0 0;padding-left:20px">${held.map((h) => html`<li>${h.message}${h.items ? h.items.map((i) => html` <a class="fix-link" href="${i.href}">去確認：${i.title} ›</a>`) : fixLink(h, { studentId, classId: cls.id })}</li>`)}</ul>
+      <ul class="list-tight">${held.map((h) => html`<li>${h.message}${h.items ? h.items.map((i) => html` <a class="fix-link" href="${i.href}">去確認：${i.title} ›</a>`) : fixLink(h, { studentId, classId: cls.id })}</li>`)}</ul>
       <a class="fix-link" href="#/todo">到「待處理」專區 ›</a></div>` : ''}
     <section class="card">
       <div class="toolbar">
-        ${held ? html`<span class="pill danger" style="font-size:16px;line-height:24px;padding:6px 14px">✕ ${basis}：暫停判定</span>` : html`<span class="badge v-${v.cls}" style="font-size:16px;line-height:24px;padding:6px 14px">${v.cls === 'all' ? `✕ ${basis}：已達 1/3（依「${modeLabel(shown)}」）` : v.cls === 'near' ? `! ${basis}：未達，已達預警門檻（依「${modeLabel(shown)}」）` : v.cls === 'remind' ? `△ ${basis}：未達，提醒（達 ${remindFor(app.data.settings.near).numerator}/${remindFor(app.data.settings.near).denominator}，依「${modeLabel(shown)}」）` : v.cls === 'none' ? `${basis}：「${modeLabel(shown)}」的節數為 0，無法判定` : `${basis}：未達 1/3（依「${modeLabel(shown)}」）`}</span>`}
+        ${held ? html`<span class="pill-lg pill danger">✕ ${basis}：暫停判定</span>` : html`<span class="pill-lg badge v-${v.cls}">${v.cls === 'all' ? `✕ ${basis}：已達 1/3（依「${modeLabel(shown)}」）` : v.cls === 'near' ? `! ${basis}：未達，已達預警門檻（依「${modeLabel(shown)}」）` : v.cls === 'remind' ? `△ ${basis}：未達，提醒（達 ${remindFor(app.data.settings.near).numerator}/${remindFor(app.data.settings.near).denominator}，依「${modeLabel(shown)}」）` : v.cls === 'none' ? `${basis}：「${modeLabel(shown)}」的節數為 0，無法判定` : `${basis}：未達 1/3（依「${modeLabel(shown)}」）`}</span>`}
         ${doubtMark(totalDoubts(app.data, cls, result).get(subject))}
-        <span class="no-print">${variantSeg(app.ui)}</span>
         ${majorCount && !held ? html`<span class="small">本科重大變故事假 ${majorCount} 節；${variant === 'noExclusion' ? '排除' : '不排除'}時：${vo.cls === 'all' ? '已達 1/3' : '未達 1/3'}</span>` : ''}
       </div>
       <div class="mode-cards ${app.ui.allModes ? '' : 'ref-hidden'}">${cards}</div>
-      <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button></div>
+      <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button>${app.ui.allModes ? variantSeg(app.ui) : ''}</div>
       ${s.basisNote ? html`<details class="small"${s.basisNote.unexplained.length ? ' open' : ''}><summary>${s.basisNote.unexplained.length ? '! 學分公式和逐節計數有解釋不了的差額' : '● 學分公式和逐節計數為什麼不同'}</summary>
-        <ul style="margin:4px 0 0;padding-left:20px">${s.basisNote.lines.map((l) => html`<li>${l}</li>`)}${s.basisNote.unexplained.map((u) => html`<li>第${u.week}週：${u.why}</li>`)}</ul></details>` : ''}
+        <ul class="list-tight">${s.basisNote.lines.map((l) => html`<li>${l}</li>`)}${s.basisNote.unexplained.map((u) => html`<li>第${u.week}週：${u.why}</li>`)}</ul></details>` : ''}
     </section>
 
     ${subjectDeductions(app, cls, result, studentId, subject)}
@@ -172,11 +174,11 @@ export function subjectView(app, cls, result, studentId, subject) {
       <div class="card-head"><h2>逐週上課與缺課</h2><span class="small muted no-print">點缺席標籤可追溯：課表版本、調課、行事曆標記、請假資料來源</span></div>
       <div class="cols">
         <div class="main scroll">
-          <table class="t" style="min-width:900px">
-            <thead><tr><th>週次</th><th>日期</th>${s.basis === 'credits' ? html`<th class="num">原定</th>` : ''}<th>扣除節數與原因</th>${MODES.map((m) => html`<th class="num">${modeLabel(m)}</th>`)}<th class="num">曠課</th><th class="num">事假</th><th class="num">缺</th><th class="num">累計</th><th style="min-width:240px">缺席明細（日期・節次・假別）</th></tr></thead>
+          <table class="minw900 t">
+            <thead><tr><th>週次</th><th>日期</th>${s.basis === 'credits' ? html`<th class="num">原定</th>` : ''}<th>扣除節數與原因</th>${MODES.map((m) => html`<th class="num">${modeLabel(m)}</th>`)}<th class="num">曠課</th><th class="num">事假</th><th class="num">缺</th><th class="num">累計</th><th class="minw240">缺席明細（日期・節次・假別）</th></tr></thead>
             <tbody>
               ${groups.map((g) => html`${g.rows.map((w) => html`<tr class="${w.first > today ? 'future' : ''}">
-                <td>${w.week}${w.split ? html`<span class="small muted">（跨月）</span>` : ''}</td><td style="white-space:nowrap">${fmtDate(w.first, false)}～${fmtDate(w.last, false)}</td>
+                <td>${w.week}${w.split ? html`<span class="small muted">（跨月）</span>` : ''}</td><td class="nowrap">${fmtDate(w.first, false)}～${fmtDate(w.last, false)}</td>
                 ${s.basis === 'credits' ? html`<td class="num">${w.allotted}</td>` : ''}
                 <td class="small">${w.ded || '—'}</td>
                 ${MODES.map((m) => html`<td class="num">${w[m]}</td>`)}
@@ -191,7 +193,7 @@ export function subjectView(app, cls, result, studentId, subject) {
                 <td class="num">${sum(weeks, 'a')}</td><td class="num">${sum(weeks, 'p')}</td><td class="num">${sum(weeks, 'm')}</td><td class="num">${weeks.at(-1)?.cum ?? 0}</td><td class="small">計入「${modeLabel(shown)}」的缺課</td></tr>
             </tbody>
           </table>
-          <p class="small muted" style="margin-top:8px">每週「${MODES.map(modeLabel).join('／')}」為該週計入該算法總節數的節數${s.basis === 'credits' ? '（該週原定節數減去該週被扣除的節數）' : ''}。曠課、事假、缺、累計以${basis}的「${modeLabel(shown)}」計（累計＝曠課＋事假＋缺）；某節若只在部分算法被扣除，該節缺席只計入其餘算法。灰字週次尚未發生。月小計依每一堂的上課日期歸月，跨月的週拆成兩列。</p>
+          <p class="mt8 small muted">每週「${MODES.map(modeLabel).join('／')}」為該週計入該算法總節數的節數${s.basis === 'credits' ? '（該週原定節數減去該週被扣除的節數）' : ''}。曠課、事假、缺、累計以${basis}的「${modeLabel(shown)}」計（累計＝曠課＋事假＋缺）；某節若只在部分算法被扣除，該節缺席只計入其餘算法。灰字週次尚未發生。月小計依每一堂的上課日期歸月，跨月的週拆成兩列。</p>
         </div>
         ${sel ? html`<aside class="side pop" aria-label="缺席追溯">${trace(app, cls, result, s, sel, markNames)}</aside>` : ''}
       </div>
@@ -200,7 +202,7 @@ export function subjectView(app, cls, result, studentId, subject) {
     <section class="cols">
       <div class="card main">
         <h2>本科調課紀錄</h2>
-        ${moves.length ? html`<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">${moves.map((m) => html`<li class="${m.status === 'applied' ? '' : 'muted'}">${m.sheetId ? `${sheetLabel(m)}・` : ''}${fmtDate(m.from.date)} ${periodLabel(m.from.period)} → ${fmtDate(m.to.date)} ${periodLabel(m.to.period)}${m.status === 'cancelled' ? '　已取消，不套用' : m.status !== 'applied' ? `　未套用（${m.status}）` : ''}</li>`)}</ul>` : html`<p class="muted">本科沒有調課。</p>`}
+        ${moves.length ? html`<ul class="plain-list">${moves.map((m) => html`<li class="${m.status === 'applied' ? '' : 'muted'}">${m.sheetId ? `${sheetLabel(m)}・` : ''}${fmtDate(m.from.date)} ${periodLabel(m.from.period)} → ${fmtDate(m.to.date)} ${periodLabel(m.to.period)}${m.status === 'cancelled' ? '　已取消，不套用' : m.status !== 'applied' ? `　未套用（${m.status}）` : ''}</li>`)}</ul>` : html`<p class="muted">本科沒有調課。</p>`}
       </div>
       <div class="card side small">
         <h2>規定依據與資料版本</h2>

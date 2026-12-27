@@ -74,7 +74,7 @@ export function setupView(app, { folderAccess }) {
       <h1>0 學分檢核小幫手</h1>
       <p class="sub muted">檢查每位學生各科的曠課、事假（含缺）有沒有達到全學期總節數的 1/3。資料只存在你的電腦（或你選的雲端硬碟資料夾），不會上傳。</p>
     </div>
-    ${unsaved ? html`<div class="note warn" role="status">! ${app.mode === 'manual' ? `目前的資料有 ${unsaved} 項修改還沒下載` : '目前的資料還有修改沒寫入資料夾'}。換成其他資料前請先下載存檔，否則這些修改會遺失。<button class="btn sm" data-action="manual-download" style="margin-left:8px">${icon('download', 16)} 下載存檔</button></div>` : ''}
+    ${unsaved ? html`<div class="note warn" role="status">! ${app.mode === 'manual' ? `目前的資料有 ${unsaved} 項修改還沒下載` : '目前的資料還有修改沒寫入資料夾'}。換成其他資料前請先下載存檔，否則這些修改會遺失。<button class="u-ml8 btn sm" data-action="manual-download">${icon('download', 16)} 下載存檔</button></div>` : ''}
     ${recalled ? resume : ''}
     <div class="start-grid">
       <div class="start-col">

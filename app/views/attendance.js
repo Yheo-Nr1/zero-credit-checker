@@ -91,7 +91,7 @@ function nameDiffTable(app, diffs) {
     <label class="check"><input type="checkbox" data-action="att-name-keep" data-keys="${keys.join(' ')}" ${all ? 'checked' : ''}> 全部都是同一人（以名單姓名為準）</label>
     <div class="scroll"><table class="t"><thead><tr><th scope="col">座號</th><th scope="col">缺曠檔姓名</th><th scope="col">名單姓名</th><th scope="col">正確姓名</th><th scope="col">同一人</th></tr></thead>
       <tbody>${diffs.map((x) => html`<tr><td>${x.seat ?? '—'}</td><td>${x.file}</td><td>${x.roster}</td>
-        <td><input type="text" data-action="att-diff-name" data-key="${x.fixKey}" value="${typed[x.fixKey] ?? x.roster}" aria-label="${x.seat ?? ''} 號正確姓名" style="width:8em"></td>
+        <td><input class="w8em" type="text" data-action="att-diff-name" data-key="${x.fixKey}" value="${typed[x.fixKey] ?? x.roster}" aria-label="${x.seat ?? ''} 號正確姓名"></td>
         <td><input type="checkbox" data-action="att-same" data-key="${x.fixKey}" ${same.has(x.fixKey) ? 'checked' : ''} aria-label="${x.seat ?? ''} 號是同一人"></td></tr>`)}</tbody></table></div></div>`;
 }
 
@@ -144,7 +144,7 @@ function attBatch(app, { items, failed, roster }) {
           <td class="small">${it.skip ? '—' : sum(it, 'replaced') ? `取代 ${sum(it, 'replaced')} 筆（移除 ${sum(it, 'removed')} 筆），新增 ${sum(it, 'added')} 筆` : `新增 ${sum(it, 'added')} 筆`}</td>
           <td class="small">${it.skip ? `✕ ${it.skip}，不會匯入` : html`<div class="actions">${v.pills}</div>`}</td></tr>`)}</tbody></table></div>
       ${conflicts ? html`<div class="note danger">✕ 同一學生同一天同一節有兩筆不同假別，共 ${conflicts} 格（見下方各檔明細）。先在學校系統修正後重新匯出較好；要現在匯入，請勾選下面的處理方式，套用到全部檔案。</div>${conflictCheck(accept)}` : ''}
-      ${views.map(({ it, v }) => html`<details><summary class="strong" style="min-height:40px;cursor:pointer">${it.imp.fileName} 的明細</summary>${v.body}</details>`)}`,
+      ${views.map(({ it, v }) => html`<details><summary class="pick-row strong">${it.imp.fileName} 的明細</summary>${v.body}</details>`)}`,
     note: '按確定前不會改動任何資料。同一節手動登記的請假，以匯入檔為準。',
     apply: html`<button class="btn primary" data-action="att-apply" ${!live.length || (conflicts && !accept) ? 'disabled' : ''}>確定匯入 ${live.length} 個檔（${rows} 列）</button>`,
   };
@@ -185,7 +185,7 @@ function attOne(app, p, batch = false, roster = null) {
         ${tile('日期範圍', pv.dateRange ? `${md(pv.dateRange.from)}～${md(pv.dateRange.to)}` : '—')}
       </section>
       <div><h3>假別分布</h3>
-        <div class="chips">${statByType(att).map((t) => html`<span class="chip ${t.key === 'absent' || t.key === 'missing' ? 'absent' : t.key === 'personal' ? 'personal' : ''} ${t.countedType || !String(t.key).startsWith('?') ? '' : 'other'}" style="cursor:default">${t.label} ${t.total}${t.countedType ? `（計入 ${t.countedTotal}）` : ''}</span>`)}</div>
+        <div class="chips">${statByType(att).map((t) => html`<span class="cur-default chip ${t.key === 'absent' || t.key === 'missing' ? 'absent' : t.key === 'personal' ? 'personal' : ''} ${t.countedType || !String(t.key).startsWith('?') ? '' : 'other'}">${t.label} ${t.total}${t.countedType ? `（計入 ${t.countedTotal}）` : ''}</span>`)}</div>
         <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節；其他假別與第 0 節完整記錄、不計入。${NO_STAT_NOTE}</p></div>
       ${!ok ? html`<div class="note danger">✕ 匯入＋彙總與原始格子逐格重算兩條路徑不一致。可以匯入，但不一致的學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
       ${!mergedOk ? html`<div class="note danger">✕ 和之前匯入的合併後，兩條路徑不一致。可以匯入，但相關學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
@@ -249,7 +249,7 @@ export function attendanceList(app, cls, att, tracked) {
           const href = (tab) => `#/student/${encodeURIComponent(r.student.id)}?tab=${tab}`;
           return html`<tr class="${pend ? 'row-danger' : ''}${!showAll && i >= 30 ? ' att-more' : ''}"><td>${r.student.seat ?? ''}</td><td class="td-name"><a class="strong" href="${href('subjects')}">${r.student.name}</a></td>
             ${types.map((t) => html`<td class="num td-type ${num(r, t) ? '' : 'zero'}" data-label="${typeLabel(t)}">${num(r, t)}</td>`)}
-            <td class="num td-counted" data-label="計入 1/3">${pend ? html`<span class="strong" style="color:var(--danger-text)">✕ 不一致</span>` : r.att?.counted ?? 0}</td>
+            <td class="num td-counted" data-label="計入 1/3">${pend ? html`<span class="t-danger strong">✕ 不一致</span>` : r.att?.counted ?? 0}</td>
             <td class="td-ok">${pend ? html`<span class="pill danger" title="${att.pending.get(r.student.id)}">✕ 不一致</span>` : html`<span class="pill ok">✓ 通過</span>`}</td>
             <td class="td-go"><div class="actions"><a class="btn sm" href="${href('att')}" aria-label="${r.student.name} 缺曠檢核">缺曠檢核</a><a class="btn sm" href="${href('leave')}" aria-label="${r.student.name} 請假紀錄">請假紀錄</a></div></td></tr>`;
         })}

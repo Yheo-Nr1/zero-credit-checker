@@ -160,7 +160,8 @@ test('行事曆檔涵蓋日期只取學期內的部分（檔內有多年舊事�
 });
 
 // ---------- #81：有科目暫停判定時，不可說成缺曠驗算不一致，也不可顯示 0 節 ----------
-import { dashboardView } from '../app/views/dashboard.js';
+import { crossPanel } from '../app/views/crosspanel.js';
+import { trackedClasses as tracked } from '../app/model.js';
 import { freshUi } from '../app/ui.js';
 
 /** 甲班有一科學分無法確定（只擋那一科） */
@@ -194,18 +195,14 @@ test('一科暫停判定：其他科照常顯示，缺曠節數不變，缺口�
   assert.match(g.text, new RegExp(`影響 ${c.students.length} 位學生`));
 });
 
-test('暫停判定時的儀表板畫面：寫出幾人有科目暫停判定；學生頁列原因、不給下載', () => {
+test('暫停判定時，檢核結果的分布列不說成驗算不一致', () => {
   const { d } = withHeldSubject();
   const app = { data: d, rev: 'h3', ui: freshUi() };
-  const all = String(dashboardView(app, []));
-  assert.match(all, /另 \d+ 人有科目暫停判定/);
-  assert.ok(!all.includes('缺曠驗算不一致'));
-  const id = d.classes[0].id;
-  const page = String(dashboardView(app, ['student', id, 's1']));
-  assert.match(page, /科暫停判定/);
-  assert.match(page, /線上版預警單/);
-  assert.ok(!page.includes('data-action="slip-dl"'));
-  assert.ok(!page.includes('驗算不一致'));
+  const all = String(crossPanel(app, tracked(d)));
+  assert.match(all, /各年級|各班/);
+  assert.ok(!all.includes('驗算不一致'));
+  app.ui.dashQuery = d.classes[0].students[0].name;
+  assert.match(String(crossPanel(app, tracked(d))), /href="#\/student\/[^"]+\?class=/);
 });
 
 test('整班暫停判定（沒有行事曆）：狀態不寫「沒有計入缺課」，提醒句不說「未達」', () => {

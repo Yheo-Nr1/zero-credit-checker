@@ -16,7 +16,7 @@ export function isNewer(remote, current) {
 }
 
 export function updateNotice(version) {
-  return `<div class="note info no-print" style="border-radius:0;text-align:center">● 有新版本 ${version}。<button type="button" class="btn sm" data-update="reload" style="margin-left:8px">重新整理</button></div>`;
+  return `<div class="note info no-print banner">● 有新版本 ${version}。<button type="button" class="btn sm u-ml8" data-update="reload">重新整理</button></div>`;
 }
 
 const loadRemote = () => import(`../src/version.js?t=${Date.now()}`).then((m) => m.VERSION);

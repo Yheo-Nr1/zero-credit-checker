@@ -72,7 +72,7 @@ test('預警單 Excel：日期換行時列高放得下全部行數（#82）', ()
   const heightOf = (n) => {
     slip.detail = [{ subject: '數學', type: '曠課', dates: dates.slice(0, n).join('、'), count: n }];
     const xml = unzipText(renderWarningXlsx(slip));
-    const row = xml.match(/<row r="\d+"(?: ht="(\d+)" customHeight="1")?>(?:(?!<\/row>).)*9\/1\(1\)/);
+    const row = xml.match(/<row r="\d+"(?: ht="(\d+)" customHeight="1")?>(?:(?!<\/row>).)*9月 +1\(1\)/);
     return Number(row[1] ?? 16.5);
   };
   // 欄寬約 52 個半形字，一行最多 7 個日期，每行至少 15 點
