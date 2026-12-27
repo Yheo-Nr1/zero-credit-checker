@@ -198,7 +198,7 @@ table.folder-compare td, table.folder-compare th { min-width: 7em; }
 .tile.plain .n { color: var(--ink); }
 
 /* 表格 */
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; position: relative; }
 table.t { border-collapse: collapse; width: 100%; }
 table.t th, table.t td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: center; vertical-align: middle; }
 table.t thead th { background: var(--surface-sunk); font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; position: sticky; top: 0; }

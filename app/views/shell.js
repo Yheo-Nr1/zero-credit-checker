@@ -119,7 +119,7 @@ export function prevNextBar(flow, current) {
 /** 每一步要做到什麼（免學習方案第 2 點） */
 const DONE_WHEN = {
   classes: '選好要檢核的班級或學生，名單裡有人', timetable: '每班都有課表，學分合計符合規定', calendar: '設定好學期日期，行事曆沒有還沒決定的項目',
-  moves: '調課單都匯入，沒有待處理的調課', leave: '缺曠紀錄已匯入，而且驗算一致', overview: '沒有待處理事項，結果才能定案',
+  moves: '調課單都匯入，沒有待處理的調課', leave: '缺曠紀錄已匯入，而且驗算一致', overview: '影響結論的事都處理完，結果才能定案',
 };
 /** 還沒開始時，「現在該做什麼」寫的那一句 */
 const NOT_YET = {
@@ -131,13 +131,14 @@ const complete = (s) => s.state === 'done' || s.state === 'info';
 /** 依資料狀態只挑一件事（免學習方案第 1 點）。回傳 { text, label, href } */
 export function nextTask(flow, open = 0, final = null) {
   const step = flow.steps.slice(0, 5).find((s) => !complete(s));
+  // 影響結論的事都處理完了：就是可以定案，剩下的只是可再核對
+  if (final?.ok && step?.state !== 'todo') return { text: open ? `可以定案了（另有 ${open} 件可再核對）` : '可以定案了', label: '下載證據報告', href: '#/overview' };
   if (step?.state === 'todo') return { text: NOT_YET[step.key][0], label: NOT_YET[step.key][1], href: step.route };
   if (step) {
     const href = fixRoute(step);
     return { text: `第 ${step.num} 步${step.label}：${step.summary}`, label: href === '#/todo' ? '去處理' : href === '#/settings' ? '到計算設定修正' : `到第 ${step.num} 步`, href };
   }
   if (open) return { text: `有 ${open} 件待處理`, label: '去處理', href: '#/todo' };
-  if (final?.ok) return { text: '可以定案了', label: '下載證據報告', href: '#/overview' };
   return { text: '資料都到齊了', label: '看檢核結果', href: '#/overview' };
 }
 
