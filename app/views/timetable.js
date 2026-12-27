@@ -204,19 +204,19 @@ function versions(app, cls) {
       <div class="card-head"><h2>課表版本（共 ${vs.length} 版本）</h2><button class="btn sm" data-action="ver-add">＋ 新增版本（複製目前這版）</button></div>
       ${vs.length ? html`<p class="small muted">版本依生效（發布）日期編號：版本 1 是原始課表，每發布一次更新多一版。</p>
       <div class="scroll"><table class="t stack ver-list">
-        <thead><tr><th>版本</th><th>生效（發布）日期</th><th>適用期間</th><th>來源</th></tr></thead>
+        <thead><tr><th>版本</th><th>生效（發布）日期</th><th>適用期間</th><th>來源</th><th><span class="sr-only">刪除</span></th></tr></thead>
         <tbody>${versionsByDate(vs).map((x, i) => html`<tr class="pick ${x.id === v?.id ? 'sub' : ''}" data-action="ui" data-key="ttVersion" data-value="${x.id}" tabindex="0" aria-current="${x.id === v?.id ? 'true' : 'false'}" title="點一下查看版本 ${i + 1}">
           <td class="td-head nw">版本 ${i + 1}${x.id === v?.id ? html` <span class="tag no-print">查看中</span>` : ''}</td>
           <td class="nw" data-label="生效日期">${fmtDate(x.startDate)}</td>
           <td class="nw" data-label="適用期間">${fmtDate(x.startDate, false)}～${fmtDate(x.endDate, false)}</td>
-          <td class="l" data-label="來源">${x.source || '手動建立'}</td></tr>`)}</tbody>
+          <td class="l ver-src" data-label="來源">${x.source || '手動建立'}</td>
+          <td class="td-end ver-del no-print"><button class="btn sm row-del ${app.ui.armed === `ver-del:${x.id}` ? 'confirm' : ''}" data-action="ver-del" data-id="${x.id}" aria-label="刪除版本 ${i + 1}">${icon('trash', 16)}${app.ui.armed === `ver-del:${x.id}` ? '確定刪除？' : '刪除'}</button></td></tr>`)}</tbody>
       </table></div>` : ''}
       ${v ? html`
       <div class="toolbar">
         <label class="field">名稱<input type="text" value="${v.label}" data-action="ver-field" data-id="${v.id}" data-key="label"></label>
         <label class="field">開始<input type="date" value="${v.startDate}" data-action="ver-field" data-id="${v.id}" data-key="startDate"></label>
         <label class="field">結束<input type="date" value="${v.endDate}" data-action="ver-field" data-id="${v.id}" data-key="endDate"></label>
-        <button class="btn sm row-del ${app.ui.armed === `ver-del:${v.id}` ? 'confirm' : ''}" data-action="ver-del" data-id="${v.id}">${icon('trash', 16)}${app.ui.armed === `ver-del:${v.id}` ? '確定刪除？' : `刪除版本 ${no}`}</button>
       </div>
       <div class="scroll"><div class="tt">
         <div class="ph"></div>${[1, 2, 3, 4, 5].map((wd) => html`<div class="ph" style="align-items:center">${wdName(wd)}</div>`)}

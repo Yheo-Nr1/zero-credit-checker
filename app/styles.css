@@ -824,6 +824,10 @@ a.dash-stu:hover { border-color: var(--select); color: var(--ink); }
 .start-steps > li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--line); }
 .start-body { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; min-width: 0; }
 .start-body > .full { align-self: stretch; }
+.start-no { width: 28px; height: 28px; border-radius: 999px; border: 2px solid var(--line-strong); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.start-steps > li.now > .start-no { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* 手機：接著做與範例排在長說明前面 */
+@media screen and (max-width: 719px) { .start-grid > .start-col:last-child { order: -1; } }
 .files code { white-space: nowrap; }
 .flow-mini { display: flex; flex-wrap: wrap; gap: 12px 24px; }
 .flow-mini > div { display: flex; flex-direction: column; gap: 6px; }
@@ -1208,6 +1212,7 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .stu-summary dd { margin: 0; font-weight: 600; }
 .stu-summary dd .small { font-weight: 400; margin-left: 6px; }
 .stu-summary .sub-row dt { padding-left: 1.5em; }
+.stu-summary dl > div.wide, .stu-summary dl > div.sub-row { grid-column: 1 / -1; }
 table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 @media screen and (max-width: 719px) { .stu-summary dl { grid-template-columns: minmax(0, 1fr); } }
 .reason .one-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1217,9 +1222,6 @@ table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 .field-error { color: var(--danger-text); font-weight: 700; }
 /* 明細抽屜分頁：已達 1/3 用危險色，另加 ✕（不只靠顏色） */
 .drawer .seg button.tab-danger { color: var(--danger-text); font-weight: 700; }
-.start-entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-.start-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.start-when { margin: 0; }
 
 /* 頂端列（第三批回饋第 03、29、30 項）：一個「目前查看」＋檢核對象文字；窄螢幕與捲動後收成一行 */
 .scope-text { white-space: nowrap; color: var(--ink-2); }
@@ -1279,3 +1281,26 @@ table.mx td .c.none { color: var(--muted); }
 @media screen { .ref-hidden .ref-mode, .ref-hidden .ref-col { display: none !important; } }
 .problem-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; }
 .slot-choice { flex-wrap: wrap; column-gap: 8px; }
+.stu-main > .card.main { flex: 3 1 520px; }
+.stu-main > .export-card { flex: 1 1 300px; }
+/* 寬畫面：匯出在表格旁邊；窄於 1200 排在表格下方，頁首「匯出資料」直接跳過去 */
+@media screen and (min-width: 1200px) { .btn.export-jump { display: none; } }
+@media screen and (max-width: 1199px) { .stu-main > .card.main, .stu-main > .export-card { flex-basis: 100%; } }
+.export-row { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.export-row p { margin: 2px 0 0; }
+.export-row .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+table.t tr.row-zero, table.t tr.row-zero > td { background: var(--tab-back); }
+table.t.ver-list tr.pick td:last-child::after { content: none; }
+table.t.ver-list td.ver-src::after { content: ' ›'; color: var(--muted); font-size: 18px; }
+.ov-quick { align-self: flex-start; flex-wrap: wrap; }
+/* 調課紀錄一筆一行 */
+table.t.moves-t th, table.t.moves-t td { padding: 4px 8px; }
+table.t.moves-t td .actions { gap: 6px; }
+.mv-why { margin-left: 8px; color: var(--warn-text); }
+/* 手動新增調課：原訂、改訂各一行，不用捲動 */
+.dialog.mv-manual { width: min(1100px, 100%); }
+.mv-manual .mv-side { flex-direction: row; flex-wrap: wrap; align-items: flex-end; column-gap: 20px; }
+.mv-go-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.mv-go-row > .field { width: 200px; }
+/* 手機：接著做與範例排在長說明前面 */
+@media screen and (max-width: 719px) { .start-grid > .start-col:last-child { order: -1; } }

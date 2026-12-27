@@ -298,7 +298,8 @@ function setTheme(v) {
 
 /** 頂部（DESIGN.md §3）：第一列品牌、目前班級、0 學分檢核對象、儲存狀態、配色、計算設定；第二列流程導覽列（手機改成步驟選單按鈕） */
 function nav(route, flow) {
-  const cur = stepOfRoute(route);
+  // 學生頁、單科頁的步驟標在進來的那一步（第 5 步點進來就還在第 5 步）
+  const cur = ['student', 'subject'].includes(route) && stepOfRoute(app.ui.from?.name) === 'leave' ? 'leave' : stepOfRoute(route);
   const here = route === 'dashboard' ? '缺曠儀表板' : '';
   const viewing = app.ui.cross && route === 'overview' ? '跨班' : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
   const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : here);
@@ -392,6 +393,8 @@ function render() {
   if (r.name === 'timetable' && r.query.get('date')) { app.ui.ttDate = r.query.get('date'); app.ui.ttTab = 'actual'; history.replaceState(null, '', '#/timetable'); }
   if (r.name === 'timetable' && r.query.get('tab')) { app.ui.ttTab = r.query.get('tab'); history.replaceState(null, '', '#/timetable'); }
   if (r.name === 'overview' && r.query.get('anomalies')) { app.ui.showAnomalies = true; }
+  if (!['student', 'subject'].includes(r.name)) app.ui.from = { name: r.name, hash: location.hash };   // 學生頁的「回上一層」
+  if (r.name !== 'moves') app.ui.mvOpen = false;
   if (r.name === 'student') {
     // 換了學生回到「各科判定」；?tab=att 等直接開指定分頁（學生缺曠清單的「看檢核」）
     if (app.ui.stuFor !== r.args[0]) { app.ui.stuFor = r.args[0]; app.ui.stuTab = 'subjects'; app.ui.confirmDelAbs = ''; }
@@ -639,8 +642,8 @@ function keepMoveField(t) {
   refreshMoveCheck();
 }
 function refreshMoveCheck() {
-  const cls = classView(app.data, cur());
-  const check = manualCheck(app, cls, manualValue(app));
+  const view = classView(app.data, cls());
+  const check = manualCheck(app, view, manualValue(app));
   for (const [id, part] of [['mv-from-note', sideNote('原訂', check.from)], ['mv-to-note', sideNote('改訂', check.to)], ['mv-go', goBlock(check, app.ui.mv?.ask)]]) {
     const el = document.getElementById(id);
     if (el) el.outerHTML = String(part);
@@ -995,6 +998,10 @@ root.addEventListener('click', async (e) => {
           .label = `已新增調課：${fmtDate(value.from.date)} ${periodLabel(value.from.period)} → ${fmtDate(value.to.date)} ${periodLabel(value.to.period)}`;
         render(); break;
       }
+      case 'export-jump': document.querySelector('.export-card')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); document.querySelector('.export-card button:not([disabled])')?.focus({ preventScroll: true }); break;
+      case 'mv-open': app.ui.mvOpen = true; render(); break;
+      case 'mv-close': app.ui.mvOpen = false; render(); break;
+      case 'mv-backdrop': if (e.target === t) { app.ui.mvOpen = false; render(); } break;
       case 'move-add-no': app.ui.mv = { ...app.ui.mv, ask: false }; refreshMoveCheck(); break;
       case 'move-cancel': change(() => { const s = d.ck ? app.data.school.classes[d.ck] : sch(c); s.moves = s.moves.map((m) => (m.id === d.id ? { ...m, cancelled: !m.cancelled } : m)); }); break;
       case 'move-cancel-leftover': { let n = 0; change((data) => { n = cancelMoves(data, d.ck, JSON.parse(d.ids)); }); toast(`已取消 ${n} 筆舊調課；要改回來在調課紀錄按「恢復」`); break; }
@@ -1367,6 +1374,7 @@ document.addEventListener('keydown', (e) => {
   else if (Object.values(app.ui.imp ?? {}).some(Boolean)) closeImport();
   else if (app.ui.calForm) { app.ui.calForm = null; render(); }
   else if (app.ui.dedDel) { app.ui.dedDel = ''; render(); }
+  else if (app.ui.mvOpen) { app.ui.mvOpen = false; render(); }
   else if (app.ui.pick) { app.ui.pick = null; render(); }
   else if (app.ui.drawer) { app.ui.drawer = null; render(); }
   else if (app.ui.stepMenu) { app.ui.stepMenu = false; render(); }

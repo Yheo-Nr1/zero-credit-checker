@@ -307,3 +307,11 @@ test('學生頁登記請假：每一節寫出影響，已有紀錄的寫原假�
   assert.match(page, /正式判定不計（/);
   assert.match(page, /原為事假，勾選＝取代/);
 });
+
+// ───────── 手動新增調課打日期時出錯、按鈕按不下去（1.14.0 起） ─────────
+test('手動新增調課的即時檢查用目前班級 cls()，不呼叫不存在的函式', () => {
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
+  const fn = main.slice(main.indexOf('function refreshMoveCheck()'), main.indexOf('const calRef ='));
+  assert.match(fn, /classView\(app\.data, cls\(\)\)/);
+  assert.doesNotMatch(main, /\bcur\(\)/);
+});
