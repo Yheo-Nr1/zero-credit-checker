@@ -1,5 +1,6 @@
 // 缺曠儀表板（DESIGN.md §5〈缺曠儀表板〉、mockups/缺曠儀表板.html）：全校 → 年級 → 班級 → 學生。
 // 路由：#/dashboard、#/dashboard/grade/1、#/dashboard/class/班級、#/dashboard/student/班級/學生
+import { moveNoteOf } from './movenote.js';
 import { remindFor } from '../../src/constants.js';
 import { moveAlerts } from './movenote.js';
 import { MODE_LABELS } from '../../src/index.js';
@@ -288,7 +289,7 @@ function basis(app, classes, gaps) {
       <section class="card"><h3>調課單</h3>
         ${mv.files.length ? html`<div class="scroll"><table class="t"><thead><tr><th>匯入檔</th><th>匯入日</th><th class="num">單</th><th>調課日期</th><th class="num">待確認</th><th class="num">未能套用</th></tr></thead>
           <tbody>${mv.files.map((f) => html`<tr><td>${f.fileName}</td><td>${f.importedAt ? md(f.importedAt) : '—'}</td><td class="num">${f.sheets}</td><td>${f.from ? mdRange(f.from, f.to) : '—'}</td><td class="num">${f.pending}</td><td class="num">${f.unapplied ?? (f.importedAt ? later : '—')}</td></tr>`)}</tbody></table></div>
-          <p class="small muted">${reach.latestIssued ? `最新調課單 ${md(reach.latestIssued)} 發出` : '沒有發單日資料'}${reach.appliedThrough ? `；檢核班級的調課已反映到 ${md(reach.appliedThrough)}` : ''}。</p>`
+          <p class="small muted">${moveNoteOf(app)}。</p>`
           : html`<p class="small muted">${app.data.settings.noMoves ? '本學期沒有調課。' : '還沒有匯入調課單。'}</p>`}
         ${unapplied.length ? html`<details id="dash-unapplied" ${app.ui.dashUnapplied ? raw('open') : ''}><summary class="dash-summary" data-action="ui-toggle" data-key="dashUnapplied">未能套用的 ${unapplied.length} 筆</summary>
           <div class="scroll"><table class="t"><thead><tr><th>班級</th><th>科目</th><th>原訂</th><th>改訂</th><th>原因</th><th>匯入檔</th></tr></thead>

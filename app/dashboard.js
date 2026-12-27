@@ -1,6 +1,8 @@
 // 缺曠儀表板與「目前計算基準」的計算（DESIGN.md §5〈缺曠儀表板〉）。純函式，畫面與測試共用。
 // 學生的缺課數字一律取自預警單的 buildWarningSlip，不另外算，所以和預警單一致。
 import { isStatPeriod, statTotal } from '../src/attendance/index.js';
+import { buildActualSchedule } from '../src/schedule.js';
+import { UNAPPLIED_MOVES } from '../src/move-notices.js';
 import { buildWarningSlip } from '../src/report/warning.js';
 import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
@@ -222,6 +224,18 @@ export function calendarBasis(data) {
   };
 }
 
+function unappliedMoveIds(data) {
+  const out = new Set();
+  for (const sc of Object.values(data.school?.classes ?? {})) {
+    if (!sc.moves?.length) continue;
+    try {
+      const s = buildActualSchedule({ semester: data.semester, timetableVersions: sc.timetableVersions, moves: sc.moves.filter((m) => !m.pending), dayMarks: data.school.calendar?.dayMarks ?? [] });
+      for (const x of s.moveLog) if (UNAPPLIED_MOVES.has(x.status)) out.add(x.id);
+    } catch { /* 沒有學期起訖：分不出套不套得上 */ }
+  }
+  return out;
+}
+
 export function movesBasis(data) {
   const sources = latestSources(data, 'moves');
   const files = new Map();
@@ -236,6 +250,7 @@ export function movesBasis(data) {
     if (Array.isArray(s.unapplied)) { f.unapplied = s.unapplied.length; f.items = s.unapplied; f.unreadable = s.unreadable ?? 0; }
   }
   const dates = new Map();   // 有調課的日期 → 是否有待確認
+  const unapplied = unappliedMoveIds(data);   // 套不上去的調課不進時間軸（第三批回饋規則 17）
   for (const sc of Object.values(data.school?.classes ?? {})) {
     for (const m of sc.moves ?? []) {
       const f = fileOf(m.source ?? '人工登記');
@@ -246,7 +261,7 @@ export function movesBasis(data) {
         if (!d) continue;
         if (!f.from || d < f.from) f.from = d;
         if (d > f.to) f.to = d;
-        if (!m.cancelled) dates.set(d, dates.get(d) || !!m.pending);
+        if (!m.cancelled && !unapplied.has(m.id)) dates.set(d, dates.get(d) || !!m.pending);
       }
     }
   }

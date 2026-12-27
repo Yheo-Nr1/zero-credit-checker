@@ -19,8 +19,8 @@ test('反映到：調出、調入取較晚者；最新調課單取最晚發單�
     mv('b', '2026-11-04', '2026-11-10', { issuedDate: '2026-12-10' }),
   ]);
   const s = summary(d);
-  assert.deepEqual(s, { count: 2, appliedThrough: '2026-11-20', latestIssued: '2026-12-10', unknown: false });
-  assert.equal(moveNoteText(s), '調課已反映到 11/20（最新調課單 12/10 發出）');
+  assert.deepEqual(s, { count: 2, appliedThrough: '2026-11-20', latestIssued: '2026-12-10', unknown: false, pending: 0 });
+  assert.equal(moveNoteText(s), '11/20 以前的調課都已算進去（最新調課單 12/10 發出）');
 });
 
 test('取消、待確認、套不上去的調課不算「反映到」，但發單日照算', () => {
@@ -39,7 +39,7 @@ test('沒有調課、沒有已套用、沒有發單日、沒有學期日期', ()
   assert.equal(moveNoteText(summary(setMoves(demoData(), []))), '目前沒有調課紀錄。');
   assert.equal(
     moveNoteText(summary(setMoves(demoData(), [mv('p', '2026-09-02', '2026-09-03', { pending: true })]))),
-    '還沒有已套用的調課（沒有發單日資料）',
+    '還沒有已套用的調課（沒有發單日資料）；另有 1 筆待確認，還沒算進去',
   );
   const d = demoData();
   d.semester = { startDate: '', endDate: '', label: '' };
@@ -71,6 +71,6 @@ test('跨班時合併 0 學分檢核對象各班', () => {
   const s = summary(d, trackedClasses(d));
   assert.deepEqual([s.appliedThrough, s.latestIssued], ['2026-10-08', '2026-10-02']);
   const note = String(moveNote({ data: d, rev: ++rev, ui: { cross: true } }, d.classes[0]));
-  assert.match(note, /0 學分檢核對象各班：調課已反映到 10\/8（最新調課單 10\/2 發出）/);
-  assert.match(String(moveNote({ data: d, rev, ui: { cross: false } }, d.classes[0])), />● 調課已反映到 9\/3/);
+  assert.match(note, /全部檢核班級：10\/8 以前的調課都已算進去（最新調課單 10\/2 發出）/);
+  assert.match(String(moveNote({ data: d, rev, ui: { cross: false } }, d.classes[0])), />● 全部檢核班級：10\/8 以前的調課都已算進去/);
 });

@@ -165,7 +165,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="ov-foot"><p>${next}</p>
       ${total ? html`<div class="ov-progress"><progress max="${total}" value="${issues.done.length}" aria-label="處理進度"></progress><span class="small">已處理 ${issues.done.length}／共 ${total} 件</span></div>` : ''}</div>
       <div class="ov-foot">
-      <p class="small muted"><span class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，超過一週沒有匯入' : ''}</span>・${moveNoteOf(app, cls)}・總節數扣 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}
+      <p class="small muted"><span class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，超過一週沒有匯入' : ''}</span>・${moveNoteOf(app)}・總節數扣 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}
         <a href="#/calendar">看扣除清單</a>${issues.open.length ? html`　<button type="button" class="st-link" data-action="goto-reasons">看原因清單 ↓</button>` : ''}</p>
       ${confirmedMoves ? movesStatus(app.data) : ''}
       <div class="actions no-print">

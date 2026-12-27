@@ -26,22 +26,22 @@ export function coverageNote(app, classes, today) {
   return html`<p class="note ${stale ? 'warn' : 'info'}">${stale ? '!' : '●'} 缺曠紀錄到 ${same ? fmtDate(list[0].through, false) : list.map((x) => `${x.name} ${x.through ? fmtDate(x.through, false) : '（沒有匯入）'}`).join('、')}${stale ? '，超過一週沒有匯入新的缺曠' : ''}；${tail}</p>`;
 }
 
-export function moveNoteText({ count, appliedThrough, latestIssued, unknown }) {
+export function moveNoteText({ count, appliedThrough, latestIssued, unknown, pending }) {
   if (!count) return '目前沒有調課紀錄。';
   const issued = latestIssued ? `（最新調課單 ${fmtDate(latestIssued, false)} 發出）` : '（沒有發單日資料）';
   if (unknown) return `還不能判斷調課反映到哪一天，請檢查學期日期與課表${issued}`;
-  return `${appliedThrough ? `調課已反映到 ${fmtDate(appliedThrough, false)}` : '還沒有已套用的調課'}${issued}`;
+  const waiting = pending ? `；另有 ${pending} 筆待確認，還沒算進去` : '';
+  return `${appliedThrough ? `${fmtDate(appliedThrough, false)} 以前的調課都已算進去` : '還沒有已套用的調課'}${issued}${waiting}`;
 }
 
-/** 依目前選的班級；選「所有 0 學分檢核對象（跨班）」時合併 0 學分檢核對象所在各班 */
-export function moveNoteOf(app, cls) {
-  const cross = app.ui.cross;
-  const classes = cross ? trackedClasses(app.data) : [cls];
-  return `${cross ? '0 學分檢核對象各班：' : ''}${moveNoteText(moveSummary(app.data, classes, app.rev))}`;
+/** 調課單頁、檢核結果、儀表板同一個數字（第三批回饋第 14 項）：一律看全部檢核班級 */
+export function moveNoteOf(app) {
+  const classes = trackedClasses(app.data);
+  return `${classes.length > 1 ? '全部檢核班級：' : ''}${moveNoteText(moveSummary(app.data, classes, app.rev))}`;
 }
 
-export function moveNote(app, cls) {
-  return html`<p class="note info">● ${moveNoteOf(app, cls)}</p>`;
+export function moveNote(app) {
+  return html`<p class="note info">● ${moveNoteOf(app)}</p>`;
 }
 
 /**

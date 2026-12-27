@@ -272,11 +272,12 @@ const later = (a, b) => (b && (!a || b > a) ? b : a);
  * - unknown：有調課但算不出實際課表（學期日期未設定或計算錯誤），這時 appliedThrough 不可信
  */
 export function moveSummary(data, classes, rev) {
-  const out = { count: 0, appliedThrough: null, latestIssued: null, unknown: false };
+  const out = { count: 0, appliedThrough: null, latestIssued: null, unknown: false, pending: 0 };
   for (const cls of classes) {
     const saved = movesOf(data, cls, { withPending: true });
     if (!saved.length) continue;
     out.count += saved.length;
+    out.pending += saved.filter((m) => m.pending && !m.cancelled).length;
     for (const m of saved) out.latestIssued = later(out.latestIssued, issuedDateOf(m));
     const result = compute(data, cls, rev);
     if (!result || result.error) { out.unknown = true; continue; }

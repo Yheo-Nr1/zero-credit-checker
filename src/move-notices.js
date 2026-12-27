@@ -14,12 +14,17 @@ const WD = '日一二三四五六';
 const dayText = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d ?? '') ? `${Number(d.slice(5, 7))}/${Number(d.slice(8))}（${WD[weekdayOf(d) % 7]}）` : d || '日期不明');
 const slotText = (x) => `${dayText(x?.date)} 第 ${x?.period ?? '?'} 節`;
 
+/** 套不上去的調課狀態：不歸到任何科目、不進時間軸（第三批回饋規則 17） */
+export const UNAPPLIED_MOVES = new Set(['from_empty', 'invalid', 'outside_semester']);
+
 /** 這幾筆調課會動到哪些科目：原訂節次、改訂節次上的科目，加上單據簡稱對得到的科目 */
 function subjectsOf(result, moves) {
   const all = (result.subjects ?? []).map((s) => s.subject);
   const out = new Set();
   const slot = (map, x) => map?.get(x?.date)?.get(String(x?.period ?? '').trim())?.subject;
+  const status = new Map((result.moveLog ?? []).map((x) => [x.id, x.status]));
   for (const m of moves) {
+    if (UNAPPLIED_MOVES.has(status.get(m.id))) continue;
     let base = null;
     try { base = result.schedule?.baseDay?.(m.from?.date)?.get(String(m.from?.period ?? '').trim())?.subject ?? null; } catch { /* 日期錯誤：對不到 */ }
     for (const s of [m.resolvedSubject, base, slot(result.schedule?.days, m.to)]) if (s) out.add(s);
@@ -44,7 +49,7 @@ export function moveNotices(result, { classId = '', pending = [] } = {}) {
     const where = a.date && a.period != null ? slotText(a) : moves.length ? `${slotText(moves[0].from)} → ${slotText(moves[0].to)}` : dayText(date);
     out.push({
       key: noticeKey({ ...a, classId }), classId, date, title: `請再確認 ${where} 的調課`, detail: a.message,
-      subjects: a.subjects?.length ? [...a.subjects] : subjectsOf(result, moves),
+      subjects: a.subjects?.length ? [...a.subjects] : subjectsOf(result, moves),   // 套不上的調課這裡會是空的
       code: a.code, moveIds: moves.map((x) => x.id),
     });
   }
