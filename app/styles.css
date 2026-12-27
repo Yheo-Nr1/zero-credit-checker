@@ -1223,7 +1223,7 @@ table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 /* 頂端列（第三批回饋第 03、29、30 項）：一個「目前查看」＋檢核對象文字；窄螢幕與捲動後收成一行 */
 .scope-text { white-space: nowrap; color: var(--ink-2); }
 .top-menu { display: none; }
-.top-menu .flow-m { display: inline-flex; width: auto; gap: 8px; min-height: 44px; }
+.top-menu .flow-m { display: inline-flex; width: auto; gap: 8px; min-height: 44px; white-space: nowrap; }
 .sheet-scope { display: block; padding: 0 12px; }
 .sheet-extra { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 12px 0; }
 .sheet-extra .class-focus { display: inline-flex; flex: none; }
@@ -1242,7 +1242,7 @@ html { scroll-padding-top: 96px; }
   .brand-page { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .brand-page small { font-weight: 500; color: var(--muted); }
   .top-menu { display: inline-flex; }
-  .top-menu .flow-m .m-label, .top-menu .flow-m .m-small { display: none; }
+  .top-menu .flow-m .m-label, .top-menu .flow-m .right { display: none; }
 }
 @media screen and (max-width: 719px) { .stepbar-skip { display: none; } .stepbar { justify-content: flex-end; } .stepbar > .btn.ghost { margin-right: auto; } }
 /* 全班細節：窄螢幕預設學生清單，可改看表格 */
