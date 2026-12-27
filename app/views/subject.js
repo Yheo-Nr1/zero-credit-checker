@@ -102,10 +102,13 @@ export function subjectView(app, cls, result, studentId, subject) {
     ${sr.uncertain?.length && !held ? html`<div class="note info">▲ ${uncertainNote(sr, official, variant)}。${rangeText(sr.range?.[official]?.[variant])}
       <ul style="margin:4px 0 0;padding-left:20px">${sr.uncertain.map((i) => html`<li>${i.title} <a class="fix-link" href="${i.href}">去確認</a></li>`)}</ul></div>` : ''}
     ${enrollmentText(st.student) ? html`<div class="note info">● 在校期間：${enrollmentText(st.student)}；總節數與缺課只算在校期間。</div>` : ''}
-    ${s.elective ? html`<div class="note warn">! ${ELECTIVE_NAMES[s.elective]}：${ELECTIVE_NOTE}。</div>` : ''}
+    ${!s.elective ? '' : app.data.electiveChecked?.[`${cls.id}|${subject}`]
+      ? html`<div class="note info">● ${ELECTIVE_NAMES[s.elective]}：已對照修課名單。<button type="button" class="btn sm no-print" data-action="elective-ok" data-key="${cls.id}|${subject}">取消這個註記</button></div>`
+      : html`<div class="note warn">! ${ELECTIVE_NAMES[s.elective]}：${ELECTIVE_NOTE}。<button type="button" class="btn sm no-print" data-action="elective-ok" data-key="${cls.id}|${subject}">已對照名單，收起提醒</button></div>`}
     ${!held && v.text && officialResult(sr, variant).provisionalMissing ? html`<div class="note warn">! ${provisionalText(officialResult(sr, variant))}。「缺」自返校日起超過一個月仍未請假才轉曠課。</div>` : ''}
     ${held ? html`<div class="note danger">✕ 這一科暫停判定，不顯示是否達 1/3，也不出證據報告。下面的數字只供核對，處理好以下問題後會自動重新判定：
-      <ul style="margin:4px 0 0;padding-left:20px">${held.map((h) => html`<li>${h.message}</li>`)}</ul></div>` : ''}
+      <ul style="margin:4px 0 0;padding-left:20px">${held.map((h) => html`<li>${h.message}${h.items ? h.items.map((i) => html` <a class="fix-link" href="${i.href}">去確認：${i.title} ›</a>`) : fixLink(h, { studentId, classId: cls.id })}</li>`)}</ul>
+      <a class="fix-link" href="#/todo">到「待處理」專區 ›</a></div>` : ''}
     <section class="card">
       <div class="toolbar">
         ${held ? html`<span class="pill danger" style="font-size:16px;line-height:24px;padding:6px 14px">✕ 正式判定：暫停判定</span>` : html`<span class="badge v-${v.cls}" style="font-size:16px;line-height:24px;padding:6px 14px">${v.cls === 'all' ? `✕ 正式判定：已達 1/3（依「${modeLabel(official)}」）` : v.cls === 'near' ? `! 正式判定：未達，已達預警門檻（依「${modeLabel(official)}」）` : v.cls === 'remind' ? `△ 正式判定：未達，提醒（達 1/5，依「${modeLabel(official)}」）` : v.cls === 'none' ? `正式判定：「${modeLabel(official)}」的節數為 0，無法判定` : `正式判定：未達 1/3（依「${modeLabel(official)}」）`}</span>`}

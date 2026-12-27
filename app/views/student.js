@@ -25,7 +25,7 @@ function warningCard(app, st, subs, variant, pend) {
   const off = pend || held.length > 0;
   return html`<section class="card no-print">
     ${hit.length ? html`<div class="note warn">! ${seatName(st.student)}：${hit.length} 科缺課達預警門檻（${hit.map((s) => `${s.subject}${s.modes[mode][variant].level === 'reached' ? '已達 1/3' : '預警'}`).join('、')}）。</div>` : ''}
-    ${!pend && held.length ? html`<div class="note danger">✕ ${held.map((s) => s.subject).join('、')}暫停判定，處理好之前不能下載預警單。</div>` : ''}
+    ${!pend && held.length ? html`<div class="note danger">✕ ${held.map((s) => s.subject).join('、')}暫停判定，處理好之前不能下載預警單。<a class="fix-link" href="#/todo">到「待處理」看原因與處理 ›</a></div>` : ''}
     <div class="toolbar">
       <label class="field">預警單節數算法<select data-action="slip-mode">${Object.entries(MODE_LABELS).map(([k, l]) => html`<option value="${k}" ${k === mode ? raw('selected') : ''}>${l}${k === officialOf(app.data) ? '（正式）' : ''}</option>`)}</select></label>
       <div class="actions">

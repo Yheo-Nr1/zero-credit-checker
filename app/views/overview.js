@@ -1,12 +1,12 @@
 // 班級總覽：矩陣（預設）／風險清單
 import { moveAlerts } from './movenote.js';
-import { isMoveProblem } from '../../src/move-notices.js';
+import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
 import { overviewRange } from './rangecard.js';
 import { uncertainNote } from '../../src/uncertainty.js';
 import { html, raw, modeLabel, verdictView, fmtDate, periodLabel, icon, officialOf, officialResult, remainingText, reportModeOf, reportModeSelect } from '../ui.js';
 import { ELECTIVE_NOTE, MODES, MODE_SHORT } from '../../src/index.js';
 import { reportItems } from '../report.js';
-import { subjectOrder, duplicateMessages, trackedClasses } from '../model.js';
+import { subjectOrder, duplicateMessages, trackedClasses, dismissedNotices } from '../model.js';
 import { moveNoteOf, coverageThrough } from './movenote.js';
 import { stepHead } from './shell.js';
 import { fixLink, fixTarget } from './fixlink.js';
@@ -72,6 +72,7 @@ function statusCard(app, cls, result, { cross, held, anomalies, variant }) {
     ${!cov.length ? '' : cov.every((x) => !x.through) ? html`<span>● 尚未匯入缺曠檔<span class="m-long">（只算手動登記、貼上與補登）</span></span>`
       : html`<span class="${cov.some((x) => x.stale) ? 'st-warn strong' : ''}">${cov.some((x) => x.stale) ? '!' : '●'} 缺曠紀錄到 ${sameCov ? covDate(cov[0]) : cov.map((x) => `${x.name} ${covDate(x)}`).join('、')}${cov.some((x) => x.stale) ? '，超過一週沒有匯入' : html`<span class="m-long">（之後尚未匯入，不是定案）</span>`}</span>`}
     ${anomalies ? html`<button class="st-link st-warn" data-action="show-anomalies">! 待人工確認 ${anomalies} 筆</button>` : ''}
+    ${held.length || anomalies || classHeld.length || bad.length ? html`<a class="st-link" href="#/todo">到「待處理」專區處理 ›</a>` : ''}
     ${calPending ? html`<a class="st-warn" href="#/calendar">! 行事曆 ${calPending} 筆待確認</a>` : ''}
     ${slipLinks(result, variant)}
     <a href="#/calendar">● 扣除清單 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''} ›</a>
@@ -135,7 +136,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
     ${overviewRange(app, cls)}
     ${statusCard(app, cls, result, { cross, held, anomalies, variant })}
     ${cross ? duplicateMessages(app.data).map((m) => html`<div class="note warn">! ${m}</div>`) : ''}
-    ${ruleNotes(result, students, variant)}
+    ${ruleNotes(app, result, students, variant)}
     ${readinessCard(app, result, held, cross)}
     ${moveAlerts(result.moveNotices)}
     ${pending.length ? html`<div class="note danger">✕ ${pending.length} 位學生的缺曠驗算不一致（${pending.slice(0, 5).map((st) => seatName(st.student)).join('、')}${pending.length > 5 ? '⋯' : ''}），各科標「待驗算」，不列入摘要、也不出報告。<a href="#/leave">到「請假與缺曠」查看</a></div>` : ''}
@@ -347,8 +348,9 @@ function riskList(app, students, subjects, variant, cross = false) {
 const SEV = { error: 'danger', warning: 'warn', info: 'info' };
 
 /** 結果要附的兩種提醒：跨班選修／分組上課科目請對照名單；含未滿一個月「缺」的判定是暫定的 */
-function ruleNotes(result, students, variant) {
-  const electives = result.subjects.filter((s) => s.elective).map((s) => s.subject);
+function ruleNotes(app, result, students, variant) {
+  // 科目頁按過「已對照名單」的不再提醒
+  const electives = result.subjects.filter((s) => s.elective && !app.data.electiveChecked?.[`${app.data.currentClassId}|${s.subject}`]).map((s) => s.subject);
   const temp = students.flatMap((st) => (st.pendingVerify ? [] : st.subjects
     .filter((sr) => !sr.hold?.length && officialResult(sr, variant).provisionalMissing)
     .map((sr) => `${seatName(st.student)} ${sr.subject}`)));
@@ -360,7 +362,7 @@ function ruleNotes(result, students, variant) {
  * 判定前檢查（驗算機制 D）：全部通過時只在「資料狀態」寫一句；有沒過的項目時列出清單。
  * 會讓整班暫停判定的項目用 danger，其餘用 warn。
  */
-function readinessCard(app, result, held, cross) {
+export function readinessCard(app, result, held, cross) {
   const bad = checksOf(result, cross).filter((c) => !c.ok && c.code !== 'moves');   // 調課另有自己的提示卡
   if (!bad.length && !held.length) return '';
   return html`<section class="card" aria-label="判定前檢查">
@@ -389,7 +391,28 @@ export function pendingItems(result, students) {
   return out;
 }
 /** 清單上還要處理的項目：補上班級、拿掉已確認的 */
-export const openItems = (app, cls, result, students) => pendingItems(result, students).map((a) => ({ ...a, classId: a.classId ?? cls.id })).filter((a) => !isAcked(app.data, a));
+export function openItems(app, cls, result, students) {
+  const done = dismissedNotices(app.data);
+  // 按過「確認，解除提示」的調課（含同節多課）：清單和每位學生的相同提醒一起消失
+  const okSlots = new Set();
+  for (const a of result.anomalies) {
+    if (isMoveProblem(a) && done.has(noticeKey({ ...a, classId: a.classId ?? cls.id })) && a.code === 'move_target_conflict') okSlots.add(`${a.date}|${a.period}`);
+  }
+  const merged = new Map();
+  const out = [];
+  for (const a of pendingItems(result, students).map((x) => ({ ...x, classId: x.classId ?? cls.id }))) {
+    if (isAcked(app.data, a) || (isMoveProblem(a) && done.has(noticeKey(a)))) continue;
+    if (a.code !== 'absence_on_conflict') { out.push(a); continue; }
+    if (okSlots.has(`${a.date}|${a.period}`)) continue;
+    const key = `${a.date}|${a.period}|${a.message}`;
+    const hit = merged.get(key);
+    if (hit) { hit.who = `${hit.who}、${a.who}`; hit.members.push(a); continue; }
+    const item = { ...a, members: [a] };
+    merged.set(key, item);
+    out.push(item);
+  }
+  return out;
+}
 
 /** 每一筆的詳細說明：哪裡有問題、相關日期節次與來源、影響、怎麼處理 */
 function pendDetail(a, src) {
@@ -427,7 +450,7 @@ function pendRow(app, a) {
   </li>`;
 }
 
-function anomalyCard(app, cls, result, students) {
+export function anomalyCard(app, cls, result, students) {
   const list = openItems(app, cls, result, students);
   app.pendingList = list;   // 按鈕事件用 key 找回這一筆
   const done = app.data.pendingDone ?? [];

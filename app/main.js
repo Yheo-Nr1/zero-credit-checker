@@ -11,6 +11,7 @@ import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
 import { html, icon, fmtDate, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold } from './views/overview.js';
+import { todoView } from './views/todo.js';
 import { dashboardView } from './views/dashboard.js';
 import { subjectView } from './views/subject.js';
 import { studentView } from './views/student.js';
@@ -270,7 +271,7 @@ function setTheme(v) {
 function nav(route, flow, rangeOnPage = false) {
   const cur = stepOfRoute(route);
   const here = route === 'dashboard' ? '缺曠儀表板' : '';
-  const title = route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : here);
+  const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : here);
   return html`<header class="nav no-print">
     <div class="top">
       <a class="brand" href="#/overview" title="回到檢核結果"><span style="color:var(--accent)">${icon('cal', 24)}</span> <span class="brand-text">0 學分檢核小幫手</span><span class="brand-page">${title}</span></a>
@@ -373,6 +374,15 @@ function render() {
   const ready = c && result && !result.error;
   let verdicts = null;
   switch (r.name) {
+    case 'todo': {
+      app.ui.showAnomalies = true;
+      if (app.ui.cross) {
+        const members = rangeClasses(app.data, app.ui.range);
+        const all = canCompute(app.data, c) ? computeAll(app.data, app.rev, members) : null;
+        body = all ? todoView(app, { id: '__all__', name: rangeName(app.data, app.ui, c), members }, all, { cross: true }) : needs('還沒有可處理的資料');
+      } else body = ready ? todoView(app, view, result) : needs(result?.error ? `計算發生錯誤：${result.error.message}` : '還沒有可處理的資料');
+      break;
+    }
     case 'overview': {
       if (app.ui.cross) {
         const members = rangeClasses(app.data, app.ui.range);
@@ -412,7 +422,7 @@ function render() {
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
   keepRollList(rollScroll);
   restoreFocus(focus);
-  const page = ({ overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', dashboard: '缺曠儀表板', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
+  const page = ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', dashboard: '缺曠儀表板', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
   document.title = `${page}・0 學分檢核小幫手`;
 }
 
@@ -686,8 +696,9 @@ root.addEventListener('click', async (e) => {
         app.ui.confirmDelAbs = '';
         change(() => { c.absences = c.absences.filter((x) => x.id !== d.id); }); toast('已刪除'); break;
       case 'abs-month': app.ui.absMonths = { ...app.ui.absMonths, [d.key]: d.value === '1' }; render(); break;
+      case 'elective-ok': change((data) => { const all = { ...data.electiveChecked }; if (all[d.key]) delete all[d.key]; else all[d.key] = true; data.electiveChecked = all; }); break;
       case 'pend-open': app.ui.pendOpen = app.ui.pendOpen === d.key ? '' : d.key; render(); break;
-      case 'pend-ack': { const a = pendAt(d.key); if (!a) break; change((data) => ackPending(data, a)); toast('已確認，可在清單下方取回'); break; }
+      case 'pend-ack': { const a = pendAt(d.key); if (!a) break; change((data) => { for (const x of a.members ?? [a]) ackPending(data, x); }); toast('已確認，可在清單下方取回'); break; }
       case 'pend-del': {
         const a = pendAt(d.key);
         if (!a || !armed(`pend:${d.key}`)) break;
@@ -709,7 +720,10 @@ root.addEventListener('click', async (e) => {
         app.ui.calNext = { ref: src.entry.ref, error: '', imported: src.entry.source.startsWith('ics:'), values: calValues(src.entry) };
         location.hash = '#/calendar'; break;
       }
-      case 'show-anomalies': app.ui.showAnomalies = true; render(); document.getElementById('anomalies')?.scrollIntoView({ block: 'start' }); break;
+      case 'show-anomalies':
+        app.ui.showAnomalies = true;
+        if (parseRoute().name === 'todo') { render(); document.getElementById('anomalies')?.scrollIntoView({ block: 'start' }); } else location.hash = '#/todo';
+        break;
       case 'toggle-major': change(() => { c.absences = c.absences.map((x) => (x.id === d.id ? { ...x, majorEvent: !x.majorEvent } : x)); }); break;
       case 'toggle-major-att': change(() => toggleImportedMajor(c, d.student, d.date, d.period)); break;
 

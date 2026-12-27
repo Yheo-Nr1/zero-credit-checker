@@ -495,7 +495,7 @@ export function applyLeaveRecords(data, list, currentClassId) {
 
 const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);
 /** 使用者按過「確認」解除的調課提示 */
-const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filter((x) => x.action === 'ack' && x.key?.startsWith('movenote|')).map((x) => x.key));
+export const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filter((x) => x.action === 'ack' && x.key?.startsWith('movenote|')).map((x) => x.key));
 
 /**
  * 判定前檢查（驗算機制 D）。每一項 { code, label, ok, blocking, message }；
@@ -541,7 +541,7 @@ export function readinessChecks(data, cls, result) {
     cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算');
 
   const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error' && !isMoveProblem(a)).length;
-  item('errors', '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);
+  item('errors', errs ? '有待處理的錯誤' : '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);
   return out;
 }
 
