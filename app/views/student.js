@@ -14,7 +14,7 @@ import { coverageNote, moveAlerts } from './movenote.js';
 import { effectiveAttendance } from '../roll.js';
 import { halfStudentNote } from '../half.js';
 
-const STATUS = { counted: '', not_counted_type: '不計入（假別）', activity_skipped: '活動上的曠課，已設為不計', no_class: '該節沒課', non_counted_period: '不計入的節次', non_credit: '無學分科目', duplicate: '重複登記', outside_semester: '學期外', after_term: '學期已結束', not_enrolled: '轉入前／休學期間', superseded: '缺曠檔沒有這筆，未計入', unknown_type: '假別無法辨識', invalid: '資料有誤' };
+export const STATUS = { counted: '', not_counted_type: '不計入（假別）', activity_skipped: '活動上的曠課，已設為不計', no_class: '該節沒課', non_counted_period: '不計入的節次', non_credit: '無學分科目', duplicate: '重複登記', outside_semester: '學期外', after_term: '學期已結束', not_enrolled: '轉入前／休學期間', superseded: '缺曠檔沒有這筆，未計入', unknown_type: '假別無法辨識', invalid: '資料有誤' };
 
 /** 缺課達預警門檻（預設 1/4）的科目（依選定的節數算法） */
 export function warnedSubjects(st, mode, variant) {

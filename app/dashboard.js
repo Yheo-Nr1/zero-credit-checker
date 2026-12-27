@@ -146,6 +146,10 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
     row.top = row.model.subjects[0] ?? null;
     row.level = row.top?.level ?? (row.held.length ? 'held' : 'none');
     row.counted = [...row.model.subjects, ...row.held].reduce((n, x) => n + x.counted, 0);
+    // 沒計入的紀錄各是什麼原因：讓「登記幾節」和「計入幾節」對得起來（第三批回饋第 23 項）
+    const used = new Set(st.subjects.flatMap((sr) => sr.modes[mode][variant].absenceIds));
+    row.excluded = st.absences.filter((a) => !used.has(a.id) && !['duplicate', 'superseded'].includes(a.status))
+      .map((a) => ({ date: a.date, period: a.period, subject: a.subject ?? '', reason: a.status !== 'counted' ? a.status : a.counted?.[mode] ? 'major' : 'deducted' }));
     row.types = Object.fromEntries(['absent', 'personal', 'missing'].map((t) => [t, [...row.model.subjects, ...row.held].reduce((n, x) => n + (x[t] ?? 0), 0)]));
     return row;
   }).sort((a, b) => (a.student.seat ?? 999) - (b.student.seat ?? 999));

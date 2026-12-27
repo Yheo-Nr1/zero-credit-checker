@@ -1,5 +1,6 @@
 // 缺曠儀表板（DESIGN.md §5〈缺曠儀表板〉、mockups/缺曠儀表板.html）：全校 → 年級 → 班級 → 學生。
 // 路由：#/dashboard、#/dashboard/grade/1、#/dashboard/class/班級、#/dashboard/student/班級/學生
+import { STATUS } from './student.js';
 import { issuesFor } from '../issues.js';
 import { classView } from '../model.js';
 import { moveNoteOf } from './movenote.js';
@@ -40,6 +41,19 @@ function split(x) {
   const t = x.n - x.noData || 1;
   const w = (n) => `width:${(n / t) * 100}%`;
   return html`<div class="dash-split" aria-hidden="true"><i class="r" style="${w(x.reached)}"></i><i class="n" style="${w(x.near)}"></i><i class="s" style="${w(Math.max(0, x.n - x.noData - x.pending - x.reached - x.near))}"></i></div>`;
+}
+
+const REASON = { ...STATUS, deducted: '落在假日、考試等扣掉的節次', major: '重大變故事假（已選排除）' };
+/** 登記的節數和計入的節數為什麼不同：按原因分組，可展開看日期節次 */
+function excludedNote(classes) {
+  const list = classes.flatMap((c) => c.students.flatMap((s) => (s.pending ? [] : (s.excluded ?? []).map((x) => ({ ...x, who: `${c.name} ${seatName(s.student)}` })))));
+  if (!list.length) return '';
+  const counted = tally(classes).sum;
+  const groups = new Map();
+  for (const x of list) { if (!groups.has(x.reason)) groups.set(x.reason, []); groups.get(x.reason).push(x); }
+  return html`<details class="card dash-excluded"><summary>缺曠紀錄共 ${counted + list.length} 節：計入 ${counted} 節，另外 ${list.length} 節不計入。看原因 ▾</summary>
+    ${[...groups].map(([k, xs]) => html`<details class="small"><summary>${REASON[k] ?? k}：${xs.length} 節</summary><ul>${xs.sort((a, b) => a.date.localeCompare(b.date) || Number(a.period) - Number(b.period)).map((x) => html`<li>${x.who}・${md(x.date)} 第 ${x.period} 節${x.subject ? `・${x.subject}` : ''}</li>`)}</ul></details>`)}
+  </details>`;
 }
 
 const attButton = (primary = false) => fileButton('att', '匯入缺曠 .xls…', '.xls', primary);
@@ -90,7 +104,7 @@ const stuCard = (s, title, line) => html`<a class="dash-stu ${s.pending ? 'reach
   <span class="dash-stu-head"><b>${title}</b>${s.pending ? pendBadge : html`<span>${pill(s.level)}${heldPill(s)}</span>`}</span>${line ? html`<span class="small">${line} ›</span>` : ''}</a>`;
 
 /** 零分與預警名單附缺席的日期與節次（使用者 2026-12-26）：最接近門檻那一科 */
-const datesOf = (s) => (s.model?.detail ?? []).filter((d) => d.subject === s.top.subject).map((d) => d.dates).join('、') || '—';
+const datesOf = (s) => (s.model?.detail ?? []).filter((d) => d.subject === s.top.subject).map((d) => `${d.type} ${d.dates}`).join('；') || '—';
 
 function attention(classes) {
   const list = attentionList(classes);
@@ -154,7 +168,7 @@ function classBody(app, c) {
   if (!c.hasData) return html`<section class="card empty-state"><h2>${c.name}還沒有缺曠紀錄</h2><p class="small">匯入這班學校系統的缺曠 .xls 後，這裡會列出每位學生的缺曠情形。沒有資料不代表沒有缺課。</p><div class="actions">${attButton(true)}</div></section>`;
   const only = app.ui.dashOnly === '1';
   const list = c.students.filter((s) => !only || s.pending || s.held.length || ['reached', 'near', 'remind'].includes(s.level));
-  return html`${tiles(tally([c]), c.through, app.data.settings.near)}<section class="card">
+  return html`${tiles(tally([c]), c.through, app.data.settings.near)}${excludedNote([c])}<section class="card">
     <div class="card-head"><h2>學生</h2><div class="seg no-print"><button data-action="ui" data-key="dashOnly" data-value="" aria-pressed="${!only}">全班 ${c.students.length} 人</button><button data-action="ui" data-key="dashOnly" data-value="1" aria-pressed="${only}">只看已達與預警</button></div></div>
     <div class="scroll dash-wide"><table class="t"><thead><tr><th>座號</th><th>姓名</th><th class="num">全部缺曠</th><th class="num">計入 1/3</th><th>最接近門檻的科目</th><th style="width:160px">缺課比例</th><th class="num">還能再缺</th><th>狀態</th></tr></thead>
       <tbody>${list.map((s) => (s.pending
@@ -219,15 +233,18 @@ function timeline(app, classes, cal, mv) {
   };
   const today = todayIso();
   const row = (label, bars) => html`<div class="dash-tl-row"><span class="small">${label}</span><div class="dash-track">${bars}${startDate <= today && today <= endDate ? html`<span class="dash-today" style="left:${pos(today)}%" title="今天 ${md(today)}"></span>` : ''}</div></div>`;
-  const months = [];
-  for (let d = `${startDate.slice(0, 7)}-01`; d <= endDate; d = `${addDays(d, 32).slice(0, 7)}-01`) if (d >= startDate) months.push(d);
+  // 時間軸從學期第一天開始寫；緊接在後的月初（例如 8/31 開學後的 9/1）併在同一個標籤
+  const months = [{ d: startDate, label: `${md(startDate)} 開學` }];
+  for (let d = `${addDays(`${startDate.slice(0, 7)}-01`, 32).slice(0, 7)}-01`; d <= endDate; d = `${addDays(d, 32).slice(0, 7)}-01`) {
+    if (pos(d) < 8) months[0].label += `・${Number(d.slice(5, 7))} 月`; else months.push({ d, label: `${Number(d.slice(5, 7))} 月` });
+  }
 
   const calBars = !cal.imported ? bar('gap', startDate, endDate, '✕ 沒有匯入行事曆')
     : !cal.covers ? bar('unknown', startDate, endDate, app.data.demo ? '範例資料沒有匯入紀錄' : '涵蓋日期：重新匯入後才有')
       : bar('ok', cal.covers.from, cal.covers.to, `${mdRange(cal.covers.from, cal.covers.to)}${cal.pending ? `・待確認 ${cal.pending}` : ''}`);
 
   return html`<div class="dash-tl" role="group" aria-label="各類資料涵蓋的日期">
-    <div class="dash-tl-row"><span></span><div class="dash-months" aria-hidden="true">${months.map((d) => html`<span style="left:${pos(d)}%">${Number(d.slice(5, 7))} 月</span>`)}</div></div>
+    <div class="dash-tl-row"><span></span><div class="dash-months" aria-hidden="true">${months.map((m) => html`<span style="left:${pos(m.d)}%">${m.label}</span>`)}</div></div>
     ${row(html`<b>行事曆</b>`, calBars)}
     ${classes.map((c) => {
       const versions = timetableOf(app.data, c.cls);
@@ -370,7 +387,7 @@ export function dashboardView(app, args = []) {
     ${searchResult(app, scope)}
     ${halfListNote(app.data, app.rev, scope.map((c) => c.id))}
     ${noData ? html`<section class="card empty-state"><h2>還沒有缺曠紀錄</h2><p class="small">匯入學校系統的缺曠 .xls 後，這裡會列出各年級、各班的缺曠情形。下面可以先看目前計算基準。</p><div class="actions">${attButton(true)}</div></section>`
-      : html`${tiles(tally(scope), throughOf(scope), app.data.settings.near)}${inGrade ? classTable(scope, gaps) : gradeCards(scope)}${attention(scope)}`}
+      : html`${tiles(tally(scope), throughOf(scope), app.data.settings.near)}${excludedNote(scope)}${inGrade ? classTable(scope, gaps) : gradeCards(scope)}${attention(scope)}`}
     ${basis(app, classes, gaps)}
   </div>`;
 }

@@ -17,6 +17,7 @@ import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';
+import { dashboardView } from '../app/views/dashboard.js';
 import { splitByMonth } from '../app/views/subject.js';
 import { calendarView } from '../app/views/calendar.js';
 import { wholeDayExams, examsToPeriods } from '../app/calendar-list.js';
@@ -220,4 +221,12 @@ test('跨月的週拆成兩列，月小計只含當月的上課日，合計不�
   assert.deepEqual([a.month, a.broad, a.counted, b.month, b.broad, b.counted], ['2026-11', 1, 0, '2026-12', 2, 1]);
   assert.equal(a.last, '2026-11-30');
   assert.equal(b.first, '2026-12-01');
+});
+
+// ───────── 儀表板：差額有原因、時間軸從開學日（第 23 項） ─────────
+test('儀表板：登記與計入的節數差額列原因；時間軸第一個標籤是開學日', () => {
+  const d = sample();
+  const page = String(dashboardView({ data: d, rev: 7600, ui: freshUi() }));
+  assert.match(page, /缺曠紀錄共 \d+ 節：計入 \d+ 節，另外 \d+ 節不計入/);
+  assert.match(page, /\d+\/\d+ 開學/);
 });
