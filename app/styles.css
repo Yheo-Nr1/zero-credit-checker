@@ -1277,3 +1277,4 @@ table.mx td .c.none { color: var(--muted); }
 .app-foot .legend { margin: 0 0 4px; }
 .changed { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; }
 @media screen { .ref-hidden .ref-mode, .ref-hidden .ref-col { display: none !important; } }
+.problem-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; }

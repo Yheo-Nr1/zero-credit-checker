@@ -1,4 +1,5 @@
 // 0 學分檢核小幫手：網頁介面入口（純前端，資料只存在使用者電腦）
+import { errorHelp } from './errorhelp.js';
 import { remindFor } from '../src/constants.js';
 import { importers, ENGINE_VERSION, DEFAULT_MODE_RULES, halfDayPeriods, normalizeLeaveType } from '../src/index.js';
 import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolder, recallFolder, forgetFolder, downloadData, readDataFile, unwrap, unsavedCount, needsSwitchConfirm } from './storage.js';
@@ -577,10 +578,16 @@ function paintProblem() {
   if (!p || p.route !== location.hash) return;
   const note = document.createElement('div');
   note.className = `note ${p.tone} problem no-print`; note.setAttribute('role', 'alert');
-  const text = document.createElement('span'); text.textContent = `${p.tone === 'danger' ? '✕' : '!'} ${p.msg}`;
+  // 三段：發生什麼、為什麼、怎麼修（按鈕直接到該欄位或那一頁）
+  const help = errorHelp(p.msg);
+  const text = document.createElement('span'); text.className = 'problem-text';
+  for (const [tag, line] of [['b', `${p.tone === 'danger' ? '✕' : '!'} ${p.msg}`], ['span', `為什麼：${help.why}`], ['span', `怎麼修：${help.how}`]]) {
+    const el = document.createElement(tag); el.textContent = line; text.append(el);
+  }
   const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn sm'; ok.textContent = '知道了';
   ok.onclick = () => { app.ui.problem = null; note.remove(); };
-  note.append(text, ok);
+  const fix = help.fix && fixButton(help.fix, p);
+  note.append(text, ...(fix ? [fix] : []), ok);
   const dlg = modalDialog();
   const el = findFocus(root, p.at);
   if (el && !el.closest('header, .top') && (!dlg || dlg.contains(el))) (el.closest('.actions, .toolbar') ?? el.closest('label') ?? el).insertAdjacentElement('afterend', note);
@@ -588,6 +595,22 @@ function paintProblem() {
   note.scrollIntoView({ block: 'nearest' });
 }
 let lastAnchor = null;
+function fixButton(fix, p) {
+  const el = document.createElement(fix.href ? 'a' : 'button');
+  el.className = 'btn sm primary'; el.textContent = fix.label;
+  if (fix.href) el.href = fix.href;
+  else {
+    el.type = 'button';
+    if (fix.action) el.dataset.action = fix.action;
+    else el.onclick = () => {
+      const target = fix.retry ? findFocus(root, p.at) : root.querySelector(fix.focus);
+      if (!target) return;
+      target.scrollIntoView({ block: 'center' });
+      if (fix.retry) (target.closest('label') ?? target).click(); else target.focus();
+    };
+  }
+  return el;
+}
 
 function toast(msg) {
   document.querySelectorAll('.toast').forEach((x) => x.remove());

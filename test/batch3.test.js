@@ -1,4 +1,5 @@
 // 第三批回饋（docs/交接-2026-12-27-第三批回饋清單.md）的測試案例。資料全部虛構。
+import { errorHelp, hasHelp } from '../app/errorhelp.js';
 import { nowCard, nextTask } from '../app/views/shell.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -276,4 +277,20 @@ test('render 把頁面、下一步列與所有對話框組在同一個式子', (
   for (const part of ['prevNextBar(', 'reportPickView(', 'movesAskDialog(', 'importDialog(', 'folderDialog(', 'stepMenu(']) {
     assert.ok(stmt.includes(part), `${part} 沒有放進畫面`);
   }
+});
+
+// ───────── 錯誤訊息三段（免學習方案第 4 點） ─────────
+test('畫面上的每一則錯誤訊息都寫得出為什麼與怎麼修', () => {
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
+  const literals = [...main.matchAll(/problem\)?\(\s*(?:[^'`()]*\? )?(['`])((?:(?!\1)[^\n])+)\1/g)].map((m) => m[2].replace(/\$\{[^}]*\}/g, 'x'));
+  assert.ok(literals.length > 25, `只找到 ${literals.length} 則`);
+  const missing = literals.filter((msg) => !hasHelp(msg));
+  assert.deepEqual(missing, []);
+  const help = errorHelp('請勾選節次');
+  assert.ok(help.why && help.how);
+  assert.equal(help.fix.focus, 'input[name="absPeriod"]');
+});
+
+test('匯入的注意訊息不會被當成座號錯誤', () => {
+  assert.match(errorHelp('注意：1 個檔案沒有匯入。已匯入缺曠，同日期範圍的舊紀錄改用新檔').why, /沒有放進資料/);
 });
