@@ -61,3 +61,11 @@ test('畫面：沒有缺曠資料不顯示；達到時學生頁與儀表板列�
   assert.match(String(halfStudentNote(t.d, t.cls, low, t.sid)), /缺課（公假除外）1 節／全學期修習總節數/);
   assert.equal(halfListNote(t.d, 4, [t.cls.id]), '');
 });
+
+test('計算後核對不一致的學生不列入，和其他頁一致（沿用計算結果的缺曠狀態，#179）', () => {
+  const t = setup();
+  t.give(t.need, 'sick');
+  const att = t.result.attendance;
+  const result = { ...t.result, attendance: { ...att, pending: new Map([...att.pending, [t.sid, '核對不一致']]) } };
+  assert.equal(halfAbsences(t.d, t.cls, result).get(t.sid), undefined);
+});
