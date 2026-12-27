@@ -143,6 +143,7 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
     row.top = row.model.subjects[0] ?? null;
     row.level = row.top?.level ?? (row.held.length ? 'held' : 'none');
     row.counted = [...row.model.subjects, ...row.held].reduce((n, x) => n + x.counted, 0);
+    row.types = Object.fromEntries(['absent', 'personal', 'missing'].map((t) => [t, [...row.model.subjects, ...row.held].reduce((n, x) => n + (x[t] ?? 0), 0)]));
     return row;
   }).sort((a, b) => (a.student.seat ?? 999) - (b.student.seat ?? 999));
 

@@ -3,7 +3,7 @@ import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABEL
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
 import { uncertainNote } from '../../src/uncertainty.js';
-import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportModeSelect, reportGate } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportModeSelect, reportGate, splitText, countTypes } from '../ui.js';
 import { subjectOrder, attendanceOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
@@ -88,7 +88,7 @@ export function studentView(app, cls, result, studentId) {
         <div><dt>學號</dt><dd>${st.student.studentNo || '—'}</dd></div>
         <div><dt>曠課累計</dt><dd>${st.absentTotal} 節${st.absentAlert ? html` <span class="pill danger">已達 ${app.data.settings.absentAlert} 節</span>` : ''}</dd></div>
         ${arow ? html`<div><dt>全部缺曠</dt><dd>${arow.total} 節</dd></div>
-        <div><dt>第 1～7 節曠事缺</dt><dd>${pend ? html`<b class="st-danger">✕ 無法確定</b>` : html`${arow.counted} 節${row ? html` <span class="pill ok">✓ 驗算通過</span>` : ''}`}</dd></div>
+        <div><dt>第 1～7 節曠事缺</dt><dd>${pend ? html`<b class="st-danger">✕ 無法確定</b>` : html`${arow.counted} 節${arow.counted ? html`<span class="small">（${splitText(countTypes((arow.records ?? []).filter((x) => x.counted)), true)}）</span>` : ''}${row ? html` <span class="pill ok">✓ 驗算通過</span>` : ''}`}</dd></div>
         ${pend ? '' : html`<div class="sub-row"><dt>列入各科</dt><dd>${listed} 節</dd></div>
         <div class="sub-row"><dt>未列入</dt><dd>${Math.max(0, arow.counted - listed)} 節${listed < arow.counted ? html`<span class="small muted">（無學分科目、停課或該節沒課）</span>` : ''}</dd></div>`}` : ''}
       </dl>
@@ -113,7 +113,7 @@ export function studentView(app, cls, result, studentId) {
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
           return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
-            ${MODES.map((k) => html`<td class="num td-num${on(k)}" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}</td>`)}
+            ${MODES.map((k) => html`<td class="num td-num${on(k)}" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
             <td class="num td-rest" data-label="還能再缺">${officialResult(sr, variant, mode).reached ? '已達' : officialResult(sr, variant, mode).remaining === 0 ? '不能再缺課' : officialResult(sr, variant, mode).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>
       </table></div>

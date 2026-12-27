@@ -1,5 +1,5 @@
 // 檢核結果頁的明細抽屜（清單 27-5）：一位學生、一科的逐週缺課、每次缺席與扣掉的節次。
-import { html, fmtDate, periodLabel, modeLabel, officialOf } from '../ui.js';
+import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes } from '../ui.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
 
 const lines = (result, st, subject, mode, variant) => {
@@ -14,11 +14,12 @@ const lines = (result, st, subject, mode, variant) => {
   const sessions = result.subjects.find((x) => x.subject === subject)?.sessions ?? [];
   const off = sessions.filter((x) => !x.inMode[mode]);
   return html`
-    <p class="dr-big"><b>缺 ${r.numerator} 節</b>／應上 ${r.total} 節</p>
+    <p class="dr-big"><b>缺課 ${r.numerator} 節</b>／應上 ${r.total} 節</p>
+    ${r.numerator ? html`<p class="dr-split">${splitText(r, true)}</p>` : ''}
     <p class="small">達 1/4 是 ${quarter} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `再缺 ${r.remaining + 1} 節就達 1/3。`}</p>
     <h3>每週缺課</h3>
     ${weeks.length ? html`<ul class="dr-weeks">${weeks.map((w) => { const c = crossed(w, third) ? 'third' : crossed(w, quarter) ? 'quarter' : ''; return html`<li class="${c}">
-      <span>第 ${w.week} 週</span><span class="dr-bar"><i style="width:${(w.counted / max * 100).toFixed(0)}%"></i></span><span>${w.counted} 節${c === 'third' ? '　✕ 這週達 1/3' : c === 'quarter' ? '　! 這週達 1/4' : ''}</span></li>`; })}</ul>` : html`<p class="small muted">沒有缺課。</p>`}
+      <span>第 ${w.week} 週</span><span class="dr-bar"><i style="width:${(w.counted / max * 100).toFixed(0)}%"></i></span><span>${w.counted} 節${w.counted ? `（${splitText(countTypes(w.absences.filter((a) => a.countsTowardThird)))}）` : ''}${c === 'third' ? '　✕ 這週達 1/3' : c === 'quarter' ? '　! 這週達 1/4' : ''}</span></li>`; })}</ul>` : html`<p class="small muted">沒有缺課。</p>`}
     <h3>每次缺席</h3>
     ${absences.length ? html`<div class="scroll"><table class="t"><thead><tr><th scope="col">日期</th><th scope="col">節次</th><th scope="col">假別</th><th scope="col">算不算</th></tr></thead>
       <tbody>${absences.map((a) => html`<tr><td class="nw">${fmtDate(a.date)}</td><td class="nw">${periodLabel(a.period)}</td><td>${LEAVE_TYPES[a.type] ?? a.typeLabel ?? a.type}</td><td>${a.countsTowardThird ? '算' : '不算'}</td></tr>`)}</tbody></table></div>` : html`<p class="small muted">沒有缺席紀錄。</p>`}

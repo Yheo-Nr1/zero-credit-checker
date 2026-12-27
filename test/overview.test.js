@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { demoData } from '../app/demo.js';
 import { compute, classView } from '../app/model.js';
-import { freshUi } from '../app/ui.js';
+import { freshUi, officialOf } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';
 
 const d = demoData();
@@ -21,7 +21,7 @@ test('第一屏：結論句、狀態標籤、進度與資料範圍；下面是�
 
 test('名單卡：座號姓名、各科缺課與應上節數；只有「調課單都已匯入」沒確認才全班停用下載', () => {
   const s = render();
-  assert.match(s, /1 號 林一帆[\s\S]*數學[\s\S]*缺 37／應上 93・超過 1\/3 共 6 節/);
+  assert.match(s, /1 號 林一帆[\s\S]*數學[\s\S]*缺課 37（曠課 \d+・事假 \d+）／應上 93・超過 1\/3 共 6 節/);
   assert.doesNotMatch(s, /data-scope="student-flagged"[^>]*disabled/);
   const other = demoData();
   delete other.settings.movesConfirmed;
@@ -32,17 +32,33 @@ test('名單卡：座號姓名、各科缺課與應上節數；只有「調課�
   assert.match(unconfirmed, /還不能定案（\d+ 件待處理）/);
 });
 
-test('全班矩陣預設收起；展開後只列有警示的學生，可切到全班', () => {
-  assert.ok(!render().includes('<table class="mx'));
-  const s = render({ ovMatrix: true });
-  assert.match(s, /✕ 37／93/);
-  assert.match(s, /顯示全班 \d+ 人/);
+test('全班表格預設展開、列全班；有缺課的格子寫合計與曠事分列，點了開明細（使用者 2026-12-27）', () => {
+  const s = render();
+  assert.match(s, /<table class="mx/);
   const count = (html) => (html.match(/<th scope="row" class="name">/g) ?? []).length;
-  assert.ok(count(render({ ovMatrix: true, ovAll: true })) > count(s));
+  assert.equal(count(s), result.students.length);
+  assert.match(s, /✕ 缺課 37／93<\/b><span>曠 \d+・事 \d+<\/span>/);
+  // 沒達預警、但有缺課的格子也要有數字，而且點得開
+  const plain = result.students.flatMap((st) => st.subjects.map((sr) => ({ st, sr, r: sr.modes.narrow.noExclusion })))
+    .find((x) => x.r.numerator && !['reached', 'near'].includes(x.r.level));
+  assert.ok(plain, '範例資料要有「有缺課但沒達預警」的格子');
+  assert.match(s, new RegExp(`class="c plain" data-action="drawer" data-student="${plain.st.student.id}" data-subject="${plain.sr.subject}"`));
+  assert.match(s, /只看有警示的/);
+  assert.ok(count(render({ ovOnly: true })) < count(s));
+  assert.ok(!render({ ovMatrix: false }).includes('<table class="mx'));
+});
+
+test('事假和曠課分開寫：合計旁列出各假別，不把事假算成曠課', () => {
+  const r = result.students[0].subjects.find((x) => x.subject === '數學').modes[officialOf(d)].noExclusion;
+  assert.ok(r.personal > 0 && r.absent > 0);
+  assert.equal(r.absent + r.personal + r.missing, r.numerator);
+  assert.ok(render().includes(`缺課 ${r.numerator}（曠課 ${r.absent}・事假 ${r.personal}）`));
+  const drawer = render({ drawer: { student: result.students[0].student.id, subject: '數學' } });
+  assert.ok(drawer.includes(`曠課 ${r.absent}・事假 ${r.personal}`));
 });
 
 test('明細抽屜：點姓名打開，寫缺／應上、門檻與每次缺席', () => {
   const id = result.students[0].student.id;
   const s = render({ drawer: { student: id, subject: '數學' } });
-  assert.match(s, /role="dialog"[\s\S]*缺 37 節<\/b>／應上 93 節[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
+  assert.match(s, /role="dialog"[\s\S]*缺課 37 節<\/b>／應上 93 節[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
 });

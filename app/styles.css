@@ -1109,6 +1109,10 @@ table.att-batch th, table.att-batch td.num, table.att-batch td:first-child { whi
   .mx a.c span { font-size: 7.5pt; line-height: 10pt; }
   .mx td.name { padding: 0 3px; }
   .mx td.seat { width: auto; }
+  .ov-matrix button.c { width: auto; min-width: 0; min-height: 0; margin: 0; padding: 2px 1px; }
+  .ov-matrix button.c span { font-size: 7.5pt; line-height: 10pt; }
+  .ov-matrix .mx th.name { position: static; padding: 0 3px; }
+  .ov-matrix .mx thead th.name-col { position: static; }
   a { color: inherit; text-decoration: none; }
   /* 表格的最小寬度只給螢幕捲動用；留著會讓 Chrome 把整頁縮小（單科明細的逐週表） */
   .scroll > table.t, .scroll > table.t th { min-width: 0 !important; }
@@ -1221,8 +1225,15 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .reason .dot.warn { color: var(--warn); }
 .reason .dot.ok { color: var(--ok); }
 .ov-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); }
-.ov-matrix button.c { width: 100%; border: 0; font: inherit; cursor: pointer; }
-.mx th.name { text-align: left; font-weight: 600; white-space: nowrap; }
+.ov-matrix button.c { display: flex; flex-direction: column; justify-content: center; align-items: center; width: calc(100% - 4px); min-width: 88px; min-height: 48px; margin: 2px; padding: 4px 6px; border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; cursor: pointer; }
+.ov-matrix button.c.plain { background: transparent; border-color: var(--line-strong); color: var(--ink); }
+.ov-matrix button.c:hover { outline: 2px solid var(--select); }
+.ov-matrix button.c b { font-weight: 700; white-space: nowrap; }
+.ov-matrix button.c span { font-size: 13px; line-height: 18px; white-space: nowrap; }
+.mx th.name { text-align: left; font-weight: 600; white-space: nowrap; padding: 0 8px; }
+.ov-matrix .mx th.name { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.ov-matrix .mx thead th.name-col { left: 0; z-index: 2; }
+.dr-split { font-size: 15px; font-weight: 700; }
 .drawer-back { position: fixed; inset: 0; z-index: 30; background: rgba(30, 36, 48, .35); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 31; width: min(480px, 100%); overflow: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow-pop); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .drawer .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

@@ -24,7 +24,7 @@ const out = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>檢核結果・0 學分檢核模擬頁</title>
-<meta name="claude:search" content="檢核結果頁的模擬頁：結論卡、三張名單卡、還不能定案的原因、預設收起的全班矩陣、明細抽屜。所有班級、姓名與數字都是虛構的。">
+<meta name="claude:search" content="檢核結果頁的模擬頁：結論卡、三張名單卡、還不能定案的原因、全班矩陣、明細抽屜。所有班級、姓名與數字都是虛構的。">
 <style>
 body{margin:0;padding:24px;background:#EEF0F3;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;color:#1E2430}
 h1{font-size:24px;margin:0 0 8px}.lead{max-width:880px;line-height:24px;margin:0 0 24px}
@@ -35,10 +35,10 @@ iframe{display:block;border:1px solid #C9CED5;border-radius:12px;background:#fff
 <body>
 <h1>檢核結果（模擬頁）</h1>
 <p class="lead">由實作畫面以範例資料產生，全部虛構；不含頂部兩列。畫面是靜態快照；實際可操作的版本在 app 的「試用範例資料」。設計規範見 docs/design/DESIGN.md §5〈檢核結果〉。</p>
-${frame('桌機・結論、名單、原因清單', '標題列右側是「怎麼算總節數」三段切換；結論卡、三張名單卡、待處理原因依序往下。', 1280, 1500, render({}))}
-${frame('桌機・全班每科細節展開', '圖例在表格上方；預設只列有警示的學生。', 1280, 2100, render({ ovMatrix: true }))}
-${frame('右側明細抽屜', '點姓名、名單列或矩陣格子開啟。', 1280, 900, render({ drawer: { student: result.students[0].student.id, subject: '' } }))}
-${frame('手機 390', '名單卡往下排，三段切換排成一列。', 390, 1800, render({}))}
+${frame('桌機・結論、名單、原因清單', '標題列右側是「怎麼算總節數」三段切換；結論卡、三張名單卡、待處理原因依序往下。', 1280, 1500, render({ ovMatrix: false }))}
+${frame('桌機・全班每科細節', '預設展開、列全班；有缺課的格子寫合計與曠、事分列，點開看明細。', 1280, 2100, render({}))}
+${frame('右側明細抽屜', '點姓名、名單列或矩陣格子開啟。', 1280, 900, render({ ovMatrix: false, drawer: { student: result.students[0].student.id, subject: '' } }))}
+${frame('手機 390', '名單卡往下排，三段切換排成一列。', 390, 1800, render({ ovMatrix: false }))}
 </body>
 </html>
 `;
