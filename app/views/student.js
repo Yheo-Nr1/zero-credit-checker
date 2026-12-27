@@ -2,6 +2,7 @@
 import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABELS, MODE_SHORT } from '../../src/index.js';
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
+import { uncertainNote } from '../../src/uncertainty.js';
 import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportModeSelect } from '../ui.js';
 import { subjectOrder, attendanceOf } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
@@ -23,8 +24,8 @@ function warningCard(app, st, subs, variant, pend) {
   const held = st.subjects.filter((s) => s.hold?.length);
   const off = pend || held.length > 0;
   return html`<section class="card no-print">
-    ${hit.length ? html`<div class="note warn">! ${st.student.name}：${hit.length} 科缺課達預警門檻（${hit.map((s) => `${s.subject}${s.modes[mode][variant].level === 'reached' ? '已達 1/3' : '預警'}`).join('、')}）。</div>` : ''}
-    ${!pend && held.length ? html`<div class="note danger">✕ ${held.map((s) => s.subject).join('、')}暫停判定，處理好之前不能下載預警單。</div>` : ''}
+    ${hit.length ? html`<div class="note warn">! ${seatName(st.student)}：${hit.length} 科缺課達預警門檻（${hit.map((s) => `${s.subject}${s.modes[mode][variant].level === 'reached' ? '已達 1/3' : '預警'}`).join('、')}）。</div>` : ''}
+    ${!pend && held.length ? html`<div class="note danger">✕ ${held.map((s) => s.subject).join('、')}暫停判定，處理好之前不能下載預警單。<a class="fix-link" href="#/todo">到「待處理」看原因與處理 ›</a></div>` : ''}
     <div class="toolbar">
       <label class="field">預警單節數算法<select data-action="slip-mode">${Object.entries(MODE_LABELS).map(([k, l]) => html`<option value="${k}" ${k === mode ? raw('selected') : ''}>${l}${k === officialOf(app.data) ? '（正式）' : ''}</option>`)}</select></label>
       <div class="actions">
@@ -97,9 +98,9 @@ export function studentView(app, cls, result, studentId) {
           if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺（正式）">—</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
-          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
+          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
             ${MODES.map((k) => html`<td class="num td-num" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}</td>`)}
-            <td class="num td-rest" data-label="還能再缺（正式）">${officialResult(sr, variant).reached ? '已達' : officialResult(sr, variant).remaining}</td>
+            <td class="num td-rest" data-label="還能再缺（正式）">${officialResult(sr, variant).reached ? '已達' : officialResult(sr, variant).remaining === 0 ? '不能再缺課' : officialResult(sr, variant).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>
       </table></div>
     </section>` : ''}

@@ -45,6 +45,7 @@ export function moveNotices(result, { classId = '', pending = [] } = {}) {
     out.push({
       key: noticeKey({ ...a, classId }), classId, date, title: `請再確認 ${where} 的調課`, detail: a.message,
       subjects: a.subjects?.length ? [...a.subjects] : subjectsOf(result, moves),
+      code: a.code, moveIds: moves.map((x) => x.id),
     });
   }
   for (const m of pending) {
@@ -53,6 +54,7 @@ export function moveNotices(result, { classId = '', pending = [] } = {}) {
       title: `請再確認 ${slotText(m.from)} → ${slotText(m.to)} 的調課`,
       detail: `這筆調課待確認，目前沒有套用（照原課表計算）${m.pendingReason ? `：${m.pendingReason}` : ''}`,
       subjects: subjectsOf(result, [m]),
+      code: 'move_pending', moveIds: [m.id],
     });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));

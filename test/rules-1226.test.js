@@ -33,14 +33,14 @@ const math = (r) => studentSubject(r, '數學');
 const broad = (r) => math(r).modes.broad.noExclusion;
 
 // ───────── 第 1、2 條：名稱與正式判定預設 ─────────
-test('名稱與預設：只算授課／到校都算／照學分算，正式判定預設到校都算', () => {
-  assert.deepEqual(MODE_LABELS, { narrow: '只算授課', broad: '到校都算', loose: '照學分算' });
+test('名稱與預設：只算授課／模式二：到校都算／模式三：照學分算，正式判定預設模式二：到校都算', () => {
+  assert.deepEqual(MODE_LABELS, { narrow: '模式一：只算授課', broad: '模式二：到校都算', loose: '模式三：照學分算' });
   assert.equal(DEFAULT_OFFICIAL_MODE, 'broad');
   assert.equal(emptyData().settings.officialMode, 'broad');
 });
 
 // ───────── 第 3 條：考試逐節 ─────────
-test('到校都算：期中考只扣考試節次，考完照常上課的節次照算；考試節缺席不計、考完的缺席要計', () => {
+test('模式二：到校都算：期中考只扣考試節次，考完照常上課的節次照算；考試節缺席不計、考完的缺席要計', () => {
   const i = input({
     periodMarks: [{ date: '2026-10-12', periods: [1], kind: 'exam', label: '期中考' }],   // 週一第 1 節考試、第 2 節照常上課
     absences: [leave('2026-10-12', 1), leave('2026-10-12', 2)],
@@ -52,7 +52,7 @@ test('到校都算：期中考只扣考試節次，考完照常上課的節次�
   assert.deepEqual(r.students[0].absences.map((a) => [a.period, a.counted.broad]), [['1', false], ['2', true]]);
 });
 
-test('到校都算：始業式、休業式、學校活動留在分母', () => {
+test('模式二：到校都算：始業式、休業式、學校活動留在分母', () => {
   const x = input({ periodMarks: [{ date: '2026-10-26', periods: [2], kind: 'activity', label: '虛構活動' }] });
   delete x.ceremonies;
   const t = subjectOf(agree(x), '數學').totals;
@@ -258,7 +258,7 @@ test('調課單確認：調課內容或缺曠匯入有變動就要重新確認',
 // ───────── 舊存檔換新預設 ─────────
 const saved = (extra, dataVersion = 5) => ({ ...emptyData(), dataVersion, settings: { ...emptyData().settings, ...extra } });
 
-test('舊存檔：到校都算的扣除項目換新預設（自訂類別保留）、正式判定改到校都算，並記下要提示', () => {
+test('舊存檔：到校都算的扣除項目換新預設（自訂類別保留）、正式判定改模式二：到校都算，並記下要提示', () => {
   const d = normalizeData(saved({
     markTypes: { fieldtrip: '校外教學' },
     modeRules: { narrow: ['holiday'], broad: ['holiday', 'typhoon', 'opening', 'closing', 'fieldtrip'], loose: [] },
@@ -266,12 +266,12 @@ test('舊存檔：到校都算的扣除項目換新預設（自訂類別保留�
   }));
   assert.equal(d.dataVersion, DATA_VERSION);
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam', 'fieldtrip']);
-  assert.deepEqual(d.settings.modeRules.narrow, ['holiday'], '只算授課不動');
+  assert.deepEqual(d.settings.modeRules.narrow, ['holiday'], '模式一：只算授課不動');
   assert.equal(d.settings.officialMode, 'broad');
   assert.equal(d.settings.denomNotice, true);
 });
 
-test('原本選照學分算的保留；已是新版的存檔不再改', () => {
+test('原本選模式三：照學分算的保留；已是新版的存檔不再改', () => {
   const old = normalizeData(saved({ officialMode: 'loose' }));
   assert.equal(old.settings.officialMode, 'loose');
   const now = normalizeData(saved({ modeRules: { narrow: [], broad: ['holiday'], loose: [] }, officialMode: 'narrow' }, DATA_VERSION));

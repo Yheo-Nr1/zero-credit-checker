@@ -7,6 +7,7 @@ import { html, fmtDate, wdName, icon, todayIso, officialResult } from '../ui.js'
 import { trackedStudents, attendanceOf, addDays, mondayOf, weekdayOf } from '../model.js';
 import { dayMarksOn, periodMarksOn } from './timetable.js';
 import { stepHead } from './shell.js';
+import { seatName } from './overview.js';
 import { BRUSHES, PRESENT, overlayOf, baseCodes, effectiveCode, cellKey, diffRows, codeLabel, codeClass, sameCode } from '../roll.js';
 
 const PERIODS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -138,7 +139,7 @@ export function rollView(app, cls, result) {
     </div>` : '';
 
   const copyBar = mode === 'student' ? html`<div class="roll-copy">
-      <span class="small muted">長期請假：把${student.name}這週的補登複製到</span>
+      <span class="small muted">長期請假：把${seatName(student)}這週的補登複製到</span>
       <button class="btn sm" data-action="roll-copy" data-weeks="1">下一週</button>
       <button class="btn sm" data-action="roll-copy" data-weeks="2">之後 2 週</button>
       <button class="btn sm" data-action="roll-copy" data-weeks="4">之後 4 週</button>

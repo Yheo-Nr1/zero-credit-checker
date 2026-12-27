@@ -1,3 +1,4 @@
+import { monthLines } from '../src/report/warning.js';
 // 缺曠儀表板的計算：彙總、缺口、匯入區間、多存的兩項資料。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +41,7 @@ test('學生的缺課數字和預警單一致，三種算法、是否排除重�
 test('明細列出全部日期', () => {
   const rows = dashboardData(demoData(), 1).classes.flatMap((c) => c.students);
   for (const s of rows.filter((x) => x.model)) {
-    assert.ok(s.model.detail.every((x) => x.dates === x.items.join('、')));
+    assert.ok(s.model.detail.every((x) => x.dates === monthLines(x.items).map(([m, t]) => `${m} ${t}`).join('\n')));
     // 暫停判定的科目不列明細，但節數仍算進計入節數
     assert.equal(s.model.detail.reduce((n, x) => n + x.count, 0) + s.held.reduce((n, h) => n + h.counted, 0), s.counted);
   }

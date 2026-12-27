@@ -88,7 +88,7 @@ export function renderDocx(model) {
           td(r.modeLabel, { b: true, fill: C.head, align: 'center' }), tc(r.total), tc(r.absent), tc(r.personal), tc(r.missing), tc(r.numerator, { b: true }),
           tc(r.percentText), tc(r.noSessions ? '—' : `${r.threshold} 節`),
           r.noSessions ? tc('無上課節數', { b: true, color: C.mute, fill: C.head }) : tc(r.reached ? '已達 1/3' : '未達', { b: true, color: tone[0], fill: tone[1] }),
-          tc(r.reached || r.noSessions ? '—' : `${r.remaining} 節`, { color: r.level === 'near' ? C.amber : undefined }),
+          tc(r.reached || r.noSessions ? '—' : r.remaining === 0 ? '不能再缺課' : `${r.remaining} 節`, { color: r.level === 'near' ? C.amber : undefined }),
         ]);
       }
       body.push(table(rows, [1000, 1150, 760, 760, 760, 860, 960, 1106, 1450, 1060], { headerRows: 1 })); // 寬度總和與原本相同（9866）
@@ -248,6 +248,11 @@ export function renderDocx(model) {
 
   // ---------- 規定依據與資料版本 ----------
   if (S.regulations) {
+    if (model.uncertain) {
+      body.push(heading('附錄：待確認事項', num()));
+      body.push(note(`下列事項尚未確認，但不論結果如何都不影響本報告的判定。目前算法之外的兩種極端情況：${model.uncertainRange || '本算法的數字不受影響'}。`));
+      body.push(table([[th('事項'), th('說明')], ...model.uncertain.map((i) => [td(i.title), td(i.detail)])], [3600, 6266], { headerRows: 1 }));
+    }
     body.push(heading('規定依據與資料版本', num()));
     for (const r of model.regulations) {
       body.push(para([{ text: r.title, b: true, color: C.navy }], { after: 20, keepNext: true }));

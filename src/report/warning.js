@@ -65,7 +65,18 @@ export function dateItems(records) {
   return [...byDate].map(([date, ps]) => `${formatShortDate(date)}(${ps.join(',')})`);
 }
 
-const linesOf = (items) => Math.max(1, Math.ceil(items.join('、').length / LINE_UNITS));
+const linesOf = (items) => items.join('、').split('\n').reduce((n, x) => n + Math.max(1, Math.ceil(x.length / LINE_UNITS)), 0);
+
+/** 缺曠日期按月分行（使用者 2026-12-27）：['9/16(1)', '10/2(1)'] → [['9月', '16(1)'], ['10月', '2(1)']] */
+export function monthLines(items) {
+  const byMonth = new Map();
+  for (const x of items) {
+    const [, m, rest] = /^(\d+)\/(.*)$/.exec(x) ?? [null, '', x];
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push(rest);
+  }
+  return [...byMonth].map(([m, list]) => [m ? `${m}月` : '', list.join('、')]);
+}
 
 /** 日期明細要不要整段移到附頁（第一頁列不下時；全部日期都列出，不省略） */
 export function needsAppendix(m) {
@@ -103,6 +114,7 @@ export function buildWarningSlip(result, opts) {
 
   const subjects = [];
   const detail = [];
+  const creditsOf = new Map(result.subjects.map((x) => [x.subject, x.credits]));   // 學分在全班科目表上
   for (const s of st.subjects) {
     if (s.hold?.length) continue;
     const m = s.modes[mode][variant];
@@ -112,8 +124,9 @@ export function buildWarningSlip(result, opts) {
     const threshold = m.total > 0 ? Math.ceil(m.total / 3) : null;
     const level = m.total <= 0 ? 'no_sessions' : m.level;
     subjects.push({
-      subject: s.subject, total: m.total, threshold, counted: m.numerator,
-      left: threshold == null ? null : Math.max(0, threshold - m.numerator),
+      subject: s.subject, credits: creditsOf.get(s.subject) ?? null, total: m.total, threshold, counted: m.numerator,
+      // 有待確認事項時「還能再缺」取最壞的情況（m.remaining 已是最壞值）
+      left: threshold == null ? null : m.reached ? 0 : (m.remaining ?? threshold - m.numerator - 1) + 1,
       ratio: m.total > 0 ? `${((m.numerator / m.total) * 100).toFixed(1)}%` : '—',
       level, status: STATUS_TEXT[level],
     });
@@ -123,7 +136,7 @@ export function buildWarningSlip(result, opts) {
     const mine = st.absences.filter((a) => a.subject === s.subject && isCounted(a));
     for (const type of [...new Set(mine.map((a) => a.typeLabel ?? LEAVE_TYPES[a.type] ?? a.type))]) {
       const rs = mine.filter((a) => (a.typeLabel ?? LEAVE_TYPES[a.type] ?? a.type) === type);
-      detail.push({ subject: s.subject, type, count: rs.length, items: dateItems(rs) });
+      detail.push({ subject: s.subject, credits: creditsOf.get(s.subject) ?? null, type, count: rs.length, items: dateItems(rs) });
     }
   }
   const other = new Map();
@@ -140,7 +153,7 @@ export function buildWarningSlip(result, opts) {
   const nearText = fractionText(result.meta?.near);
   const periodText = periodsText(result.meta?.countedPeriods);
   const say = (s) => (s.level === 'reached' ? `「${s.subject}」缺課已達全學期三分之一`
-    : `「${s.subject}」還能再缺 ${canMiss(s)} 節，超過就達三分之一`);
+    : typeof canMiss(s) === 'number' ? `「${s.subject}」還能再缺 ${canMiss(s)} 節，超過就達三分之一` : `「${s.subject}」不能再缺課，再缺 1 節就達三分之一`);
   const urgent = subjects.filter((s) => s.level === 'reached' || s.level === 'near');
   const headline = urgent.length ? `提醒您：貴子弟${urgent.slice(0, 4).map(say).join('；')}${urgent.length > 4 ? `；另有 ${urgent.length - 4} 科缺課也達${nearText}以上，見下表` : ''}。`
     : held.length ? `${subjects.length ? `其餘科目缺課都未達${nearText}；` : ''}${held.length} 科暫停判定，處理後才知道是否達到。`
@@ -158,7 +171,7 @@ export function buildWarningSlip(result, opts) {
     nearText, periodText,
     held: held.map((s) => ({ subject: s.subject, counted: s.modes[mode][variant].numerator, reasons: s.hold })),
     moveNotices,
-    headline: trial ? `【參考試算，非正式判定】${headline}` : headline, subjects, detail: detail.map((d) => ({ ...d, dates: d.items.join('、') })),
+    headline: trial ? `【參考試算，非正式判定】${headline}` : headline, subjects, detail: detail.map((d) => ({ ...d, dates: monthLines(d.items).map(([mm, t]) => `${mm} ${t}`).join('\n') })),
     other: [...other].map(([type, n]) => `${type} ${n} 節`).join('、'),
     notes: [
       ...st.subjects.filter((s) => s.notices?.length).map((s) => `「${s.subject}」${noticeSummary(s.notices)}；確認前節數可能再調整。`),
@@ -173,12 +186,12 @@ export function buildWarningSlip(result, opts) {
 }
 
 /** 還能再缺幾節仍不達標（left 是「再缺幾節就達」）；和網頁、證據報告同一個說法 */
-export const canMiss = (s) => (s.left == null ? '—' : s.left === 0 ? '已達' : s.left - 1);
+export const canMiss = (s) => (s.left == null ? '—' : s.left === 0 ? '已達' : s.left === 1 ? '不能再缺課' : s.left - 1);
 
 const dateText = (iso) => (iso ? formatShortDate(iso) : '—');
 const metaLine = (m) => [m.termLabel, `${m.className}　${m.student.seat} 號　${m.student.name}`, `缺曠紀錄到 ${dateText(m.through)}`, `製表 ${dateText(m.generatedAt)}`].filter(Boolean).join('　｜　');
-const SUMMARY_HEAD = ['科目', '學期總節數', '1/3 門檻', '已累計', '還能再缺', '缺課比例', '狀態'];
-const summaryRow = (s) => [s.subject, s.total, s.threshold ?? '—', s.counted, canMiss(s), s.ratio, s.status];
+const SUMMARY_HEAD = ['科目', '學分', '學期總節數', '1/3 門檻', '已累計', '還能再缺', '缺課比例', '狀態'];
+const summaryRow = (s) => [s.subject, s.credits ?? '—', s.total, s.threshold ?? '—', s.counted, canMiss(s), s.ratio, s.status];
 const FILL = { reached: 'F9E5E2', near: 'FBF1DC', remind: 'FDF8EC' };
 const slipLines = (m) => [
   '家長回條（請於　　月　　日前交回導師）',
@@ -197,9 +210,9 @@ export function warningDensity(m) {
   return { rows, tight: false, margin: 560, small: 16, gap: 1 };
 }
 
-const DETAIL_HEAD = ['科目', '假別', '日期（節次）', '節數'];
-const DETAIL_WIDTHS = [1700, 800, 6300, 800];
-const detailRows = (m, head) => [head(DETAIL_HEAD), ...m.detail.map((d) => [d.subject, d.type, d.dates, { content: String(d.count), align: 'center' }])];
+const DETAIL_HEAD = ['科目', '學分', '假別', '日期（節次）', '節數'];
+const DETAIL_WIDTHS = [1600, 600, 800, 6000, 600];
+const detailRows = (m, head) => [head(DETAIL_HEAD), ...m.detail.map((d) => [d.subject, String(d.credits ?? '—'), d.type, d.dates, { content: String(d.count), align: 'center' }])];
 const APPENDIX_NOTE = '缺曠日期明細（括號為節次）較多，全部列在附頁。';
 const APPENDIX_TITLE = '缺曠日期明細（附頁）';
 
@@ -220,12 +233,12 @@ export function renderWarningDocx(m) {
     body.push(
       para('一、各科累計（只列有計入缺曠的科目）', { b: true, sz: 20, after: sp(40) }),
       table(fit([head(SUMMARY_HEAD), ...m.subjects.map((s) => summaryRow(s).map((v, i) => ({ content: String(v), align: i ? 'center' : 'left', fill: FILL[s.level] })))]),
-        [2400, 1300, 1100, 1000, 1100, 1200, 1500], { headerRows: 1, sz: 17, padV: tight ? 0 : 10, borderColor: '666666' }),
+        [2000, 600, 1200, 1100, 900, 1300, 1100, 1400], { headerRows: 1, sz: 17, padV: tight ? 0 : 10, borderColor: '666666' }),
       para('二、缺曠日期明細（括號為節次）', { b: true, sz: 20, before: sp(120), after: sp(40) }),
       appendix ? para(APPENDIX_NOTE, { sz: 18, after: sp(40) }) : table(fit(detailRows(m, head)), DETAIL_WIDTHS, { headerRows: 1, sz: 16, padV: tight ? 0 : 10, borderColor: '666666' }),
     );
   }
-  if (m.other) body.push(para(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。`, { sz: 17, before: sp(60), after: sp(40) }));
+  if (m.other) body.push(para(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。`, { sz: 17, before: sp(60), after: sp(120), shade: 'F5F5F5' }));
   body.push(para('三、說明', { b: true, sz: 20, before: sp(120), after: sp(40) }), ...m.notes.map((n) => para(n, { sz: d.small, after: sp(10), line: d.gap < 1 ? 220 : 240 })));
   const [title, ...rest] = slipLines(m);
   body.push(para(`－－－－－－－－－－－－－－－－－－－－－－－－－－－－－－`, { sz: 16, before: sp(120), after: sp(40), align: 'center' }),
@@ -253,16 +266,16 @@ function warningSheet(m, appendix) {
   const sh = new Sheet('缺曠預警單');
   sh.onePage = !appendix;   // 只有一頁時整張縮放成一頁 A4；有附頁時照頁寬、分頁
   // 欄寬合計約等於直向 A4 可印寬度，列印不用再縮小
-  [16, 13, 14, 12, 13, 13, 14].forEach((w, i) => sh.width(i + 1, w));
+  [16, 6, 12, 12, 11, 12, 12, 12].forEach((w, i) => sh.width(i + 1, w));
   let r = 1;
   // 沒指定高度的列由 layout() 依內容估列高，換行的日期才不會上下被切掉（#82）
-  const full = (text, style = 'note', height) => { sh.merge(r, 1, r, 7, { v: text, s: style }); if (height) sh.height(r, height); r++; };
+  const full = (text, style = 'note', height) => { sh.merge(r, 1, r, 8, { v: text, s: style }); if (height) sh.height(r, height); r++; };
   const detailTable = () => {
-    sh.row(r, DETAIL_HEAD.slice(0, 3), 'th'); sh.merge(r, 3, r, 6); sh.set(r, 7, { v: DETAIL_HEAD[3], s: 'th' }); r++;
+    sh.row(r, DETAIL_HEAD.slice(0, 4), 'th'); sh.merge(r, 4, r, 7); sh.set(r, 8, { v: DETAIL_HEAD[4], s: 'th' }); r++;
     for (const d of m.detail) {
-      sh.row(r, [d.subject, d.type], 'td');
-      sh.merge(r, 3, r, 6, { v: d.dates, s: 'td' });
-      sh.set(r, 7, { v: d.count, s: 'td' });
+      sh.row(r, [d.subject, d.credits ?? '—', d.type], 'td');
+      sh.merge(r, 4, r, 7, { v: d.dates, s: 'td' });
+      sh.set(r, 8, { v: d.count, s: 'td' });
       r++;
     }
   };
@@ -279,6 +292,8 @@ function warningSheet(m, appendix) {
   }
   r++;
   if (m.other) full(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。`);
+  if (m.other) r++;
+  full('三、說明', 'lead');
   for (const n of m.notes) full(n);
   r++;
   for (const t of slipLines(m)) full(t, 'note', 24);

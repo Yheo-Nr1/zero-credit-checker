@@ -112,7 +112,7 @@ test('法規差距 16、19：預警單寫「還能再缺」，說明列出補考
   const result = compute(d, cls, 1);
   const m = buildWarningSlip(result, { studentId: result.students[0].student.id });
   assert.match(m.notes.join(''), /第10條[\s\S]*40 分以上[\s\S]*30 分以上才予補考[\s\S]*第11條，可申請重修/);
-  assert.ok(!m.headline.includes('就達三分之一') || m.headline.includes('還能再缺'));
+  assert.ok(!m.headline.includes('就達三分之一') || m.headline.includes('還能再缺') || m.headline.includes('不能再缺課'));
 });
 
 test('F7：準備完成但還沒有缺曠資料時，下一步列還在；有缺曠資料後收起', () => {

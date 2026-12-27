@@ -8,8 +8,8 @@ import {
 import { demoInput as rawDemo, demoDisputes, demoOptions } from '../examples/demo-input.js';
 import { baseInput, mathSlots, absencesAt } from './fixtures.js';
 
-// 這裡驗的是報表機制（達標日、參考試算、休業式列）。範例資料在「只算授課」才有達標的科目，
-// 因此本檔把它當正式判定算法；預設（到校都算）的行為另見 rules-1226.test.js
+// 這裡驗的是報表機制（達標日、參考試算、休業式列）。範例資料在「模式一：只算授課」才有達標的科目，
+// 因此本檔把它當正式判定算法；預設（模式二：到校都算）的行為另見 rules-1226.test.js
 const demoInput = { ...rawDemo, officialMode: 'narrow' };
 const dec = new TextDecoder();
 const GEN = '2026-12-22T02:30:00Z';
@@ -68,7 +68,7 @@ test('範例：只算授課達標、另兩種未達 → 正式判定已達；排
   const [noEx, ex] = model.conclusion;
   assert.equal(noEx.verdict.status, 'reached');
   assert.equal(noEx.verdict.short, '達標');
-  assert.equal(noEx.verdict.explain, '依「只算授課」已達 1/3');
+  assert.equal(noEx.verdict.explain, '依「模式一：只算授課」已達 1/3');
   const all = ['narrow', 'broad', 'loose'].map((m) => demoOf(result, m).conclusion[0].rows[0]);
   assert.deepEqual(all.map((r) => r.total), [69, 73, 82]);
   assert.deepEqual(all.map((r) => r.numerator), [24, 24, 25]);
@@ -77,7 +77,7 @@ test('範例：只算授課達標、另兩種未達 → 正式判定已達；排
   assert.equal(model.majorCount, 4);
   // 達標時間點：實際上課節數 69，第 23 節缺課（12/10 第3節）跨過 1/3
   assert.deepEqual(noEx.rows[0].crossing && { date: noEx.rows[0].crossing.date, period: noEx.rows[0].crossing.period, n: noEx.rows[0].crossing.cumulative }, { date: '2026-12-10', period: '3', n: 23 });
-  // 考試節的缺席：只算授課、到校都算都不計（考試節不在分母），只有照學分算計入
+  // 考試節的缺席：只算授課、模式二：到校都算都不計（考試節不在分母），只有模式三：照學分算計入
   const onExam = model.absences.find((a) => a.id === 'L27');
   assert.deepEqual(onExam.countsIn, { narrow: false });
   assert.deepEqual(demoOf(result, 'broad').absences.find((a) => a.id === 'L27').countsIn, { broad: false });
@@ -149,7 +149,7 @@ test('Word：A4、含結論、每筆缺席、規定條文與資料指紋', () =>
   const files = readZip(renderDocx(model));
   const doc = dec.decode(files.get('word/document.xml'));
   assert.match(doc, /<w:pgSz w:w="11906" w:h="16838"\/>/);
-  assert.ok(doc.includes('正式判定（只算授課）'));
+  assert.ok(doc.includes('正式判定（模式一：只算授課）'));
   assert.ok(!doc.includes('有爭議'));
   assert.ok(doc.includes('第25條第1項'));
   assert.ok(doc.includes(model.header.fingerprint));
@@ -265,7 +265,7 @@ test('Excel 列印：每頁一頁寬、固定內容欄寬足夠、缺席明細�
 
 test('節數算法名稱與始業式／休業式：報表用新名稱，休業式扣除列入行事曆依據', () => {
   const { result, model } = demo();
-  assert.deepEqual(model.conclusion[0].rows.map((r) => r.modeLabel ?? r.label ?? r.mode), ['只算授課']);
+  assert.deepEqual(model.conclusion[0].rows.map((r) => r.modeLabel ?? r.label ?? r.mode), ['模式一：只算授課']);
   // 範例休業式 116/01/21（四）全日：數學第2、3節（第二版課表）
   assert.deepEqual(result.subjects.find((s) => s.subject === '數學').deductedByType.narrow, { holiday: 2, typhoon: 2, exam: 5, activity: 2, closing: 2 });
   const row = model.calendar.find((c) => c.type === '休業式');
@@ -276,8 +276,8 @@ test('節數算法名稱與始業式／休業式：報表用新名稱，休業�
   assert.deepEqual([pm?.type, pm?.scope, pm?.source, pm?.effect], ['休業式', '第5、6、7節', '固定規則：休業式只上半天，中午以後學期結束', '不列入節數']);
   assert.match(model.weekRuleText, /按實際上課日/);
   const doc = dec.decode(readZip(exportSubjectReport(result, { studentId: 'st01', subject: '數學', input: demoInput, generatedAt: GEN, ...demoOptions }).docx.bytes).get('word/document.xml'));
-  assert.ok(doc.includes('只算授課'));
-  for (const other of ['到校都算', '照學分算', '參考試算']) assert.ok(!doc.includes(other), `只輸出選到的算法：${other}`);
+  assert.ok(doc.includes('模式一：只算授課'));
+  for (const other of ['模式二：到校都算', '模式三：照學分算', '參考試算']) assert.ok(!doc.includes(other), `只輸出選到的算法：${other}`);
   for (const old of ['扣除假日', '>全學期<']) assert.ok(!doc.includes(old), old);
 });
 
@@ -306,12 +306,12 @@ test('報表說明文字的計入假別依設定產生，不寫死「曠課、�
 });
 
 test('某種算法總修習節數為 0：Excel 判定公式與引擎一致（無上課節數），Word 不出現 null 節', () => {
-  // 物理整段停課到只剩照學分算有節數 → 到校都算、只算授課的節數為 0
+  // 物理整段停課到只剩模式三：照學分算有節數 → 模式二：到校都算、模式一：只算授課的節數為 0
   const input = baseInput({ dayMarks: [{ date: '2026-08-01', endDate: '2027-02-28', type: 'typhoon', label: '長期停課' }] });
   const result = computeClass(input);
   const sr = result.students[0].subjects.find((s) => s.subject === '物理');
   assert.equal(sr.modes.broad.noExclusion.level, 'no_sessions');
-  // 正式判定依到校都算：節數為 0 → 無上課節數（不給 0 分）
+  // 正式判定依模式二：到校都算：節數為 0 → 無上課節數（不給 0 分）
   assert.equal(sr.verdict.noExclusion.status, 'no_sessions');
   const model = buildSubjectReport(result, { studentId: 's1', subject: '物理', input, generatedAt: GEN });
   const row = model.conclusion[0].rows.find((r) => r.mode === 'broad');

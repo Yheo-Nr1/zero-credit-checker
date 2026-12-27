@@ -15,7 +15,7 @@ export function fixTarget(item, { studentId = '', classId = '' } = {}) {
   if (code === 'grade') return { href: `#/classes${q({ class: classId })}`, label: '到班級與學生' };
   if (code.startsWith('move')) {
     // 指出是哪一筆：判定前檢查的「調課都已確認」指向待確認的那幾筆
-    const move = code === 'moves' ? 'pending' : (item.moveIds ?? [item.moveId]).filter(Boolean).join(',');
+    const move = code === 'moves' ? 'pending' : (item.relatedIds ?? item.moveIds ?? [item.moveId]).filter(Boolean).join(',');
     return { href: `#/moves${q({ class: classId, move })}`, label: '到調課單' };
   }
   if (/^(calendar|ceremony|mark|makeup|mode_rule)/.test(code)) return { href: code.startsWith('mode') ? '#/settings' : '#/calendar', label: code.startsWith('mode') ? '到計算設定' : '到行事曆' };

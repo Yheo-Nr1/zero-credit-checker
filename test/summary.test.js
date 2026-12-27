@@ -12,7 +12,7 @@ import { studentView } from '../app/views/student.js';
 import { subjectView } from '../app/views/subject.js';
 
 const GEN = '2026-12-22T02:30:00Z';
-// 範例資料在「只算授課」才有達標的科目，本檔把它當正式判定算法（驗的是總表與參考試算的機制）
+// 範例資料在「模式一：只算授課」才有達標的科目，本檔把它當正式判定算法（驗的是總表與參考試算的機制）
 const demoInput = { ...rawDemo, officialMode: 'narrow' };
 const dec = new TextDecoder();
 const textOf = (bytes) => [...readZip(bytes).entries()].filter(([n]) => /^(word|xl)\/.*\.xml$/.test(n)).map(([, d]) => dec.decode(d)).join('');
@@ -25,12 +25,12 @@ test('非正式算法的證據報告：標題、檔名、判定都寫「參考�
   assert.equal(out.model.title, undefined);
   assert.ok(out.model.header.title.includes(TRIAL_TEXT));
   assert.match(out.docx.fileName, /^證據報告\(參考試算\)_/);
-  assert.match(out.model.conclusion[0].verdict.explain, /^參考試算，非正式判定：依「到校都算」未達 1\/3（本校正式判定依「只算授課」）$/);
-  assert.deepEqual(out.model.modes, [{ mode: 'broad', label: '到校都算' }]);
+  assert.match(out.model.conclusion[0].verdict.explain, /^參考試算，非正式判定：依「模式二：到校都算」未達 1\/3（本校正式判定依「模式一：只算授課」）$/);
+  assert.deepEqual(out.model.modes, [{ mode: 'broad', label: '模式二：到校都算' }]);
   for (const bytes of [out.docx.bytes, out.xlsx.bytes]) {
     const t = textOf(bytes);
     assert.ok(t.includes(TRIAL_TEXT));
-    assert.ok(!t.includes('照學分算'));
+    assert.ok(!t.includes('模式三：照學分算'));
   }
 });
 
@@ -109,7 +109,7 @@ test('畫面：三個下載處都有算法下拉；總表按鈕在學生頁與�
     student: String(studentView(s.app, s.cls, s.result, st.student.id)),
     subject: String(subjectView(s.app, s.cls, s.result, st.student.id, '數學')),
   };
-  for (const [name, html] of Object.entries(pages)) assert.match(html, /data-action="report-mode"[^>]*>.*<option value="broad" selected>到校都算（參考試算）/s, name);
+  for (const [name, html] of Object.entries(pages)) assert.match(html, /data-action="report-mode"[^>]*>.*<option value="broad" selected>模式二：到校都算（參考試算）/s, name);
   assert.match(pages.overview, /data-action="report-summary" data-scope="class" data-kind="xlsx"/);
   assert.match(pages.student, /data-action="report-summary" data-scope="student"/);
   assert.ok(summaryReport(s.data, s.cls, s.result, st.student.id).model.scope === 'student');

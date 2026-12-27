@@ -7,6 +7,7 @@ import { issuedDateOf } from '../src/schedule.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
 import { applyMoveNotices, moveNotices, isMoveProblem } from '../src/move-notices.js';
+import { applyRanges, moveItems } from '../src/uncertainty.js';
 import { overlayOf, rollAbsences, cellKey } from './roll.js';
 
 // 2：三種節數算法定案（2026-12-11）。新增始業式、休業式扣除類別；「學分×週數」零星週算整週。
@@ -494,7 +495,7 @@ export function applyLeaveRecords(data, list, currentClassId) {
 
 const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);
 /** 使用者按過「確認」解除的調課提示 */
-const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filter((x) => x.action === 'ack' && x.key?.startsWith('movenote|')).map((x) => x.key));
+export const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filter((x) => x.action === 'ack' && x.key?.startsWith('movenote|')).map((x) => x.key));
 
 /**
  * 判定前檢查（驗算機制 D）。每一項 { code, label, ok, blocking, message }；
@@ -540,7 +541,7 @@ export function readinessChecks(data, cls, result) {
     cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算');
 
   const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error' && !isMoveProblem(a)).length;
-  item('errors', '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);
+  item('errors', errs ? '有待處理的錯誤' : '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);
   return out;
 }
 
@@ -554,6 +555,26 @@ function inputSignature(data, cls) {
   const { schoolName, signers, reportSections, ...settings } = data.settings;
   const real = data.classes.find((c) => c.id === cls.id) ?? cls;
   return `${JSON.stringify([data.semester, settings, data.school?.calendar, schoolClassOf(data, real), real, [...dismissedNotices(data)]])}\u0003${attendanceSignature(data)}`;
+}
+
+/** 行事曆還沒確認的項目：「這天扣」的另一種可能（目前算的是不扣） */
+function calendarItems(data, cls, input) {
+  const cal = data.school?.calendar;
+  const types = allMarkTypes(data);
+  return (cal?.pending ?? []).flatMap((m) => {
+    const type = m.type ?? m.kind;
+    const inSemester = (m.endDate ?? m.date) >= input.semester.startDate && m.date <= input.semester.endDate;
+    if (!inSemester || type === 'makeup' || !(type in types)) return [];
+    const { reason, ...mark } = m;
+    const key = m.periods?.length ? 'periodMarks' : 'dayMarks';
+    const marks = marksOf({ ...data, school: { ...data.school, calendar: { ...cal, [key]: [...(cal[key] ?? []), mark] } } }, cls);
+    const before = marksOf(data, cls);
+    if (marks[key].length === before[key].length) return [];   // 不適用這個班
+    return [{
+      key: `calendar|${m.source}|${m.date}|${m.label}|${type}`, title: `${Number(m.date.slice(5, 7))}/${Number(m.date.slice(8))} 行事曆「${m.label ?? ''}」待確認`,
+      detail: '這一天要不要扣還沒確認', href: '#/calendar', alts: [{ ...input, dayMarks: marks.dayMarks, periodMarks: marks.periodMarks }],
+    }];
+  });
 }
 
 /** 計算。資料版本沒變直接用上次的結果；版本變了但這一班用到的資料沒變（例如改的是別班），也不重算 */
@@ -579,6 +600,12 @@ export function compute(data, cls, rev) {
     catch (e) { result.crosscheck = { skipped: null, ok: false, checked: 0, mismatches: [{ kind: 'failed', message: `第二套算法執行失敗（${e.message}）` }] }; }
     // 驗算機制 D：判定前檢查資料是否齊全
     result.readiness = readinessChecks(data, data.classes.find((c) => c.id === cls.id) ?? cls, result);
+    // 待確認事項（調課、同節多課、行事曆待確認）算出最好與最壞的情況；結論不同才暫停判定
+    const real = data.classes.find((c) => c.id === cls.id) ?? cls;
+    applyRanges(result, input, [
+      ...moveItems(input, result, { classId: cls.id, pending: pendingMovesOf(data, real), dismissed: dismissedNotices(data) }),
+      ...calendarItems(data, real, input),
+    ]);
     // 驗算機制 A：有錯誤、驗算不一致或檢查沒過時，受影響的科目暫停判定
     applyHolds(result, { crosscheck: result.crosscheck, classIssues: result.readiness.filter((c) => c.blocking && !c.ok) });
     // 調課問題：不擋判定，只在受影響的科目附提示

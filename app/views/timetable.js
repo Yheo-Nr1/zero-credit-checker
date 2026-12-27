@@ -4,6 +4,7 @@ import { daySlots } from '../../src/index.js';
 import { html, fmtDate, periodLabel, wdName, icon, todayIso } from '../ui.js';
 import { allMarkTypes, addDays, mondayOf } from '../model.js';
 import { moveNote } from './movenote.js';
+import { seatName } from './overview.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { versionsByDate, versionNo } from '../credits.js';
 import { creditStatsCard } from './creditstats.js';
@@ -86,7 +87,7 @@ function actual(app, cls, result) {
   for (const st of result.students) for (const a of st.absences) {
     const k = `${a.date}#${a.period}`;
     if (!absAt.has(k)) absAt.set(k, []);
-    absAt.get(k).push({ name: st.student.name, type: a.typeLabel });
+    absAt.get(k).push({ name: seatName(st.student), type: a.typeLabel });
   }
 
   const header = days.map((d) => {

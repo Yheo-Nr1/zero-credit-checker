@@ -53,6 +53,7 @@ export function moveAlerts(notices, { showSubjects = true } = {}) {
   if (!notices?.length) return '';
   const item = (n) => html`<li class="note warn move-alert">
     <span class="move-alert-text"><b>! ${n.className ? `${n.className} ` : ''}${showSubjects && n.subjects.length ? `${n.subjects.join('、')}：` : ''}${n.title}</b><span class="small">${n.detail}</span></span>
+    ${n.moveIds?.length ? html`<a class="fix-link no-print" href="#/moves?move=${n.moveIds.map(encodeURIComponent).join(',')}">看調課單 ›</a>` : ''}
     <button type="button" class="btn sm no-print" data-action="movenote-ok" data-key="${n.key}">確認，解除提示</button>
   </li>`;
   const head = notices.slice(0, 3), rest = notices.slice(3);

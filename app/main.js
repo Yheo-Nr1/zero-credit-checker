@@ -11,6 +11,9 @@ import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
 import { html, icon, fmtDate, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold } from './views/overview.js';
+import { todoView } from './views/todo.js';
+import { wipeZone, wipeDialog } from './views/wipe.js';
+import { wipe } from './wipe.js';
 import { dashboardView } from './views/dashboard.js';
 import { subjectView } from './views/subject.js';
 import { studentView } from './views/student.js';
@@ -270,10 +273,10 @@ function setTheme(v) {
 function nav(route, flow, rangeOnPage = false) {
   const cur = stepOfRoute(route);
   const here = route === 'dashboard' ? '缺曠儀表板' : '';
-  const title = route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : here);
+  const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : here);
   return html`<header class="nav no-print">
     <div class="top">
-      <div class="brand"><span style="color:var(--accent)">${icon('cal', 24)}</span> <span class="brand-text">0 學分檢核小幫手</span><span class="brand-page">${title}</span></div>
+      <a class="brand" href="#/overview" title="回到檢核結果"><span style="color:var(--accent)">${icon('cal', 24)}</span> <span class="brand-text">0 學分檢核小幫手</span><span class="brand-page">${title}</span></a>
       ${rangeOnPage ? '' : focusedClass(route)}
       ${scopeButton(app.data, app.ui.scopePop)}
       <span class="spacer"></span>
@@ -373,6 +376,15 @@ function render() {
   const ready = c && result && !result.error;
   let verdicts = null;
   switch (r.name) {
+    case 'todo': {
+      app.ui.showAnomalies = true;
+      if (app.ui.cross) {
+        const members = rangeClasses(app.data, app.ui.range);
+        const all = canCompute(app.data, c) ? computeAll(app.data, app.rev, members) : null;
+        body = all ? todoView(app, { id: '__all__', name: rangeName(app.data, app.ui, c), members }, all, { cross: true }) : needs('還沒有可處理的資料');
+      } else body = ready ? todoView(app, view, result) : needs(result?.error ? `計算發生錯誤：${result.error.message}` : '還沒有可處理的資料');
+      break;
+    }
     case 'overview': {
       if (app.ui.cross) {
         const members = rangeClasses(app.data, app.ui.range);
@@ -403,7 +415,7 @@ function render() {
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
   const rangeOnPage = r.name === 'overview' && String(body).includes('class="scope-card"');   // 範圍在頁面的卡片上切換，頂端列不再放一份
-  root.innerHTML = String(nav(r.name, flow, rangeOnPage)) + String(body) + String(appFoot())
+  root.innerHTML = String(nav(r.name, flow, rangeOnPage)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(importDialog(app)) + String(scopePicker(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, app.data.classes.length ? scopeShort(app.data) : '', app.theme, app.mode === 'folder')) : '');
@@ -412,7 +424,7 @@ function render() {
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
   keepRollList(rollScroll);
   restoreFocus(focus);
-  const page = ({ overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', dashboard: '缺曠儀表板', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
+  const page = ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', dashboard: '缺曠儀表板', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
   document.title = `${page}・0 學分檢核小幫手`;
 }
 
@@ -686,8 +698,29 @@ root.addEventListener('click', async (e) => {
         app.ui.confirmDelAbs = '';
         change(() => { c.absences = c.absences.filter((x) => x.id !== d.id); }); toast('已刪除'); break;
       case 'abs-month': app.ui.absMonths = { ...app.ui.absMonths, [d.key]: d.value === '1' }; render(); break;
+      case 'wipe-open': app.ui.wipe = { kind: d.kind, manual: false }; render(); break;
+      case 'wipe-cancel': app.ui.wipe = null; render(); break;
+      case 'wipe-confirm': {
+        const { kind, manual } = app.ui.wipe ?? {};
+        if (!kind) break;
+        const before = JSON.stringify(app.data);
+        app.ui.wipe = null;
+        change((data) => wipe(data, kind, { includeManual: manual }), { rerender: false });
+        app.ui.wipeUndo = { kind, before, rev: app.rev };   // 只有下一步之前可以復原
+        render();
+        break;
+      }
+      case 'wipe-undo': {
+        const u = app.ui.wipeUndo;
+        if (!u || u.rev !== app.rev) break;
+        app.ui.wipeUndo = null;
+        change(() => { app.data = JSON.parse(u.before); });
+        toast('已復原');
+        break;
+      }
+      case 'elective-ok': change((data) => { const all = { ...data.electiveChecked }; if (all[d.key]) delete all[d.key]; else all[d.key] = true; data.electiveChecked = all; }); break;
       case 'pend-open': app.ui.pendOpen = app.ui.pendOpen === d.key ? '' : d.key; render(); break;
-      case 'pend-ack': { const a = pendAt(d.key); if (!a) break; change((data) => ackPending(data, a)); toast('已確認，可在清單下方取回'); break; }
+      case 'pend-ack': { const a = pendAt(d.key); if (!a) break; change((data) => { for (const x of a.members ?? [a]) ackPending(data, x); }); toast('已確認，可在清單下方取回'); break; }
       case 'pend-del': {
         const a = pendAt(d.key);
         if (!a || !armed(`pend:${d.key}`)) break;
@@ -709,7 +742,10 @@ root.addEventListener('click', async (e) => {
         app.ui.calNext = { ref: src.entry.ref, error: '', imported: src.entry.source.startsWith('ics:'), values: calValues(src.entry) };
         location.hash = '#/calendar'; break;
       }
-      case 'show-anomalies': app.ui.showAnomalies = true; render(); document.getElementById('anomalies')?.scrollIntoView({ block: 'start' }); break;
+      case 'show-anomalies':
+        app.ui.showAnomalies = true;
+        if (parseRoute().name === 'todo') { render(); document.getElementById('anomalies')?.scrollIntoView({ block: 'start' }); } else location.hash = '#/todo';
+        break;
       case 'toggle-major': change(() => { c.absences = c.absences.map((x) => (x.id === d.id ? { ...x, majorEvent: !x.majorEvent } : x)); }); break;
       case 'toggle-major-att': change(() => toggleImportedMajor(c, d.student, d.date, d.period)); break;
 
@@ -1595,6 +1631,7 @@ root.addEventListener('change', async (e) => {
         break;
       }
       case 'tt-choose': { const tt = app.ui.imp.tt; const s = new Set(app.ui.impTtClasses ?? defaultTimetableChoice(app.data, tt)); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impTtClasses = [...s]; render(); break; }
+      case 'wipe-manual': { if (app.ui.wipe) app.ui.wipe.manual = t.checked; render(); break; }
       case 'att-clear': { app.ui.impAttClear = t.checked; reprepareAttendance(); render(); break; }
       case 'att-name': { app.ui.impAttNames = { ...app.ui.impAttNames, [d.key]: t.value }; break; }
       case 'att-name-keep': { app.ui.impAttKeepNames = t.checked; break; }
