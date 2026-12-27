@@ -26,7 +26,9 @@ async function describe(kind, file, blocks, semester) {
   if (kind === 'mv') {
     const mv = importers.parseMovesBlocks(blocks, { semester, classNames: [] });
     const n = mv.stats.moves;
-    return n ? { detail: `${n} 筆調課` } : { reason: '裡面沒有高中部的調課（可能只有國中部）' };
+    const sub = mv.stats.substitutes;
+    if (!n && !sub) return { reason: mv.skipped.some((s) => s.reason === '非調課單格式，已略過') ? '非調課單格式，已略過' : '裡面沒有高中部的調課（可能只有國中部）' };
+    return { detail: `${n} 筆調課${sub ? `、${sub} 筆代課（不影響課表）` : ''}` };
   }
   if (kind === 'ics') {
     const cal = importers.importCalendar(await file.text(), { fallbackSemester: semester });

@@ -162,7 +162,7 @@ test('調課單：班級、張次、期間、發單日、日期補年份、取�
   assert.deepEqual(s1.moves[0].from, { date: '2026-09-02', weekday: 3, period: '2' });
   assert.deepEqual(s1.moves[0].to, { date: '2026-09-03', weekday: 4, period: '3' });
   assert.equal(s1.moves[0].subject, '數');
-  assert.ok(s1.moves[2].warnings.some((w) => w.code === 'move_weekday_mismatch' && w.severity === 'error'));
+  assert.ok(s1.moves[2].warnings.some((w) => w.code === 'move_weekday_mismatch' && w.severity === 'warning'));
   assert.equal(s1.moves[3].cancelled, true);
   // 跨年：12/28 → 1/4
   assert.deepEqual([s2.range.startDate, s2.range.endDate], ['2026-12-28', '2027-01-04']);
@@ -209,8 +209,8 @@ test('調課單對照課表：改訂節次原本有課又沒被調走 → 黃色
   const tt = await sampleTimetable();
   const mv = await parseMovesDocx(docx(movesTable({ className: '高一甲', range: [115, 9, 2, 9, 2], rows: [['數', [9, 2, 3, 2], [9, 2, 3, 1]]] })));
   const chk = checkMovesAgainstTimetable(mv, { 高一甲: [tt.classes[0].version] }, SEM);
-  assert.equal(chk.results[0].status, 'ok');
-  assert.equal(chk.results[0].severity, 'warning');
+  // 只調過去、沒有調回來：另外列待確認（單據各列要接得回起點）
+  assert.deepEqual([chk.results[0].status, chk.results[0].hold], ['mismatch', true]);
   assert.match(chk.results[0].targetWarning, /英語文/);
 });
 

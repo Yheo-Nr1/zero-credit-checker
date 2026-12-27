@@ -256,37 +256,42 @@ function mvPreview(app, mv) {
   // 同一張單之前匯入過的那一筆（原訂、改訂、科目都相同）
   const same = (m) => `${m.from?.date}#${m.from?.period}>${m.to?.date}#${m.to?.period}|${m.subject ?? ''}`;
   const saved = (r) => (r.from && r.to && !r.deleted ? (app.data.school?.classes?.[r.classKey]?.moves ?? []).find((m) => same(m) === same(r)) : null);
-  const acked = (r) => r.status === 'mismatch' && !!saved(r)?.confirmed;
+  const askable = (r) => r.status === 'mismatch' || (r.status === 'cancelled' && !!r.from && !!r.to);
+  const acked = (r) => askable(r) && !!saved(r)?.confirmed && !saved(r).cancelled;
   const live = mv.rows.filter((r) => !off(r));
   const deletedN = mv.rows.filter((r) => r.deleted).length;
   // 預設列有 0 學分檢核對象的班級，加上摘要算到的異常列（不管哪一班，#138）；其他班可切換顯示（全部都會存進全校調課）
-  const shown = (r) => r.tracked || r.unmatched || r.deleted || (!['ok', 'cancelled'].includes(r.status) && !acked(r));
+  const shown = (r) => r.tracked || r.unmatched || r.deleted || (!['ok', 'cancelled', 'substitute'].includes(r.status) && !acked(r));
   const otherN = mv.rows.filter((r) => !shown(r)).length;
   const rows = app.ui.mvShowOthers ? mv.rows : mv.rows.filter(shown);
-  const st = (r) => off(r) ? ['info', '● 先前刪除過，不會加回'] : acked(r) ? ['ok', '✓ 已匯入，你已確認'] : saved(r) && !saved(r).pending && r.status !== 'mismatch' ? ['info', '● 已匯入過'] : r.status === 'ok' ? (r.targetWarning ? ['warn', '! 相符，但改訂節次原本有課'] : ['ok', '✓ 可套用']) : r.status === 'cancelled' ? ['info', '● 取消調課'] : r.status === 'mismatch' ? ['warn', `! ${r.message}`] : ['danger', `✕ ${r.message}`];
+  const st = (r) => r.status === 'substitute' ? ['info', '● 代課，不影響課表'] : off(r) ? ['info', '● 先前刪除過，不會加回'] : acked(r) ? ['ok', '✓ 已匯入，你已確認'] : saved(r) && !saved(r).pending && r.status !== 'mismatch' ? ['info', '● 已匯入過'] : r.status === 'ok' ? (r.targetWarning ? ['warn', '! 相符，但改訂節次原本有課'] : ['ok', '✓ 可套用']) : r.status === 'cancelled' ? ['warn', `! ${r.message}`] : r.status === 'mismatch' ? ['warn', `! ${r.message}`] : ['danger', `✕ ${r.message}`];
   const okN = live.filter((r) => r.status === 'ok').length;
-  const badN = live.filter((r) => !['ok', 'cancelled', 'mismatch'].includes(r.status)).length;
+  const badN = live.filter((r) => !['ok', 'cancelled', 'mismatch', 'substitute'].includes(r.status)).length;
   const misN = live.filter((r) => r.status === 'mismatch' && !acked(r)).length;
+  const cancelN = live.filter((r) => r.status === 'cancelled' && !acked(r)).length;
+  const subN = mv.rows.filter((r) => r.status === 'substitute').length;
+  const moveN = mv.rows.length - subN;
   const haveN = live.filter(saved).length;
   return {
     title: '匯入調課單：先確認再套用',
-    sub: `${mv.fileName ?? ''}・${mv.rows.length} 筆${rows.length !== mv.rows.length ? `（列出 0 學分檢核對象的班 ${rows.length} 筆）` : ''}`,
-    pills: html`<span class="pill ok">✓ 可套用 ${okN}</span>${misN ? html`<span class="pill warn">! ${live.some((r) => r.struck) ? '要確認' : '簡稱不符'} ${misN}</span>` : ''}${badN ? html`<span class="pill danger">✕ 無法套用 ${badN}</span>` : ''}${deletedN ? html`<span class="pill info">● 先前刪除過 ${deletedN}</span>` : ''}${haveN ? html`<span class="pill info">● 已匯入過 ${haveN}</span>` : ''}`,
+    sub: `${mv.fileName ?? ''}・${moveN} 筆調課${subN ? `、${subN} 筆代課` : ''}${rows.length !== mv.rows.length ? `（列出 0 學分檢核對象的班 ${rows.length} 筆）` : ''}`,
+    pills: html`<span class="pill ok">✓ 可套用 ${okN}</span>${misN ? html`<span class="pill warn">! ${live.some((r) => r.struck || r.hold) ? '要確認' : '簡稱不符'} ${misN}</span>` : ''}${cancelN ? html`<span class="pill warn">! 可能已取消 ${cancelN}</span>` : ''}${subN ? html`<span class="pill info">● 代課 ${subN}</span>` : ''}${badN ? html`<span class="pill danger">✕ 無法套用 ${badN}</span>` : ''}${deletedN ? html`<span class="pill info">● 先前刪除過 ${deletedN}</span>` : ''}${haveN ? html`<span class="pill info">● 已匯入過 ${haveN}</span>` : ''}`,
     body: html`
-      <p class="small muted">依日期＋節次對照全校課表。簡稱不符（或原始檔有刪除線）的可勾「依日期節次套用」；沒勾的存成「待確認」，之後在「調課單」確認。</p>
+      <p class="small muted">依日期＋節次對照全校課表。簡稱不符、原始檔有刪除線、單據寫取消或換課對不上的可勾「依日期節次套用」；沒勾的存成「待確認」，之後在「調課單」確認。備註寫取消的列預設記成取消，要套用勾「仍要套用」。</p>
       ${deletedN ? html`<p class="small muted">標「先前刪除過」的列是你之前按「刪除」的，預設不加回；要加回請勾「仍要加回」。</p>` : ''}
       ${failedFiles(mv.failed)}
       ${mv.unmatched.length ? html`<div class="note warn">✕ ${mv.unmatched.length} 張調課單對不到課表，裡面的調課不會套用：<ul>${mv.unmatched.map((u) => html`<li>${mv.many ? `${u.fileName}：` : ''}第 ${u.tableIndex} 張表：${u.reason ?? `班級欄「${u.text ?? '讀不到'}」・${u.count} 筆`}</li>`)}</ul>請確認課表已匯入、班名開頭和課表一致。</div>` : ''}
       ${mv.missing?.length ? html`<div class="note warn"><span class="strong">! 之前從同一張單匯入的 ${mv.missing.length} 筆調課，這次的檔案裡沒有：</span>
         <ul>${mv.missing.slice(0, 12).map((m) => html`<li>${m.className} ${m.subject ?? ''}：${fmtDate(m.from.date)} ${periodLabel(m.from.period)} → ${fmtDate(m.to.date)} ${periodLabel(m.to.period)}</li>`)}${mv.missing.length > 12 ? html`<li>⋯ 另外 ${mv.missing.length - 12} 筆</li>` : ''}</ul>
         <label class="check"><input type="checkbox" data-action="ui-check" data-key="impMvDropMissing" ${app.ui.impMvDropMissing ? 'checked' : ''}> 這次是更正版，一併刪除這 ${mv.missing.length} 筆（不勾就保留）</label></div>` : ''}
+      ${mv.ignored?.length ? html`<div class="note info">● 下列內容沒有當成調課單，不影響其他資料：<ul>${mv.ignored.map((u) => html`<li>${mv.many ? `${u.fileName}：` : ''}${u.tableIndex ? `第 ${u.tableIndex} 張表：` : ''}${u.reason}</li>`)}</ul></div>` : ''}
       ${warnList(mv.warnings)}
       ${otherN ? html`<label class="check small"><input type="checkbox" data-action="ui-check" data-key="mvShowOthers" ${app.ui.mvShowOthers ? 'checked' : ''}> 顯示其他班（${otherN} 筆，沒有 0 學分檢核對象；一樣會存進全校調課）</label>` : ''}
       <div class="scroll"><table class="t" style="min-width:760px"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
         <tbody>${rows.map((r) => { const [c, t] = st(r); return html`<tr class="${c === 'danger' ? 'row-danger' : c === 'warn' ? 'row-warn' : ''}">
           ${mv.many ? html`<td class="small">${r.fileName}</td>` : ''}<td class="nw">${r.className}</td><td class="strong">${r.subject ?? ''}</td><td class="nw">${r.from ? `${fmtDate(r.from.date)} ${periodLabel(r.from.period)}` : '—'}</td><td class="nw">${r.to ? `${fmtDate(r.to.date)} ${periodLabel(r.to.period)}` : '—'}</td>
-          <td>${r.timetableSubject ?? '—'}</td><td class="small">${t}${r.targetWarning ? html`<div>${r.targetWarning}</div>` : ''}</td>
-          <td>${r.deleted ? html`<label class="check small"><input type="checkbox" data-action="mv-restore" data-id="${r.key}" ${restored.has(r.key) ? 'checked' : ''}> 仍要加回</label>` : ''}${r.status === 'mismatch' && !off(r) && !acked(r) ? html`<label class="check small"><input type="checkbox" data-action="mv-confirm" data-id="${r.key}" ${confirmed.has(r.key) ? 'checked' : ''}> 依日期節次套用</label>` : ''}</td></tr>`; })}</tbody></table></div>`,
+          <td>${r.timetableSubject ?? '—'}</td><td class="small">${t}${r.targetWarning ? html`<div>${r.targetWarning}</div>` : ''}${r.weekdayWarning ? html`<div>${r.weekdayWarning}</div>` : ''}</td>
+          <td>${r.deleted ? html`<label class="check small"><input type="checkbox" data-action="mv-restore" data-id="${r.key}" ${restored.has(r.key) ? 'checked' : ''}> 仍要加回</label>` : ''}${askable(r) && !off(r) && !acked(r) ? html`<label class="check small"><input type="checkbox" data-action="mv-confirm" data-id="${r.key}" ${confirmed.has(r.key) ? 'checked' : ''}> ${r.status === 'cancelled' ? '仍要套用' : '依日期節次套用'}</label>` : ''}</td></tr>`; })}</tbody></table></div>`,
     note: '按套用前不會改動任何資料。無法套用的不會套用，請檢查課表版本。',
     apply: html`<button class="btn primary" data-action="mv-apply">套用 ${okN + live.filter((r) => confirmed.has(r.key) || acked(r)).length} 筆調課</button>`,
   };

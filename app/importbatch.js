@@ -10,6 +10,7 @@ import { verdictView, officialResult } from './ui.js';
 
 /** 可以一次選多個檔的種類；課表、行事曆、備份檔一次只能一個 */
 export const MULTI_KINDS = new Set(['mv', 'att']);
+const NOT_SLIP = '非調課單格式，已略過';
 export const KIND_NAME = { tt: '課表', mv: '調課單', att: '缺曠檔', ics: '行事曆', backup: '備份檔', roster: '名單' };
 
 // ---------------------------------------------------------------- 缺曠
@@ -241,13 +242,18 @@ function movePreview(data, preview, fileName, sem) {
   const byId = new Map(check.results.map((r) => [r.moveId, r]));
   const tracked = trackedKeys(data);
   const rows = preview.sheets.flatMap((sh) => sh.moves.map((m) => ({ ...(byId.get(m.id) ?? { status: sem ? 'invalid' : 'no_timetable', message: sem ? '' : '請先設定學期' }), moveId: m.id, className: sh.className, classKey: sh.classKey, tracked: tracked.has(sh.classKey), deleted: previouslyDeleted(data, sh.classKey, m, sh.issuedDate, fileName), subject: m.subject, from: m.from, to: m.to })));
+  // 代課（改訂空白）：不影響課表與節數，只列出來讓使用者知道讀到了
+  const substitutes = preview.sheets.flatMap((sh) => (sh.substitutes ?? []).map((m) => ({ status: 'substitute', message: '代課，不影響課表', moveId: m.id, className: sh.className, classKey: sh.classKey, tracked: tracked.has(sh.classKey), deleted: false, subject: m.subject, from: m.from, to: null })));
   // 對不到正式課表的單不會套用，一定要列出來
   const hasTimetable = (k) => !!data.school?.classes?.[k]?.timetableVersions?.length;
   const unmatched = [
     ...preview.sheets.filter((s) => s.moves.length && !hasTimetable(s.classKey)).map((s) => ({ tableIndex: s.source.tableIndex, text: s.classText, count: s.moves.length })),
-    ...preview.skipped.filter((s) => s.reason !== '國中部班級').map((s) => ({ tableIndex: s.tableIndex, text: null, count: null, reason: s.reason })),
+    ...preview.skipped.filter((s) => s.reason !== '國中部班級' && s.reason !== NOT_SLIP).map((s) => ({ tableIndex: s.tableIndex, text: null, count: null, reason: s.reason })),
   ];
-  return { fileName, preview, check, rows: rows.map((r) => ({ ...r, unmatched: !hasTimetable(r.classKey) })), unmatched };
+  // 不是調課單的表格、整個檔讀不到表格：不算錯誤，列出來讓使用者自己看
+  const ignored = preview.skipped.filter((s) => s.reason === NOT_SLIP).map((s) => ({ tableIndex: s.tableIndex, reason: s.reason }));
+  if (!preview.sheets.length && !preview.skipped.length) ignored.push({ tableIndex: null, reason: '讀不到調課單表格，請人工處理' });
+  return { fileName, preview, check, rows: [...rows.map((r) => ({ ...r, unmatched: !hasTimetable(r.classKey) })), ...substitutes.map((r) => ({ ...r, unmatched: false }))], unmatched, ignored };
 }
 
 /**
@@ -278,6 +284,7 @@ export function combineMoves(files, failed = []) {
     files, failed, many,
     rows: files.flatMap((f, i) => f.rows.map(settle).map((r) => ({ ...r, key: `${i}|${r.moveId}`, fileName: f.fileName }))),
     unmatched: files.flatMap((f) => f.unmatched.map((u) => ({ ...u, fileName: f.fileName }))),
+    ignored: files.flatMap((f) => (f.ignored ?? []).map((u) => ({ ...u, fileName: f.fileName }))),
     warnings: files.flatMap((f) => f.preview.warnings.map((w) => (many ? { ...w, message: `${f.fileName}：${w.message}` } : w))),
   };
 }
@@ -363,6 +370,26 @@ export async function readRoster(file) {
 
 /** 拖進來的檔案是哪一種。看不出來回傳 null */
 export const kindOfFile = async (file) => (await classifyFile(file)).kind;
+
+/** Word／PDF 內容裡有班級課表嗎（連堂安排表之類的長得像課表，但讀不出任何班） */
+function hasClasses(blocks) {
+  try { return importers.parseTimetableBlocks(blocks).classes.length > 0; } catch { return false; }
+}
+
+/**
+ * 一次拖進來的每個檔案是哪一種。和調課單一起拖的 Word／PDF 如果看不出種類（或只是連堂安排表、時刻表），
+ * 併進調課單那一批：預覽會寫「非調課單格式，已略過」或列出讀不了的檔名，不讓整批匯入中斷。
+ * @returns {Promise<Array<{ name: string, kind: string|null }>>}
+ */
+export async function kindsForDrop(files) {
+  const found = await Promise.all(files.map(classifyFile));
+  const withSlips = found.some((f) => f.kind === 'mv');
+  return files.map((file, i) => {
+    const { kind, blocks } = found[i];
+    const other = withSlips && ['docx', 'docm', 'pdf'].includes(extOf(file.name)) && (!kind || (kind === 'tt' && !hasClasses(blocks)));
+    return { name: file.name, kind: other ? 'mv' : kind };
+  });
+}
 
 /**
  * 一次拖進來的檔案能不能匯入。
