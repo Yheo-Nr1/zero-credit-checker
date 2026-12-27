@@ -15,7 +15,8 @@ import { overlayOf, rollAbsences, cellKey } from './roll.js';
 //    （始業式、休業式的停用與調整），全校行事曆多 trash（刪掉可復原）。舊存檔沒有這些欄位，計算結果不變，不需遷移。
 // 5：模擬考預設改為列為上課（2026-12-26），舊存檔的「實際上課扣模擬考」改掉一次並提示
 // 6：分母規則定案（2026-12-26）。「到校都算」只扣假日、天災停課、考試節次，且改為正式判定預設；舊存檔換一次並提示。
-export const DATA_VERSION = 7;
+// 8：零星週改回按實際上課日算、休業式中午以後不列入（2026-12-27），提示一次
+export const DATA_VERSION = 8;
 
 export const SCOPES = Object.freeze({ class: '整班', students: '挑學生', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
@@ -34,7 +35,7 @@ export function emptyData() {
     settings: {
       modeRules: { narrow: [...DEFAULT_MODE_RULES.narrow], broad: [...DEFAULT_MODE_RULES.broad], loose: [...DEFAULT_MODE_RULES.loose] },
       markTypes: {},               // 自訂扣除類別 { key: 名稱 }
-      weekRule: 'whole',           // 'whole'（零星週算整週，預設）| 'count'（指定週數）
+      weekRule: 'partialActual',   // 'partialActual'（零星週按實際上課日，預設）| 'count'（指定週數）
       weekCount: null,
       near: { numerator: 1, denominator: 4 },
       officialMode: DEFAULT_OFFICIAL_MODE,   // 正式判定依哪一種算法（計算設定可改）
@@ -95,7 +96,7 @@ export function migrateSettings(settings, fromVersion) {
       }
       s.modeRules = mr;
     }
-    if (s.weekRule !== 'count') s.weekRule = 'whole';
+    if (s.weekRule !== 'count') s.weekRule = 'partialActual';
   }
   // 第 5 版：模擬考預設「列為上課」，舊資料一起改（使用者 2026-12-26）；畫面提示一次，可在計算設定改回
   if (fromVersion < 5 && s.modeRules?.narrow?.includes('mock')) {
@@ -113,6 +114,12 @@ export function migrateSettings(settings, fromVersion) {
   }
   // 第 7 版：休業式只上半天（使用者 2026-12-26），下午不再計入。扣除設定不用改，結果會變，畫面提示一次
   if (fromVersion < 7 && (s.modeRules || s.officialMode)) s.closingNotice = true;
+  // 第 8 版：零星週改回按實際上課日算（使用者 2026-12-27）。結果會變，畫面提示一次
+  if (fromVersion < 8 && (s.modeRules || s.officialMode)) {
+    if (s.weekRule !== 'count') { s.weekRule = 'partialActual'; s.weekNotice = true; }
+    delete s.closingNotice;   // 併在同一則提示
+    if (s.weekRule === 'count') s.closingNotice = true;
+  }
   return s;
 }
 
@@ -378,7 +385,7 @@ function buildInput(data, clsOrView) {
   const { att, manual } = absencesOf(data, cls, ids);
   const input = {
     semester,
-    weekRule: 'whole',   // 零星週算整週（2026-12-11 定案）；指定週數時由 semester.weekCount 決定
+    weekRule: 'partialActual',   // 零星週按實際上課日（2026-12-27 定案）；指定週數時由 semester.weekCount 決定
     timetableVersions: timetableOf(data, cls),
     moves: movesOf(data, cls),
     dayMarks: marks.dayMarks,

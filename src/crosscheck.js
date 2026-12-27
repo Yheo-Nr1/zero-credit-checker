@@ -58,7 +58,7 @@ const issuedOf = (m) => m.issuedDate ?? /@(\d{4}-\d{2}-\d{2})(~\d+)?$/.exec(m.sh
 const cancelledBySlip = (m) => !!m.slipCancel || (/取消|作廢|撤銷|不調/.test(m.note ?? '') && !!issuedOf(m));
 
 /**
- * 獨立重算。只支援畫面實際使用的設定（零星週算整週或指定週數）；其他設定回傳 skipped。
+ * 獨立重算。只支援零星週按實際上課日、整週、指定週數三種；其他設定回傳 skipped。
  * @returns {{ skipped: string|null, totals: Map<subject,{narrow,broad,loose}>, students: Map<studentId, Map<subject, {mode:{variant:{total,numerator,reached}}}>> }}
  */
 export function recompute(input) {
@@ -67,7 +67,8 @@ export function recompute(input) {
   const s1 = dayNo(sem.endDate);
   if (s0 == null || s1 == null) return { skipped: '學期日期錯誤' };
   const fixedWeeks = Number.isInteger(sem.weekCount);
-  if (!fixedWeeks && (input.weekRule ?? 'whole') !== 'whole') return { skipped: `不支援的週數算法 ${input.weekRule}` };
+  const rule = input.weekRule ?? 'partialActual';
+  if (!fixedWeeks && rule !== 'whole' && rule !== 'partialActual') return { skipped: `不支援的週數算法 ${input.weekRule}` };
   if ((input.totalBasis ?? 'credits') !== 'credits' && input.totalBasis !== 'slots') return { skipped: `不支援的總節數算法 ${input.totalBasis}` };
   const bySlots = input.totalBasis === 'slots';
 
@@ -263,10 +264,10 @@ export function recompute(input) {
   const sessions = new Map();   // subject -> Map('date|p' -> {narrow,broad,loose})
   for (const [iso, day] of actual) {
     for (const [p, subject] of day) {
-      if (!counted.has(p) || !credited(subject, settings)) continue;
+      if (!counted.has(p) || !credited(subject, settings) || noClassAt(iso, p)) continue;   // 休業式中午以後學期結束
       const here = marksOn(iso, p);
       const inMode = {};
-      for (const mode of MODES) inMode[mode] = !here.some((m) => takesOff(m, mode)) && !(mode !== 'loose' && noClassAt(iso, p));
+      for (const mode of MODES) inMode[mode] = !here.some((m) => takesOff(m, mode));
       if (!sessions.has(subject)) sessions.set(subject, new Map());
       inMode.makeup = makeupAt.has(`${iso}|${p}`);
       sessions.get(subject).set(`${iso}|${p}`, inMode);
@@ -297,6 +298,23 @@ export function recompute(input) {
     return seen.size === 1 && !seen.has(0) ? [...seen][0] : null;
   };
   const weeks = fixedWeeks ? sem.weekCount : weekOf(s1) - weekOf(s0) + 1;
+  /** 某科某週的基準節數：完整週＝學分；零星週（含休業式那一週）按週一到週五的課表實際節數 */
+  const allotOf = (subject, cr, w) => {
+    if (fixedWeeks || rule === 'whole') return cr;
+    const monday = monday0 + (w - 1) * 7;
+    const days = [0, 1, 2, 3, 4].map((d) => monday + d);
+    if (days.every((n) => n >= s0 && n <= s1 && !closingDays.has(isoOf(n)))) return cr;
+    let held = 0;
+    for (const n of days) {
+      for (const [p, s] of plain(n)) if (s === subject && counted.has(p) && !noClassAt(isoOf(n), p)) held++;
+    }
+    return held;
+  };
+  const baseOf = (subject, cr) => {
+    let sum = 0;
+    for (let i = 0; i < weeks; i++) sum += allotOf(subject, cr, weekOf(s0) + i);
+    return sum;
+  };
   const totals = new Map();
   const info = new Map();   // 科目 → 學分、各模式有沒有加回補課（算轉入、休學學生的總節數用）
   for (const [subject, list] of sessions) {
@@ -307,7 +325,7 @@ export function recompute(input) {
     for (const mode of MODES) {
       const held = [...list.values()].filter((x) => x[mode]).length;
       const anyOff = rules[mode].length > 0 || (mode !== 'loose' && forced);
-      t[mode] = cr == null ? held : cr * weeks - (list.size - held) + (anyOff ? extra : 0);
+      t[mode] = cr == null ? held : baseOf(subject, cr) - (list.size - held) + (anyOff ? extra : 0);
     }
     totals.set(subject, t);
     info.set(subject, { cr, addsMakeup: Object.fromEntries(MODES.map((m) => [m, cr == null || rules[m].length > 0 || (m !== 'loose' && forced)])) });
@@ -346,7 +364,7 @@ export function recompute(input) {
         const monday = monday0 + (w - 1) * 7;
         const days = [0, 1, 2, 3, 4].map((d) => monday + d).filter((n) => n >= s0 && n <= s1);
         const away = days.length > 0 && !x.inside && days.every((n) => !here(isoOf(n)));
-        const allot = w >= firstWeek && w < firstWeek + weeks ? cr : 0;
+        const allot = w >= firstWeek && w < firstWeek + weeks ? allotOf(subject, cr, w) : 0;
         removed += away ? allot - x.deducted + x.makeup : x.held;
       }
       out[mode] = Math.max(0, totals.get(subject)[mode] - removed);
@@ -372,7 +390,7 @@ export function recompute(input) {
       if (d < s0 || d > s1) continue;
       if (here && !here(a.date)) continue;
       const subject = actual.get(a.date)?.get(p);
-      if (!subject || !counted.has(p) || !credited(subject, settings) || !COUNTED.includes(type)) continue;
+      if (!subject || !counted.has(p) || noClassAt(a.date, p) || !credited(subject, settings) || !COUNTED.includes(type)) continue;
       const inMode = sessions.get(subject).get(key);
       for (const mode of MODES) {
         if (!inMode[mode]) continue;

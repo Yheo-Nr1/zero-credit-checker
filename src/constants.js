@@ -89,7 +89,7 @@ export function deductionText(modeRules, markTypes, mode) {
 /**
  * 各模式要扣除的標記類型（預設，使用者 2026-12-26 定案）。使用者可用 input.modeRules 逐模式改勾，
  * 也可用 input.markTypes 新增自訂類別（例：{ fieldtrip: '校外教學' }）。
- * loose（照學分算）＝學分 × 學期涵蓋週數（零星週算整週），不扣任何日子。
+ * loose（照學分算）＝完整週×學分＋零星週按實際上課日的節數，不扣任何日子。
  * broad（到校都算，正式判定預設）＝loose − 假日、天災停課、考試節次。始業式、休業式留在分母；
  *   考試逐節標記時只扣考試的節次，考完當天照常上課的節次照算。
  * narrow（只算授課）＝loose − 假日、天災停課、始業式第 1～3 節、休業式上午、考試、學校活動。
@@ -133,5 +133,5 @@ export const ELECTIVE_NOTE = '請人工對照修課名單';
 export const ABSENT_ALERT_THRESHOLD = 42;
 
 /** 休業式下午那一筆固定扣除的名稱與來源（畫面、報表用） */
-export const CLOSING_PM_LABEL = '休業式下午放學（沒有課）';
-export const CLOSING_PM_SOURCE = '固定規則：休業式只上半天';
+export const CLOSING_PM_LABEL = '休業式中午以後（學期結束）';
+export const CLOSING_PM_SOURCE = '固定規則：休業式只上半天，中午以後學期結束';

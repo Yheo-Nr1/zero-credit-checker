@@ -288,6 +288,7 @@ function nav(route, flow, rangeOnPage = false) {
     <div class="data-dates small muted"><span class="strong">資料更新</span>　${dataDatesText(dataDates(app.data), (d) => fmtDate(d, false))}</div>
   </header>
   ${app.data.settings.denomNotice ? html`<div class="note info no-print" role="status" style="border-radius:0;text-align:center">● 分母規則已更新：「到校都算」只扣假日、天災停課、考試節次（始業式、休業式上午改回計入），正式判定改依「到校都算」，總節數與判定會跟著變。可到<a href="#/settings">計算設定</a>查看或改選。<button class="btn sm" data-action="denom-notice-ok" style="margin-left:8px">知道了</button></div>` : ''}
+  ${app.data.settings.weekNotice ? html`<div class="note info no-print" role="status" style="border-radius:0;text-align:center">● 節數算法已更新：開學週、休業式週改按實際上課日算（不再算整週），休業式中午以後不列入。總節數通常變少、門檻跟著變嚴，判定可能跟上次不同。<button class="btn sm" data-action="week-notice-ok" style="margin-left:8px">知道了</button></div>` : ''}
   ${app.data.settings.closingNotice ? html`<div class="note info no-print" role="status" style="border-radius:0;text-align:center">● 休業式只上半天：休業式當天下午放學、沒有課，「到校都算」「只算授課」的總節數與缺課不再計入下午的節次，總節數與判定可能跟上次不同。<button class="btn sm" data-action="closing-notice-ok" style="margin-left:8px">知道了</button></div>` : ''}
   ${app.data.settings.mockNotice ? html`<div class="note info no-print" role="status" style="border-radius:0;text-align:center">● 模擬考已改為預設「列為上課」（原本不列上課），這份資料的總節數與判定會跟著變。要改回，到<a href="#/settings">計算設定</a>勾回「模擬考」。<button class="btn sm" data-action="mock-notice-ok" style="margin-left:8px">知道了</button></div>` : ''}
   ${app.mode === 'demo' ? html`<div class="note warn no-print" style="border-radius:0;text-align:center">! 這是虛構的範例資料，修改不會存檔。要用自己的資料，按上方「離開範例，回開始頁」。</div>` : ''}`;
@@ -613,6 +614,7 @@ root.addEventListener('click', async (e) => {
       case 'theme': setTheme(d.value); render(); break;
       case 'mock-notice-ok': change((data) => { delete data.settings.mockNotice; }); break;
       case 'denom-notice-ok': change((data) => { delete data.settings.denomNotice; }); break;
+      case 'week-notice-ok': change((data) => { delete data.settings.weekNotice; }); break;
       case 'closing-notice-ok': change((data) => { delete data.settings.closingNotice; }); break;
       case 'moves-confirm': change(saveMovesConfirmed); toast('已確認調課單都已匯入；之後有新的調課單或缺曠檔會再問一次'); break;
       case 'range': {

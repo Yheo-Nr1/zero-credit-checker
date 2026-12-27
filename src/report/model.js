@@ -68,6 +68,7 @@ const STATUS_LABELS = {
   non_credit: '無學分科目',
   duplicate: '重複登記',
   outside_semester: '學期外',
+  after_term: '休業式中午以後（學期結束）',
   not_enrolled: '轉入前／休學期間',
   unknown_type: '假別無法辨識',
   invalid: '資料錯誤',
@@ -347,7 +348,7 @@ export function buildSubjectReport(result, opts) {
   const withReason = subj.sessions.filter((x) => x.deductions.length);
   const modeRule = meta.modeRules[mode] ?? [];
   const effectOf = (type, m, from, to, periods) => {
-    if (m.noClass) return { pinned: false, effect: mode === 'loose' ? '不扣除' : '扣除' };   // 固定沒有課
+    if (m.noClass) return { pinned: false, effect: '不列入節數' };   // 學期已結束
     // 單筆指定影響「只算授課」「到校都算」
     const pinned = mode !== 'loose' && typeof m.actual === 'boolean' && m.actual !== modeRule.includes(type);
     const on = isDeducted({ type, actual: m.actual }, mode, meta.modeRules);
@@ -446,7 +447,7 @@ export function buildSubjectReport(result, opts) {
     creditFormula: subj.creditFormula,
     slotTotals: subj.slotTotals,
     weekRule: meta.weekRule,
-    weekRuleText: { partialActual: '完整週以學分計；開學週、休業式週等零星週只算原始課表實際節數（舊算法）', whole: '學分 × 學期涵蓋週數，開學週、休業式週等零星週也算整週', fixed: `依行事曆週數 ${meta.weeks} 週` }[meta.weekRule] ?? meta.weekRule,
+    weekRuleText: { partialActual: '完整週以學分計；開學週、休業式週等不滿一週的週按實際上課日的課表節數；休業式中午以後學期結束，不列入', whole: '學分 × 學期涵蓋週數，開學週、休業式週等零星週也算整週', fixed: `依行事曆週數 ${meta.weeks} 週` }[meta.weekRule] ?? meta.weekRule,
     conclusion, majorCount,
     hasMajor: majorCount > 0,
     totalsDetail, sessions, deductedSessions, calendar,

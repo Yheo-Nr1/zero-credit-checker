@@ -211,7 +211,7 @@ export function toEngineAbsences(analysis, opts = {}) {
  * 核對：交給 computeClass 的計入缺席，在計算結果中逐筆找得到，且沒有被判為「假別不計入／無法辨識」，
  * 落在學期外的另列在 notices（整學年匯出檔會含其他學期的紀錄，不能因此擋下；日期讀錯的情形已在匯入時列為日期無效）。
  * （沒課、無學分科目等是課表層面的狀態，列出但不算不一致。）
- * issues[].code：missing（沒收到）／type（假別不一致）／status（判為不計入）；notices[].code：outside_semester（學期外）。
+ * issues[].code：missing（沒收到）／type（假別不一致）／status（判為不計入）；notices[].code：outside_semester（學期外）、after_term（休業式中午以後）。
  */
 export function reconcileWithEngine(engineAbsences, engineResult) {
   const issues = [];
@@ -225,6 +225,7 @@ export function reconcileWithEngine(engineAbsences, engineResult) {
     statusCount[r.status] = (statusCount[r.status] ?? 0) + 1;
     if ((r.originalType ?? r.type) !== a.type) issues.push({ id: a.id, code: 'type', message: `${a.date} 第${a.period}節 假別不一致（${a.type}／${r.type}）` });
     if (r.status === 'not_counted_type' || r.status === 'unknown_type') issues.push({ id: a.id, code: 'status', message: `${a.date} 第${a.period}節 每科計算判為「${r.status}」，與缺曠規則不一致` });
+    if (r.status === 'after_term') notices.push({ id: a.id, code: 'after_term', message: `${a.date} 第${a.period}節 是休業式中午以後（學期已結束），沒有計入` });
     if (r.status === 'outside_semester') notices.push({ id: a.id, code: 'outside_semester', message: `${a.date} 第${a.period}節 不在學期內，沒有計入（請確認匯入檔的日期與學期設定）` });
   }
   return { ok: issues.length === 0, sent: engineAbsences.length, statusCount, issues, notices };
