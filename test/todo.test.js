@@ -28,3 +28,12 @@ test('範例資料的待處理頁可產生；按過確認的調課提示不再�
   assert.ok(left.length < moveLines || moveLines === 0);
   assert.equal(after.moveNotices.length, 0);
 });
+
+test('預警單模型的學分取自全班科目表，不是空白', async () => {
+  const { buildWarningSlip } = await import('../src/report/warning.js');
+  const result = compute(demoData(), demoData().classes[0], 7003);
+  const m = buildWarningSlip(result, { studentId: result.students[0].student.id });
+  assert.ok(m.subjects.length > 0);
+  assert.ok(m.subjects.every((s) => Number.isInteger(s.credits)));
+  assert.ok(m.detail.every((d) => Number.isInteger(d.credits)));
+});

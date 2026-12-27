@@ -114,6 +114,7 @@ export function buildWarningSlip(result, opts) {
 
   const subjects = [];
   const detail = [];
+  const creditsOf = new Map(result.subjects.map((x) => [x.subject, x.credits]));   // 學分在全班科目表上
   for (const s of st.subjects) {
     if (s.hold?.length) continue;
     const m = s.modes[mode][variant];
@@ -123,7 +124,7 @@ export function buildWarningSlip(result, opts) {
     const threshold = m.total > 0 ? Math.ceil(m.total / 3) : null;
     const level = m.total <= 0 ? 'no_sessions' : m.level;
     subjects.push({
-      subject: s.subject, credits: s.credits ?? null, total: m.total, threshold, counted: m.numerator,
+      subject: s.subject, credits: creditsOf.get(s.subject) ?? null, total: m.total, threshold, counted: m.numerator,
       // 有待確認事項時「還能再缺」取最壞的情況（m.remaining 已是最壞值）
       left: threshold == null ? null : m.reached ? 0 : (m.remaining ?? threshold - m.numerator - 1) + 1,
       ratio: m.total > 0 ? `${((m.numerator / m.total) * 100).toFixed(1)}%` : '—',
@@ -135,7 +136,7 @@ export function buildWarningSlip(result, opts) {
     const mine = st.absences.filter((a) => a.subject === s.subject && isCounted(a));
     for (const type of [...new Set(mine.map((a) => a.typeLabel ?? LEAVE_TYPES[a.type] ?? a.type))]) {
       const rs = mine.filter((a) => (a.typeLabel ?? LEAVE_TYPES[a.type] ?? a.type) === type);
-      detail.push({ subject: s.subject, credits: s.credits, type, count: rs.length, items: dateItems(rs) });
+      detail.push({ subject: s.subject, credits: creditsOf.get(s.subject) ?? null, type, count: rs.length, items: dateItems(rs) });
     }
   }
   const other = new Map();
