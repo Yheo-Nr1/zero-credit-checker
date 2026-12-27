@@ -1,4 +1,5 @@
 // 單科證據明細：判定、三模式算式、逐週表（含小計與總計）、每筆缺席追溯、調課紀錄、依據與資料版本
+import { backTo } from '../backto.js';
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
@@ -126,7 +127,7 @@ export function subjectView(app, cls, result, studentId, subject) {
   const moves = (result.moveLog ?? []).filter((m) => m.resolvedSubject === subject);
 
   return html`<div class="page">
-    <nav class="crumbs no-print" aria-label="位置"><a href="#/overview">檢核結果</a><span>›</span><a href="#/student/${encodeURIComponent(studentId)}">${seatName(st.student)}</a><span>›</span><span>${subject}</span></nav>
+    <nav class="crumbs no-print" aria-label="位置"><a href="${backTo(app).hash}">${backTo(app).label}</a><span>›</span><a href="#/student/${encodeURIComponent(studentId)}">${seatName(st.student)}</a><span>›</span><span>${subject}</span></nav>
     <div class="page-head">
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${subject}</h1>
         <p class="sub">${st.student.studentNo ? `學號 ${st.student.studentNo}・` : ''}${s.credits ?? '?'} 學分・任課 ${(s.teachers ?? []).join('、') || '—'}・${app.data.semester.label || ''}</p></div>

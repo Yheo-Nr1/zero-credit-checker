@@ -6,6 +6,7 @@ import { trackedStudents, trackedClasses, attendanceOf, compute } from '../model
 import { stepHead } from './shell.js';
 import { leavePreviewView } from './importview.js';
 import { attendanceList, attendanceEmpty, attFileButton } from './attendance.js';
+import { leaveCounts, sortTypes, typeLabel } from '../leavecounts.js';
 
 export function leaveView(app, cls, result) {
   const pasteOpen = !!app.ui.leavePaste || !!app.ui.leaveText;
@@ -20,7 +21,7 @@ export function leaveView(app, cls, result) {
   const acts = html`${attFileButton(!emptyShown)}<details class="more"><summary class="btn">其他登記方式 ▾</summary><div class="pop more-menu">
     <a class="btn ghost" href="#/roll">週課表補登</a>
     <button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>
-    <span class="small muted">逐筆登記：按下面名單的「登記」。</span></div></details>`;
+    <span class="small muted">逐筆登記：按下面名單的「請假紀錄」。</span></div></details>`;
   const head = stepHead('leave', '請假與缺曠', '從學校系統匯出的缺曠 .xls 匯入，點學生看假別與節次檢核。點名不確實時，用「週課表補登」直接在課表上標出缺。也可以從 Excel 貼上請假，或在學生頁逐筆登記。在電腦上也可以把缺曠檔直接拖進視窗。', cls ? acts : '');
   if (!cls) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步建立班級、設定 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   const main = att.imports.length ? attendanceList(app, cls, att, tracked) : pasteOpen ? ''
@@ -59,30 +60,26 @@ function pasteCard(app, cls, result) {
     </section>`;
 }
 
-/** 曠課（含缺）／事假／其他：只算列入缺曠的紀錄 */
-function tally(absences) {
-  const n = { absent: 0, personal: 0, other: 0 };
-  for (const a of absences ?? []) {
-    if (a.status === 'ignored') continue;
-    n[a.type === 'absent' || a.type === 'missing' ? 'absent' : a.type === 'personal' ? 'personal' : 'other']++;
-  }
-  return n;
-}
-
 /** 最接近門檻的那一科：已達的優先，其次還能再缺最少的 */
 function nearest(st, variant) {
   const list = st.subjects.filter((sr) => !sr.hold?.length).map((sr) => ({ sr, r: officialResult(sr, variant) })).filter((x) => x.r.total);
   return list.sort((a, b) => Number(b.r.reached) - Number(a.r.reached) || a.r.remaining - b.r.remaining)[0] ?? null;
 }
 
-/** 全部檢核對象（含跨班挑選的），每位都有「登記」入口 */
+/** 全部檢核對象（含跨班挑選的），每位都有「請假紀錄」入口；各假別分欄 */
 function trackedCard(app) {
   const rows = trackedClasses(app.data).flatMap((c) => {
     const result = compute(app.data, c, app.rev);
     const byId = new Map((result?.error ? [] : result?.students ?? []).map((s) => [s.student.id, s]));
-    return trackedStudents(c).sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999)).map((s) => ({ c, s, st: byId.get(s.id), all: (c.absences ?? []).filter((a) => a.studentId === s.id) }));
+    const rowOf = new Map((result?.error ? [] : result?.attendance?.students ?? []).map((r) => [r.student.id, r]));
+    return trackedStudents(c).sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999)).map((s) => {
+      const st = byId.get(s.id);
+      const manual = st?.absences ?? (c.absences ?? []).filter((a) => a.studentId === s.id);
+      return { c, s, st, counts: leaveCounts({ row: rowOf.get(s.id), student: s, cls: c, manual }) };
+    });
   });
   if (!rows.length) return '';
+  const types = sortTypes(['absent', 'personal', ...rows.flatMap((r) => [...r.counts.keys()])]);
   const gap = (st) => {
     if (!st) return html`<span class="small muted">—</span>`;
     if (st.pendingVerify) return html`<span class="small st-warn">! 待驗算</span>`;
@@ -91,13 +88,13 @@ function trackedCard(app) {
     return x.r.reached ? html`<span class="st-danger">✕ 已達 1/3（${x.sr.subject}）</span>` : html`<span>再缺 ${x.r.remaining + 1} 節達 1/3（${x.sr.subject}）</span>`;
   };
   return html`<section class="card">
-      <div class="card-head"><h2>全部檢核對象（${rows.length} 人）</h2><span class="small muted">節數含缺曠檔、貼上、手動登記與補登</span></div>
+      <div class="card-head"><h2>全部檢核對象（${rows.length} 人）</h2><span class="small muted">節數含缺曠檔、貼上、手動登記與補登；不含第 8、9 節</span></div>
       <div class="scroll"><table class="t stack">
-        <thead><tr><th>班級・座號</th><th>姓名</th><th class="num">曠課（含缺）</th><th class="num">事假</th><th class="num">其他</th><th>距門檻</th><th></th></tr></thead>
-        <tbody>${rows.map(({ c, s, st, all }) => { const n = tally(st?.absences ?? all); return html`<tr>
+        <thead><tr><th>班級・座號</th><th>姓名</th>${types.map((t) => html`<th class="num">${typeLabel(t)}</th>`)}<th>距門檻</th><th></th></tr></thead>
+        <tbody>${rows.map(({ c, s, st, counts }) => html`<tr>
           <td class="nw" data-label="班級・座號">${c.name} ${s.seat ?? ''}</td><td class="td-head">${s.name}</td>
-          <td class="num" data-label="曠課（含缺）">${n.absent}</td><td class="num" data-label="事假">${n.personal}</td><td class="num" data-label="其他">${n.other}</td>
+          ${types.map((t) => html`<td class="num" data-label="${typeLabel(t)}">${counts.get(t) ?? 0}</td>`)}
           <td data-label="距門檻">${gap(st)}</td>
-          <td class="td-end no-print"><a class="btn sm" href="#/student/${encodeURIComponent(s.id)}?class=${encodeURIComponent(c.id)}&tab=leave" aria-label="幫 ${seatName(s)} 登記">登記</a></td></tr>`; })}</tbody></table></div>
+          <td class="td-end no-print"><a class="btn sm" href="#/student/${encodeURIComponent(s.id)}?class=${encodeURIComponent(c.id)}&tab=leave" aria-label="${seatName(s)} 請假紀錄">請假紀錄</a></td></tr>`)}</tbody></table></div>
     </section>`;
 }

@@ -169,19 +169,22 @@ test('缺曠儀表板、清單的節數和補登一致，不重複計', () => {
   const cls = d.classes[0];
   importAtt(d, [row(1, MON, { 3: '曠', 4: '曠' })], 'att1');
   cls.absences = [{ id: 'm1', studentId: 's1', date: '2026-09-09', period: 2, type: 'absent', source: '人工登記' }];   // 被缺曠檔取代
-  const all = () => dashboardData(d, `dash-${++rev}`).classes[0].students.find((s) => s.student.id === 's1').all;
+  const all = () => dashboardData(d, `dash-${++rev}`).classes[0].students.find((s) => s.student.id === 's1').leaves;
+  const sum = () => [...all().values()].reduce((n, x) => n + x, 0);
   importAtt(d, [row(1, MON, { 3: '曠', 4: '曠' }), row(1, '2026-09-11', {})], 'att2');
-  assert.equal(all(), 2, '被取代的手動登記不算');
+  assert.equal(sum(), 2, '被取代的手動登記不算');
   roll(cls, 's1', MON, 3, '事');    // 改假別：仍是 2 節
-  assert.equal(all(), 2);
+  assert.equal(sum(), 2);
   roll(cls, 's1', MON, 4, '到');    // 拿掉 1 節
-  assert.equal(all(), 1);
+  assert.equal(sum(), 1);
   roll(cls, 's1', '2026-09-10', 1, '曠');   // 新增 1 節
-  assert.equal(all(), 2);
+  assert.deepEqual(Object.fromEntries(all()), { absent: 1, personal: 1 }, '假別分開列，不併成一個總和');
   const att = attendanceState(d, cls);
   const list = String(attendanceList({ data: d, ui: freshUi() }, cls, att, cls.students));
-  const tr = list.match(/林一帆<\/a><\/td>\s*<td class="num[^"]*"[^>]*>(\d+)<\/td>\s*<td class="num[^"]*"[^>]*>(\d+)<\/td>/);
-  assert.deepEqual([tr[1], tr[2]], ['2', '2']);
+  assert.doesNotMatch(list, /全部缺曠/);
+  const tr = list.slice(list.indexOf('林一帆</a>')).split('</tr>')[0];
+  const nums = [...tr.matchAll(/<td class="num[^"]*"[^>]*>(\d+)<\/td>/g)].map((m) => Number(m[1]));
+  assert.deepEqual(nums, [1, 1, 2], '曠課、事假、計入 1/3');
 });
 
 test('只有補登的班：儀表板算有資料，判定前檢查不再說沒有缺曠資料', () => {

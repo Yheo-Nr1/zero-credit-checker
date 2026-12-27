@@ -7,6 +7,7 @@ import { ATTENDANCE_TYPE_LABELS, attendanceDetails, isStatPeriod, statRecords, s
 import { subjectOrder } from '../model.js';
 import { fileButton } from './shell.js';
 import { effectiveAttendance } from '../roll.js';
+import { leaveCounts, sortTypes, typeLabel } from '../leavecounts.js';
 import { localDate } from '../dashboard.js';
 import { fixedName, nameKey } from '../attendance.js';
 
@@ -206,7 +207,7 @@ function attOne(app, p, batch = false, roster = null) {
 
 // ---------------------------------------------------------------- 學生缺曠清單
 
-const SORTS = { seat: '座號', total: '全部缺曠', counted: '計入 1/3' };
+const SORTS = { seat: '座號', counted: '計入 1/3' };
 
 /**
  * #/leave 主畫面的學生缺曠清單。
@@ -222,13 +223,17 @@ export function attendanceList(app, cls, att, tracked) {
   const list = [...rows, ...zero].map((r) => { const eff = effectiveAttendance(r, r.student, cls); return eff ? { ...r, att: eff.att } : r; });
   const bad = list.filter((r) => att.pending.has(r.student.id));
   const okN = list.length - bad.length;
+  // 各假別分欄，不加總（第四批第 6 項）；週課表補登已併入
+  const counts = new Map(list.map((r) => [r.student.id, leaveCounts({ row: { att: r.att }, student: r.student, cls: null })]));   // r.att 已併入補登
+  const types = sortTypes([...counts.values()].flatMap((m) => [...m.keys()]));
+  const num = (r, t) => counts.get(r.student.id).get(t) ?? 0;
   const sort = app.ui.attSort ?? 'seat';
   const dir = app.ui.attDir ?? 1;
-  const key = (r) => (sort === 'total' ? statTotal(r.att) : sort === 'counted' ? (att.pending.has(r.student.id) ? -1 : r.att?.counted ?? 0) : r.student.seat ?? 999);
+  const key = (r) => (sort.startsWith('t:') ? num(r, sort.slice(2)) : sort === 'counted' ? (att.pending.has(r.student.id) ? -1 : r.att?.counted ?? 0) : r.student.seat ?? 999);
   list.sort((a, b) => (key(a) - key(b)) * dir || (a.student.seat ?? 999) - (b.student.seat ?? 999));
   const showAll = app.ui.attAll || list.length <= 40;
   const last = att.imports.at(-1);
-  const head = (k) => html`<th class="${k === 'seat' ? '' : 'num'}"><button class="btn ghost sm" data-action="att-sort" data-value="${k}" aria-sort="${sort === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${SORTS[k]} ${sort === k ? (dir > 0 ? '▲' : '▼') : '⇅'}</button></th>`;
+  const head = (k, label = SORTS[k]) => html`<th class="${k === 'seat' ? '' : 'num'}"><button class="btn ghost sm" data-action="att-sort" data-value="${k}" aria-sort="${sort === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${label} ${sort === k ? (dir > 0 ? '▲' : '▼') : '⇅'}</button></th>`;
   return html`
     ${bad.length ? html`<div class="note danger">✕ 0 學分檢核對象驗算：${list.length} 人中 ${okN} 人通過、${bad.length} 人不一致（${bad.slice(0, 5).map((r) => r.student.name).join('、')}${bad.length > 5 ? '⋯' : ''}）。不一致的學生不顯示計入數字，也不出報告。</div>` : ''}
     ${att.skippedManual ? html`<div class="note info">● 有 ${att.skippedManual} 節手動登記的請假，缺曠檔同一節也有紀錄，以缺曠檔為準（手動那筆保留但不計算；手動那筆若標了重大變故，會帶到缺曠檔的事假上）。</div>` : ''}
@@ -236,18 +241,19 @@ export function attendanceList(app, cls, att, tracked) {
     <section class="card">
       <div class="card-head"><span class="small muted">0 學分檢核對象 ${list.length} 人${att.imports.length > 1 ? `・合併 ${att.imports.length} 份匯入` : ''}${last ? `・最後匯入 ${md(localDate(last.imp.importedAt))} ${last.imp.fileName}（${last.analysis.preview.stats.dataRows} 列）` : ''}</span>
         <span class="actions"><span class="pill ok">✓ ${okN}</span>${bad.length ? html`<span class="pill danger">✕ ${bad.length}</span>` : ''}</span></div>
+      <p class="small muted">各假別節數來自缺曠檔與週課表補登，含第 0 節晨讀，不含第 8、9 節。點姓名看各科判定。</p>
       <div class="scroll"><table class="t att-students stack">
-        <thead><tr>${head('seat')}<th class="m-hide">姓名</th>${head('total')}${head('counted')}<th class="m-hide">驗算</th><th class="m-hide"></th></tr></thead>
+        <thead><tr>${head('seat')}<th class="m-hide">姓名</th>${types.map((t) => head(`t:${t}`, typeLabel(t)))}${head('counted')}<th class="m-hide">驗算</th><th class="m-hide"></th></tr></thead>
         <tbody>${list.map((r, i) => {
           const pend = att.pending.has(r.student.id);
-          const href = `#/student/${encodeURIComponent(r.student.id)}?tab=att`;
-          return html`<tr class="${pend ? 'row-danger' : ''}${!showAll && i >= 30 ? ' att-more' : ''}"><td>${r.student.seat ?? ''}</td><td class="td-name"><a class="strong" href="${href}">${r.student.name}</a></td>
-            <td class="num td-total" data-label="全部缺曠">${statTotal(r.att)}</td>
+          const href = (tab) => `#/student/${encodeURIComponent(r.student.id)}?tab=${tab}`;
+          return html`<tr class="${pend ? 'row-danger' : ''}${!showAll && i >= 30 ? ' att-more' : ''}"><td>${r.student.seat ?? ''}</td><td class="td-name"><a class="strong" href="${href('subjects')}">${r.student.name}</a></td>
+            ${types.map((t) => html`<td class="num td-type ${num(r, t) ? '' : 'zero'}" data-label="${typeLabel(t)}">${num(r, t)}</td>`)}
             <td class="num td-counted" data-label="計入 1/3">${pend ? html`<span class="strong" style="color:var(--danger-text)">✕ 不一致</span>` : r.att?.counted ?? 0}</td>
             <td class="td-ok">${pend ? html`<span class="pill danger" title="${att.pending.get(r.student.id)}">✕ 不一致</span>` : html`<span class="pill ok">✓ 通過</span>`}</td>
-            <td class="td-go"><a class="small" href="${href}">看檢核 ›</a></td></tr>`;
+            <td class="td-go"><div class="actions"><a class="btn sm" href="${href('att')}" aria-label="${r.student.name} 缺曠檢核">缺曠檢核</a><a class="btn sm" href="${href('leave')}" aria-label="${r.student.name} 請假紀錄">請假紀錄</a></div></td></tr>`;
         })}
-        ${showAll ? '' : html`<tr class="no-print"><td colspan="6" class="small muted td-all">⋯ 另外 ${list.length - 30} 人　<button class="btn ghost sm" data-action="ui-toggle" data-key="attAll">全部顯示</button></td></tr>`}</tbody>
+        ${showAll ? '' : html`<tr class="no-print"><td colspan="${types.length + 5}" class="small muted td-all">⋯ 另外 ${list.length - 30} 人　<button class="btn ghost sm" data-action="ui-toggle" data-key="attAll">全部顯示</button></td></tr>`}</tbody>
       </table></div>
     </section>`;
 }

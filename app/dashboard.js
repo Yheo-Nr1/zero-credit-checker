@@ -1,6 +1,6 @@
 // 缺曠儀表板與「目前計算基準」的計算（DESIGN.md §5〈缺曠儀表板〉）。純函式，畫面與測試共用。
 // 學生的缺課數字一律取自預警單的 buildWarningSlip，不另外算，所以和預警單一致。
-import { isStatPeriod, statTotal } from '../src/attendance/index.js';
+import { leaveCounts } from './leavecounts.js';
 import { buildActualSchedule } from '../src/schedule.js';
 import { UNAPPLIED_MOVES } from '../src/move-notices.js';
 import { buildWarningSlip } from '../src/report/warning.js';
@@ -8,7 +8,7 @@ import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
 import { monthDay as md } from '../src/date.js';
 import { compute, canCompute, readableDates, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
-import { effectiveAttendance, overlayOf, rollAbsences } from './roll.js';
+import { overlayOf, rollAbsences } from './roll.js';
 import { mergedAttendance } from './attendance.js';
 import { listEntries, gradeOfName, isImported } from './calendar-list.js';
 
@@ -126,13 +126,12 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
   const lastCovered = cov?.ranges.at(-1)?.to ?? '';
 
   const students = roster.map((s) => {
-    const row = { student: s, classId: c.id, className: c.name, pending: false, problem: '', held: [], model: null, level: 'none', top: null, counted: 0, all: 0 };
+    const row = { student: s, classId: c.id, className: c.name, pending: false, problem: '', held: [], model: null, level: 'none', top: null, counted: 0, leaves: new Map() };
     const st = ok ? result.students.find((x) => x.student.id === s.id) : null;
     if (!st) { row.problem = result?.error ? `計算發生錯誤：${result.error.message}` : '還不能計算'; return row; }
     const arow = result.attendance?.students.find((x) => x.student.id === s.id);
-    // 全部缺曠＝缺曠檔（疊上週課表補登）＋另外手動登記的；補登蓋掉的格子、沒計入的重複與被取代紀錄不重算
-    const total = statTotal(effectiveAttendance(arow, s, c)?.att ?? arow?.att);   // 第 8、9 節不列入缺曠統計
-    row.all = total + st.absences.filter((a) => !['缺曠匯入', '週課表補登'].includes(a.source) && !['duplicate', 'superseded'].includes(a.status) && isStatPeriod(a.period)).length;
+    // 各假別節數：缺曠檔、週課表補登與手動登記；不加總稱為缺曠
+    row.leaves = leaveCounts({ row: arow, student: s, cls: c, manual: st.absences });
     if (st.pendingVerify) { row.pending = true; row.problem = st.pendingVerify; return row; }
     try {
       row.model = buildWarningSlip(result, {

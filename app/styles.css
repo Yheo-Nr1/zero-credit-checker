@@ -1208,6 +1208,7 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .stu-summary dd { margin: 0; font-weight: 600; }
 .stu-summary dd .small { font-weight: 400; margin-left: 6px; }
 .stu-summary .sub-row dt { padding-left: 1.5em; }
+.stu-summary dl > div.wide, .stu-summary dl > div.sub-row { grid-column: 1 / -1; }
 table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 @media screen and (max-width: 719px) { .stu-summary dl { grid-template-columns: minmax(0, 1fr); } }
 .reason .one-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1279,3 +1280,8 @@ table.mx td .c.none { color: var(--muted); }
 @media screen { .ref-hidden .ref-mode, .ref-hidden .ref-col { display: none !important; } }
 .problem-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; }
 .slot-choice { flex-wrap: wrap; column-gap: 8px; }
+.stu-main > .card.main { flex: 3 1 520px; }
+.stu-main > .export-card { flex: 1 1 300px; }
+.export-row { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.export-row p { margin: 2px 0 0; }
+.export-row .actions { display: flex; flex-wrap: wrap; gap: 8px; }
