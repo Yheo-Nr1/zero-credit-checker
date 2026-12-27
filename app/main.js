@@ -842,7 +842,7 @@ root.addEventListener('click', async (e) => {
         const type = document.querySelector('select[name=absType]').value;
         const majorEvent = document.querySelector('input[name=absMajor]').checked && type === 'personal';
         const note = document.querySelector('input[name=absNote]').value.trim();
-        applyUndoable(() => { c.absences = [...c.absences, ...periods.map((p) => ({ id: uid('a'), studentId: d.student, date, period: /^\d+$/.test(p) ? Number(p) : p, type, ...(majorEvent ? { majorEvent } : {}), ...(note ? { note } : {}), source: '人工登記' }))]; }).label = `已登記 ${periods.length} 節`;
+        applyUndoable(() => { c.absences = [...c.absences.filter((a) => !(a.studentId === d.student && a.date === date && periods.includes(String(a.period)))), ...periods.map((p) => ({ id: uid('a'), studentId: d.student, date, period: /^\d+$/.test(p) ? Number(p) : p, type, ...(majorEvent ? { majorEvent } : {}), ...(note ? { note } : {}), source: '人工登記' }))]; }).label = `已登記 ${periods.length} 節`;
         render(); break;
       }
       case 'del-absence':

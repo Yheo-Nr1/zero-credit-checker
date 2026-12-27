@@ -1,4 +1,5 @@
 // 第三批回饋（docs/交接-2026-12-27-第三批回饋清單.md）的測試案例。資料全部虛構。
+import { studentView } from '../app/views/student.js';
 import { errorHelp, hasHelp } from '../app/errorhelp.js';
 import { nowCard, nextTask } from '../app/views/shell.js';
 import { test } from 'node:test';
@@ -293,4 +294,16 @@ test('畫面上的每一則錯誤訊息都寫得出為什麼與怎麼修', () =>
 
 test('匯入的注意訊息不會被當成座號錯誤', () => {
   assert.match(errorHelp('注意：1 個檔案沒有匯入。已匯入缺曠，同日期範圍的舊紀錄改用新檔').why, /沒有放進資料/);
+});
+
+// ───────── 手動登記前顯示影響、已有紀錄可取代（規則 28、免學習方案 6） ─────────
+test('學生頁登記請假：每一節寫出影響，已有紀錄的寫原假別', () => {
+  const d = sample();
+  const c = d.classes[0];
+  const exam = d.school.calendar.dayMarks.find((m) => m.type === 'exam');
+  c.absences.push({ id: 'old1', studentId: 's3', date: exam.date, period: 1, type: 'personal' });
+  const result = compute(d, c, 7800);
+  const page = String(studentView({ data: d, rev: 7800, ui: { ...freshUi(), stuTab: 'leave', absDate: exam.date } }, classView(d, c), result, 's3'));
+  assert.match(page, /正式判定不計（/);
+  assert.match(page, /原為事假，勾選＝取代/);
 });
