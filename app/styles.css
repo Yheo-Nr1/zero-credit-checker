@@ -322,9 +322,13 @@ body:has(.dialog-back) .toast { top: 12px; bottom: auto; }
   .top .save-btn > span { max-width: 20em; overflow: hidden; text-overflow: ellipsis; }
 }
 .class-pick { max-width: 16em; }
-.class-focus { display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border: 2px solid var(--accent); border-radius: var(--radius-md); background: var(--accent-soft); min-width: 0; }
-.class-focus .lbl { color: var(--accent-text); white-space: nowrap; }
-.class-focus .class-pick { font-size: 16px; font-weight: 700; min-height: 40px; border-color: var(--accent); }
+/* 目前班級：一個整體的控制項（左邊實色標籤＋無框下拉＋箭頭），不再框中框 */
+.class-focus { position: relative; display: inline-flex; align-items: stretch; border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+.class-focus .lbl { display: inline-flex; align-items: center; padding: 0 12px; border-radius: 7px 0 0 7px; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+.class-focus .class-pick { appearance: none; -webkit-appearance: none; border: 0; border-radius: 0 7px 7px 0; background: transparent; font-size: 16px; font-weight: 700; min-height: 42px; padding: 0 36px 0 14px; cursor: pointer; text-overflow: ellipsis; }
+.class-focus .class-pick:hover { background: var(--accent-soft); }
+.class-focus .class-pick option { background: var(--surface); color: var(--ink); font-weight: 400; }
+.class-focus::after { content: ''; position: absolute; right: 15px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .theme-seg { flex: none; }
 .top .theme-seg { margin-left: auto; }
 .theme-seg button { min-width: 40px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; }
@@ -1046,7 +1050,8 @@ table.att-batch th, table.att-batch td.num, table.att-batch td:first-child { whi
 
   /* 點擊區 44px */
   .btn.sm, .seg button, .seg.sm button, button.chip, .dash-link, .flow-dash { min-height: 44px; }
-  .class-focus { padding-left: 6px; flex: 1 1 140px; }
+  .class-focus { flex: 1 1 140px; }
+  .class-focus .class-pick { border-radius: 7px; }
   .class-focus .lbl { display: none; }
   .top .theme-seg { display: none; }
   table.stats-credit { min-width: 0; }
@@ -1111,3 +1116,30 @@ table.att-batch th, table.att-batch td.num, table.att-batch td:first-child { whi
 
 /* 缺曠學生清單超過 40 人時畫面只先顯示 30 人，列印一律全部 */
 @media screen { table.att-students > tbody > tr.att-more { display: none; } }
+
+/* 行事曆對話框：目前選的快捷鈕（整天／上午／下午） */
+.period-quick .btn[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--on-select); }
+
+/* 匯入調課單的篩選膠囊：選中的加外框與粗體 */
+button.pill.filter-pill { min-height: 36px; padding: 6px 14px; border-color: transparent; }
+button.pill.filter-pill:hover { border-color: currentColor; }
+button.pill.filter-pill[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--on-select); font-weight: 700; }
+
+/* 有問題的調課：說明在該筆下面一整列，橫向展開、用提示色 */
+table.t tr.has-msg > td { border-bottom: 0; }
+table.t tr.row-msg > td { text-align: left; padding-top: 0; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+table.t tr.row-msg > td.warn { color: var(--warn-text); }
+table.t tr.row-msg > td.danger { color: var(--danger-text); }
+table.t tr.row-msg > td.info { color: var(--info-text); }
+@media screen and (max-width: 719px) {
+  table.stack > tbody > tr.has-msg { border-bottom: 0; padding-bottom: 0; }
+  table.stack > tbody > tr.row-msg { padding-top: 2px; }
+  /* 橫向捲動的表格：說明跟著畫面走、依螢幕寬度換行 */
+  table.t:not(.stack) tr.row-msg > td > div { position: sticky; left: 8px; max-width: calc(100vw - 72px); }
+}
+
+/* 調課待再確認提示 */
+.move-alerts ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.move-alerts li.move-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.move-alert-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
+.move-mark { color: var(--warn-text); font-weight: 700; }

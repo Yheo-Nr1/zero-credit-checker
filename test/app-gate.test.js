@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { demoData } from '../app/demo.js';
 import { compute } from '../app/model.js';
+import { dismissMoveNotice, restorePending } from '../app/pending.js';
 import { subjectReport } from '../app/report.js';
 import { buildWarningSlip } from '../src/report/warning.js';
 
@@ -47,15 +48,43 @@ test('設定年級後：年級檢查通過', () => {
   assert.ok(!failing(r).includes('grade'));
 });
 
-test('範例資料乙班：待確認的調課與同節多課衝突只擋相關科目', () => {
+test('範例資料乙班：待確認的調課與同節多課衝突不擋判定，只在受影響的科目提示，按確認後解除', () => {
   const d = demoData();
   const r = compute(d, d.classes[1], 'g5');
   assert.ok(failing(r).includes('moves'));
-  const moves = r.readiness.find((c) => c.code === 'moves');
-  assert.ok(moves.subjects.includes('化學'));
-  const held = heldOf(r);
-  assert.ok(held.includes('化學'));
-  assert.ok(held.length < r.students[0].subjects.length, '不擋整班');
+  assert.equal(r.readiness.find((c) => c.code === 'moves').blocking, false);
+  assert.deepEqual(heldOf(r), []);
+  const noticed = (res) => res.students[0].subjects.filter((x) => x.notices.length).map((x) => x.subject);
+  assert.ok(noticed(r).includes('化學'));
+  assert.ok(noticed(r).length < r.students[0].subjects.length, '只標受影響的科目');
+  const total = (res) => res.students[0].subjects.map((x) => x.modes.broad.noExclusion.total);
+  for (const n of r.moveNotices) dismissMoveNotice(d, n);
+  const after = compute(d, d.classes[1], 'g5b');
+  assert.deepEqual(after.moveNotices, []);
+  assert.deepEqual(noticed(after), []);
+  assert.ok(!failing(after).includes('moves'));
+  assert.deepEqual(total(after), total(r), '解除提示不改任何節數');
+  restorePending(d, d.pendingDone[0].id);
+  assert.equal(compute(d, d.classes[1], 'g5c').moveNotices.length, 1, '取回後提示再出現');
+});
+
+test('原訂節次沒課的調課（套不上）：不擋整班，照常判定，清單附提示', () => {
+  const d = demoData();
+  const sc = d.school.classes['高一甲'];
+  const clean = compute(d, d.classes[0], 'n0');
+  const names = clean.students[0].subjects.map((x) => x.subject);
+  const [period, slot] = [...clean.schedule.days.get('2026-12-08')].find(([, x]) => names.includes(x.subject));
+  sc.moves = [...(sc.moves ?? []), { id: 'bad', subject: '不存在的科', from: { date: '2026-12-09', period: 9 }, to: { date: '2026-12-08', period } }];
+  const r = compute(d, d.classes[0], 'n1');
+  assert.equal(r.gate.held, 0);
+  assert.equal(r.moveNotices.length, 1);
+  assert.match(r.moveNotices[0].title, /請再確認 12\/9（三） 第 9 節/);
+  assert.ok(r.moveNotices[0].subjects.includes(slot.subject));
+  const st = r.students[0];
+  assert.doesNotThrow(() => subjectReport(d, d.classes[0], r, st.student.id, slot.subject));
+  const slip = buildWarningSlip(r, { studentId: st.student.id });
+  assert.equal(slip.moveNotices.length, 1);
+  assert.ok(slip.notes.some((n) => n.includes('調課待再確認')));
 });
 
 test('暫停判定的科目：畫面判定顯示暫停，數字不變', async () => {

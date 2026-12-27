@@ -5,7 +5,7 @@ import { ELECTIVE_NAMES, ELECTIVE_NOTE } from '../../src/constants.js';
 import { enrollmentText } from '../../src/enrollment.js';
 import { allMarkTypes, classView } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
-import { coverageNote } from './movenote.js';
+import { coverageNote, moveAlerts } from './movenote.js';
 import { sheetLabel } from '../../src/schedule.js';
 import { subjectDeductions, deductionDialogs } from './deductions.js';
 
@@ -97,6 +97,7 @@ export function subjectView(app, cls, result, studentId, subject) {
     </div>
 
     ${coverageNote(app, [cls])}
+    ${moveAlerts(sr.notices, { showSubjects: false })}
     ${enrollmentText(st.student) ? html`<div class="note info">● 在校期間：${enrollmentText(st.student)}；總節數與缺課只算在校期間。</div>` : ''}
     ${s.elective ? html`<div class="note warn">! ${ELECTIVE_NAMES[s.elective]}：${ELECTIVE_NOTE}。</div>` : ''}
     ${!held && v.text && officialResult(sr, variant).provisionalMissing ? html`<div class="note warn">! ${provisionalText(officialResult(sr, variant))}。「缺」自返校日起超過一個月仍未請假才轉曠課。</div>` : ''}

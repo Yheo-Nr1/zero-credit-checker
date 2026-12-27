@@ -6,6 +6,7 @@ import { normalizeLeaveType } from '../src/constants.js';
 import { issuedDateOf } from '../src/schedule.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
+import { applyMoveNotices, moveNotices, isMoveProblem } from '../src/move-notices.js';
 import { overlayOf, rollAbsences, cellKey } from './roll.js';
 
 // 2：三種節數算法定案（2026-12-11）。新增始業式、休業式扣除類別；「學分×週數」零星週算整週。
@@ -491,11 +492,16 @@ export function applyLeaveRecords(data, list, currentClassId) {
   return { added, skipped };
 }
 
+const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);
+/** 使用者按過「確認」解除的調課提示 */
+const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filter((x) => x.action === 'ack' && x.key?.startsWith('movenote|')).map((x) => x.key));
+
 /**
  * 判定前檢查（驗算機制 D）。每一項 { code, label, ok, blocking, message }；
  * blocking 且沒過的項目會讓整班暫停判定（見 src/gate.js）。
  */
 export function readinessChecks(data, cls, result) {
+  const dismissed = dismissedNotices(data);
   const out = [];
   const item = (code, label, ok, blocking, message) => out.push({ code, label, ok, blocking, message: ok ? '' : message });
   const errors = (code) => (result.anomalies ?? []).filter((a) => a.code === code);
@@ -515,20 +521,10 @@ export function readinessChecks(data, cls, result) {
   item('grade', '班級年級已設定', !(gradeScoped > 0 && grade == null), true,
     `行事曆有 ${gradeScoped} 筆只適用某些年級的標記，這班沒有設定年級，這些標記都沒有扣除`);
 
-  // 待確認的調課只擋相關的科目（原訂節次的科目、改訂節次原本的科目）；對不到科目時擋整班
-  const pendingMoves = movesOf(data, cls, { withPending: true }).filter((m) => m.pending);
-  const touched = new Set();
-  let unknown = false;
-  for (const m of pendingMoves) {
-    let from = null;
-    try { from = result.schedule?.baseDay?.(m.from?.date)?.get(String(m.from?.period ?? '').trim())?.subject ?? null; } catch { /* 日期錯誤：對不到科目 */ }
-    const to = result.schedule?.days?.get(m.to?.date)?.get(String(m.to?.period ?? '').trim())?.subject;
-    if (!from) unknown = true;
-    for (const s of [from, to]) if (s) touched.add(s);
-  }
-  item('moves', '調課都已確認', pendingMoves.length === 0, true,
-    `有 ${pendingMoves.length} 筆調課待確認，還沒套用到課表${unknown ? '' : `（影響${[...touched].join('、')}）`}`);
-  if (!unknown && pendingMoves.length) out.at(-1).subjects = [...touched];
+  // 待確認的調課不擋判定，改在受影響的科目提示（src/move-notices.js）；提示都解除了就算通過
+  const pendingMoves = pendingMovesOf(data, cls);
+  const open = moveNotices(result, { classId: cls.id, pending: pendingMoves }).filter((n) => !dismissed.has(n.key));
+  item('moves', '調課都已確認', pendingMoves.length === 0 || !open.length, false, `有 ${pendingMoves.length} 筆調課待確認，還沒套用到課表`);
 
   item('moves_imported', '調課單都已匯入', movesConfirmed(data, result.attendance?.stamps), false, '正式判定前請確認本學期的調課單都已匯入；確認後才能下載證據報告與總表');
 
@@ -543,7 +539,7 @@ export function readinessChecks(data, cls, result) {
   item('crosscheck', '第二套算法驗算一致', !!cc && cc.ok, false,
     cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算');
 
-  const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error').length;
+  const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error' && !isMoveProblem(a)).length;
   item('errors', '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);
   return out;
 }
@@ -557,7 +553,7 @@ function inputSignature(data, cls) {
   // 只有報告會用、和計算無關的設定不放進來（#178）。用排除的寫法：以後新增設定忘了改這裡，頂多多算一次，不會用到舊結果
   const { schoolName, signers, reportSections, ...settings } = data.settings;
   const real = data.classes.find((c) => c.id === cls.id) ?? cls;
-  return `${JSON.stringify([data.semester, settings, data.school?.calendar, schoolClassOf(data, real), real])}\u0003${attendanceSignature(data)}`;
+  return `${JSON.stringify([data.semester, settings, data.school?.calendar, schoolClassOf(data, real), real, [...dismissedNotices(data)]])}\u0003${attendanceSignature(data)}`;
 }
 
 /** 計算。資料版本沒變直接用上次的結果；版本變了但這一班用到的資料沒變（例如改的是別班），也不重算 */
@@ -585,6 +581,8 @@ export function compute(data, cls, rev) {
     result.readiness = readinessChecks(data, data.classes.find((c) => c.id === cls.id) ?? cls, result);
     // 驗算機制 A：有錯誤、驗算不一致或檢查沒過時，受影響的科目暫停判定
     applyHolds(result, { crosscheck: result.crosscheck, classIssues: result.readiness.filter((c) => c.blocking && !c.ok) });
+    // 調課問題：不擋判定，只在受影響的科目附提示
+    applyMoveNotices(result, { classId: cls.id, pending: pendingMovesOf(data, data.classes.find((c) => c.id === cls.id) ?? cls), dismissed: dismissedNotices(data) });
   } catch (e) { result = { error: e }; }
   cache.set(cls.id, { rev, sig, result });
   return result;
@@ -614,6 +612,7 @@ export function computeAll(data, rev, classes = trackedClasses(data)) {
     subjects: [...subjects.values()],
     students: parts.flatMap(({ cls, result }) => result.students.map((st) => ({ ...st, classId: cls.id, className: cls.name }))),
     anomalies: parts.flatMap(({ cls, result }) => prefix(cls, result.anomalies)),
+    moveNotices: parts.flatMap(({ cls, result }) => (result.moveNotices ?? []).map((n) => ({ ...n, className: cls.name }))),
     nonCreditSubjects: [...new Set(parts.flatMap(({ result }) => (result.nonCreditSubjects ?? []).map((s) => s.subject ?? s)))],
   };
 }

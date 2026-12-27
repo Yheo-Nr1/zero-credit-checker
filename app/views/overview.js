@@ -1,4 +1,6 @@
 // 班級總覽：矩陣（預設）／風險清單
+import { moveAlerts } from './movenote.js';
+import { isMoveProblem } from '../../src/move-notices.js';
 import { overviewRange } from './rangecard.js';
 import { html, raw, modeLabel, verdictView, fmtDate, periodLabel, icon, officialOf, officialResult, reportModeOf, reportModeSelect } from '../ui.js';
 import { ELECTIVE_NOTE, MODES, MODE_SHORT } from '../../src/index.js';
@@ -52,7 +54,7 @@ const membersOf = (app, cls) => cls.members ?? trackedClasses(app.data);
 function statusCard(app, cls, result, { cross, held, anomalies, variant }) {
   const classHeld = checksOf(result, cross).filter(isClassHold);
   const calPending = calendarBasis(app.data).pending;
-  const bad = checksOf(result, cross).filter((c) => !c.ok);
+  const bad = checksOf(result, cross).filter((c) => !c.ok && c.code !== 'moves');
   const cc = cross ? null : result.crosscheck;
   const classes = cross ? membersOf(app, cls) : [cls];
   const cov = coverageThrough(app.data, classes);
@@ -134,6 +136,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
     ${cross ? duplicateMessages(app.data).map((m) => html`<div class="note warn">! ${m}</div>`) : ''}
     ${ruleNotes(result, students, variant)}
     ${readinessCard(app, result, held, cross)}
+    ${moveAlerts(result.moveNotices)}
     ${pending.length ? html`<div class="note danger">✕ ${pending.length} 位學生的缺曠驗算不一致（${pending.slice(0, 5).map((st) => st.student.name).join('、')}${pending.length > 5 ? '⋯' : ''}），各科標「待驗算」，不列入摘要、也不出報告。<a href="#/leave">到「請假與缺曠」查看</a></div>` : ''}
 
     <section class="stats" aria-label="摘要">
@@ -282,7 +285,8 @@ function matrix(app, subjects, rows, variant, cross = false, cls = null) {
     // 扣除清單是全班同一份：點標頭用第一位有這一科的學生進單科明細
     const has = (st) => st.subjects.some((x) => x.subject === s.subject);
     const st = rows.find((x) => !x.pendingVerify && has(x)) ?? rows.find(has);
-    const body = html`<div class="s">${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2">${tot}</div>`;
+    const flagged = rows.some((x) => x.subjects.some((y) => y.subject === s.subject && y.notices?.length));
+    const body = html`<div class="s">${flagged ? html`<span class="move-mark" title="有調課待再確認">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2">${tot}</div>`;
     return html`<th scope="col">${st ? html`<a class="mx-head" href="${dedHref(st, s.subject)}" title="看${s.subject}的扣除清單">${body}</a>` : body}</th>`;
   };
   if (!rows.length) return html`<div class="empty-state">${app.ui.onlyAlerts ? '目前沒有需要警示的學生。' : emptyText(app, cls)}</div>`;
@@ -355,14 +359,14 @@ function ruleNotes(result, students, variant) {
  * 會讓整班暫停判定的項目用 danger，其餘用 warn。
  */
 function readinessCard(app, result, held, cross) {
-  const bad = checksOf(result, cross).filter((c) => !c.ok);
+  const bad = checksOf(result, cross).filter((c) => !c.ok && c.code !== 'moves');   // 調課另有自己的提示卡
   if (!bad.length && !held.length) return '';
   return html`<section class="card" aria-label="判定前檢查">
     <div class="card-head"><h2>判定前檢查</h2>${held.length ? html`<span class="pill danger">${heldText(held)}</span>` : ''}</div>
     <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">
       ${bad.map((c) => html`<li class="note ${c.blocking ? 'danger' : 'warn'}">${c.blocking ? '✕' : '!'} ${c.who ? html`<b>${c.who}</b>：` : ''}<b>${c.label}</b>：${c.message}${c.blocking ? (c.subjects?.length ? `（${c.subjects.join('、')}暫停判定）` : '（整班暫停判定）') : ''}${fixLink(c, { classId: c.classId })}</li>`)}
     </ul>
-    <p class="small muted">暫停判定的科目不顯示是否達 1/3，也不出證據報告與預警單。把上面的問題處理好後會自動重新判定。</p>
+    ${held.length || bad.some((c) => c.blocking) ? html`<p class="small muted">暫停判定的科目不顯示是否達 1/3，也不出證據報告與預警單。把上面的問題處理好後會自動重新判定。</p>` : ''}
   </section>`;
 }
 /** 待人工確認的清單：使用者確認過的調課不列；連續缺課表的日子併成一筆日期區間 */
@@ -399,8 +403,8 @@ function pendDetail(a, src) {
   return html`<dl class="pend-detail small">
     <dt>哪裡有問題</dt><dd>${a.message}</dd>
     ${where || source ? html`<dt>日期與來源</dt><dd>${[where, source].filter(Boolean).join('。')}</dd>` : ''}
-    <dt>影響</dt><dd>${a.severity === 'error' ? '系統算不出確定的結果，相關科目暫停判定，處理後才顯示。' : '系統照目前的資料計算，這一筆只是請您核對。'}</dd>
-    <dt>怎麼處理</dt><dd>${how}${a.severity === 'error' ? '' : '核對後沒問題就按「確認」。'}</dd>
+    <dt>影響</dt><dd>${isMoveProblem(a) ? '照常判定，受影響的科目提示再確認；按「確認」解除提示，不改任何節數。' : a.severity === 'error' ? '系統算不出確定的結果，相關科目暫停判定，處理後才顯示。' : '系統照目前的資料計算，這一筆只是請您核對。'}</dd>
+    <dt>怎麼處理</dt><dd>${how}${a.severity === 'error' && !isMoveProblem(a) ? '' : '核對後沒問題就按「確認」。'}</dd>
   </dl>`;
 }
 
@@ -414,7 +418,7 @@ function pendRow(app, a) {
     <button class="pend-title" data-action="pend-open" data-key="${key}" aria-expanded="${open}">${a.severity === 'error' ? '✕ ' : '! '}${a.who ? html`<b>${a.who}</b>：` : ''}${a.message}</button>
     <span class="pend-acts no-print">
       ${src?.kind === 'mark' ? html`<button class="btn sm" data-action="pend-edit" data-key="${key}">修改</button>` : fix?.href ? html`<a class="btn sm" href="${fix.href}">修改</a>` : ''}
-      ${a.severity === 'error' ? '' : html`<button class="btn sm" data-action="pend-ack" data-key="${key}">確認</button>`}
+      ${a.severity === 'error' && !isMoveProblem(a) ? '' : html`<button class="btn sm" data-action="pend-ack" data-key="${key}">確認</button>`}
       ${src ? html`<button class="btn sm row-del ${armedKey ? 'confirm' : ''}" data-action="pend-del" data-key="${key}">${icon('trash', 16)}${armedKey ? '再按一次刪除' : '刪除'}</button>` : ''}
     </span>
     ${open ? pendDetail(a, src) : ''}
@@ -433,6 +437,6 @@ function anomalyCard(app, cls, result, students) {
     ${open ? html`<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">
       ${list.map((a) => pendRow(app, a))}
     </ul>
-    ${done.length ? html`<details class="pend-done no-print"><summary>已確認／已刪除（${done.length}）</summary><ul>${done.map((x) => html`<li class="small"><span>${x.action === 'ack' ? '已確認' : '已刪除'}：${x.label}</span> <button class="btn sm" data-action="pend-restore" data-id="${x.id}">${x.action === 'ack' ? '取回' : '復原'}</button></li>`)}</ul></details>` : ''}` : html`<p class="small muted">錯誤 ${list.filter((a) => a.severity === 'error').length} 筆、提醒 ${list.filter((a) => a.severity !== 'error').length} 筆。有錯誤的科目暫停判定，處理後才顯示結果；提醒請逐筆核對。</p>`}
+    ${done.length ? html`<details class="pend-done no-print"><summary>已確認／已刪除（${done.length}）</summary><ul>${done.map((x) => html`<li class="small"><span>${x.action === 'ack' ? '已確認' : '已刪除'}：${x.label}</span> <button class="btn sm" data-action="pend-restore" data-id="${x.id}">${x.action === 'ack' ? '取回' : '復原'}</button></li>`)}</ul></details>` : ''}` : html`<p class="small muted">錯誤 ${list.filter((a) => a.severity === 'error').length} 筆、提醒 ${list.filter((a) => a.severity !== 'error').length} 筆。${list.some((a) => a.severity === 'error' && !isMoveProblem(a)) ? '有錯誤的科目暫停判定，處理後才顯示結果；' : ''}提醒請逐筆核對。</p>`}
   </section>`;
 }

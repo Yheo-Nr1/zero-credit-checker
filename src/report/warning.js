@@ -1,5 +1,6 @@
 // 學生缺曠預警單（給家長）：一頁 A4 的 Word 與 Excel。
 // 不論缺課比例多少都可下載；數字一律取自引擎結果，和明細對不起來就停止輸出。
+import { noticeSummary } from '../move-notices.js';
 import { para, table, buildDocx } from './docx-writer.js';
 import { Sheet, buildXlsx } from './xlsx-writer.js';
 import { MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE } from '../constants.js';
@@ -145,6 +146,9 @@ export function buildWarningSlip(result, opts) {
     : held.length ? `${subjects.length ? `其餘科目缺課都未達${nearText}；` : ''}${held.length} 科暫停判定，處理後才知道是否達到。`
       : subjects.length ? `貴子弟目前各科缺課都未達${nearText}，請留意出席。` : '目前沒有計入缺課的紀錄。';
 
+  // 有缺課列在表上的科目若有調課待再確認，預警單上寫明（不擋下載）
+  const moveNotices = [...new Map(st.subjects.flatMap((s) => s.notices ?? []).map((n) => [n.key, n])).values()];
+
   return {
     student: { name: st.student.name ?? '', seat: st.student.seat ?? '' },
     className: opts.className ?? '', termLabel: opts.termLabel ?? '', homeroom: opts.homeroom ?? '',
@@ -153,9 +157,11 @@ export function buildWarningSlip(result, opts) {
     mode, modeLabel: trial ? `${MODE_LABELS[mode]}（參考試算）` : MODE_LABELS[mode], trial,
     nearText, periodText,
     held: held.map((s) => ({ subject: s.subject, counted: s.modes[mode][variant].numerator, reasons: s.hold })),
+    moveNotices,
     headline: trial ? `【參考試算，非正式判定】${headline}` : headline, subjects, detail: detail.map((d) => ({ ...d, dates: d.items.join('、') })),
     other: [...other].map(([type, n]) => `${type} ${n} 節`).join('、'),
     notes: [
+      ...st.subjects.filter((s) => s.notices?.length).map((s) => `「${s.subject}」${noticeSummary(s.notices)}；確認前節數可能再調整。`),
       `節數算法：${MODE_LABELS[mode]}${trial ? `（參考試算，非正式判定；本校正式判定依「${MODE_LABELS[officialMode]}」）` : ''}。計入${COUNTED_TEXT}，只算${periodText}${excludeMajor ? '；重大變故事假不計' : ''}${pins.size ? `；扣除事項有 ${pins.size} 筆由使用者指定扣除與否` : ''}。`,
       ...(pendingMissing ? [`上表含暫定的「缺」${pendingMissing} 節：返校日起超過一個月仍未請假才轉曠課（本校學生請假規則第十三點），完成請假後節數會減少。`] : []),
       ...(enrolledText ? [`在校期間：${enrolledText}；總節數與缺課只算在校期間。`] : []),

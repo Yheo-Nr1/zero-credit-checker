@@ -1,6 +1,7 @@
 // 單科證據報告：把引擎結果整理成報表用的資料模型（Word 與 Excel 共用）。
 // 這裡不做任何新的判定計算，所有數字都直接取自引擎結果；只做彙整、排版用的文字與核對。
 
+import { noticeSummary } from '../move-notices.js';
 import { weeklyBreakdown, ENGINE_VERSION } from '../engine.js';
 import { MODES, MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE, CLOSING_PM_LABEL, CLOSING_PM_SOURCE } from '../constants.js';
 import { enrollmentText } from '../enrollment.js';
@@ -222,6 +223,7 @@ export function buildSubjectReport(result, opts) {
     const pending = sr.modes[mode][variant].provisionalMissing;
     if (pending) verdict.explain += sr.modes[mode][variant].awaitingLeave
       ? `（含待補假的缺 ${pending} 節，結果暫定，請生輔組確認）` : `（含暫定的缺 ${pending} 節，返校後一個月內仍可補請假）`;
+    if (sr.notices?.length) verdict.explain += `（${noticeSummary(sr.notices)}）`;
     return { variant, label: VARIANT_LABELS[variant], rows, verdict };
   });
   const majorCount = absences.filter((a) => a.majorEvent && a.type === 'personal' && a.status === 'counted').length;

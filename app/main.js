@@ -19,13 +19,13 @@ import { ttSnapshot, ttEntry, ttRevert } from './tt-undo.js';
 import { calendarLinks } from './gcal.js';
 import { canStartInDownloads, pickFromDownloads } from './pickfile.js';
 import { scanFolder, defaultFolderChoice, folderQueue, filesFromEntries } from './folderimport.js';
-import { pendKey, pendSource, ackPending, deletePending, restorePending } from './pending.js';
+import { pendKey, pendSource, ackPending, deletePending, restorePending, dismissMoveNotice } from './pending.js';
 import { settingsView } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
 import { refKey, schoolEntries, formPreview } from './views/deductions.js';
-import { saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
+import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
 import { movesView, pickedDate, weekdayNote } from './views/moves.js';
 import { leaveView } from './views/leave.js';
 import { rollView, weekModel, fullDiff } from './views/roll.js';
@@ -528,12 +528,13 @@ function keepMoveField(t) {
 }
 const calRef = (d) => (d.store === 'ceremony' ? { store: 'ceremony', which: d.which } : { store: d.store, i: Number(d.i), ...(d.class ? { classId: d.class } : {}) });
 /** 表單預設值（e 為清單項目；沒有就是新增） */
-const calValues = (e) => ({ date: e?.date ?? '', endDate: e?.endDate ?? '', type: e?.type ?? 'holiday', followWeekday: e?.followWeekday ?? null, label: e?.label ?? '', periods: e?.periods ?? [], grades: e?.grades ?? [], classes: e?.classes ?? [], actual: e?.actual ?? null });
-/** 扣除日期對話框目前填的內容 */
+const calValues = (e) => ({ date: e?.date ?? '', endDate: e?.endDate ?? '', type: e?.type ?? 'holiday', followWeekday: e?.followWeekday ?? null, label: e?.label ?? '', periods: e?.periods ?? [...ALL_PERIODS], grades: e?.grades ?? [], classes: e?.classes ?? [], allSchool: !e?.grades?.length && !e?.classes?.length, actual: e?.actual ?? null });
+/** 新增行事曆對話框目前勾選與填寫的內容（存檔前用 formEntry 換成存檔值） */
 function readCalForm() {
   const checked = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((x) => x.value);
+  const has = (name) => !!document.querySelector(`input[name=${name}]`);
   const pick = checked('cal-actual')[0];
-  const out = { date: val('cal-date'), endDate: val('cal-end'), type: val('cal-type'), followWeekday: Number(val('cal-follow')) || null, label: val('cal-label'), periods: checked('cal-period').map(Number), grades: checked('cal-grade').map(Number), classes: checked('cal-class'), actual: pick === 'yes' ? true : pick === 'no' ? false : null };
+  const out = { date: val('cal-date'), endDate: val('cal-end'), type: val('cal-type'), followWeekday: Number(val('cal-follow')) || null, label: val('cal-label'), periods: has('cal-period') ? checked('cal-period').map(Number) : [...ALL_PERIODS], grades: checked('cal-grade').map(Number), classes: checked('cal-class'), allSchool: has('cal-grade-all') ? !!checked('cal-grade-all').length : true, actual: pick === 'yes' ? true : pick === 'no' ? false : null };
   if (!checked('cal-bygrade').length || out.type === 'makeup') return out;
   const prev = app.ui.calForm?.values ?? {};
   // 剛勾上「分年級」：畫面上還沒有各年級的列，用原本的年級與節次當起點
@@ -542,9 +543,26 @@ function readCalForm() {
 }
 const previewStudent = () => (parseRoute().name === 'subject' ? cls()?.students.find((x) => x.id === parseRoute().args[0]) ?? null : null);
 
+/** 「全校」和年級、班級的勾選連動 */
+function syncScope(clicked) {
+  if (!document.querySelector('input[name=cal-grade-all]')) return;
+  const boxes = (name) => [...document.querySelectorAll(`input[name=${name}]`)];
+  const next = pickScope({ allSchool: boxes('cal-grade-all')[0].checked, grades: boxes('cal-grade').filter((x) => x.checked).map((x) => Number(x.value)), classes: boxes('cal-class').filter((x) => x.checked).map((x) => x.value) }, clicked);
+  boxes('cal-grade-all')[0].checked = next.allSchool;
+  for (const x of boxes('cal-grade')) x.checked = next.grades.includes(Number(x.value));
+  for (const x of boxes('cal-class')) x.checked = next.classes.includes(x.value);
+}
+
 /** 行事曆對話框：讀表單、只換存檔前試算那一塊 */
 function refreshCalPreview(c) {
   app.ui.calForm.values = readCalForm();
+  // 整天／上午／下午：勾選剛好符合的那一顆變色
+  const half = halfDayPeriods(app.data.settings.amLast);
+  for (const row of document.querySelectorAll('.period-quick')) {
+    const name = row.dataset.grade ? `cal-period-g${row.dataset.grade}` : 'cal-period';
+    const on = quickPressed([...document.querySelectorAll(`input[name=${name}]:checked`)].map((x) => Number(x.value)), half);
+    for (const b of row.querySelectorAll('button[aria-pressed]')) b.setAttribute('aria-pressed', String(b.dataset.v === on));
+  }
   const box = document.getElementById('cal-preview');
   if (box) box.innerHTML = String(formPreview(app, c, app.ui.calForm.values, app.ui.calForm.ref, previewStudent()));
 }
@@ -676,6 +694,12 @@ root.addEventListener('click', async (e) => {
         const src = pendSource(app.data, a);
         if (src?.kind === 'mark') { change((data) => { deleteEntry(data, src.entry.ref); }); toast('已刪除，可在「學期與行事曆」的「已刪除」復原'); break; }
         change((data) => { deletePending(data, a); }); toast('已刪除，可在清單下方復原'); break;
+      }
+      case 'movenote-ok': {
+        const result = app.ui.cross ? computeAll(app.data, app.rev) : compute(app.data, c, app.rev);
+        const all = [...(result?.moveNotices ?? []), ...trackedClasses(app.data).flatMap((k) => compute(app.data, k, app.rev)?.moveNotices ?? [])];
+        const notice = all.find((n) => n.key === d.key) ?? { key: d.key, title: '調課提示' };
+        change((data) => dismissMoveNotice(data, notice)); toast('已解除提示，可在檢核結果下方取回'); break;
       }
       case 'pend-restore': change((data) => { restorePending(data, d.id); }); toast('已取回'); break;
       case 'pend-edit': {
@@ -820,7 +844,7 @@ root.addEventListener('click', async (e) => {
       }
       case 'cal-half': {   // 整天／上午／下午：改勾節次後只重算試算
         const half = halfDayPeriods(app.data.settings.amLast);
-        const want = d.v === 'am' ? half.am : d.v === 'pm' ? half.pm : [];
+        const want = d.v === 'am' ? half.am : d.v === 'pm' ? half.pm : d.v === 'all' ? ALL_PERIODS : [];
         for (const x of document.querySelectorAll(`input[name=${d.grade ? `cal-period-g${d.grade}` : 'cal-period'}]`)) x.checked = want.includes(Number(x.value));
         refreshCalPreview(c); break;
       }
@@ -828,10 +852,11 @@ root.addEventListener('click', async (e) => {
       case 'cal-backdrop': if (e.target === t) { app.ui.calForm = null; render(); } break;
       case 'cal-save': {
         const f = app.ui.calForm;
-        const v = readCalForm();
+        const raw = readCalForm();
+        const v = formEntry(raw);
         let error = checkValues(v, app.data.semester);
         if (!error) change((data) => { error = saveEntry(data, f.ref, v, { typeName: v.type === 'makeup' ? '補課' : allMarkTypes(data)[v.type] }); }, { rerender: false });
-        if (error) { f.values = v; f.error = error; render(); break; }
+        if (error) { f.values = raw; f.error = error; render(); break; }
         app.ui.calForm = null; render(); toast('已儲存'); break;
       }
       case 'cal-del': app.ui.dedDel = refKey(calRef(d)); render(); break;
@@ -1376,7 +1401,7 @@ function closeScope() {
 /** 關閉匯入預覽對話框＝放棄（不改動資料） */
 function closeImport() {
   const next = app.ui.imp?.next;
-  app.ui.imp = {}; app.ui.impTtClasses = null; app.ui.impTtFrom = ''; app.ui.impMvConfirm = []; app.ui.impMvRestore = []; app.ui.impIcsAccept = []; app.ui.impIcsDrop = [];
+  app.ui.imp = {}; app.ui.impTtClasses = null; app.ui.impTtFrom = ''; app.ui.impMvConfirm = []; app.ui.impMvRestore = []; app.ui.mvFilter = ''; app.ui.impIcsAccept = []; app.ui.impIcsDrop = [];
   if (next) { const names = []; for (let n = next; n; n = n.next) names.push(KIND_NAME[n.kind]); toast(`已取消；${names.join('、')}也沒有匯入${finishImportBatch()}`); }
   else finishImportBatch();   // 前一種已套用、這一種取消：照樣列出新增的
   render();
@@ -1447,6 +1472,8 @@ root.addEventListener('change', async (e) => {
         if (!app.ui.calForm) break;
         // 切換類別或「分年級」會改版面，整個重畫
         if (t.id === 'cal-type' || t.name === 'cal-bygrade') { app.ui.calForm.values = readCalForm(); render(); break; }
+        const scope = { 'cal-grade-all': 'all', 'cal-grade': 'grade', 'cal-class': 'class' }[t.name];
+        if (scope) syncScope(scope);
         refreshCalPreview(c);
         break;
       }
@@ -1716,7 +1743,7 @@ async function readImport(kind, files, next = null) {
   if (app.ui.imp !== mine) return;   // 讀檔期間又選了別的檔，或已經換成別份資料
   if (!read.length) { if (failed.length) Object.assign(mine, { error: failed[0].message, failed }); }
   else try {
-    if (kind === 'mv') { mine.mv = previewMoves(app.data, read, failed, semesterOrNull()); app.ui.impMvConfirm = []; app.ui.impMvRestore = []; app.ui.impMvDropMissing = false; }
+    if (kind === 'mv') { mine.mv = previewMoves(app.data, read, failed, semesterOrNull()); app.ui.impMvConfirm = []; app.ui.impMvRestore = []; app.ui.impMvDropMissing = false; app.ui.mvFilter = ''; }
     else if (kind === 'att') { const items = prepareAttendance(app.data, read); mine.att = { items, failed, roster: rosterCandidates(app.data, items) }; app.ui.impAttConflict = false; app.ui.impAttClear = false; app.ui.impAttRoster = []; app.ui.impAttNames = {}; app.ui.impAttKeepNames = false; }
     else mine[kind] = read[0];
     if (kind === 'roster') app.ui.impRoster = null;

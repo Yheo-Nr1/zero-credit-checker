@@ -43,3 +43,22 @@ export function moveNoteOf(app, cls) {
 export function moveNote(app, cls) {
   return html`<p class="note info">● ${moveNoteOf(app, cls)}</p>`;
 }
+
+/**
+ * 調課有問題的提示（不擋判定）：寫出哪一天、原因，附「確認」解除。
+ * @param {object[]} notices result.moveNotices 或 sr.notices
+ * @param {{ showSubjects?: boolean }} opts
+ */
+export function moveAlerts(notices, { showSubjects = true } = {}) {
+  if (!notices?.length) return '';
+  const item = (n) => html`<li class="note warn move-alert">
+    <span class="move-alert-text"><b>! ${n.className ? `${n.className} ` : ''}${showSubjects && n.subjects.length ? `${n.subjects.join('、')}：` : ''}${n.title}</b><span class="small">${n.detail}</span></span>
+    <button type="button" class="btn sm no-print" data-action="movenote-ok" data-key="${n.key}">確認，解除提示</button>
+  </li>`;
+  const head = notices.slice(0, 3), rest = notices.slice(3);
+  return html`<section class="card move-alerts" aria-label="調課待再確認">
+    <div class="card-head"><h2>調課待再確認（${notices.length}）</h2><span class="small muted no-print">判定照常顯示；核對過就按「確認」，不會改動任何節數。</span></div>
+    <ul>${head.map(item)}</ul>
+    ${rest.length ? html`<details><summary class="strong">其餘 ${rest.length} 則</summary><ul>${rest.map(item)}</ul></details>` : ''}
+  </section>`;
+}
