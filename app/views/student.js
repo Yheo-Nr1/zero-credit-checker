@@ -2,7 +2,7 @@
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { statTotal } from '../../src/attendance/index.js';
-import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABELS, MODE_SHORT } from '../../src/index.js';
+import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_SHORT } from '../../src/index.js';
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
 import { uncertainNote } from '../../src/uncertainty.js';
@@ -22,7 +22,7 @@ export function warnedSubjects(st, mode, variant) {
 }
 
 function warningCard(app, st, subs, variant, pend) {
-  const mode = app.ui.slipMode ?? reportModeOf(app);
+  const mode = app.ui.slipMode ?? reportModeOf(app);   // 這頁只有下面一個算法選擇，預警單跟著它
   const hit = pend ? [] : warnedSubjects(st, mode, variant).filter((s) => !s.hold?.length);
   const held = st.subjects.filter((s) => s.hold?.length);
   const off = pend || held.length > 0;
@@ -30,7 +30,7 @@ function warningCard(app, st, subs, variant, pend) {
     ${hit.length ? html`<div class="note warn">! ${seatName(st.student)}：${hit.length} 科缺課達預警門檻（${hit.map((s) => `${s.subject}${s.modes[mode][variant].level === 'reached' ? '已達 1/3' : '預警'}`).join('、')}）。</div>` : ''}
     ${!pend && held.length ? html`<div class="note danger">✕ ${held.map((s) => s.subject).join('、')}暫停判定，處理好之前不能下載預警單。<a class="fix-link" href="#/todo">到「待處理」看原因與處理 ›</a></div>` : ''}
     <div class="toolbar">
-      <label class="field">預警單節數算法<select data-action="slip-mode">${Object.entries(MODE_LABELS).map(([k, l]) => html`<option value="${k}" ${k === mode ? raw('selected') : ''}>${l}${k === officialOf(app.data) ? '（正式）' : ''}</option>`)}</select></label>
+      <span class="small muted">預警單依「${modeLabel(mode)}」${mode === officialOf(app.data) ? '（正式）' : '（參考）'}；算法在下面「各科判定」切換。</span>
       <div class="actions">
         <button class="btn" data-action="slip-dl" data-kind="docx" data-student="${st.student.id}" ${off ? 'disabled' : ''}>${icon('download', 18)}下載預警單 Word</button>
         <button class="btn" data-action="slip-dl" data-kind="xlsx" data-student="${st.student.id}" ${off ? 'disabled' : ''}>${icon('download', 18)}下載預警單 Excel</button>
@@ -44,8 +44,8 @@ function enrollmentCard(app, st) {
   const s = st.student;
   const error = enrollmentError(s);
   const input = (key, label) => html`<label class="field">${label}<input type="date" value="${s[key] ?? ''}" data-action="enroll-field" data-key="${key}" data-student="${s.id}" min="${app.data.semester.startDate}" max="${app.data.semester.endDate}"></label>`;
-  return html`<details class="card no-print" ${hasEnrollment(s) ? raw('open') : ''}>
-    <summary class="strong" style="min-height:44px;cursor:pointer;display:flex;align-items:center">在校期間（學期中轉入、休學、復學）${enrollmentText(s) ? `：${enrollmentText(s)}` : '：全學期'}</summary>
+  return html`<details class="enroll no-print" ${hasEnrollment(s) ? raw('open') : ''}>
+    <summary class="small">在校期間（轉入、休學、復學）${enrollmentText(s) ? `：${enrollmentText(s)}` : '：全學期'}</summary>
     <div class="toolbar">${input('enrolledFrom', '轉入日')}${input('suspendFrom', '休學起日')}${input('suspendTo', '休學迄日（復學前一天）')}</div>
     ${error ? html`<div class="note danger">✕ ${error}</div>` : html`<p class="small muted">有填日期的學生，總節數與缺課只算在校期間；沒填照全學期。</p>`}
   </details>`;
@@ -117,8 +117,8 @@ export function studentView(app, cls, result, studentId) {
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
           return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}${doubtMark(doubts.get(sr.subject))}</td>
-            ${MODES.map((k) => html`<td class="num td-num${on(k)}" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
-            <td class="num td-rest" data-label="還能再缺">${officialResult(sr, variant, mode).reached ? '已達' : officialResult(sr, variant, mode).remaining === 0 ? '不能再缺課' : officialResult(sr, variant, mode).remaining}</td>
+            ${MODES.map((k) => html`<td class="num td-num${on(k)}" data-label="${MODE_SHORT[k]}" style="${k !== official ? 'color:var(--muted)' : m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
+            <td class="num td-rest" data-label="還能再缺">${officialResult(sr, variant, mode).reached ? 0 : officialResult(sr, variant, mode).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>
       </table></div>
     </section>` : ''}

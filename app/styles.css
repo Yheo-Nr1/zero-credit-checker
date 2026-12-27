@@ -1262,3 +1262,4 @@ table.mx td .c.none { color: var(--muted); }
 .mode-effect { display: flex; flex-direction: column; white-space: nowrap; }
 .exam-banner { display: flex; flex-direction: column; gap: 8px; }
 .exam-banner .actions { flex-wrap: wrap; align-items: center; }
+.enroll summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

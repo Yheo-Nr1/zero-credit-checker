@@ -1644,7 +1644,7 @@ root.addEventListener('change', async (e) => {
       }
       // 日期還在輸入中就重畫會打斷：離開欄位後才更新預覽（稍等一下，讓同時按下的按鈕先生效）
       case 'ics-sem': t.addEventListener('blur', () => setTimeout(() => { if (syncIcsSemester()) render(); }, 250), { once: true }); break;
-      case 'slip-mode': app.ui.slipMode = t.value; render(); break;
+      case 'slip-mode': app.ui.slipMode = t.value; render(); break;   // 只剩儀表板用
       case 'report-mode': app.ui.reportMode = t.value; app.ui.slipMode = undefined; render(); break;
       case 'pick-format': app.ui[d.key] = t.checked; render(); break;
       case 'pick-sec': change((data) => {
