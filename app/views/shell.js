@@ -1,5 +1,5 @@
 // 外框（DESIGN.md §3、§4）：頂部第一列、流程導覽列、手機步驟選單、步驟頁首、空白狀態選擇卡、上一步／下一步列
-import { html, icon } from '../ui.js';
+import { html, icon, raw } from '../ui.js';
 import { STEPS, canGoNext } from '../flow.js';
 import { trackedStudents, trackedClasses } from '../model.js';
 import { scopeSummary, scopeDetail } from './classes.js';
@@ -89,19 +89,30 @@ export function fileButton(kind, label, accept, primary = false) {
   return html`<label class="btn ${primary ? 'primary' : ''}">${icon('upload', 18)} ${label}<input type="file" class="hidden" accept="${ACCEPT[kind] ?? accept}" data-action="import-file" data-kind="${kind}" ${MULTI_KINDS.has(kind) ? 'multiple' : ''}></label>`;
 }
 
-/** 上一步／下一步列：第一次準備起，保留到第一次有缺曠資料為止 */
+/** 還沒開始時缺的是什麼 */
+const TODO_NEED = { classes: '選要檢核的班級或學生', timetable: '匯入全校課表', calendar: '設定學期日期', moves: '匯入調課單，或確認本學期沒有調課', leave: '匯入缺曠紀錄' };
+/** 「還差」要連到哪裡；沒有列的就是本頁上方 */
+const fixRoute = (s) => (s.state !== 'attn' ? s.route : s.summary === '學分合計不符' ? '#/settings' : (s.key === 'moves' || s.key === 'leave') && s.summary.endsWith('件待處理') ? '#/todo' : s.route);
+
+/**
+ * 第 1～5 步頁底固定一個主要按鈕（第三批回饋規則 25）：完成是「下一步：第 N 步 ○○」，沒完成是「還差：○○」並連到該處。
+ * 第 6 步只在第一次準備期間留「上一步」。
+ */
 export function prevNextBar(flow, current) {
-  if (!flow.guide) return '';
   const i = flow.steps.findIndex((s) => s.key === current);
   if (i < 0) return '';
   const prev = flow.steps[i - 1];
   const next = flow.steps[i + 1];
+  if (!next && !flow.guide) return '';
   const cur = flow.steps[i];
-  const ok = canGoNext(cur);
+  const complete = cur.state === 'done' || cur.state === 'info';
+  const need = cur.state === 'todo' ? (cur.summary.endsWith('名單是空的') ? cur.summary : TODO_NEED[cur.key]) : cur.key === 'moves' && cur.summary.endsWith('件待處理') ? cur.summary.replace('件', '件調課') : cur.summary;
+  const href = next ? fixRoute(cur) : '';
+  const nextText = next ? `下一步：第 ${next.num} 步 ${next.label}` : '';
   return html`<footer class="stepbar no-print">
     ${prev ? html`<a href="${prev.route}" class="btn ghost">${icon('left', 18)} 上一步：${prev.label}</a>` : html`<span></span>`}
-    <span class="small muted">${ok || !next ? '' : cur.summary?.endsWith('名單是空的') ? `${cur.summary}，貼上名單後可以繼續` : `完成「${cur.label}」後可以繼續`}</span>
-    ${next ? (ok ? html`<a href="${next.route}" class="btn primary">下一步：${next.label} ${icon('right', 18)}</a>` : html`<button class="btn" disabled>下一步：${next.label} ${icon('right', 18)}</button>`) : html`<span></span>`}
+    <span class="actions">${!next ? '' : complete ? html`<a href="${next.route}" class="btn primary">${nextText} ${icon('right', 18)}</a>`
+      : html`${canGoNext(cur) ? html`<a href="${next.route}" class="btn ghost stepbar-skip">先到${nextText.slice(4)}</a>` : ''}<a href="${href}" class="btn primary" ${href === cur.route ? raw('data-action="page-top"') : ''}>還差：${need} ${icon('right', 18)}</a>`}</span>
   </footer>`;
 }
 

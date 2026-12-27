@@ -1277,3 +1277,4 @@ html { scroll-padding-top: 96px; }
   .top-menu { display: inline-flex; }
   .top-menu .flow-m .m-label, .top-menu .flow-m .m-small { display: none; }
 }
+@media screen and (max-width: 719px) { .stepbar-skip { display: none; } .stepbar { justify-content: flex-end; } .stepbar > .btn.ghost { margin-right: auto; } }

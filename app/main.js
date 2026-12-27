@@ -1194,6 +1194,7 @@ root.addEventListener('click', async (e) => {
       case 'import-clear': closeImport(); break;
       case 'import-backdrop': if (e.target === t) closeImport(); break;
       // 頂部 0 學分檢核對象：先開摘要浮層
+      case 'page-top': window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'demo-note-off': app.ui.demoNoteOff = true; render(); break;
       // 挑選 0 學分檢核對象（草稿，按套用才寫回）
       case 'scope-open': app.ui.stepMenu = false; app.ui.scopeDraft = draftFromData(app.data); app.ui.scopeQuery = ''; app.ui.scopeTab = 'classes'; app.ui.scopeOpenKeys = app.data.classes.filter((x) => x.scope === 'students').map((x) => x.classKey).slice(0, 3); render(); document.getElementById('sp-title')?.focus(); break;
