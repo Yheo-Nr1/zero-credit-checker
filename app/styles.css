@@ -1278,3 +1278,13 @@ html { scroll-padding-top: 96px; }
   .top-menu .flow-m .m-label, .top-menu .flow-m .m-small { display: none; }
 }
 @media screen and (max-width: 719px) { .stepbar-skip { display: none; } .stepbar { justify-content: flex-end; } .stepbar > .btn.ghost { margin-right: auto; } }
+/* 全班細節：窄螢幕預設學生清單，可改看表格 */
+.mx-switch, .mx-list { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+table.mx td .c.none { color: var(--muted); }
+@media screen and (max-width: 719px) {
+  .mx-switch { display: flex; justify-content: flex-end; }
+  .mx-list { display: flex; flex-direction: column; gap: 10px; }
+  .mx-list.off, .mx-wrap.off { display: none; }
+  .mx-list button.ov-line { width: 100%; min-height: 44px; background: none; border: 0; border-bottom: 1px dashed var(--line); padding: 0; font: inherit; text-align: left; cursor: pointer; }
+}
