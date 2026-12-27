@@ -31,10 +31,10 @@ export function creditStatsCard(app, cls, version) {
   const rows = sortedRows(cls, stats.rows);
   return html`<section class="card" id="credit-stats">
     <div class="card-head"><h2>每週節數與學分</h2>${creditBadge(stats)}<a class="small" href="#/settings?tab=credits">到計算設定看學分 ›</a></div>
-    <p class="small muted">節數看的是版本 ${versionNo(stats.versions, v.id)}（${fmtDate(v.startDate, false)} 起），只算第 1～7 節。學分可直接改；不計學分的科目是 0，填大於 0 就會納入檢核。${stats.expected == null ? html`<a href="#/classes">到第 1 步設定年級</a>後才能核對應有學分。` : '應有學分：高一每學期 31、高二高三每學期 30，三年 182。'}</p>
+    <p class="small muted">節數看的是版本 ${versionNo(stats.versions, v.id)}（${fmtDate(v.startDate, false)} 起），只算第 1～7 節。學分可直接改；不計學分的科目是 0（灰底），填大於 0 就會納入檢核。${stats.expected == null ? html`<a href="#/classes">到第 1 步設定年級</a>後才能核對應有學分。` : '應有學分：高一每學期 31、高二高三每學期 30，三年 182。'}</p>
     <div class="scroll"><table class="t stack stats-credit">
       <thead><tr><th>科目</th><th>每週節數</th><th>學分</th><th>納入檢核</th></tr></thead>
-      <tbody>${rows.map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : ''}">
+      <tbody>${rows.map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : r.credited ? '' : 'row-zero'}">
         <td class="td-head nw">${r.subject}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
         <td data-label="學分">${creditInput(r, cls)}${creditDoubt(r) ? html`<div class="small st-warn">! 需確認學分：${creditDoubt(r)}</div>` : ''}</td><td class="nw">${creditedBox(r)}</td></tr>`)}
         <tr class="tot"><td class="td-head">合計</td><td data-label="每週節數">${weeklyText(rows.reduce((n, r) => ({ odd: n.odd + r.weekly.odd, even: n.even + r.weekly.even }), { odd: 0, even: 0 }))}</td><td data-label="學分">${stats.total}</td><td></td></tr>

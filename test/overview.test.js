@@ -44,8 +44,12 @@ test('全班表格預設展開、列全班；有缺課的格子寫合計與曠�
     .find((x) => x.r.numerator && !['reached', 'near'].includes(x.r.level));
   assert.ok(plain, '範例資料要有「有缺課但沒達預警」的格子');
   assert.match(s, new RegExp(`class="c plain" data-action="drawer" data-student="${plain.st.student.id}" data-subject="${plain.sr.subject}"`));
-  assert.match(s, /只看有警示的/);
-  assert.ok(count(render({ ovOnly: true })) < count(s));
+  // 三顆快速篩選（全部／已達 1/3／已達預警），各帶人數
+  for (const [value, label] of [['', '全部學生'], ['all', '已達 1\/3'], ['near', '已達預警']]) {
+    const n = Number(s.match(new RegExp(`data-key="ovFilter" data-value="${value}">${label}　<b>(\\d+)</b>`))?.[1]);
+    assert.equal(count(render({ ovFilter: value })), n, label);
+  }
+  assert.ok(count(render({ ovFilter: 'all' })) < count(s));
   assert.ok(!render({ ovMatrix: false }).includes('<table class="mx'));
 });
 

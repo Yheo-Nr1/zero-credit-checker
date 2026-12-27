@@ -71,10 +71,10 @@ function subjectCard(app, cls, result) {
   const v = stats.version;
   return html`<section class="card" id="credit-stats">
     <div class="card-head"><h2>科目與學分（${cls.name}）</h2>${creditBadge(stats)}</div>
-    <p class="small muted">${v ? `每週節數看的是課表版本 ${versionNo(stats.versions, v.id)}（${fmtDate(v.startDate, false)} 起）。` : ''}學分由課表每週節數推算，可直接改；不計學分的科目是 0，填大於 0 就會納入檢核。${stats.expected == null ? html`<a href="#/classes">到第 1 步設定年級</a>後才能核對應有學分。` : ''}</p>
+    <p class="small muted">${v ? `每週節數看的是課表版本 ${versionNo(stats.versions, v.id)}（${fmtDate(v.startDate, false)} 起）。` : ''}學分由課表每週節數推算，可直接改；不計學分的科目是 0（灰底），填大於 0 就會納入檢核。${stats.expected == null ? html`<a href="#/classes">到第 1 步設定年級</a>後才能核對應有學分。` : ''}</p>
     <div class="scroll"><table class="t stack stats-credit">
       <thead><tr><th>科目</th><th>任課</th><th>每週節數</th><th>學分</th><th>納入檢核</th><th>狀態</th></tr></thead>
-      <tbody>${sortedRows(cls, stats.rows).map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : ''}">
+      <tbody>${sortedRows(cls, stats.rows).map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : r.credited ? '' : 'row-zero'}">
         <td class="td-head nw">${r.subject}</td><td data-label="任課">${(teachers.get(r.subject) ?? []).join('、')}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
         <td data-label="學分">${creditInput(r, cls)}</td><td class="nw">${creditedBox(r)}</td><td>${status(r)}</td></tr>`)}
         <tr class="tot"><td class="td-head">合計學分</td><td></td><td></td><td data-label="學分">${stats.total}</td><td></td><td></td></tr>

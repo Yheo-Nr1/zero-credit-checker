@@ -239,10 +239,11 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
   if (!students.length) return html`<div class="empty-state">${emptyText(app, cls)}</div>`;
   const order = subjectOrder(cls);
   const all = [...result.subjects].sort((a, b) => order(a.subject) - order(b.subject));
-  const warnOf = (st, sr) => st.pendingVerify || ['all', 'near', 'held'].includes(verdictView(sr, variant, mode).cls);
-  const flagged = students.filter((st) => st.absentAlert || st.subjects.some((sr) => warnOf(st, sr)));
-  const onlyFlagged = Boolean(app.ui.ovOnly);
-  const rows = onlyFlagged ? flagged : students;
+  // 快速篩選（第四批第 12 項）：任一科符合就算；同一人可同時算在兩邊
+  const has = (kind) => (st) => !st.pendingVerify && st.subjects.some((sr) => verdictView(sr, variant, mode).cls === kind);
+  const FILTERS = [['', '全部學生', () => true], ['all', '已達 1/3', has('all')], ['near', '已達預警', has('near')]].map(([k, label, fn]) => ({ k, label, list: students.filter(fn) }));
+  const filter = FILTERS.find((f) => f.k === (app.ui.ovFilter ?? '')) ?? FILTERS[0];
+  const rows = filter.list;
   const subjects = all;
   const doubt = doubtLookup(app.data, cls, result);
   const head = (s) => {
@@ -268,9 +269,10 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
     if (r.numerator) return btn('plain', `缺課 ${r.numerator}／${r.total}`, splitText(r));
     return html`<td><span class="c none" title="沒有缺課"><span aria-hidden="true">—</span><span class="sr-only">${who} 沒有缺課</span></span></td>`;
   };
-  return html`<p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課累計達 ${app.data.settings.absentAlert} 節</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
+  return html`<div class="seg ov-quick no-print" role="group" aria-label="篩選學生">${FILTERS.map((f) => html`<button type="button" aria-pressed="${f === filter}" data-action="ui" data-key="ovFilter" data-value="${f.k}">${f.label}　<b>${f.list.length}</b></button>`)}</div>
+    <p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課累計達 ${app.data.settings.absentAlert} 節</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
     <div class="mx-switch no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovTable" aria-pressed="${Boolean(app.ui.ovTable)}">${app.ui.ovTable ? '改看學生清單' : '改看表格'}</button></div>
-    <div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.map((st) => studentCard(st, subjects, { variant, mode, cross }))}</div>
+    <div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.length ? rows.map((st) => studentCard(st, subjects, { variant, mode, cross })) : html`<p class="muted">沒有「${filter.label}」的學生。</p>`}</div>
     <div class="mx-wrap ${app.ui.ovTable ? '' : 'off'}">
     ${rows.length ? html`<div class="scroll"><table class="mx compact">
       <thead><tr>${cross ? html`<th scope="col">班級</th>` : ''}<th scope="col">座號</th><th scope="col" class="name-col" style="text-align:left">姓名</th><th scope="col" style="white-space:nowrap">曠課累計<div class="h2">紅底＝達 ${app.data.settings.absentAlert} 節</div></th>${subjects.map(head)}</tr></thead>
@@ -280,9 +282,8 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
         <th scope="row" class="name"><a href="${stuHref(st)}">${st.student.name}</a></th>
         <td class="${st.absentAlert ? 'absent-alert' : ''}" style="white-space:nowrap">${st.absentTotal} 節</td>
         ${subjects.map((s) => cell(st, s))}
-      </tr>`)}</tbody></table></div>` : html`<p class="muted">沒有需要警示的學生。</p>`}
+      </tr>`)}</tbody></table></div>` : html`<p class="muted">沒有「${filter.label}」的學生。</p>`}
     </div>
-    <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovOnly" aria-pressed="${onlyFlagged}">${onlyFlagged ? `顯示全班 ${students.length} 人` : '只看有警示的'}</button></div>
     ${result.nonCreditSubjects?.length ? html`<p class="small muted">不列入檢核：${result.nonCreditSubjects.map((s) => s.subject ?? s).join('、')}（可在「計算設定」修改）。</p>` : ''}`;
 }
 

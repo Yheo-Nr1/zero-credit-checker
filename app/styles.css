@@ -1285,3 +1285,13 @@ table.mx td .c.none { color: var(--muted); }
 .export-row { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .export-row p { margin: 2px 0 0; }
 .export-row .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+table.t tr.row-zero, table.t tr.row-zero > td { background: var(--tab-back); }
+table.t.ver-list tr.pick td:last-child::after { content: none; }
+table.t.ver-list td.ver-src::after { content: ' ›'; color: var(--muted); font-size: 18px; }
+.ov-quick { align-self: flex-start; flex-wrap: wrap; }
+/* 調課紀錄一筆一行 */
+table.t.moves-t th, table.t.moves-t td { padding: 4px 8px; }
+table.t.moves-t td .actions { gap: 6px; }
+.mv-why { margin-left: 8px; color: var(--warn-text); }
+/* 手動新增調課：原訂、改訂各一行，不用捲動 */
+.mv-manual .mv-side { flex-direction: row; flex-wrap: wrap; align-items: flex-end; column-gap: 20px; }
