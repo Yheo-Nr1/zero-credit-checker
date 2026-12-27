@@ -20,7 +20,7 @@ import { overlayOf, rollAbsences, cellKey } from './roll.js';
 // 8：零星週改回按實際上課日算、休業式中午以後不列入（2026-12-27），提示一次
 export const DATA_VERSION = 8;
 
-export const SCOPES = Object.freeze({ class: '整班', students: '挑學生', none: '不檢核' });
+export const SCOPES = Object.freeze({ class: '整班', students: '只挑幾位', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
 
 let seq = 0;

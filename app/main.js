@@ -37,9 +37,7 @@ import { leaveView } from './views/leave.js';
 import { rollView, weekModel, fullDiff } from './views/roll.js';
 import { PRESENT, RESET, BRUSHES, overlayOf, baseCodes, cellKey, effectiveCode, sameCode, planBrush, strokeMode, toEvents, undoLast, diffCsv, parseSeats, planCopyWeek, planCopyUntil, rectCells } from './roll.js';
 import { flowNav, flowMobileButton, stepMenu, prevNextBar, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
-import { scopePicker } from './views/scopepicker.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
-import { draftFromData, draftSetScope, draftToggleStudent, applyDraft } from './scope.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
 import { undoBar } from './views/undo.js';
@@ -453,7 +451,7 @@ function render() {
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
   root.innerHTML = slotSpacing(String(nav(r.name, flow)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot()));
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
-    + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(scopePicker(app)) + String(folderDialog(app.ui.folderAsk))
+    + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : '');
   window.scrollTo(0, y);
   const dlg = document.querySelector('.dialog > .body');
@@ -1093,7 +1091,7 @@ root.addEventListener('click', async (e) => {
       case 'student-del':
         if (app.ui.confirmDelStudent !== d.id) { app.ui.confirmDelStudent = d.id; render(); break; }
         change(() => { c.students = c.students.filter((s) => s.id !== d.id); c.absences = c.absences.filter((x) => x.studentId !== d.id); c.trackedStudentIds = (c.trackedStudentIds ?? []).filter((x) => x !== d.id); }, { rerender: false }); app.ui.confirmDelStudent = ''; render(); break;
-      case 'seat-renumber': change(() => { c.students = [...c.students].sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999)).map((s, i) => ({ ...s, seat: i + 1 })); }); break;
+      case 'seat-renumber': if (!armed(`renumber:${c.id}`)) break; change(() => { c.students = [...c.students].sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999)).map((s, i) => ({ ...s, seat: i + 1 })); }); break;
       case 'paste-clear': app.ui.pastePreview = null; app.ui.pasteText = ''; app.ui.rosterOpen = false; render(); break;
       case 'paste-apply': {
         if (app.ui.pasteFor !== c?.id) { app.ui.pastePreview = null; app.ui.pasteText = ''; render(); toast('名單預覽是別班的，請重新貼上'); break; }
@@ -1196,34 +1194,6 @@ root.addEventListener('click', async (e) => {
       // 頂部 0 學分檢核對象：先開摘要浮層
       case 'page-top': window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'demo-note-off': app.ui.demoNoteOff = true; render(); break;
-      // 挑選 0 學分檢核對象（草稿，按套用才寫回）
-      case 'scope-open': app.ui.stepMenu = false; app.ui.scopeDraft = draftFromData(app.data); app.ui.scopeQuery = ''; app.ui.scopeTab = 'classes'; app.ui.scopeOpenKeys = app.data.classes.filter((x) => x.scope === 'students').map((x) => x.classKey).slice(0, 3); render(); document.getElementById('sp-title')?.focus(); break;
-      case 'scope-close': closeScope(); break;
-      case 'scope-backdrop': if (e.target === t) closeScope(); break;
-      case 'scope-seg': {
-        draftSetScope(app.ui.scopeDraft, d.key, d.value);
-        if (d.value === 'students') app.ui.scopeOpenKeys = [...new Set([...(app.ui.scopeOpenKeys ?? []), d.key])];
-        render(); break;
-      }
-      case 'scope-expand': { const s = new Set(app.ui.scopeOpenKeys ?? []); if (s.has(d.key)) s.delete(d.key); else s.add(d.key); app.ui.scopeOpenKeys = [...s]; render(); break; }
-      case 'scope-tab': app.ui.scopeTab = d.value; render(); break;
-      case 'scope-clear': for (const k of Object.keys(app.ui.scopeDraft)) draftSetScope(app.ui.scopeDraft, k, 'none'); render(); break;
-      case 'scope-remove': {
-        if (d.id) draftToggleStudent(app.ui.scopeDraft, d.key, d.id, false);
-        else draftSetScope(app.ui.scopeDraft, d.key, 'none');
-        render(); break;
-      }
-      case 'scope-goto-class': {
-        const rec = app.data.classes.find((x) => x.classKey === d.key);
-        if (rec) app.data.currentClassId = rec.id;
-        closeScope(); break;
-      }
-      case 'scope-apply': {
-        let n = 0;
-        change((data) => { n = applyDraft(data, app.ui.scopeDraft); }, { rerender: false });
-        closeScope(); app.ui.cross = app.ui.cross && trackedClasses(app.data).length > 1;
-        toast(n ? '已更新 0 學分檢核對象，判定已重算' : '0 學分檢核對象沒有改變'); break;
-      }
       case 'close-menu': app.ui.stepMenu = false; if (t.tagName !== 'A' || t.getAttribute('href') === location.hash) render(); break;
       case 'no-moves': change((data) => { data.settings.noMoves = d.value === '1'; }); toast(d.value === '1' ? '已標記本學期沒有調課' : '已取消標記'); break;
       case 'sem-save': {
@@ -1327,7 +1297,6 @@ document.addEventListener('keydown', (e) => {
   else if (Object.values(app.ui.imp ?? {}).some(Boolean)) closeImport();
   else if (app.ui.calForm) { app.ui.calForm = null; render(); }
   else if (app.ui.dedDel) { app.ui.dedDel = ''; render(); }
-  else if (app.ui.scopeDraft) closeScope();
   else if (app.ui.pick) { app.ui.pick = null; render(); }
   else if (app.ui.drawer) { app.ui.drawer = null; render(); }
   else if (app.ui.stepMenu) { app.ui.stepMenu = false; render(); }
@@ -1587,12 +1556,6 @@ document.addEventListener('keydown', (e) => {
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && app.ui.rollMode !== 'period') { e.preventDefault(); rollStepStudent(e.key === 'ArrowUp' ? -1 : 1); }
 });
 
-/** 關閉挑選 0 學分檢核對象＝放棄草稿 */
-function closeScope() {
-  app.ui.scopeDraft = null; app.ui.scopeQuery = '';
-  render();
-}
-
 /** 關閉匯入預覽對話框＝放棄（不改動資料） */
 function closeImport() {
   const next = app.ui.imp?.next;
@@ -1626,12 +1589,6 @@ root.addEventListener('input', (e) => {
     app.ui.dashQuery = t.value;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(render, 200);
-    return;
-  }
-  if (a === 'scope-search') {
-    app.ui.scopeQuery = t.value;
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => { if (app.ui.scopeDraft) render(); }, 200);
     return;
   }
   if (a !== 'paste-roster' && a !== 'leave-paste') return;
@@ -1681,8 +1638,6 @@ root.addEventListener('change', async (e) => {
       case 'ics-sem': t.addEventListener('blur', () => setTimeout(() => { if (syncIcsSemester()) render(); }, 250), { once: true }); break;
       case 'slip-mode': app.ui.slipMode = t.value; render(); break;
       case 'report-mode': app.ui.reportMode = t.value; app.ui.slipMode = undefined; render(); break;
-      case 'scope-stu': draftToggleStudent(app.ui.scopeDraft, d.key, d.id, t.checked); render(); break;
-      case 'scope-filter': if (d.key === 'grade') app.ui.scopeGrade = t.value; else app.ui.scopeOnlySel = t.value === '1'; render(); break;
       case 'pick-format': app.ui[d.key] = t.checked; render(); break;
       case 'pick-sec': change((data) => {
         const on = new Set(customSections(data));

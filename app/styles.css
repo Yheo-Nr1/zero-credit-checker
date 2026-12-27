@@ -345,46 +345,13 @@ body:has(.dialog-back) .toast { top: 12px; bottom: auto; }
 .top .theme-seg { margin-left: auto; }
 .theme-seg button { min-width: 40px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; }
 .scope-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 340px; max-width: calc(100vw - 32px); max-height: 70vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; text-align: left; font-weight: 400; }
-.scope-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.scope-pop li { display: flex; align-items: center; gap: 8px; }
-.scope-pop li .name { flex: 1; min-width: 0; }
-.scope-tag { font-size: 12px; line-height: 16px; font-weight: 700; border-radius: 4px; padding: 1px 6px; background: var(--surface-sunk); border: 1px solid var(--line-strong); color: var(--ink-2); white-space: nowrap; }
-.scope-tag.whole { background: var(--accent-soft); border-color: transparent; color: var(--accent-text); }
 .dialog.sp { width: min(1040px, 100%); }
-.sp-body { flex-direction: row !important; align-items: flex-start; gap: 16px !important; }
-.sp-left { flex: 999 1 520px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.sp-right { flex: 1 1 280px; display: flex; flex-direction: column; gap: 8px; background: var(--surface-sunk); border-radius: var(--radius-md); padding: 12px; position: sticky; top: 0; }
-.sp-class { border: 1px solid var(--line); border-radius: var(--radius-md); }
-.sp-class.row-warn { background: var(--warn-soft); }
-.sp-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 6px 8px; }
-.sp-name { flex: 1 1 120px; }
 .seg.sm button { min-height: 34px; padding: 0 10px; font-size: 13px; }
-.sp-students { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
-.sp-students .actions, .sp-students p { grid-column: 1 / -1; }
-.sp-students .check { gap: 6px; }
-.sp-hit { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-.sp-hit > span:nth-child(2) { flex: 1; }
-.sp-sel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sp-sel.col { flex-direction: column; align-items: stretch; }
 .sp .tag { font-size: 12px; line-height: 16px; font-weight: 700; border-radius: 4px; padding: 1px 6px; background: var(--surface-sunk); border: 1px solid var(--line-strong); color: var(--ink-2); }
-.sp-right .tag { background: var(--surface); }
-.sp-tabs, .sp-mob, .sp-hint { display: none; }
-.sp-classes { display: flex; flex-direction: column; gap: 6px; }
 @media screen and (max-width: 719px) {
   .top { position: relative; }
   .top .class-pick { flex: 1 1 140px; min-width: 0; max-width: none; }
   .top .top-settings { display: none; }
-  .sp-tabs { display: inline-flex; }
-  .sp-mob { display: inline; }
-  .sp-desk { display: none; }
-  .sp-body { flex-direction: column !important; }
-  .sp-right { position: static; flex-basis: auto; width: 100%; }
-  .dialog.sp[data-tab="classes"] .sp-right, .dialog.sp[data-tab="search"] .sp-right { display: none; }
-  .dialog.sp[data-tab="selected"] .sp-left { display: none; }
-  .dialog.sp[data-tab="search"] .sp-classes { display: none; }
-  .dialog.sp[data-tab="search"] .sp-hint { display: block; }
-  .dialog.sp[data-tab="classes"] .toolbar input[type=search] { display: none; }
-  .dialog.sp[data-tab="search"] .toolbar select, .dialog.sp[data-tab="selected"] .toolbar { display: none; }
 }
 
 /* 證據報告「選擇項目」面板（DESIGN.md §4） */
@@ -1288,3 +1255,5 @@ table.mx td .c.none { color: var(--muted); }
   .mx-list.off, .mx-wrap.off { display: none; }
   .mx-list button.ov-line { width: 100%; min-height: 44px; background: none; border: 0; border-bottom: 1px dashed var(--line); padding: 0; font: inherit; text-align: left; cursor: pointer; }
 }
+.manage { border-top: 1px solid var(--line); padding-top: 8px; }
+.manage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 8px; }
