@@ -1269,3 +1269,5 @@ table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 .reason .one-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ov-matrix .c b, .ov-matrix .c span { display: block; white-space: nowrap; }
 .doubt { display: block; }
+.mv-note { margin-top: 4px; }
+.field-error { color: var(--danger-text); font-weight: 700; }

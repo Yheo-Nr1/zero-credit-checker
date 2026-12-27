@@ -9,7 +9,7 @@ import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confi
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
-import { html, icon, fmtDate, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
+import { html, icon, fmtDate, periodLabel, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold } from './views/overview.js';
 import { todoView } from './views/todo.js';
 import { issuesFor, finalStatus } from './issues.js';
@@ -31,7 +31,8 @@ import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
 import { refKey, schoolEntries, formPreview } from './views/deductions.js';
 import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
-import { movesView, pickedDate, weekdayNote } from './views/moves.js';
+import { movesView, manualValue, weekdayNote } from './views/moves.js';
+import { manualCheck, sideNote, goBlock } from './views/movecheck.js';
 import { leaveView } from './views/leave.js';
 import { rollView, weekModel, fullDiff } from './views/roll.js';
 import { PRESENT, RESET, BRUSHES, overlayOf, baseCodes, cellKey, effectiveCode, sameCode, planBrush, strokeMode, toEvents, undoLast, diffCsv, parseSeats, planCopyWeek, planCopyUntil, rectCells } from './roll.js';
@@ -442,7 +443,7 @@ function render() {
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
   const rangeOnPage = r.name === 'overview' && String(body).includes('class="scope-card"');   // 範圍在頁面的卡片上切換，頂端列不再放一份
-  root.innerHTML = String(nav(r.name, flow, rangeOnPage)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
+  root.innerHTML = slotSpacing(String(nav(r.name, flow, rangeOnPage)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot()));
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(scopePicker(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, app.data.classes.length ? scopeShort(app.data) : '', app.theme, app.mode === 'folder')) : '');
@@ -554,16 +555,25 @@ function toast(msg) {
 }
 
 // ---------- 事件 ----------
+/** 「11/28（六） 第 1 節」併成「11/28（六）第 1 節」（第三批回饋規則 21） */
+const slotSpacing = (markup) => markup.replace(/） 第 /g, '）第 ');
 const val = (id) => document.getElementById(id)?.value ?? '';
 const checkedValue = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
-/** 手動新增調課的日期：月份單選＋日（沒有學期起訖時是一般日期欄） */
-const moveFormDate = (side) => (document.getElementById(`mv-${side}-day`) ? pickedDate(checkedValue(`mv-${side}-m`), val(`mv-${side}-day`)) : val(`mv-${side}-d`));
-/** 記下手動新增的選擇（重畫不清掉），並更新日期旁的星期 */
+/** 手動新增的欄位：記下選擇，只更新欄位旁的說明與送出鈕（不整頁重畫、不捲動） */
 function keepMoveField(t) {
-  app.ui.mv = { ...app.ui.mv, [t.dataset.key]: t.value };
+  app.ui.mv = { ...app.ui.mv, [t.dataset.key]: t.value, ask: false };
   const side = t.dataset.key.split('-')[0];
   const note = document.getElementById(`mv-${side}-wd`);
   if (note) note.textContent = weekdayNote(checkedValue(`mv-${side}-m`), val(`mv-${side}-day`));
+  refreshMoveCheck();
+}
+function refreshMoveCheck() {
+  const cls = classView(app.data, cur());
+  const check = manualCheck(app, cls, manualValue(app));
+  for (const [id, part] of [['mv-from-note', sideNote('原訂', check.from)], ['mv-to-note', sideNote('改訂', check.to)], ['mv-go', goBlock(check, app.ui.mv?.ask)]]) {
+    const el = document.getElementById(id);
+    if (el) el.outerHTML = String(part);
+  }
 }
 const calRef = (d) => (d.store === 'ceremony' ? { store: 'ceremony', which: d.which } : { store: d.store, i: Number(d.i), ...(d.class ? { classId: d.class } : {}) });
 /** 表單預設值（e 為清單項目；沒有就是新增） */
@@ -904,13 +914,17 @@ root.addEventListener('click', async (e) => {
         toast('已更新'); break;
       }
       case 'move-add': {
-        const from = { date: moveFormDate('from'), period: Number(checkedValue('mv-from-p')) };
-        const to = { date: moveFormDate('to'), period: Number(checkedValue('mv-to-p')) };
-        if (!from.date || !to.date) { toast('請填原訂與改訂日期'); return; }
-        for (const key of ['from-day', 'to-day']) if (app.ui.mv) delete app.ui.mv[key];   // 月份、節次留著，下一筆填日期就好
-        change(() => { const s = sch(c); s.moves = [...s.moves, { id: uid('m'), sheetId: '人工', subject: val('mv-subj').trim() || undefined, from, to, source: '人工登記' }]; });
-        toast('已新增調課'); break;
+        const value = manualValue(app);
+        const check = manualCheck(app, classView(app.data, c), value);
+        if (!check.ok) { refreshMoveCheck(); break; }
+        // 可疑但允許：先列出來，按「仍要新增」才送出
+        if (check.warnings.length && d.confirmed !== '1') { app.ui.mv = { ...app.ui.mv, ask: true }; refreshMoveCheck(); break; }
+        for (const key of ['from-day', 'to-day', 'from-d', 'to-d', 'subj', 'ask']) if (app.ui.mv) delete app.ui.mv[key];   // 月份、節次留著，下一筆填日期就好
+        applyUndoable(() => change(() => { const s = sch(c); s.moves = [...s.moves, { id: uid('m'), sheetId: '人工', subject: value.subject || undefined, from: { date: value.from.date, period: value.from.period }, to: { date: value.to.date, period: value.to.period }, source: '人工登記' }]; }))
+          .label = `已新增調課：${fmtDate(value.from.date)} ${periodLabel(value.from.period)} → ${fmtDate(value.to.date)} ${periodLabel(value.to.period)}`;
+        render(); break;
       }
+      case 'move-add-no': app.ui.mv = { ...app.ui.mv, ask: false }; refreshMoveCheck(); break;
       case 'move-cancel': change(() => { const s = d.ck ? app.data.school.classes[d.ck] : sch(c); s.moves = s.moves.map((m) => (m.id === d.id ? { ...m, cancelled: !m.cancelled } : m)); }); break;
       case 'move-cancel-leftover': { let n = 0; change((data) => { n = cancelMoves(data, d.ck, JSON.parse(d.ids)); }); toast(`已取消 ${n} 筆舊調課；要改回來在調課紀錄按「恢復」`); break; }
       case 'move-del': if (!armed(`move-del:${d.id}`)) break; change((data) => { deleteMove(data, c.classKey, d.id); }); break;

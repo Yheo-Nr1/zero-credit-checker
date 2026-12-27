@@ -17,6 +17,7 @@ import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';
+import { manualCheck, goBlock } from '../app/views/movecheck.js';
 import { readFileSync } from 'node:fs';
 
 test('缺曠統計不含第 8、9 節（使用者 2026-12-27）', () => {
@@ -153,4 +154,20 @@ test('班級合計不符：相關科目總節數待確認，差超過一成的�
   assert.ok(totalDoubts(d, c, r).has('數學'));
   const view = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), r));
   assert.match(view, /總節數待確認/);
+});
+
+// ───────── 手動調課先驗證（第 11 項、規則 16） ─────────
+test('原訂週六沒有課：送出停用；改訂空白標紅；有疑慮先列出來', () => {
+  const d = sample();
+  const c = classView(d, d.classes[0]);
+  const app = { data: d, rev: 7300, ui: {} };
+  const sat = manualCheck(app, c, { from: { date: '2026-11-28', period: 1 }, to: { date: '', period: 1 }, subject: '' });
+  assert.equal(sat.from.error, '週六沒有課');
+  assert.equal(sat.to.error, '請填改訂日期');
+  assert.match(String(goBlock(sat, false)), /data-action="move-add" disabled/);
+  const good = manualCheck(app, c, { from: { date: '2026-12-01', period: 1 }, to: { date: '2026-12-02', period: 1 }, subject: '' });
+  assert.match(good.from.text, /^12\/1（二） 第 1 節 \S+/);
+  assert.equal(good.ok, true);
+  assert.ok(good.warnings.some((w) => w.includes('第二次期中考')));
+  assert.match(String(goBlock(good, true)), /data-confirmed="1">仍要新增/);
 });
