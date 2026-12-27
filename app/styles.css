@@ -310,7 +310,7 @@ table.grid thead th { background: var(--surface-sunk); font-size: 15px; font-wei
 .note.danger { background: var(--danger-soft); color: var(--danger-text); }
 .note.info { background: var(--info-soft); color: var(--info-text); }
 .pop { border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 16px; background: var(--surface); font-size: 13px; line-height: 20px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--select); color: var(--on-select); padding: 10px 18px; border-radius: var(--radius-md); box-shadow: var(--shadow-pop); z-index: 50; }
+.toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--select); color: var(--on-select); padding: 10px 18px; border-radius: var(--radius-md); box-shadow: var(--shadow-pop); z-index: 50; }
 /* 對話框開著時訊息改放頂端，才不會蓋住底部的「關閉」「看缺曠儀表板」等按鈕 */
 body:has(.dialog-back) .toast { top: 12px; bottom: auto; }
 /* 缺曠檔建名單：姓名清單對齊上面勾選框的文字 */
@@ -465,7 +465,7 @@ tr.row-focus { outline: 3px solid var(--select); outline-offset: -3px; }
   .nav { row-gap: 4px; }
   .top { min-height: 52px; }
   .nav > .data-dates { margin-top: 2px; }
-  .stepbar { padding: 12px 16px; }
+  .stepbar { position: static; padding: 12px 16px; }
   .stepbar .small { display: none; }
   .dialog-back { padding: 0; align-items: flex-end; }
   .dialog { max-height: 92vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
@@ -1267,3 +1267,4 @@ table.mx td .c.none { color: var(--muted); }
 .dash-excluded details { padding-left: 12px; }
 .pend-help { flex-basis: 100%; }
 .field select.short { width: auto; align-self: flex-start; }
+.problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; flex-basis: 100%; }

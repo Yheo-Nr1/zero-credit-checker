@@ -243,3 +243,14 @@ test('考試日的多節事假併成一列，可一次確認', () => {
   assert.equal(rows[0].members.length, 3);
   assert.match(rows[0].message, /登記事假 3 節（第 1、2、3 節）/);
 });
+
+// ───────── 訊息位置（第 30 項、規則 24） ─────────
+test('提示不蓋住底部按鈕；錯誤訊息持續顯示在操作位置', () => {
+  const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
+  assert.match(css, /\.toast \{ position: fixed; top: 72px;/);
+  assert.match(css, /\.stepbar \{ position: static;/);
+  assert.match(main, /function problem\(msg\)/);
+  assert.match(main, /problem\(`發生錯誤：\$\{err\.message\}`\)/);
+  assert.doesNotMatch(main, /[^.\w]toast\(`發生錯誤/);
+});

@@ -69,6 +69,7 @@ function cls() { return app.data?.classes.find((c) => c.id === app.data.currentC
 /** 目前班級在全校資料裡的課表與調課（必要時建立） */
 function sch(c) { return ensureSchoolClass(app.data, c.classKey, c.name); }
 function change(fn, { rerender = true } = {}) {
+  app.ui.problem = null;
   fn(app.data);
   app.rev++;
   if (app.mode === 'folder' && app.saver) app.saver.schedule(app.data);
@@ -89,7 +90,7 @@ function applyUndoable(fn, restoreUi) {
 function undoApply() {
   const u = app.ui.undo;
   app.ui.undo = null;
-  if (!u || u.rev !== app.rev) { toast('套用之後又改過資料，沒辦法整批復原'); render(); return; }
+  if (!u || u.rev !== app.rev) { problem('套用之後又改過資料，沒辦法整批復原'); render(); return; }
   app.data = u.before;
   change(() => {}, { rerender: false });
   u.restore?.();
@@ -119,11 +120,11 @@ function ttChange(label, fn, { rerender = true } = {}) {
 function ttUndo() {
   const c = cls();
   const entry = c && app.ttUndo?.findLast((x) => x.data === app.data && x.classId === c.id);
-  if (!entry) { toast('沒有可以還原的課表修改'); return; }
+  if (!entry) { problem('沒有可以還原的課表修改'); return; }
   const s = sch(c);
   if (!ttRevert(entry, c, s)) {
     app.ttUndo = app.ttUndo.filter((x) => x.classId !== c.id);
-    toast('這一步之後資料已在別處改過，無法還原'); render(); return;
+    problem('這一步之後資料已在別處改過，無法還原'); render(); return;
   }
   app.ttUndo = app.ttUndo.filter((x) => x !== entry);
   change(() => {});
@@ -147,13 +148,13 @@ async function backupBeforeReplace() {
     await app.store.backupCurrent();
     return true;
   } catch (err) {
-    toast(`無法先備份目前的資料（${err.message}），已取消。請先按「匯出備份」另存一份。`);
+    problem(`無法先備份目前的資料（${err.message}），已取消。請先按「匯出備份」另存一份。`);
     return false;
   }
 }
 function setStatus(s) {
   app.save = s;
-  if (s.conflict) toast(`資料夾裡的存檔被另一個分頁或另一台電腦改過。那一份已備份成「${s.conflict}」，目前存的是這個分頁的內容。請只留一個分頁使用。`);
+  if (s.conflict) problem(`資料夾裡的存檔被另一個分頁或另一台電腦改過。那一份已備份成「${s.conflict}」，目前存的是這個分頁的內容。請只留一個分頁使用。`);
   const el = document.getElementById('save-status');
   if (!el) return;
   el.parentElement.classList.toggle('quiet', saveQuiet());
@@ -166,13 +167,13 @@ function setStatus(s) {
 async function askFolderSwitch(dir) {
   if (await app.store.dir.isSameEntry?.(dir)) { toast(`現在用的就是資料夾「${dir.name}」`); return; }
   const store = new FolderStore(dir, { appVersion: ENGINE_VERSION });
-  if (!(await store.ensurePermission(true))) { toast('沒有取得資料夾的存取權限'); return; }
+  if (!(await store.ensurePermission(true))) { problem('沒有取得資料夾的存取權限'); return; }
   await app.saver.flush().catch(() => {});
   let there, here;
   try {
     there = await readFolder(store);
     here = await readFolder(app.store).catch(() => null);
-  } catch (e) { toast(`讀不了資料夾「${dir.name}」裡的資料檔：${e.message}`); return; }
+  } catch (e) { problem(`讀不了資料夾「${dir.name}」裡的資料檔：${e.message}`); return; }
   app.folderStore = store;
   app.ui.folderAsk = {
     kind: there ? 'has' : 'empty', name: dir.name, from: app.store.name,
@@ -195,11 +196,11 @@ async function switchFolder(how) {
   if (!store) return;
   await app.saver.flush().catch(() => {});
   // 換過去後目前這份就不在畫面上了：還有沒寫進原資料夾的修改時不能換
-  if ((how === 'load' || how === 'blank') && app.saver.dirty) { toast('目前資料夾還有修改沒寫入。請先按右上角重新允許或下載存檔，再換資料夾。'); return; }
+  if ((how === 'load' || how === 'blank') && app.saver.dirty) { problem('目前資料夾還有修改沒寫入。請先按右上角重新允許或下載存檔，再換資料夾。'); return; }
   let out;
   try {
     out = await applyFolderChoice(store, how, { current: app.data, blank: emptyData });
-  } catch (e) { toast(`沒有換資料夾：${e.message}`); return; }
+  } catch (e) { problem(`沒有換資料夾：${e.message}`); return; }
   app.store = store;
   app.saver = new AutoSaver(store, { onStatus: setStatus });
   app.folderStore = null;
@@ -217,13 +218,13 @@ async function switchFolder(how) {
 async function useFolder(dir, { fresh = false, intent = '' } = {}) {
   if (app.saver) await app.saver.flush().catch(() => {});   // 換資料夾前先把舊資料夾還沒寫入的修改寫完
   const store = new FolderStore(dir, { appVersion: ENGINE_VERSION });
-  if (!(await store.ensurePermission(true))) { toast('沒有取得資料夾的存取權限'); return; }
+  if (!(await store.ensurePermission(true))) { problem('沒有取得資料夾的存取權限'); return; }
   let data = null;
-  try { data = await store.load(); if (data) data = normalizeData(data); } catch (e) { toast(`讀取失敗：${e.message}`); return; }
+  try { data = await store.load(); if (data) data = normalizeData(data); } catch (e) { problem(`讀取失敗：${e.message}`); return; }
   // 要接著做之前的工作卻選到空資料夾：不建立任何東西，請使用者重選
-  if (!data && intent === 'open') { toast(`資料夾「${dir.name}」裡沒有 0學分資料.json，請選放資料的那個資料夾。要建立新資料請按「選資料夾，建立新資料」。`); return; }
+  if (!data && intent === 'open') { problem(`資料夾「${dir.name}」裡沒有 0學分資料.json，請選放資料的那個資料夾。要建立新資料請按「選資料夾，建立新資料」。`); return; }
   await rememberFolder(dir).catch(() => {});
-  if (data && intent === 'new') toast('這個資料夾裡已經有資料，已經載入，沒有覆蓋。');
+  if (data && intent === 'new') problem('這個資料夾裡已經有資料，已經載入，沒有覆蓋。');
   app.store = store;
   app.saver = new AutoSaver(store, { onStatus: setStatus });
   app.mode = 'folder';
@@ -349,6 +350,7 @@ function render() {
     const f = captureFocus();
     root.innerHTML = String(setupView(app, { folderAccess: supportsFolderAccess() })) + String(appFoot());
     restoreFocus(f);
+    paintProblem();
     document.title = '0 學分檢核小幫手'; return;
   }
   if (r.name === 'import') { location.replace('#/classes'); return; }   // 舊「匯入資料」頁已取消：入口分散到各步驟
@@ -458,6 +460,7 @@ function render() {
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
   keepRollList(rollScroll);
   restoreFocus(focus);
+  paintProblem();
   const page = ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', dashboard: '缺曠儀表板', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
   document.title = `${page}・0 學分檢核小幫手`;
 }
@@ -535,6 +538,7 @@ window.addEventListener('hashchange', () => {
   const r = parseRoute();
   const key = `${r.name}/${r.args.join('/')}`;
   app.ui.folderPop = false;
+  if (app.ui.problem) app.ui.problem = Date.now() - app.ui.problem.time < 800 ? { ...app.ui.problem, route: location.hash, at: null } : null;
   if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.moveAt = null; app.ui.gcal = null; window.scrollTo(0, 0); }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯
   lastRoute = key;
@@ -551,6 +555,29 @@ window.addEventListener('hashchange', () => {
     row?.focus({ preventScroll: true });
   }
 });
+
+/** 錯誤與需要注意的訊息：留在剛才操作的位置旁邊，直到按「知道了」、換頁或資料改動（規則 24） */
+function problem(msg) {
+  app.ui.problem = { msg, tone: /^發生錯誤|失敗|讀不了|無法/.test(msg) ? 'danger' : 'warn', at: lastAnchor, route: location.hash, time: Date.now() };
+  setTimeout(paintProblem);
+}
+function paintProblem() {
+  document.querySelectorAll('.problem').forEach((x) => x.remove());
+  const p = app.ui.problem;
+  if (!p || p.route !== location.hash) return;
+  const note = document.createElement('div');
+  note.className = `note ${p.tone} problem no-print`; note.setAttribute('role', 'alert');
+  const text = document.createElement('span'); text.textContent = `${p.tone === 'danger' ? '✕' : '!'} ${p.msg}`;
+  const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn sm'; ok.textContent = '知道了';
+  ok.onclick = () => { app.ui.problem = null; note.remove(); };
+  note.append(text, ok);
+  const dlg = modalDialog();
+  const el = findFocus(root, p.at);
+  if (el && !el.closest('header, .top') && (!dlg || dlg.contains(el))) (el.closest('.actions, .toolbar') ?? el.closest('label') ?? el).insertAdjacentElement('afterend', note);
+  else (dlg?.querySelector('.body') ?? root.querySelector('.page') ?? root).prepend(note);
+  note.scrollIntoView({ block: 'nearest' });
+}
+let lastAnchor = null;
 
 function toast(msg) {
   document.querySelectorAll('.toast').forEach((x) => x.remove());
@@ -674,7 +701,7 @@ function downloadSlips(cls, studentIds, mode) {
 
 function slipFile(cls, studentId, kind, mode) {
   const result = compute(app.data, cls, app.rev);
-  if (!result || result.error) { toast('還不能計算，無法產生預警單'); return null; }
+  if (!result || result.error) { problem('還不能計算，無法產生預警單'); return null; }
   const dates = result.students.flatMap((s) => s.absences.map((a) => a.date)).sort();   // 含缺曠檔匯入的
   const model = buildWarningSlip(result, {
     studentId, mode: mode || (app.ui.slipMode ?? reportModeOf(app)), variant: app.ui.variant,
@@ -691,34 +718,35 @@ function slipFile(cls, studentId, kind, mode) {
 /** 參考試算不能下載證據報告（2026-12-27 裁示） */
 function officialOnly() {
   if (reportModeOf(app) === officialOf(app.data)) return true;
-  toast('現在是參考試算，不能下載證據報告；切回正式的算法再下載');
+  problem('現在是參考試算，不能下載證據報告；切回正式的算法再下載');
   return false;
 }
 
 function downloadBundle(c, result, scope, studentId, kinds, sections) {
   const mode = reportModeOf(app);
   const items = reportItems(result, { mode, variant: app.ui.variant, scope, studentId });
-  if (!items.length) { toast('沒有需要產生報告的科目'); return false; }
+  if (!items.length) { problem('沒有需要產生報告的科目'); return false; }
   const name = scope === 'student' || scope === 'student-flagged' ? `證據報告_${result.students.find((s) => s.student.id === studentId)?.student.name ?? ''}` : '證據報告_已達';
   const label = `${name}${mode === officialOf(app.data) ? '' : '_參考試算'}${sections ? '_選擇版' : ''}`;
   const out = bundleReports(app.data, c, result, items, kinds, label, sections, new Date(), { mode, summaries: true });
   if (out.count) downloadFile(out.file);
   const what = kinds.map((k) => (k === 'docx' ? 'Word' : 'Excel')).join('＋');
   const extra = out.summaryCount ? `，另附總表 ${out.summaryCount} 人` : '';
-  toast(out.failed.length ? `已打包 ${out.count} 份${extra}；${out.failed.length} 份自我核對不一致未輸出：${out.failed.map((f) => f.subject).join('、')}` : `已打包 ${out.count} 份${extra}（${what}${sections ? '，選擇版' : ''}，依「${MODE_LABELS[mode]}」）`);
+  (out.failed.length ? problem : toast)(out.failed.length ? `已打包 ${out.count} 份${extra}；${out.failed.length} 份自我核對不一致未輸出：${out.failed.map((f) => f.subject).join('、')}` : `已打包 ${out.count} 份${extra}（${what}${sections ? '，選擇版' : ''}，依「${MODE_LABELS[mode]}」）`);
   return out.count > 0;
 }
 
 root.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-action]');
   lastClicked = e.target.closest('button, a[href], input, select, textarea, [tabindex]') ?? t;
+  lastAnchor = saveFocus(root, lastClicked);
   // 行事曆檔是剛下載的：支援的瀏覽器直接把選檔視窗開在「下載」資料夾
   const icsInput = e.target.closest('label.btn')?.querySelector('input[data-kind="ics"]');
   if (icsInput && e.target !== icsInput && canStartInDownloads(window)) {
     e.preventDefault();
     const file = await pickFromDownloads(window, { description: '行事曆檔（.ics）', accept: { 'text/calendar': ['.ics'] } });
     if (file === undefined) icsInput.click();
-    else if (file) await readImport('ics', [file]).catch((err) => { console.error(err); toast(`發生錯誤：${err.message}`); });
+    else if (file) await readImport('ics', [file]).catch((err) => { console.error(err); problem(`發生錯誤：${err.message}`); });
     return;
   }
   if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
@@ -747,7 +775,7 @@ root.addEventListener('click', async (e) => {
       case 'range-pick': {
         const ids = new Set(app.ui.range?.ids ?? []);
         if (ids.has(d.id)) ids.delete(d.id); else ids.add(d.id);
-        if (!ids.size) { toast('至少要留一班'); break; }
+        if (!ids.size) { problem('至少要留一班'); break; }
         app.ui.range = { ids: [...ids] }; render(); break;
       }
       case 'sel-abs': app.ui.selAbs = app.ui.selAbs === d.id ? '' : d.id; render(); break;
@@ -755,12 +783,12 @@ root.addEventListener('click', async (e) => {
       case 'demo': if (!(await okToSwitchSource('demo'))) break;
         app.data = demoData(); app.mode = 'demo'; app.rev++; app.ui = resetUi(app.ui); app.ui.ttDate = '2026-11-23'; app.ui.absDate = '2026-11-26'; location.hash = '#/overview'; render(); break;
       case 'goto-setup': app.recalled = await recallFolder().catch(() => null); location.hash = '#/setup'; render(); break;
-      case 'pick-folder': { let dir; try { dir = await pickFolder(); } catch (err) { if (err.name !== 'AbortError') toast(`無法開啟資料夾：${err.message}`); return; }
+      case 'pick-folder': { let dir; try { dir = await pickFolder(); } catch (err) { if (err.name !== 'AbortError') problem(`無法開啟資料夾：${err.message}`); return; }
         await useFolder(dir, { fresh: app.mode === 'demo', intent: d.intent }); break; }
       case 'folder-pop': app.ui.folderPop = !app.ui.folderPop; render(); if (app.ui.folderPop) document.getElementById('folder-pop-title')?.focus(); break;
       case 'folder-change': {
         app.ui.folderPop = false; app.ui.stepMenu = false;
-        let dir; try { dir = await pickFolder(); } catch (err) { if (err.name !== 'AbortError') toast(`無法開啟資料夾：${err.message}`); render(); return; }
+        let dir; try { dir = await pickFolder(); } catch (err) { if (err.name !== 'AbortError') problem(`無法開啟資料夾：${err.message}`); render(); return; }
         render(); await askFolderSwitch(dir); break;
       }
       case 'folder-apply': await switchFolder(d.how); break;
@@ -776,7 +804,7 @@ root.addEventListener('click', async (e) => {
       // 學生頁
       case 'add-absence': {
         const periods = [...document.querySelectorAll('input[name=absPeriod]:checked')].map((x) => x.value);
-        if (!periods.length) { toast('請勾選節次'); return; }
+        if (!periods.length) { problem('請勾選節次'); return; }
         const date = app.ui.absDate || todayIso();
         const type = document.querySelector('select[name=absType]').value;
         const majorEvent = document.querySelector('input[name=absMajor]').checked && type === 'personal';
@@ -899,7 +927,7 @@ root.addEventListener('click', async (e) => {
         const next = cur ? copyVersion(s.timetableVersions, cur, { id, today: todayIso(), addDays, semester: app.data.semester }) : null;
         ttChange('新增版本', () => { s.timetableVersions = next?.versions ?? [{ id, label: '課表', startDate: app.data.semester.startDate, endDate: app.data.semester.endDate, cells: {} }]; }, { rerender: false });
         app.ui.ttVersion = id; app.ui.ttTab = 'versions'; render();
-        if (next) toast(next.split ? `已複製成新版本（${fmtDate(next.from, false)} 起），原版改到 ${fmtDate(next.baseEnd, false)}；要改日期時兩版一起改，或按還原` : '已複製成新版本，請調整開始與結束日期，避免與舊版重疊'); break;
+        if (next) problem(next.split ? `已複製成新版本（${fmtDate(next.from, false)} 起），原版改到 ${fmtDate(next.baseEnd, false)}；要改日期時兩版一起改，或按還原` : '已複製成新版本，請調整開始與結束日期，避免與舊版重疊'); break;
       }
       case 'ver-del': if (!armed(`ver-del:${d.id}`)) break; app.ui.ttVersion = ''; ttChange('刪除版本', () => { const s = sch(c); s.timetableVersions = s.timetableVersions.filter((x) => x.id !== d.id); }); break;
       case 'ver-cell-save': case 'ver-cell-clear': {
@@ -1018,7 +1046,7 @@ root.addEventListener('click', async (e) => {
       case 'ded-restore': {
         let error = null;
         change((data) => { error = restoreEntry(data, Number(d.index)); });
-        toast(error ?? '已復原'); break;
+        (error ? problem : toast)(error ?? '已復原'); break;
       }
       case 'ded-set':   // 按目前已選的那一邊不動作（不必因此變成「單筆指定」）
         if (t.getAttribute('aria-pressed') !== 'true') change((data) => { setActual(data, calRef(d), d.v === 'off'); });
@@ -1037,7 +1065,7 @@ root.addEventListener('click', async (e) => {
       case 'cal-adopt': {
         let error = null;
         change((data) => { error = adoptEntry(data, calRef(d)); });
-        toast(error ?? '已採用，計入節數'); break;
+        (error ? problem : toast)(error ?? '已採用，計入節數'); break;
       }
 
       // 設定
@@ -1102,7 +1130,7 @@ root.addEventListener('click', async (e) => {
       case 'seat-renumber': if (!armed(`renumber:${c.id}`)) break; change(() => { c.students = [...c.students].sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999)).map((s, i) => ({ ...s, seat: i + 1 })); }); break;
       case 'paste-clear': app.ui.pastePreview = null; app.ui.pasteText = ''; app.ui.rosterOpen = false; render(); break;
       case 'paste-apply': {
-        if (app.ui.pasteFor !== c?.id) { app.ui.pastePreview = null; app.ui.pasteText = ''; render(); toast('名單預覽是別班的，請重新貼上'); break; }
+        if (app.ui.pasteFor !== c?.id) { app.ui.pastePreview = null; app.ui.pasteText = ''; render(); problem('名單預覽是別班的，請重新貼上'); break; }
         const { rows, skipped } = skipExisting(c.students, app.ui.pastePreview ?? []);
         change(() => {
           const added = rows.map((r) => ({ id: uid('s'), seat: r.seat, studentNo: r.studentNo, name: r.name }));
@@ -1120,7 +1148,7 @@ root.addEventListener('click', async (e) => {
           const out = subjectReport(app.data, c, result, d.student, d.subject, undefined, { mode: reportModeOf(app) });
           downloadFile(out[d.kind]);
           toast(`已產生 ${out[d.kind].fileName}（自我核對 ${out.model.checks.length} 項皆一致）`);
-        } catch (err) { toast(err.message); }
+        } catch (err) { problem(err.message); }
         break;
       }
       case 'report-bundle': {
@@ -1138,7 +1166,7 @@ root.addEventListener('click', async (e) => {
           const out = summaryReport(app.data, c, result, d.scope === 'student' ? d.student : undefined, { mode: reportModeOf(app) });
           downloadFile(out[d.kind]);
           toast(`已產生 ${out[d.kind].fileName}（${out.model.rows.length} 科次）`);
-        } catch (err) { toast(err.message); }
+        } catch (err) { problem(err.message); }
         break;
       }
 
@@ -1160,7 +1188,7 @@ root.addEventListener('click', async (e) => {
             const out = subjectReport(app.data, c, result, p.student, p.subject, sections, { mode: reportModeOf(app) });
             kinds.forEach((k, i) => setTimeout(() => downloadFile(out[k]), i * 400));
             toast(`已產生${out.model.edition.label}：${kinds.map((k) => out[k].fileName).join('、')}（自我核對 ${out.model.checks.length} 項皆一致）`);
-          } catch (err) { toast(err.message); break; }
+          } catch (err) { problem(err.message); break; }
         } else if (!downloadBundle(c, result, p.scope, p.student, kinds, sections)) break;
         app.ui.pick = null; render(); break;
       }
@@ -1206,7 +1234,7 @@ root.addEventListener('click', async (e) => {
       case 'no-moves': change((data) => { data.settings.noMoves = d.value === '1'; }); toast(d.value === '1' ? '已標記本學期沒有調課' : '已取消標記'); break;
       case 'sem-save': {
         const startDate = val('sem-start'); const endDate = val('sem-end');
-        if (!startDate || !endDate || startDate > endDate) { toast('請填開學日與休業式，開學日要早於休業式'); return; }
+        if (!startDate || !endDate || startDate > endDate) { problem('請填開學日與休業式，開學日要早於休業式'); return; }
         change((data) => { data.semester = { ...data.semester, startDate, endDate }; fillVersionDates(data); }); toast('已儲存學期日期'); break;
       }
       case 'ics-apply': applyIcs(); break;
@@ -1267,7 +1295,7 @@ root.addEventListener('click', async (e) => {
     }
   } catch (err) {
     console.error(err);
-    toast(`發生錯誤：${err.message}`);
+    problem(`發生錯誤：${err.message}`);
   }
 });
 
@@ -1359,7 +1387,7 @@ function rollCommit(plan, msg = '') {
 function rollUndo() {
   const c = cls();
   const { events, undone } = undoLast(c?.rollEdits);
-  if (!undone) { toast('沒有可以復原的補登'); return; }
+  if (!undone) { problem('沒有可以復原的補登'); return; }
   change(() => { c.rollEdits = events; });
   toast(`已復原 ${undone} 格`);
 }
@@ -1387,7 +1415,7 @@ function rollMultiTap(cell, el) {
   if (!a || a.studentId !== cell.studentId || !ctx.wk.days.includes(a.date)) { app.ui.rollAnchor = cell; app.ui.rollMenu = null; render(); return; }
   const cells = rectCells(a, cell, ctx.wk.days, ctx.wk.rows, ctx.wk.usable);
   app.ui.rollAnchor = null;
-  if (!cells.length) { toast('這個範圍沒有可以補登的課'); render(); return; }
+  if (!cells.length) { problem('這個範圍沒有可以補登的課'); render(); return; }
   if (rollMenuTool()) rollOpenMenu(cells, el);
   else rollApplyCells(cells, app.ui.rollBrush ?? '曠');
 }
@@ -1398,7 +1426,7 @@ function rollBulk(kind, v, el) {
   const sid = app.ui.rollSid ?? rollStudents(ctx.c)[0]?.id;
   const cells = (kind === 'day' ? [1, 2, 3, 4, 5, 6, 7].map((p) => [v, p]) : ctx.wk.days.map((d) => [d, Number(v)]))
     .filter(([d, p]) => ctx.wk.usable(d, p)).map(([date, period]) => ({ studentId: sid, date, period }));
-  if (!cells.length) { toast('這裡沒有可以補登的課'); return; }
+  if (!cells.length) { problem('這裡沒有可以補登的課'); return; }
   if (rollMenuTool() && el) { rollOpenMenu(cells, el); return; }
   rollApplyCells(cells, app.ui.rollBrush ?? '曠');
 }
@@ -1430,13 +1458,13 @@ function rollApplySeats() {
   if (!ctx || !slot) return;
   const input = document.getElementById('roll-seats');
   const parsed = parseSeats(input?.value);
-  if (parsed.error) { toast(parsed.error); return; }
-  if (!parsed.seats.length) { toast('請輸入座號，例如 3 12 25'); return; }
+  if (parsed.error) { problem(parsed.error); return; }
+  if (!parsed.seats.length) { problem('請輸入座號，例如 3 12 25'); return; }
   const [date, p] = slot.split('#');
   const list = rollStudents(ctx.c);
   const missing = parsed.seats.filter((n) => !list.some((s) => Number(s.seat) === n));
   const cells = parsed.seats.map((n) => list.find((s) => Number(s.seat) === n)).filter(Boolean).map((s) => ({ studentId: s.id, date, period: Number(p) }));
-  if (!cells.length) { toast(`找不到座號 ${missing.join('、')}`); return; }
+  if (!cells.length) { problem(`找不到座號 ${missing.join('、')}`); return; }
   const n = rollCommit(planBrush(cells, rollBrushCode(), ctx.overlay, ctx.base, 'paint'), missing.length ? `已套用，座號 ${missing.join('、')} 不在檢核名單裡，略過` : '');
   if (n || !missing.length) { const el = document.getElementById('roll-seats'); if (el) { el.value = ''; el.focus(); } }
 }
@@ -1450,7 +1478,7 @@ function rollCopy(weeks) {
     const r = planCopyWeek(ctx.overlay, sid, ctx.wk.days, 7 * w, addDays, (date, p) => rollUsable(ctx, date, p), ctx.base);
     plan.push(...r.plan); skipped += r.skipped;
   }
-  if (!plan.length) { toast(skipped ? '下週沒有對得上的課（放假或課表不同），沒有複製' : '這週沒有補登可以複製（先在這週標出缺）'); return; }
+  if (!plan.length) { problem(skipped ? '下週沒有對得上的課（放假或課表不同），沒有複製' : '這週沒有補登可以複製（先在這週標出缺）'); return; }
   rollCommit(plan, `已複製 ${plan.length} 格到之後 ${weeks} 週${skipped ? `，${skipped} 格沒有課略過` : ''}`);
 }
 /** 長期請假：複製到指定日期為止（超過休業式以休業式為準） */
@@ -1459,11 +1487,11 @@ function rollCopyUntil() {
   if (!ctx) return;
   const sid = app.ui.rollSid ?? rollStudents(ctx.c)[0]?.id;
   let until = val('roll-until');
-  if (!until) { toast('請先選要複製到哪一天'); return; }
+  if (!until) { problem('請先選要複製到哪一天'); return; }
   if (app.data.semester.endDate && until > app.data.semester.endDate) until = app.data.semester.endDate;
-  if (until < addDays(ctx.wk.monday, 7)) { toast('請選下一週以後的日期'); return; }
+  if (until < addDays(ctx.wk.monday, 7)) { problem('請選下一週以後的日期'); return; }
   const r = planCopyUntil(ctx.overlay, sid, ctx.wk.days, until, addDays, (date, p) => rollUsable(ctx, date, p), ctx.base);
-  if (!r.plan.length) { toast(r.skipped ? '到那天為止沒有對得上的課（放假或課表不同），沒有複製' : '沒有可以複製的：這週沒有補登，或之後已經是一樣的內容'); return; }
+  if (!r.plan.length) { problem(r.skipped ? '到那天為止沒有對得上的課（放假或課表不同），沒有複製' : '沒有可以複製的：這週沒有補登，或之後已經是一樣的內容'); return; }
   rollCommit(r.plan, `已複製 ${r.plan.length} 格到 ${fmtDate(until, false)} 為止${r.skipped ? `，${r.skipped} 格沒有課略過` : ''}`);
 }
 /** 任一天（不限這一週）這一節有課、沒放假嗎 */
@@ -1475,7 +1503,7 @@ function rollExport() {
   const ctx = rollCtx();
   if (!ctx) return;
   const rows = fullDiff(app, ctx.view, ctx.result);
-  if (!rows.length) { toast('目前沒有和底稿不同的格子'); return; }
+  if (!rows.length) { problem('目前沒有和底稿不同的格子'); return; }
   const bytes = new TextEncoder().encode(diffCsv(rows));
   downloadFile({ bytes, mime: 'text/csv;charset=utf-8', fileName: `補登差異清單_${fileNamePart(ctx.c.name)}_${todayIso().replace(/-/g, '')}.csv` });
 }
@@ -1619,6 +1647,7 @@ root.addEventListener('change', async (e) => {
   const t = e.target;
   const a = t.dataset?.action;
   if (!a) return;
+  lastAnchor = saveFocus(root, t);
   const d = t.dataset;
   const c = cls();
   try {
@@ -1727,7 +1756,7 @@ root.addEventListener('change', async (e) => {
         t.value = '';
         if (!(await okToSwitchSource('manual-open'))) return;
         try { app.data = normalizeData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.rev++; location.hash = '#/overview'; render(); }
-        catch (err) { toast(err.message); } break;
+        catch (err) { problem(err.message); } break;
       }
       case 'import-file': { const files = [...(t.files ?? [])]; t.value = ''; app.ui.folderPop = false; await readImport(d.kind, files); break; }
       case 'ics-accept': {
@@ -1781,7 +1810,7 @@ root.addEventListener('change', async (e) => {
     }
   } catch (err) {
     console.error(err);
-    toast(`發生錯誤：${err.message}`);
+    problem(`發生錯誤：${err.message}`);
   }
 });
 
@@ -1863,7 +1892,7 @@ async function nextImport(next) {
 }
 /** 套用完這一步：後面還有就接著讀，沒有就重畫 */
 function continueImport(next) {
-  if (next) nextImport(next).catch((err) => { console.error(err); toast(`發生錯誤：${err.message}`); });
+  if (next) nextImport(next).catch((err) => { console.error(err); problem(`發生錯誤：${err.message}`); });
   render();
 }
 
@@ -1871,7 +1900,7 @@ function continueImport(next) {
 /** 讀整個資料夾：逐檔分辨種類，列出來讓使用者勾 */
 async function readImportFolder(list) {
   if (!list.length) return;
-  if (!app.data) { toast('請先建立或開啟資料，再匯入資料夾'); return; }
+  if (!app.data) { problem('請先建立或開啟資料，再匯入資料夾'); return; }
   const mine = { busy: `正在分辨 ${list.length} 個檔案是哪一種…` };
   app.ui.imp = mine;
   render();
@@ -1936,8 +1965,8 @@ async function readImport(kind, files, next = null) {
 
 /** 把檔案拖進視窗：分辨種類後走同一個預覽對話框 */
 async function dropImport(files) {
-  if (!app.data) { toast('請先建立或開啟資料，再把檔案拖進來匯入'); return; }
-  if (modalDialog()) { toast('請先關閉目前的視窗，再把檔案拖進來'); return; }
+  if (!app.data) { problem('請先建立或開啟資料，再把檔案拖進來匯入'); return; }
+  if (modalDialog()) { problem('請先關閉目前的視窗，再把檔案拖進來'); return; }
   const list = await kindsForDrop(files);
   const plan = planDrop(list);
   if (plan.kind) {
@@ -1974,11 +2003,11 @@ window.addEventListener('drop', (e) => {
   showDropHint(false);
   if (!draggingFiles(e)) return;
   e.preventDefault();
-  const fail = (err) => { console.error(err); toast(`發生錯誤：${err.message}`); };
+  const fail = (err) => { console.error(err); problem(`發生錯誤：${err.message}`); };
   // 拖進來的是資料夾：items 只在事件當下讀得到，要先取出來
   const entries = [...(e.dataTransfer.items ?? [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
   if (entries.some((x) => x.isDirectory)) {
-    if (!app.data || modalDialog()) { toast(app.data ? '請先關閉目前的視窗，再把資料夾拖進來' : '請先建立或開啟資料，再把資料夾拖進來匯入'); return; }
+    if (!app.data || modalDialog()) { problem(app.data ? '請先關閉目前的視窗，再把資料夾拖進來' : '請先建立或開啟資料，再把資料夾拖進來匯入'); return; }
     filesFromEntries(entries).then(readImportFolder).catch(fail);
     return;
   }
@@ -2064,7 +2093,7 @@ function applyRoster() {
   let n = 0;
   change((data) => { n = addRoster(data, groups, keys); }, { rerender: false });
   app.ui.imp = {};
-  toast(`名單加入 ${n} 位學生${roster.problems.length ? `；注意：有 ${roster.problems.length} 列讀不準、沒有匯入` : ''}`);
+  (roster.problems.length ? problem : toast)(`名單加入 ${n} 位學生${roster.problems.length ? `；注意：有 ${roster.problems.length} 列讀不準、沒有匯入` : ''}`);
   continueImport(next);
 }
 
@@ -2075,7 +2104,7 @@ function applyMoves() {
   change((data) => { n = applyMovesBatch(data, mv, app.ui.impMvConfirm ?? [], app.ui.impMvRestore ?? [], { dropMissing: !!app.ui.impMvDropMissing }); }, { rerender: false });
   app.ui.imp = {};
   const leftover = [...new Set(mv.files.flatMap((f) => f.preview.sheets.map((s) => s.classKey)))].reduce((k, ck) => k + leftoverMovesOf(app.data, ck).length, 0);
-  toast(`${mv.failed.length ? `注意：${mv.failed.length} 個檔案讀不了，沒有匯入。` : ''}${mv.unmatched.length ? `注意：${mv.unmatched.length} 張調課單對不到課表，沒有套用。` : ''}已套用 ${n.applied} 筆調課${n.pending ? `；${n.pending} 筆簡稱不符或單據有疑慮（刪除線、可能取消、換課對不上），存成「待確認」，確認前不套用` : ''}${n.cleaned ? `；清掉先前記錯班或重複的 ${n.cleaned} 筆` : ''}${n.dropped ? `；刪除更正單上已沒有的 ${n.dropped} 筆` : ''}${leftover ? `；注意：${leftover} 節同節多課可能是舊調課沒作廢，請到「調課單」確認` : ''}${n.skippedDeleted ? `；${n.skippedDeleted} 筆先前刪除過，沒有加回` : ''}${next ? '' : finishImportBatch()}`);
+  (mv.failed.length || mv.unmatched.length ? problem : toast)(`${mv.failed.length ? `注意：${mv.failed.length} 個檔案讀不了，沒有匯入。` : ''}${mv.unmatched.length ? `注意：${mv.unmatched.length} 張調課單對不到課表，沒有套用。` : ''}已套用 ${n.applied} 筆調課${n.pending ? `；${n.pending} 筆簡稱不符或單據有疑慮（刪除線、可能取消、換課對不上），存成「待確認」，確認前不套用` : ''}${n.cleaned ? `；清掉先前記錯班或重複的 ${n.cleaned} 筆` : ''}${n.dropped ? `；刪除更正單上已沒有的 ${n.dropped} 筆` : ''}${leftover ? `；注意：${leftover} 節同節多課可能是舊調課沒作廢，請到「調課單」確認` : ''}${n.skippedDeleted ? `；${n.skippedDeleted} 筆先前刪除過，沒有加回` : ''}${next ? '' : finishImportBatch()}`);
   continueImport(next);
 }
 
@@ -2102,7 +2131,7 @@ function applyAttendance() {
   // 清掉的範圍外紀錄也算在取代、移除裡，訊息分開講才不會重複
   const inRange = out.replaced - cleared;
   const gone = out.removed - cleared;
-  toast(`${left ? `注意：${left} 個檔案沒有匯入。` : ''}${live.length === 1 ? `已匯入缺曠：對到名單 ${live[0].summary.matched} 人` : `已匯入 ${out.files} 個缺曠檔`}；新增 ${added} 筆${inRange ? `，同日期範圍的舊紀錄 ${inRange} 筆改用新檔${gone ? `（其中 ${gone} 筆新檔沒有、已移除）` : ''}` : ''}${kept ? `，之前的 ${kept} 筆保留` : ''}${cleared ? `；依勾選清掉範圍外舊紀錄 ${cleared} 筆` : ''}${live.every((x) => x.analysis.verification.ok) ? '' : '；驗算不一致，相關學生標「待驗算」'}${joined ? `；名單加入 ${joined} 人（全勤學生不在缺曠檔裡，請到「班級與學生」補齊）` : ''}${next ? '' : finishImportBatch()}`);
+  (left ? problem : toast)(`${left ? `注意：${left} 個檔案沒有匯入。` : ''}${live.length === 1 ? `已匯入缺曠：對到名單 ${live[0].summary.matched} 人` : `已匯入 ${out.files} 個缺曠檔`}；新增 ${added} 筆${inRange ? `，同日期範圍的舊紀錄 ${inRange} 筆改用新檔${gone ? `（其中 ${gone} 筆新檔沒有、已移除）` : ''}` : ''}${kept ? `，之前的 ${kept} 筆保留` : ''}${cleared ? `；依勾選清掉範圍外舊紀錄 ${cleared} 筆` : ''}${live.every((x) => x.analysis.verification.ok) ? '' : '；驗算不一致，相關學生標「待驗算」'}${joined ? `；名單加入 ${joined} 人（全勤學生不在缺曠檔裡，請到「班級與學生」補齊）` : ''}${next ? '' : finishImportBatch()}`);
   if (!['leave', 'dashboard'].includes(parseRoute().name)) location.hash = '#/leave';
   continueImport(next);
 }
