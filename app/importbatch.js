@@ -150,6 +150,18 @@ export function rosterFileCandidates(data, roster, currentId = data.currentClass
   return { groups: [...groups.values()], skipped };
 }
 
+/**
+ * 套用名單時要提醒的「讀不準」列：只算勾選的班（以及認不出班名、無法歸班的列）；只有座號的空號另計，不算問題。
+ * @param {{ problems: Array<{ where, reason, classKey?: string|null, vacant?: boolean }> }} roster
+ * @param {string[]} keys 勾選的班（classKey）
+ * @returns {{ problems: object[], vacant: object[] }}
+ */
+export function rosterProblemsFor(roster, keys) {
+  const chosen = new Set(keys);
+  const mine = (roster.problems ?? []).filter((p) => !p.classKey || chosen.has(p.classKey));
+  return { problems: mine.filter((p) => !p.vacant), vacant: mine.filter((p) => p.vacant) };
+}
+
 /** 名單預覽預設勾哪些班：已經在檢核的班；都沒有而且只有一班，就勾那一班 */
 export function defaultRosterChoice(data, groups) {
   const tracked = groups.filter((g) => data.classes.some((c) => (c.id === g.classId || c.classKey === g.key) && c.scope !== 'none')).map((g) => g.key);

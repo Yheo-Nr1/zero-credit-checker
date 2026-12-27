@@ -68,7 +68,7 @@ function readStudent(row, cols) {
   const name = cols.name != null ? tidy(row[cols.name]) : '';
   if (!studentNo && !seatText && !name) return null;
   if (/^(合計|總計|小計|人數|共計|備註|導師)/.test(flat(name || studentNo))) return null;
-  if (!name) return { reason: studentNo ? `學號 ${studentNo} 沒有姓名` : `只有座號 ${seatText}，沒有學號和姓名（可能是空號）` };
+  if (!name) return studentNo ? { reason: `學號 ${studentNo} 沒有姓名` } : { reason: `只有座號 ${seatText}，沒有學號和姓名（可能是空號）`, vacant: true };
   if (!nameLike(name)) return { reason: `姓名欄的內容「${name}」不像姓名` };
   if (studentNo && !ID_RE.test(studentNo)) return { reason: `學號「${studentNo}」看不懂` };
   if (seatText && !SEAT_RE.test(seatText)) return { reason: `座號「${seatText}」看不懂` };
@@ -111,16 +111,19 @@ export function rosterFromSheets(sheets) {
     const hidden = new Set(sh.hiddenRows ?? []);
     const struck = (r, cols) => Object.values(cols).some((c) => c != null && sh.struck?.has(`${r},${c}`));
 
-    const take = (r, cols, group, column = '') => {
+    // 每筆問題記下所屬班級（classKey；認不出班名時為 null），套用時只提醒勾選的班
+    const take = (r, cols, group, column = '', className = null) => {
       const row = rows[r] ?? [];
       const got = readStudent(row, cols);
       if (!got) return;
       const where = `${label}第 ${r + 1} 列${column}`;
-      if (hidden.has(r)) { problems.push({ where, reason: `隱藏的列（${got.student?.name ?? '內容不全'}），沒有讀` }); return; }
-      if (struck(r, cols)) { problems.push({ where, reason: `有刪除線（${got.student?.name ?? '內容不全'}），當作已作廢、沒有讀` }); return; }
-      if (got.reason) { problems.push({ where, reason: got.reason }); return; }
+      const key = className ? classKey(className) : null;
+      const add = (reason, extra = {}) => problems.push({ where, reason, classKey: key, ...extra });
+      if (hidden.has(r)) { add(`隱藏的列（${got.student?.name ?? '內容不全'}），沒有讀`); return; }
+      if (struck(r, cols)) { add(`有刪除線（${got.student?.name ?? '內容不全'}），當作已作廢、沒有讀`); return; }
+      if (got.reason) { add(got.reason, got.vacant ? { vacant: true } : {}); return; }
       const st = got.student;
-      if (st.studentNo && seenNo.has(st.studentNo)) { problems.push({ where, reason: `學號 ${st.studentNo} 和${seenNo.get(st.studentNo)}重複，沒有再讀一次` }); return; }
+      if (st.studentNo && seenNo.has(st.studentNo)) { add(`學號 ${st.studentNo} 和${seenNo.get(st.studentNo)}重複，沒有再讀一次`); return; }
       if (st.studentNo) seenNo.set(st.studentNo, where);
       group().students.push(st);
     };
@@ -134,7 +137,7 @@ export function rosterFromSheets(sheets) {
           return;
         }
         if (JUNIOR_RE.test(b.name)) { junior++; return; }
-        for (let r = block.row + 1; r < rows.length; r++) take(r, cols, () => classOf(b.name, sh.name), `（${b.name}）`);
+        for (let r = block.row + 1; r < rows.length; r++) take(r, cols, () => classOf(b.name, sh.name), `（${b.name}）`, b.name);
       });
       continue;
     }
@@ -153,7 +156,7 @@ export function rosterFromSheets(sheets) {
         current = cell || current;   // 合併儲存格只有第一列有班名
       }
       if (current && JUNIOR_RE.test(current)) { if (readStudent(rows[r] ?? [], list.cols)) junior++; continue; }
-      take(r, list.cols, () => classOf(current, sh.name));
+      take(r, list.cols, () => classOf(current, sh.name), '', current);
     }
   }
   if (junior) notes.push('國中部的班級沒有匯入（本工具只算高中部）');

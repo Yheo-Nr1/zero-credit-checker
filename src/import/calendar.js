@@ -30,6 +30,14 @@ const END_WORDS = /休業(典禮|式)/;
 const OPENING_WORDS = /始業(典禮|式)/;
 /** 教師／行政事務：學生照常上課 */
 const STAFF_WORDS = /會議|教研會|會報|研習|委員會|[招輔特實性課推考]委會|性平會|課發會|校務|行政|家長|座談|親職|遊學團|籌備|大掃除|清洗|高壓電|註冊|住宿登記|拍照|合照|抽查|教職員|老師|教師|導師會|工作會|說明會\(線上|線上講座/;
+/** 教職員和學生一起參加的活動（「高二暨教職員工健康檢查」「全校師生大會」）：標題點名學生，又沒有會議、研習這類行政字樣 */
+const STAFF_PEOPLE = /教職員工?|老師|教師/g;
+const STUDENT_GROUP = /高[一二三]+|初[一二三]+|學生|全校師生|師生/;
+function studentsJoinStaff(s) {
+  if (!STUDENT_GROUP.test(s)) return false;
+  if (!/師生/.test(s) && !/(?:暨|及|與|和|、|,|，)(?:全體)?(?:教職員工?|老師|教師)|(?:教職員工?|老師|教師)(?:暨|及|與|和|、|,|，)/.test(s)) return false;
+  return !STAFF_WORDS.test(s.replace(STAFF_PEOPLE, ''));
+}
 /** 原本就在非計分時段（班會、社團、自主學習、早自習、掃地時間） */
 const NONCREDIT_WORDS = /班會|社團\d|社團\s*\d|自主學習|晨讀|品學堂|導師時間|禮堂集合|靈性時間|掃地時間|第0節|早自習|課後精進|留校自習|寒假輔導|暑期輔導|暑假輔導/;
 /** 和考試、放假有關的行政作業（命題截止、成績公布、放假提醒），當天學生多半照常上課：不自動採用，請使用者確認 */
@@ -84,10 +92,25 @@ export function periodsFromTitle(summary) {
   const range = (a, b) => { for (let i = Math.min(a, b); i <= Math.max(a, b); i++) out.add(i); };
   for (const m of s.matchAll(/第?(\d)(?:節)?(?:到|至|~|～|-|－)第?(\d)節/g)) range(Number(m[1]), Number(m[2]));
   for (const m of s.matchAll(/第((?:\d[、,，.．]?)+)節/g)) {
-    if (/下課起|後起/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 4))) continue;
+    if (OPEN_START.test(s.slice(m.index + m[0].length, m.index + m[0].length + 4))) continue;
     for (const d of m[1].match(/\d/g)) out.add(Number(d));
   }
   return [...out].sort((a, b) => a - b);
+}
+
+/** 「第N節」後面接的開放式起點：「起」「開始」「以後」「下課起」「下課後」「後起」 */
+const OPEN_START = /^(?:起|開始|以後|之後|下課起|下課後|下課開始|後起|後開始)/;
+
+/**
+ * 標題寫「從第幾節起」而沒寫到第幾節時的起點：
+ * 「第5節起停課」→ 5（含第5節）；「第2節下課起」「第2節後起」→ 3（第2節上完才開始）。沒有這種寫法回傳 null。
+ * 寫成「第5～7節」這種有頭有尾的範圍，不算開放式起點。
+ */
+export function openStartFromTitle(summary) {
+  const s = toHalfWidth(summary).replace(/\s/g, '').replace(/第([〇零一二三四五六七八九])節/g, (_, c) => `第${CN_PERIOD[c]}節`);
+  const m = /第(\d)節(起|開始|以後|之後|下課起|下課後|下課開始|後起|後開始)/.exec(s);
+  if (!m) return null;
+  return /下課|後/.test(m[2]) ? Number(m[1]) + 1 : Number(m[1]);
 }
 
 function toMin(t) {
@@ -165,6 +188,13 @@ function judgeEvent(ev, { periodTimes = DEFAULT_PERIOD_TIMES, classNames = null 
     });
     periods = [...new Set(dayPeriods.flatMap((d) => d.periods))].sort((a, b) => a - b);
   } else if (!periods.length && !ev.allDay) periods = periodsFromTime(ev.startTime, ev.endTime, periodTimes);
+  // 「第N節起」「第N節下課起」：起點以標題為準（時間常寫成整點，會多算前一節）；沒有時間時一路算到第7節
+  const from = openStartFromTitle(s);
+  if (from != null) {
+    const tail = periods.filter((p) => p >= from);
+    periods = tail.length ? tail : (ev.allDay || !periods.length ? [1, 2, 3, 4, 5, 6, 7].filter((p) => p >= from) : tail);
+    if (dayPeriods) dayPeriods = dayPeriods.map((d, i) => (i === 0 ? { ...d, periods: d.periods.filter((p) => p >= from), full: false } : d));
+  }
   const countedPeriods = periods.filter((p) => p >= 1 && p <= 7);
   if (dayPeriods) base.dayPeriods = dayPeriods;
 
@@ -189,13 +219,14 @@ function judgeEvent(ev, { periodTimes = DEFAULT_PERIOD_TIMES, classNames = null 
     if (countedPeriods.length) return r('activity', /隨班|照常|另行/.test(s) ? 'medium' : 'high', `標題寫明第${countedPeriods.join('、')}節停課${/隨班|照常|另行/.test(s) ? '（標題另有隨班／照常說明，請確認哪幾節真的停課）' : ''}`, { periods: countedPeriods });
     return r('activity', ev.allDay ? 'medium' : 'low', '標題含「停課」但沒有節次', { periods: null });
   }
-  if (STAFF_WORDS.test(s)) return r('ignore', 'high', '教師／行政事務，學生照常上課');
+  if (STAFF_WORDS.test(s) && !studentsJoinStaff(s)) return r('ignore', 'high', '教師／行政事務，學生照常上課');
   if (NONCREDIT_WORDS.test(s)) return r('ignore', 'high', '原本就在非計分時段（班會、社團、自主學習、早自習、課後等）');
   if (/正式上課/.test(s)) return r('ignore', 'high', '上課標記');
   if (!ev.allDay && !countedPeriods.length) return r('ignore', 'high', periods.length ? `只占第${periods.join('、')}節，不在第1～7節` : '不在上課時間');
 
   // 其他：可能占用上課節次的學生活動 → 待確認
   if (ev.allDay) {
+    if (from != null && countedPeriods.length) return r('activity', 'low', `活動從第${countedPeriods[0]}節起，占用第${countedPeriods.join('、')}節，請確認這些節次是否停課`, { periods: countedPeriods });
     return r('activity', 'low', classes.length ? '班級全天活動（如校外教學），請確認是否停課' : '全天活動，請確認是否停課', { periods: null });
   }
   if (dayPeriods) {

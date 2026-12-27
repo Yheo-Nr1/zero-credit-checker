@@ -46,7 +46,7 @@ import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepas
 import { undoBar } from './views/undo.js';
 import { movesAskDialog } from './views/movesconfirm.js';
 import { readAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
-import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
+import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
@@ -2174,7 +2174,8 @@ function applyRoster() {
   const undo = applyUndoable((data) => { n = addRoster(data, groups, keys); });
   undo.label = `名單加入 ${n} 位學生`;
   app.ui.imp = {};
-  (roster.problems.length ? problem : toast)(`名單加入 ${n} 位學生${roster.problems.length ? `；注意：有 ${roster.problems.length} 列讀不準、沒有匯入` : ''}`);
+  const { problems: bad, vacant } = rosterProblemsFor(roster, keys);
+  (bad.length ? problem : toast)(`名單加入 ${n} 位學生${bad.length ? `；注意：有 ${bad.length} 列讀不準、沒有匯入` : ''}${vacant.length ? `（另有 ${vacant.length} 個空號）` : ''}`);
   continueImport(next);
 }
 
