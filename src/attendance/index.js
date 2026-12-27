@@ -8,5 +8,5 @@ export {
   buildAttendance, attendanceDetails, toEngineStudents, toEngineAbsences, engineSupport, reconcileWithEngine,
 } from './engine.js';
 export { verifyAttendance, recountFromRows } from './verify.js';
-export { mergeSources, coverRanges, inRange, cellKey } from './merge.js';
+export { mergeSources, coverRanges, inRange, rawCellKey } from './merge.js';
 export { verifyMerged } from './merge-verify.js';

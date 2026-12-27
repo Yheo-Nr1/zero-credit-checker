@@ -10,8 +10,9 @@ import { hasEnrollment, enrollmentError, isEnrolled, removedByWeek } from './enr
 import { resolveMissing } from './pending-leave.js';
 import { buildActualSchedule, periodKey, compareSlotPos, moveName } from './schedule.js';
 import { isDeducted } from './deduction.js';
+import { VERSION } from './version.js';
 
-export const ENGINE_VERSION = '1.8.2';
+export const ENGINE_VERSION = VERSION;
 
 /** 曠課累計（42 節提示）算哪些假別：曠課＋缺（使用者 2026-12-11：「缺就是曠」）。與計入 1/3 的假別無關 */
 export const ABSENT_TALLY_TYPES = Object.freeze(['absent', 'missing']);
@@ -202,8 +203,6 @@ function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
   };
   return { marksAt, forced };
 }
-
-/** 放假類（broad 有扣）的項目被指定「narrow 不扣」：narrow 可能大於 broad，提醒但不擋判定 */
 
 /**
  * 計算整班。
@@ -423,6 +422,7 @@ export function computeClass(input) {
   }
 
   const ctx = {
+    wholeTerm: new Map(),   // 科目 → 全學期在校學生共用的分母（#177）
     knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, subjectIndex, subjectList, modeRules, near, remind, officialMode, otherEnrolled,
     weekOneMonday: schedule.weekOneMonday, otherLeaves: input.otherLeaves ?? [], coverage: input.attendanceCoverage ?? {},
   };
@@ -453,8 +453,17 @@ export function computeClass(input) {
  */
 export const outsideDenominator = (records, keys) => records.filter((r) => !keys.has(`${r.date}#${r.period}`));
 
-/** 這位學生在該科各模式的分母：總節數、拿掉的節數、節次 */
+/**
+ * 這位學生在該科各模式的分母：總節數、拿掉的節數、節次。
+ * 全學期在校的學生結果都一樣，同一次計算共用一份（ctx.wholeTerm，#177）；共用的物件只能讀。
+ */
 function studentDenominator(s, student, ctx) {
+  if (hasEnrollment(student)) return denominatorOf(s, student, ctx);
+  if (!ctx.wholeTerm.has(s)) ctx.wholeTerm.set(s, denominatorOf(s, student, ctx));
+  return ctx.wholeTerm.get(s);
+}
+
+function denominatorOf(s, student, ctx) {
   const totals = {};
   const removed = {};
   const keys = {};
@@ -463,7 +472,7 @@ function studentDenominator(s, student, ctx) {
     totals[mode] = Math.max(0, s.totals[mode] - removed[mode]);
     keys[mode] = new Set(s.sessions.filter((x) => x.inMode[mode] && isEnrolled(student, x.date)).map((x) => `${x.date}#${x.period}`));
   }
-  return { totals, removed, keys };
+  return { totals: Object.freeze(totals), removed: Object.freeze(removed), keys };
 }
 
 function computeStudent(student, rawAbsences, ctx) {

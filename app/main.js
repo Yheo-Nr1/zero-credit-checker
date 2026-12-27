@@ -4,9 +4,10 @@ import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolde
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
-import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceState, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature } from './model.js';
+import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature } from './model.js';
 import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester } from './school.js';
 import { demoData } from './demo.js';
+import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
 import { html, icon, fmtDate, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold } from './views/overview.js';
@@ -36,7 +37,7 @@ import { draftFromData, draftSetScope, draftToggleStudent, applyDraft, scopeShor
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver } from './leavepaste.js';
 import { readAttendanceFile, rememberName, rememberNameEdit } from './attendance.js';
-import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindOfFile, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
+import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindOfFile, readTimetable, readMoves, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
@@ -1144,7 +1145,7 @@ function rollCtx() {
   const result = c ? compute(app.data, c, app.rev) : null;
   if (!c || !result || result.error || !result.schedule) return null;
   const view = classView(app.data, c);
-  return { c, view, result, wk: weekModel(app, view, result), base: baseCodes(attendanceState(app.data, c), c), overlay: overlayOf(c) };
+  return { c, view, result, wk: weekModel(app, view, result), base: baseCodes(attendanceOf(app.data, c, result), c), overlay: overlayOf(c) };
 }
 const rollStudents = (c) => [...trackedStudents(c)].sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999));
 function rollCommit(plan, msg = '') {
@@ -1608,12 +1609,12 @@ async function parseImport(kind, file) {
     return cal;
   }
   if (kind === 'tt') {
-    const tt = await importers.parseTimetableDocx(await file.arrayBuffer(), { semester: semesterOrNull(), fileName: file.name });
+    const tt = await readTimetable(file, { semester: semesterOrNull(), fileName: file.name });
     tt.fileName = file.name;
     return tt;
   }
   if (kind === 'mv') {
-    const preview = await importers.parseMovesDocx(await file.arrayBuffer(), { semester: semesterOrNull(), classNames: Object.values(app.data.school?.classes ?? {}).map((c) => c.className) });
+    const preview = await readMoves(file, { semester: semesterOrNull(), classNames: Object.values(app.data.school?.classes ?? {}).map((c) => c.className) });
     return { preview, fileName: file.name };
   }
   if (kind === 'att') return { ...readAttendanceFile(await file.arrayBuffer(), file.name), modified: file.lastModified };
@@ -1903,6 +1904,7 @@ function detachCalendar(data, c, pred, kind) {
   setTheme(readTheme());
   if (supportsFolderAccess()) app.recalled = await recallFolder().catch(() => null);
   render();
+  watchForUpdate({ current: ENGINE_VERSION, box: document.getElementById('update-bar') });
 })();
 
 export { app, normalizeLeaveType };

@@ -461,6 +461,9 @@ export function attendanceState(data, cls) {
   return absencesOf(data, real, new Set(trackedStudents(real).map((x) => x.id))).att;
 }
 
+/** 計算結果裡已經有這班的缺曠狀態就直接用（只能讀），沒有結果才重算（#179） */
+export const attendanceOf = (data, cls, result) => result?.attendance ?? attendanceState(data, cls);
+
 export function canCompute(data, cls) {
   return !!(cls && data.semester.startDate && data.semester.endDate && data.semester.startDate <= data.semester.endDate);
 }
@@ -544,8 +547,10 @@ export function readinessChecks(data, cls, result) {
  * buildInput、readinessChecks 若改用到其他資料，這裡要一起加。
  */
 function inputSignature(data, cls) {
+  // 只有報告會用、和計算無關的設定不放進來（#178）。用排除的寫法：以後新增設定忘了改這裡，頂多多算一次，不會用到舊結果
+  const { schoolName, signers, reportSections, ...settings } = data.settings;
   const real = data.classes.find((c) => c.id === cls.id) ?? cls;
-  return `${JSON.stringify([data.semester, data.settings, data.school?.calendar, schoolClassOf(data, real), real])}\u0003${attendanceSignature(data)}`;
+  return `${JSON.stringify([data.semester, settings, data.school?.calendar, schoolClassOf(data, real), real])}\u0003${attendanceSignature(data)}`;
 }
 
 /** 計算。資料版本沒變直接用上次的結果；版本變了但這一班用到的資料沒變（例如改的是別班），也不重算 */

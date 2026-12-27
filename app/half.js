@@ -6,7 +6,7 @@
 //   遲到、早退、「自」、無法辨識的代碼不算缺課。
 // - 資料來源與 1/3 相同：同一節 週課表補登 ＞ 缺曠檔 ＞ 手動登記。
 import { normalizeLeaveType } from '../src/constants.js';
-import { attendanceState, canCompute, compute } from './model.js';
+import { attendanceOf, canCompute, compute } from './model.js';
 import { hasAbsenceData } from './flow.js';
 import { html } from './ui.js';
 import { overlayOf, codeType, PRESENT, cellKey } from './roll.js';
@@ -53,7 +53,7 @@ export function halfAbsences(data, cls, result) {
   const real = data.classes.find((c) => c.id === cls?.id) ?? cls;
   const enrolled = result?.enrolled;
   if (!real || !enrolled?.total) return out;
-  const att = attendanceState(data, real);
+  const att = attendanceOf(data, real, result);
   const cells = new Map();   // 學生|日期|節次 → 假別代號
   const put = (sid, date, period, type) => cells.set(cellKey(sid, date, period), { sid, at: `${date}#${period}`, type });
   for (const a of real.absences ?? []) {

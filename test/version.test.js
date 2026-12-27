@@ -1,4 +1,4 @@
-// 版號寫在三個地方，要一起改：package.json、src/engine.js、version.json（Teacher Hub 讀這份）
+// 版號寫在三個地方，要一起改：package.json、src/version.js（engine.js 由此讀）、version.json（Teacher Hub 讀這份）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

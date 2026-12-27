@@ -1,4 +1,5 @@
 // 工作流程導覽（DESIGN.md §1 第 6 條、§3、§4）：六個步驟的完成狀態與一行摘要。純函式，不碰畫面。
+import { monthDay as md } from '../src/date.js';
 import { overlayOf, rollAbsences } from './roll.js';
 import { trackedStudents, schoolClassOf } from './model.js';
 import { mergedAttendance } from './attendance.js';
@@ -34,8 +35,6 @@ export function hasAbsenceData(data, classes) {
     return (c.absences ?? []).some((a) => ids.has(a.studentId)) || rollAbsences(overlayOf(c), ids).length > 0;
   });
 }
-
-const md = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '');
 
 /**
  * 各步驟狀態。

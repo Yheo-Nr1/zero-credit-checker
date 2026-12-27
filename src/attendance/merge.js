@@ -28,12 +28,13 @@ export function coverRanges(source) {
   return out;
 }
 
-export const cellKey = (sid, date, period) => `${sid}|${date}|${period}`;
+/** 合併用的格子鍵：節次照原值，不正規化（畫面與補登用的 cellKey 在 app/roll.js，會正規化節次） */
+export const rawCellKey = (sid, date, period) => `${sid}|${date}|${period}`;
 
 /**
  * @param {Array} sources 依匯入先後排列
  * @returns {{
- *   records: Map<string, object>,   // cellKey → 生效的紀錄（原紀錄＋sid、sourceIndex）
+ *   records: Map<string, object>,   // rawCellKey → 生效的紀錄（原紀錄＋sid、sourceIndex）
  *   removed: Array<object>,         // 被取代掉的紀錄（＋sid、classId、sourceIndex、coveredBy）
  *   ranges: Array<Map>,             // 每份的 coverRanges
  * }}
@@ -51,7 +52,7 @@ export function mergeSources(sources) {
       for (let j = i + 1; j < sources.length; j++) if (inRange(ranges[j].get(w.coverClass), r.date)) coveredBy.push(j);
       const rec = { ...r, sid: w.sid, classId: w.ownerClass, coverClass: w.coverClass, sourceIndex: i };
       if (coveredBy.length) { removed.push({ ...rec, coveredBy }); continue; }
-      const k = cellKey(w.sid, r.date, r.period);
+      const k = rawCellKey(w.sid, r.date, r.period);
       const had = records.get(k);
       if (!had || had.sourceIndex < i) records.set(k, rec);   // 同一份裡先出現的列為準
     }

@@ -4,7 +4,7 @@
 //   B 以節為主：點某一節，彈出全班座號大按鈕，點座號切換，或輸入「3 12 25」Enter。
 import { daySlots } from '../../src/index.js';
 import { html, fmtDate, wdName, icon, todayIso, officialResult } from '../ui.js';
-import { trackedStudents, attendanceState, addDays, mondayOf, weekdayOf } from '../model.js';
+import { trackedStudents, attendanceOf, addDays, mondayOf, weekdayOf } from '../model.js';
 import { dayMarksOn, periodMarksOn } from './timetable.js';
 import { stepHead } from './shell.js';
 import { BRUSHES, PRESENT, overlayOf, baseCodes, effectiveCode, cellKey, diffRows, codeLabel, codeClass, sameCode } from '../roll.js';
@@ -37,7 +37,7 @@ export function weekModel(app, cls, result) {
 
 /** 與底稿的差異清單（含科目、學生資料）；畫面與匯出共用 */
 export function fullDiff(app, cls, result) {
-  const att = attendanceState(app.data, cls);
+  const att = attendanceOf(app.data, cls, result);
   const base = baseCodes(att, cls);
   const roster = new Map((cls.students ?? []).map((s) => [s.id, s]));
   const sch = result?.schedule;
@@ -82,7 +82,7 @@ export function rollView(app, cls, result) {
   const sid = students.some((s) => s.id === app.ui.rollSid) ? app.ui.rollSid : students[0].id;
   const student = students.find((s) => s.id === sid);
   const wk = weekModel(app, cls, result);
-  const att = attendanceState(app.data, cls);
+  const att = attendanceOf(app.data, cls, result);
   const base = baseCodes(att, cls);
   const overlay = overlayOf(cls);
   const byStudent = new Map(result.students.map((s) => [s.student.id, s]));

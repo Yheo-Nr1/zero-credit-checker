@@ -1,14 +1,14 @@
 // 第 5 步 請假與缺曠（DESIGN.md §5「學生缺曠清單」、mockups/學生缺曠.html）
 // 主畫面＝學生缺曠清單（缺曠 .xls 匯入）；從 Excel 貼上（貼上即預覽）與手動登記的請假放在下面。
 import { html } from '../ui.js';
-import { trackedStudents, attendanceState } from '../model.js';
+import { trackedStudents, attendanceOf } from '../model.js';
 import { stepHead } from './shell.js';
 import { leavePreviewView } from './importview.js';
 import { attendanceList, attendanceEmpty, attFileButton } from './attendance.js';
 
 export function leaveView(app, cls, result) {
   const pasteOpen = !!app.ui.leavePaste || !!app.ui.leaveText;
-  const att = cls ? attendanceState(app.data, cls) : null;
+  const att = cls ? attendanceOf(app.data, cls, result) : null;
   // 空白卡自己有主要按鈕時，頁首那顆改次要（一個畫面只有一顆主要按鈕）
   const tracked = cls ? trackedStudents(cls) : [];
   // 已有手動登記或貼上的請假：不放整張空白卡，請假清單直接看得到
