@@ -186,7 +186,7 @@ export function renderXlsx(model) {
           { v: row.threshold, f: `ROUNDUP(B${r}/3,0)`, s: 'tdn' },
           // 總修習節數為 0：引擎判定「無上課節數」（不算達標），公式也要先判斷，否則 0×3≥0 會變成已達
           { v: row.noSessions ? NO_SESSIONS : row.reached ? '已達 1/3' : '未達', f: `IF(B${r}<=0,"${NO_SESSIONS}",IF(F${r}*3>=B${r},"已達 1/3","未達"))`, s: row.noSessions ? 'dim' : row.reached ? 'bad' : 'ok' },
-          { v: row.noSessions ? '—' : row.remaining ?? 0, f: `IF(B${r}<=0,"—",IF(F${r}*3>=B${r},0,INT((B${r}-1)/3)-F${r}))`, s: row.reached ? 'bad' : row.level === 'near' ? 'warn' : 'tdn' },
+          { v: row.noSessions ? '—' : row.reached ? '已達' : row.remaining === 0 ? '不能再缺課' : row.remaining ?? 0, f: `IF(B${r}<=0,"—",IF(F${r}*3>=B${r},"已達",IF(INT((B${r}-1)/3)-F${r}=0,"不能再缺課",INT((B${r}-1)/3)-F${r})))`, s: row.reached ? 'bad' : row.level === 'near' ? 'warn' : 'tdn' },
           { v: !SEC.crossing ? '（未選）' : row.crossing ? `${row.crossing.dateText} 第${row.crossing.period}節\n（累計第 ${row.crossing.cumulative} 節）` : '—', s: row.crossing ? 'badL' : 'tdc' },
         ]);
         r++;

@@ -3,7 +3,7 @@
 // 清單只有一份資料（app/calendar-list.js）；這裡只負責畫面。
 import { computeClass, entryImpact, halfDayPeriods, judge } from '../../src/index.js';
 import { isEnrolled } from '../../src/enrollment.js';
-import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, modeLabel, officialOf, officialResult } from '../ui.js';
+import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, modeLabel, officialOf, officialResult, remainingText } from '../ui.js';
 import { allMarkTypes, canCompute, compute, engineInput } from '../model.js';
 import { ALL_PERIODS, formEntry, quickPressed,
   listEntries, ceremonyEntries, entriesForClass, listTrash, appliesToGrade, byDate, checkValues, saveEntry,
@@ -107,7 +107,7 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
     <p class="small">${base} − ${s.deducted[mode]}${makeup ? ` ＋ ${makeup}` : ''}${removed ? ` − ${removed}` : ''} ＝ ${r.total}；扣除 ${s.deducted[mode]} 節 ＝ ${byType}</p>
     <p class="ded-eq"><b>${r.numerator}</b> <span class="muted">缺課節數</span> ÷ <b>${r.total}</b> <span class="muted">總節數</span> ＝ ${pct}%（${r.numerator} × 3 ＝ ${r.numerator * 3} ${r.reached ? '≥' : '<'} ${r.total}）</p>
     ${held ? html`<p class="small">這一科暫停判定，上面的數字只供核對。</p>`
-      : r.level === 'no_sessions' ? '' : html`<p class="small">${r.reached ? `已達門檻。門檻是 ${Math.ceil(r.total / 3)} 節，已缺 ${r.numerator} 節。` : `還能再缺 ${r.remaining} 節。`}</p>`}
+      : r.level === 'no_sessions' ? '' : html`<p class="small">${r.reached ? `已達門檻。門檻是 ${Math.ceil(r.total / 3)} 節，已缺 ${r.numerator} 節。` : `${remainingText(r.remaining)}。`}</p>`}
     ${kept ? html`<div class="note info">● 清單上的 ${kept} 筆列為上課：總節數 ${fullTotal} → ${r.total}，缺課 ${fullNum} → ${r.numerator}${held ? '' : fullReached !== r.reached ? `，判定由「${fullReached ? '已達 1/3' : '未達'}」變成「${r.reached ? '已達 1/3' : '未達'}」` : '，判定不變'}（箭頭左邊是清單全部都不列上課的結果）。</div>` : ''}
   </section>`;
 

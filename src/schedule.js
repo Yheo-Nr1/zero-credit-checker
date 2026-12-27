@@ -158,6 +158,13 @@ export function buildActualSchedule(input) {
   const moveLog = [];
   const candidates = [];
   const replaced = resolveMoves(input.moves);
+  // 標示更改、卻沒有任何可對應的舊列（原單沒匯入）：照常套用，提示一下
+  for (const m of input.moves ?? []) {
+    if (!isCorrection(m) || m.cancelled || m.pending || replaced.has(m) || !issuedDateOf(m)) continue;
+    const found = input.moves.some((o) => o !== m && (isOlderTarget(o, m)
+      || (issuedDateOf(o) < issuedDateOf(m) && o.from?.date === m.from?.date && String(o.from?.period) === String(m.from?.period))));
+    if (!found) anomalies.push({ code: 'move_correction_no_original', severity: 'warning', moveId: m.id, date: m.from?.date, message: `${moveName(m)}：標示更改但找不到原單，已照常套用` });
+  }
   (input.moves ?? []).forEach((mv, order) => {
     const entry = { ...mv, status: 'applied', resolvedSubject: null, resolvedTeacher: null };
     moveLog.push(entry);
@@ -285,6 +292,7 @@ export function buildActualSchedule(input) {
       anomalies.push({
         code: 'move_target_conflict', severity: 'error', moveId: top.move?.id ?? null, date, period: p,
         subjects: [...others.map((o) => o.subject), top.subject],
+        relatedIds: [...others.map((o) => o.move?.id), top.move?.id].filter(Boolean),   // 撞在一起的每一筆調課
         message: `同節多課：${date} 第${p}節 同時有${[...others, top].map((o) => `「${o.subject}」`).join('與')}（${why}）。暫以調入的「${top.subject}」計算，請確認`,
       });
       slot.displaced = others.map((o) => ({ subject: o.subject, teacher: o.teacher, origin: o.origin, move: o.move }));
@@ -327,7 +335,8 @@ const isSlipCancel = (m) => !!m.slipCancel || (/取消|作廢|撤銷|不調/.tes
  * - 科目和「之前從這一節調走的那一科」相同 → 學校重發（單據註記「更改」），從原課表重新寫起，算覆蓋。
  * - 其他（含單據沒寫科目）→ 在調「調進來的那一科」，不算覆蓋（分開比較）。
  * 使用者手動取消的不參與比較。
- * @returns {Map<object, {status:'superseded'|'duplicate', by:object}>} 不再生效的調課
+ * 備註寫「更改」＝更正前一張單（2026-12-27）：較早發出、同科目、移入同一節的舊列停用（corrected）。
+ * @returns {Map<object, {status:'superseded'|'duplicate'|'corrected', by:object}>} 不再生效的調課
  */
 export function resolveMoves(moves) {
   const out = new Map();
@@ -396,8 +405,24 @@ export function resolveMoves(moves) {
     const top = rest.reduce((a, b) => (newer(b, a) ? b : a));
     for (const m of rest) if (newer(top, m)) out.set(m, { status: 'superseded', by: top });
   }
+  // 由新到舊：連續更正時留最新的那一筆
+  const fixes = (moves ?? []).filter((m) => isCorrection(m) && !m.pending && !m.cancelled && issuedDateOf(m))
+    .sort((a, b) => issuedDateOf(b).localeCompare(issuedDateOf(a)));
+  for (const m of fixes) {
+    if (out.has(m)) continue;
+    for (const o of moves) {
+      if (o === m || out.has(o) || o.pending || (o.cancelled && !isSlipCancel(o))) continue;
+      if (isOlderTarget(o, m)) out.set(o, { status: 'corrected', by: m });
+    }
+  }
   return out;
 }
+
+const isCorrection = (m) => /更改|更正/.test(m.note ?? '');
+const alikeSubject = (a, b) => abbreviationMatches(a, b) || abbreviationMatches(b, a);
+/** o 是不是「更正單 m」要取代的舊列：較早發出、同科目、移入同一節 */
+const isOlderTarget = (o, m) => !!issuedDateOf(o) && issuedDateOf(o) < issuedDateOf(m)
+  && o.to?.date === m.to?.date && periodKey(o.to?.period ?? '') === periodKey(m.to?.period ?? '') && alikeSubject(o.subject ?? '', m.subject ?? '');
 
 /**
  * 學校重發調課單只改其中一部分時，舊單剩下的列仍在套用，會和新單撞成「同節多課」。

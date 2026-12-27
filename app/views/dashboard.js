@@ -11,7 +11,7 @@ import {
 import { timetableOf, trackedClasses, canCompute, addDays, compute } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { fileButton } from './shell.js';
-import { canMiss } from '../../src/report/warning.js';
+import { canMiss, monthLines } from '../../src/report/warning.js';
 import { halfListNote, halfStudentNote } from '../half.js';
 
 const md = (iso) => (iso ? fmtDate(iso, false) : '—');
@@ -165,11 +165,13 @@ function classBody(app, c) {
 }
 
 // ---------- 學生 ----------
+const dateBlock = (items) => monthLines(items).map(([m, t]) => html`<span class="dline"><b>${m}</b><span>${t}</span></span>`);
+
 function studentBody(app, c, s) {
   const i = c.students.indexOf(s);
   const prev = c.students[i - 1];
   const next = c.students[i + 1];
-  const nav = html`<div class="actions no-print">${prev ? html`<a class="btn sm" href="${stuHref(prev)}">‹ ${prev.student.name}</a>` : ''}${next ? html`<a class="btn sm" href="${stuHref(next)}">${next.student.name} ›</a>` : ''}</div>`;
+  const nav = html`<div class="actions no-print">${prev ? html`<a class="btn sm" href="${stuHref(prev)}">‹ ${seatName(prev.student)}</a>` : ''}${next ? html`<a class="btn sm" href="${stuHref(next)}">${seatName(next.student)} ›</a>` : ''}</div>`;
   const stuPage = `#/student/${enc(s.student.id)}?class=${enc(c.id)}`;
   if (!c.hasData) return html`${nav}<section class="card empty-state"><h2>這位學生沒有缺曠紀錄</h2><p class="small">這班還沒匯入缺曠 .xls，所以無法判斷，不能當成全勤。</p><div class="actions">${attButton(true)}</div></section>`;
   if (!s.pending && !s.model) return html`${nav}<section class="card att-bad"><span class="pill danger" style="align-self:flex-start">✕ 不能計算</span><h2>先不顯示缺課數字，也不能下載預警單</h2><p class="small muted">${s.problem}。</p></section>`;
@@ -187,16 +189,17 @@ function studentBody(app, c, s) {
     </section>
     ${m.subjects.length ? html`
     <section class="card"><h2>一、各科累計 <span class="small muted">只列有計入缺曠的科目</span></h2>
-      <div class="scroll dash-wide"><table class="t"><thead><tr><th>科目</th><th class="num">學期總節數</th><th class="num">1/3 門檻</th><th class="num">已累計</th><th class="num">還能再缺</th><th class="num">缺課比例</th><th style="width:160px"></th><th>狀態</th></tr></thead>
-        <tbody>${m.subjects.map((x) => html`<tr class="${LEVEL_ROW[x.level] ?? ''}"><td class="strong dash-nw">${x.subject}</td><td class="num">${x.total}</td><td class="num">${x.threshold ?? '—'}</td><td class="num strong">${x.counted}</td><td class="num">${canMiss(x)}</td><td class="num">${x.ratio}</td><td>${meter(x)}</td><td>${pill(x.level)}</td></tr>`)}</tbody></table></div>
-      <div class="dash-cards">${m.subjects.map((x) => html`<div class="dash-stu ${x.level}"><span class="dash-stu-head"><b>${x.subject}</b>${pill(x.level)}</span>${meter(x)}<span class="small">已累計 ${x.counted} 節・門檻 ${x.threshold ?? '—'}・還能再缺 ${canMissText(x)}<br>學期總節數 ${x.total}・缺課比例 ${x.ratio}</span></div>`)}</div>
+      <div class="scroll dash-wide"><table class="t"><thead><tr><th>科目</th><th class="num">學分</th><th class="num">學期總節數</th><th class="num">1/3 門檻</th><th class="num">已累計</th><th class="num">還能再缺</th><th class="num">缺課比例</th><th style="width:160px"></th><th>狀態</th></tr></thead>
+        <tbody>${m.subjects.map((x) => html`<tr class="${LEVEL_ROW[x.level] ?? ''}"><td class="strong dash-nw">${x.subject}</td><td class="num">${x.credits ?? '—'}</td><td class="num">${x.total}</td><td class="num">${x.threshold ?? '—'}</td><td class="num strong">${x.counted}</td><td class="num">${canMiss(x)}</td><td class="num">${x.ratio}</td><td>${meter(x)}</td><td>${pill(x.level)}</td></tr>`)}</tbody></table></div>
+      <div class="dash-cards">${m.subjects.map((x) => html`<div class="dash-stu ${x.level}"><span class="dash-stu-head"><b>${x.subject}</b>${pill(x.level)}</span>${meter(x)}<span class="small">已累計 ${x.counted} 節・門檻 ${x.threshold ?? '—'}・還能再缺 ${canMissText(x)}<br>${x.credits ?? '—'} 學分・學期總節數 ${x.total}・缺課比例 ${x.ratio}</span></div>`)}</div>
     </section>
     <section class="card"><h2>二、缺曠日期明細 <span class="small muted">括號為節次</span></h2>
-      <div class="scroll dash-wide"><table class="t"><thead><tr><th>科目</th><th>假別</th><th>日期（節次）</th><th class="num dash-nw">節數</th></tr></thead>
-        <tbody>${m.detail.map((d) => html`<tr><td class="strong dash-nw">${d.subject}</td><td class="dash-nw">${d.type}</td><td>${d.dates}</td><td class="num">${d.count}</td></tr>`)}</tbody></table></div>
-      <div class="dash-cards">${m.detail.map((d) => html`<div class="dash-stu"><b>${d.subject}・${d.type} ${d.count} 節</b><span class="small">${d.dates}</span></div>`)}</div>
+      <div class="scroll dash-wide"><table class="t"><thead><tr><th>科目</th><th class="num dash-nw">學分</th><th>假別</th><th class="l">日期（節次）</th><th class="num dash-nw">節數</th></tr></thead>
+        <tbody>${m.detail.map((d) => html`<tr><td class="strong dash-nw">${d.subject}</td><td class="num">${d.credits ?? '—'}</td><td class="dash-nw">${d.type}</td><td class="l">${dateBlock(d.items)}</td><td class="num">${d.count}</td></tr>`)}</tbody></table></div>
+      <div class="dash-cards">${m.detail.map((d) => html`<div class="dash-stu"><b>${d.subject}（${d.credits ?? '—'} 學分）・${d.type} ${d.count} 節</b><span class="small">${dateBlock(d.items)}</span></div>`)}</div>
     </section>` : ''}
-    <section class="card">${m.other ? html`<p class="small">另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。</p>` : ''}<h2>三、說明</h2>${m.notes.map((n) => html`<p class="small muted">${n}</p>`)}</section>`;
+    ${m.other ? html`<section class="card"><h2>未列入上表的紀錄</h2><p class="small muted">假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除。</p><ul class="small">${m.other.split('、').map((x) => html`<li>${x}</li>`)}</ul></section>` : ''}
+    <section class="card"><h2>三、說明</h2>${m.notes.map((n) => html`<p class="small muted">${n}</p>`)}</section>`;
 }
 
 // ---------- 目前計算基準 ----------
@@ -330,7 +333,7 @@ export function dashboardView(app, args = []) {
     if (c && (level === 'class' || s)) {
       const grade = { href: gradeHref(c.grade), label: GRADE_NAMES[c.grade] };
       return html`<div class="page">
-        ${crumbs([school, grade, s ? { href: classHref(c.id), label: c.name } : { label: c.name }, ...(s ? [{ label: s.student.name }] : [])])}
+        ${crumbs([school, grade, s ? { href: classHref(c.id), label: c.name } : { label: c.name }, ...(s ? [{ label: seatName(s.student) }] : [])])}
         ${scopeCard(classes, { title: s ? html`<span class="muted">${c.name}</span> ${seatName(s.student)}` : c.name, grade: c.grade, classId: c.id })}
         ${toolbar(app, { search: !s })}
         ${strip(gapsInScope(gaps, { classId: c.id }), !!s)}

@@ -44,7 +44,7 @@ function mergePlan(plan) {
   if (!touched.length) return '';
   return html`<div><h3>和之前匯入的合併</h3>
     <p class="small muted">每班只取代新檔最早日到最晚日（含當天）的舊紀錄，範圍外保留。範圍內新檔沒有的紀錄會移除。</p>
-    <ul class="att-list">${touched.map((p) => html`<li class="note ${p.removed ? 'warn' : 'info'}">${p.removed ? '!' : '●'} ${p.name}：取代 ${md(p.from)}～${md(p.to)}。範圍內舊紀錄 ${p.replaced - p.cleared} 筆改用新檔（其中 ${p.removed - p.cleared} 筆新檔沒有、會移除${p.changed ? `，${p.changed} 筆假別改變` : ''}），新增 ${p.added} 筆；${p.cleared ? html`<span class="strong">另有範圍外 ${p.cleared} 筆依你的勾選一併清掉。</span>` : ''}範圍外保留 ${p.kept} 筆。${p.absent.length ? html`<br><span class="strong">新檔裡沒有出現的學生 ${p.absent.length} 人，他們範圍內的紀錄也會移除：${names(p.absent)}</span>` : ''}</li>`)}</ul></div>`;
+    <ul class="att-list">${touched.map((p) => html`<li class="note ${p.removed ? 'warn' : 'info'}">${p.removed ? '!' : '●'} ${p.seat ? `${p.seat} 號 ` : ''}${p.name}：取代 ${md(p.from)}～${md(p.to)}。範圍內舊紀錄 ${p.replaced - p.cleared} 筆改用新檔（其中 ${p.removed - p.cleared} 筆新檔沒有、會移除${p.changed ? `，${p.changed} 筆假別改變` : ''}），新增 ${p.added} 筆；${p.cleared ? html`<span class="strong">另有範圍外 ${p.cleared} 筆依你的勾選一併清掉。</span>` : ''}範圍外保留 ${p.kept} 筆。${p.absent.length ? html`<br><span class="strong">新檔裡沒有出現的學生 ${p.absent.length} 人，他們範圍內的紀錄也會移除：${names(p.absent)}</span>` : ''}</li>`)}</ul></div>`;
 }
 
 /** 範圍外還有舊紀錄時明確問要不要清（預設保留） */
@@ -54,7 +54,7 @@ function staleAsk(app, items) {
   const total = list.reduce((n, s) => n + s.records, 0);
   const days = (s) => `${s.recordDates.slice(0, 8).map(md).join('、')}${s.recordDates.length > 8 ? ` 等 ${s.recordDates.length} 天` : ''}`;
   return html`<div class="note warn att-stale"><span class="strong">! 之前匯入的紀錄有 ${total} 筆落在這次檔案的日期範圍外，要一併清掉嗎？</span>
-    <ul>${list.map((s) => html`<li>${s.name}：${days(s)}，共 ${s.records} 筆（來自 ${s.files.join('、')}）；這次的檔只有 ${md(s.from)}～${md(s.to)}</li>`)}</ul>
+    <ul>${list.map((s) => html`<li>${s.seat ? `${s.seat} 號 ` : ''}${s.name}：${days(s)}，共 ${s.records} 筆（來自 ${s.files.join('、')}）；這次的檔只有 ${md(s.from)}～${md(s.to)}</li>`)}</ul>
     <label class="check"><input type="checkbox" data-action="att-clear" ${app.ui.impAttClear ? 'checked' : ''}> 一併清掉這 ${total} 筆舊紀錄（不勾就保留）</label>
     <span class="small">只有這次是舊檔的更正版、那幾天的紀錄已在學校系統銷掉時才勾。如果這次只是其中一段期間的檔，請不要勾。</span></div>`;
 }
@@ -291,7 +291,7 @@ export function attendanceTab(app, cls, st, att) {
       ${eff ? html`<div class="note info">● 這位學生有週課表補登：${eff.rolled} 節補登的缺曠已併入下表${eff.cleared ? `，並取代了學務處底稿的 ${eff.cleared} 節` : ''}；明細裡標「補登」的就是。計入 1/3 的數字已含補登，和各科判定一致。<a href="#/roll">到週課表補登</a></div>` : ''}
       <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節。第 0、8、9 節與其他假別完整列出，灰底標「不計入」；「自」只記錄。點假別或任一格看明細。</p>
       <div class="scroll"><table class="t att-stat stack">
-        <thead><tr><th>假別</th>${PERIODS.map((p) => html`<th class="num ${countedPeriods.has(p) ? '' : 'nc'}">${p}${countedPeriods.has(p) ? '' : html`<br><small>不計入</small>`}</th>`)}<th class="num">全部合計</th><th class="num cnt">計入 1/3</th></tr></thead>
+        <thead><tr><th>假別</th>${PERIODS.map((p) => html`<th class="num ${countedPeriods.has(p) ? '' : 'nc'}">${Number(p) === 0 ? '晨讀' : `第 ${p} 節`}${countedPeriods.has(p) ? '' : html`<br><small>不計入</small>`}</th>`)}<th class="num">全部合計</th><th class="num cnt">計入 1/3</th></tr></thead>
         <tbody>${a.types.map((t) => { const tag = typeTag(t); return html`<tr class="${t.type ? '' : 'row-warn'}">
           <td class="td-full ${cellOn(t.key, 'all') ? 'on' : ''}"><button class="cellbtn ${t.countedType ? 'strong' : 'muted'}" data-action="att-sel" data-type="${t.key}" data-period="">${typeName(t)}</button>${tag ? html` <span class="tag">${tag}</span>` : ''}</td>
           ${PERIODS.map((p) => cell(t, p, t.periods[p] ?? 0))}

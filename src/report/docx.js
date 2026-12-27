@@ -88,7 +88,7 @@ export function renderDocx(model) {
           td(r.modeLabel, { b: true, fill: C.head, align: 'center' }), tc(r.total), tc(r.absent), tc(r.personal), tc(r.missing), tc(r.numerator, { b: true }),
           tc(r.percentText), tc(r.noSessions ? '—' : `${r.threshold} 節`),
           r.noSessions ? tc('無上課節數', { b: true, color: C.mute, fill: C.head }) : tc(r.reached ? '已達 1/3' : '未達', { b: true, color: tone[0], fill: tone[1] }),
-          tc(r.reached || r.noSessions ? '—' : `${r.remaining} 節`, { color: r.level === 'near' ? C.amber : undefined }),
+          tc(r.reached || r.noSessions ? '—' : r.remaining === 0 ? '不能再缺課' : `${r.remaining} 節`, { color: r.level === 'near' ? C.amber : undefined }),
         ]);
       }
       body.push(table(rows, [1000, 1150, 760, 760, 760, 860, 960, 1106, 1450, 1060], { headerRows: 1 })); // 寬度總和與原本相同（9866）

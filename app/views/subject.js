@@ -1,6 +1,6 @@
 // 單科證據明細：判定、三模式算式、逐週表（含小計與總計）、每筆缺席追溯、調課紀錄、依據與資料版本
 import { weeklyBreakdown, LEAVE_TYPES, MODES, dates, isDeducted, deductionText } from '../../src/index.js';
-import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, reportModeSelect, provisionalText } from '../ui.js';
+import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeSelect, provisionalText } from '../ui.js';
 import { ELECTIVE_NAMES, ELECTIVE_NOTE } from '../../src/constants.js';
 import { enrollmentText } from '../../src/enrollment.js';
 import { allMarkTypes, classView } from '../model.js';
@@ -46,7 +46,7 @@ export function subjectView(app, cls, result, studentId, subject) {
       <div class="big">${r.numerator} <span class="muted" style="font-size:15px;font-weight:400">／ ${r.total} 節</span></div>
       <div class="small">${r.formula}</div>
       <div class="small">總節數：${base}${s.basis === 'credits' && dedText ? ` − 扣除 ${s.deducted[m]}（${dedText}）` : ''}${sr.removed?.[m] ? ` − 轉入前／休學期間 ${sr.removed[m]}` : ''} ＝ ${r.total}</div>
-      ${held ? '' : html`<div class="small">${r.reached ? `達標時間點：${cross}` : `還能再缺 ${r.remaining} 節`}</div>`}
+      ${held ? '' : html`<div class="small">${r.reached ? `達標時間點：${cross}` : remainingText(r.remaining)}</div>`}
       ${r.excludedMajor ? html`<div class="small muted">已排除重大變故事假 ${r.excludedMajor} 節</div>` : ''}
     </div>`;
   });

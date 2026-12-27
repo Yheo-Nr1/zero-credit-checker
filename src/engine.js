@@ -572,7 +572,9 @@ function computeStudent(student, rawAbsences, ctx) {
     rec.teacher = slot.teacher;
     rec.slotOrigin = slot.origin;
     rec.move = slot.move ?? null;
-    if (slot.displaced) flag('absence_on_conflict', 'error', `${a.date} 第${period}節 有同節多課衝突（${[slot.subject, ...slot.displaced.map((d) => d.subject)].join('／')}），科目對應待確認`);
+    // 同節多課是調課造成的：不擋判定（使用者 2026-12-27）。兩門同一科沒有疑義，不提示
+    const clash = slot.displaced ? [slot.subject, ...slot.displaced.map((d) => d.subject)] : [];
+    if (new Set(clash).size > 1) flag('absence_on_conflict', 'warning', `${a.date} 第${period}節 有同節多課衝突（${clash.join('／')}），先算在「${slot.subject}」，請確認`);
     if (!countedPeriods.has(period)) { rec.status = 'non_counted_period'; continue; }
     if (!isCredited(slot.subject, subjectSettings)) { rec.status = 'non_credit'; continue; }
     if (!COUNTED_LEAVE_TYPES.includes(type)) { rec.status = 'not_counted_type'; continue; }

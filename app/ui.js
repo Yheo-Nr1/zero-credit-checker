@@ -40,6 +40,8 @@ export function periodLabel(p) {
   return `第 ${p} 節`;
 }
 export const modeLabel = (m) => MODE_LABELS[m];
+/** 0 節寫「不能再缺課」（使用者 2026-12-27）：「還能再缺 0 節」讓人以為和缺課比例矛盾 */
+export const remainingText = (n) => (n === 0 ? '不能再缺課' : `還能再缺 ${n} 節`);
 /** 資料目前設定的正式判定算法 */
 export const officialOf = (data) => officialModeOf(data?.settings?.officialMode);
 /** 這一科這位學生，正式判定那一種算法的數字 */

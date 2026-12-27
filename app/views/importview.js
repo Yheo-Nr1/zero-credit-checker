@@ -7,6 +7,7 @@ import { attendanceCoverage } from '../dashboard.js';
 import { defaultTimetableChoice, planTimetableImport, timetablePublishDate, calendarImportChanges } from '../school.js';
 import { versionNo } from '../credits.js';
 import { attPreview, failedFiles } from './attendance.js';
+import { seatName } from './overview.js';
 import { carryBlock } from './deductions.js';
 import { KIND_NAME, rosterFileCandidates, defaultRosterChoice } from '../importbatch.js';
 
@@ -355,7 +356,7 @@ export function leavePreviewView(pv) {
   const multi = pv.multi;
   const addBtn = (r) => html`<button class="btn sm" data-action="leave-track" data-class="${r.cls.id}" data-id="${r.student.id}">加入並設為檢核對象</button>`;
   return html`<div class="actions"><span class="pill ok">✓ 可套用 ${pv.ok + pv.warn} 節</span>${pv.warn ? html`<span class="pill warn">! 其中 ${pv.warn} 節該節沒課（會記錄、不計入）</span>` : ''}${pv.untracked ? html`<span class="pill warn">! ${pv.untracked} 人不在 0 學分檢核對象</span>` : ''}${pv.skip ? html`<span class="pill info">● 略過 ${pv.skip} 節</span>` : ''}${errs.length ? html`<span class="pill danger">✕ 無法套用 ${errs.length} 列</span>` : ''}</div>
-    ${untracked.length ? html`<div class="note warn">! ${untracked.slice(0, 3).map((r) => `「${r.student.name}」（${r.cls.name}）`).join('、')}${untracked.length > 3 ? ` 等 ${untracked.length} 人` : ''}不在 0 學分檢核對象，這些列先不套用。按「加入並設為檢核對象」會把他們加進該班的挑選名單，這些列就能套用。</div>` : ''}
+    ${untracked.length ? html`<div class="note warn">! ${untracked.slice(0, 3).map((r) => `「${seatName(r.student)}」（${r.cls.name}）`).join('、')}${untracked.length > 3 ? ` 等 ${untracked.length} 人` : ''}不在 0 學分檢核對象，這些列先不套用。按「加入並設為檢核對象」會把他們加進該班的挑選名單，這些列就能套用。</div>` : ''}
     ${errs.length ? html`<div class="note danger">✕ ${errs.slice(0, 3).map((r) => `${r.raw}：${readableDates(r.message)}`).join('；')}${errs.length > 3 ? ` 等 ${errs.length} 列` : ''}。這些列不會套用，修正貼上內容後預覽會自動更新。</div>` : ''}
     <div class="scroll"><table class="t stack">
       <thead><tr><th></th>${multi ? html`<th>班級</th>` : ''}<th>學生</th><th>日期</th><th>節次</th><th>科目（依當天實際課表）</th><th>假別</th><th>備註</th><th>說明</th></tr></thead>

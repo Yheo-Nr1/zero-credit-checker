@@ -14,7 +14,7 @@ const render = (ui = {}) => String(overviewView({ data: d, rev: 1, ui: { ...fres
 
 test('全部通過時併成一條資料狀態，不另出判定前檢查卡', () => {
   const s = render();
-  assert.match(s, /class="card status-card"[\s\S]*判定前檢查全部通過[\s\S]*調課已反映到[\s\S]*尚未匯入缺曠檔[\s\S]*待人工確認 \d+ 筆/);
+  assert.match(s, /class="card status-card[^"]*"[\s\S]*判定前檢查全部通過[\s\S]*調課已反映到[\s\S]*尚未匯入缺曠檔[\s\S]*待人工確認 \d+ 筆/);
   assert.ok(!s.includes('aria-label="判定前檢查"'));
 });
 

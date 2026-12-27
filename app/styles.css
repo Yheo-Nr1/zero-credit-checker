@@ -1150,3 +1150,13 @@ table.t tr.row-msg > td.info { color: var(--info-text); }
 .move-alerts li.move-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .move-alert-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
 .move-mark { color: var(--warn-text); font-weight: 700; }
+
+/* ---------- 使用者 2026-12-27 回饋 ---------- */
+a.brand { color: inherit; text-decoration: none; min-height: 44px; min-width: 44px; }
+a.brand:hover .brand-text, a.brand:focus-visible .brand-text { text-decoration: underline; }
+a.chip { display: inline-flex; align-items: center; justify-content: center; }
+.dline { display: flex; gap: 12px; text-align: left; line-height: 1.9; }
+.dline > b { flex: 0 0 3.2em; text-align: right; }
+.dline > span { flex: 1; min-width: 0; }
+.move-msg-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: 12px; vertical-align: middle; }
+.status-lines { flex-direction: column; align-items: flex-start; }
