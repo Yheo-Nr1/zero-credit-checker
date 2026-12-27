@@ -55,9 +55,10 @@ test('標準答案：三種節數與各類扣除（含始業式第1～3節、休
   // 物理 1×8＝8；兩種都扣颱風假1＝7
   assert.deepEqual(subjectOf(r, '物理').totals, { loose: 8, broad: 7, narrow: 7 });
   // 音樂（單雙週，學分無法推算，暫以逐節計數）：休業式下午那節沒有課，兩種都扣
-  assert.deepEqual(subjectOf(r, '音樂').deductedByType.narrow, { closing: 1 });
-  assert.deepEqual(subjectOf(r, '音樂').deductedByType.broad, { closing: 1 });
-  assert.deepEqual(subjectOf(r, '音樂').totals, { loose: 4, broad: 3, narrow: 3 });
+  // 休業式下午的音樂不列入節數，不算扣除
+  assert.deepEqual(subjectOf(r, '音樂').deductedByType.narrow, {});
+  assert.deepEqual(subjectOf(r, '音樂').deductedByType.broad, {});
+  assert.deepEqual(subjectOf(r, '音樂').totals, { loose: 3, broad: 3, narrow: 3 });
   // 每一科都必須 實際 ≤ 應上 ≤ 表定
   for (const s of r.subjects) assert.ok(s.totals.narrow <= s.totals.broad && s.totals.broad <= s.totals.loose, s.subject);
   assert.deepEqual(r.meta.ceremonies, [

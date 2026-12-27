@@ -139,7 +139,7 @@ test('報告與預警單：逐筆寫出實際上課扣不扣，使用者指定�
   const slip = () => buildWarningSlip(s.result, { studentId: s.st.student.id, className: s.cls.name, skipHeld: true });
   const plain = report();
   assert.ok(plain.calendar.length > 0);
-  assert.ok(plain.calendar.every((c) => !c.pinned && (c.label.includes('模擬考') ? c.effect.startsWith('不扣除') : c.effect.startsWith('扣除'))), '沒有單筆指定時全部照類別：模擬考列為上課，其他扣除');
+  assert.ok(plain.calendar.filter((c) => c.effect !== '不列入節數').every((c) => !c.pinned && (c.label.includes('模擬考') ? c.effect.startsWith('不扣除') : c.effect.startsWith('扣除'))), '沒有單筆指定時全部照類別：模擬考列為上課，其他扣除');
   assert.doesNotMatch(slip().notes[0], /使用者指定/);
 
   setActual(s.data, find(s.data, '第一次期中考').ref, false, { now: new Date('2026-12-23T03:00:00Z') });

@@ -309,9 +309,7 @@ export function computeClass(input) {
   for (let w = firstWeek; w <= lastWeek; w++) {
     const monday = addDays(schedule.weekOneMonday, (w - 1) * 7);
     const days = eachDay(monday, addDays(monday, 6)).filter((d) => d >= semester.startDate && d <= semester.endDate);
-    const whole = monday >= semester.startDate && addDays(monday, 4) <= semester.endDate;
-    // 休業式那一週中午以後學期結束，就算休業式是週五也不是完整週
-    weekPlan.push({ week: w, monday, full: whole && !days.some((d) => ceremonies.endedDays.has(d)), days });
+    weekPlan.push({ week: w, monday, full: monday >= semester.startDate && addDays(monday, 4) <= semester.endDate, days });
   }
   // 週數算法：partialActual（預設，使用者 2026-12-27 定案）＝完整週×學分＋零星週按實際上課日的課表節數；
   // fixed＝使用者輸入行事曆週數；whole（2026-12-11～12-26 的預設，保留供相容）＝零星週也算整週
@@ -327,6 +325,12 @@ export function computeClass(input) {
       if (weekdayOf(d) > 5) continue;
       for (const slot of schedule.baseDay(d).values()) if (slot.subject === subject && countedPeriods.has(slot.period) && !ceremonies.ended.has(`${d}#${slot.period}`)) n++;
     }
+    return n;
+  };
+  /** 某科在這些日子裡、落在休業式中午以後（學期已結束）的原始課表節數 */
+  const endedCount = (subject, dates) => {
+    let n = 0;
+    for (const d of dates) if (weekdayOf(d) <= 5) for (const slot of schedule.baseDay(d).values()) if (slot.subject === subject && countedPeriods.has(slot.period) && ceremonies.ended.has(`${d}#${slot.period}`)) n++;
     return n;
   };
   const basis = input.totalBasis ?? 'credits';
@@ -367,24 +371,26 @@ export function computeClass(input) {
           for (let i = 0; i < weeks; i++) weekAllotment.push({ week: firstWeek + i, full: true, periods: cr.credits });
         } else {
           for (const w of weekPlan) {
-            const periods = w.full || weekRule === 'whole' ? cr.credits : baseCount(s.subject, w.days);
-            weekAllotment.push({ week: w.week, full: w.full, periods });
+            // 完整週＝學分（休業式剛好在週五時，扣掉中午以後的節數）；零星週＝實際上課日的節數
+            const cut = w.full && weekRule === 'partialActual' ? Math.min(cr.credits, endedCount(s.subject, w.days)) : 0;
+            const periods = w.full || weekRule === 'whole' ? cr.credits - cut : baseCount(s.subject, w.days);
+            weekAllotment.push({ week: w.week, full: w.full && !cut, periods });
           }
         }
         const base = weekAllotment.reduce((a, w) => a + w.periods, 0);
         for (const mode of MODES) creditTotals[mode] = base - deducted[mode] + added[mode];
         const partial = weekAllotment.filter((w) => !w.full);
         creditFormula = partial.length && weekRule === 'partialActual'
-          ? `${cr.credits}學分×${fullWeeks}完整週＋零星週${partial.map((w) => `第${w.week}週${w.periods}節`).join('、')}＝${base}`
+          ? `${cr.credits}學分×${weeks - partial.length}完整週＋零星週${partial.map((w) => `第${w.week}週${w.periods}節`).join('、')}＝${base}`
           : partial.length && weekRule === 'whole'
             ? `${cr.credits}學分×${weeks}週（含零星週${partial.length}週，算整週）＝${base}`
             : `${cr.credits}學分×${weeks}週＝${base}`;
         // 核對學分與課表：完整週×學分＋零星週依原始課表的節數，應等於實際課表逐節計數。
         // （整週算法本來就會讓零星週多算，不列為異常）
-        const checkBase = weekRule === 'fixed' ? base
+        const checkBase = weekRule !== 'whole' ? base
           : weekPlan.reduce((a, w) => a + (w.full ? cr.credits : baseCount(s.subject, w.days)), 0);
         if (checkBase + makeupCount !== slotTotals.loose) {
-          const what = (weekRule === 'fixed' ? creditFormula : `${cr.credits}學分×${fullWeeks}完整週＋零星週課表節數＝${checkBase}`)
+          const what = (weekRule !== 'whole' ? creditFormula : `${cr.credits}學分×${fullWeeks}完整週＋零星週課表節數＝${checkBase}`)
             + (makeupCount ? `，加週末補課 ${makeupCount} 節＝${checkBase + makeupCount}` : '');
           anomalies.push({
             code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,

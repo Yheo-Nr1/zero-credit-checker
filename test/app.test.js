@@ -38,7 +38,7 @@ test('組成引擎輸入：設定的扣除規則與週數規則會帶入', () =>
   assert.deepEqual(input.modeRules.broad, []);
 });
 
-test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式與休業式；零星週改整週；指定週數保留', () => {
+test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式與休業式；零星週按實際上課日；指定週數保留', () => {
   // 模擬 2026-12-11 以前的存檔：無 dataVersion 2、使用者改過勾選（應上也扣考試）、零星週只算實際節數
   const old = {
     dataVersion: 1,
@@ -58,7 +58,7 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
   assert.equal(d.settings.officialMode, 'broad');
   assert.equal(d.settings.denomNotice, true);
   assert.deepEqual(d.settings.modeRules.loose, []);
-  assert.equal(d.settings.weekRule, 'whole');
+  assert.equal(d.settings.weekRule, 'partialActual');
   assert.equal(d.settings.markTypes.fieldtrip, '校外教學');
   assert.equal(d.classes[0].name, '測試班');
   // 已是第 2 版的存檔不再動：使用者刻意取消的始業式不會被補回
@@ -71,15 +71,15 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
   // 沒有 dataVersion、也沒有 settings 的最舊存檔 → 全部預設
   const bare = normalizeData({ classes: [] });
   assert.deepEqual(bare.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);
-  assert.equal(bare.settings.weekRule, 'whole');
+  assert.equal(bare.settings.weekRule, 'partialActual');
 });
 
-test('新資料預設：零星週算整週、只算授課扣始業式與休業式、到校都算留在分母', () => {
+test('新資料預設：零星週按實際上課日、只算授課扣始業式與休業式、到校都算留在分母', () => {
   const d = emptyData();
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.equal(d.settings.weekRule, 'whole');
+  assert.equal(d.settings.weekRule, 'partialActual');
   const input = engineInput({ ...d, semester: { startDate: '2026-09-07', endDate: '2026-10-30' } }, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] });
-  assert.equal(input.weekRule, 'whole');
+  assert.equal(input.weekRule, 'partialActual');
   assert.ok(input.modeRules.narrow.includes('opening') && input.modeRules.narrow.includes('closing'));
   assert.deepEqual(input.modeRules.broad, ['holiday', 'typhoon', 'exam']);
 });

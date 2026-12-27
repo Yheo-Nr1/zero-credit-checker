@@ -303,12 +303,16 @@ export function recompute(input) {
     if (fixedWeeks || rule === 'whole') return cr;
     const monday = monday0 + (w - 1) * 7;
     const days = [0, 1, 2, 3, 4].map((d) => monday + d);
-    if (days.every((n) => n >= s0 && n <= s1 && !closingDays.has(isoOf(n)))) return cr;
-    let held = 0;
+    const full = days.every((n) => n >= s0 && n <= s1);
+    let held = 0, cut = 0;
     for (const n of days) {
-      for (const [p, s] of plain(n)) if (s === subject && counted.has(p) && !noClassAt(isoOf(n), p)) held++;
+      for (const [p, s] of plain(n)) {
+        if (s !== subject || !counted.has(p)) continue;
+        if (noClassAt(isoOf(n), p)) cut++;
+        else held++;
+      }
     }
-    return held;
+    return full ? cr - Math.min(cr, cut) : held;
   };
   const baseOf = (subject, cr) => {
     let sum = 0;

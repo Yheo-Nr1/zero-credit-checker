@@ -102,19 +102,19 @@ test('標準案例 10：始業式第 1～3 節、休業式全日（預設）。�
 });
 
 test('標準案例 11：examples/demo-input.js 的王小明（虛構）數學（手算見 1/3 判定正確性檢核報告）', () => {
-  // 4 學分 × 21 週＝84（表定）
+  // 4 學分 × 19 完整週＋開學週、休業式週實際節數＝82（表定）
   // 假日、颱風假扣 4 節：9/25 中秋、9/28 颱風 2 節、10/9 補假
   // 考試扣 5 節：10/14 期中考、12/3 期中考 2 節、1/18、1/19 期末考
-  // 到校都算＝84−4−5＝75；只算授課再扣 12/24 聖誕活動 2 節、1/21 休業式 2 節＝71
-  // 分子：授課 24、到校 24（12/3 考試節的缺席兩種都不算）、學分 25 → 24×3＝72 ≥ 71 達；72 < 75、75 < 84 未達
+  // 到校都算＝82−4−5＝73；只算授課再扣 12/24 聖誕活動 2 節、1/21 休業式 2 節＝69
+  // 分子：授課 24、到校 24（12/3 考試節的缺席兩種都不算）、學分 25 → 24×3＝72 ≥ 69 達；72 < 73、75 < 82 未達
   // 正式判定依到校都算（2026-12-26 定案）→ 未達
   // 排除重大變故事假：20／20／21 → 都未達
   const inp = structuredClone(demoInput);
   const r = computeClass(inp);
   const sr = r.students.find((s) => s.student.id === 'st01').subjects.find((s) => s.subject === '數學');
   const got = (v) => Object.fromEntries(['narrow', 'broad', 'loose'].map((m) => [m, [sr.modes[m][v].numerator, sr.modes[m][v].total, sr.modes[m][v].reached]]));
-  assert.deepEqual(got('noExclusion'), { narrow: [24, 71, true], broad: [24, 75, false], loose: [25, 84, false] });
-  assert.deepEqual(got('majorExcluded'), { narrow: [20, 71, false], broad: [20, 75, false], loose: [21, 84, false] });
+  assert.deepEqual(got('noExclusion'), { narrow: [24, 69, true], broad: [24, 73, false], loose: [25, 82, false] });
+  assert.deepEqual(got('majorExcluded'), { narrow: [20, 69, false], broad: [20, 73, false], loose: [21, 82, false] });
   assert.equal(sr.verdict.noExclusion.status, 'none');
   assert.equal(sr.verdict.majorExcluded.status, 'none');
   const indep = recompute(inp).students.get('st01').get('數學');

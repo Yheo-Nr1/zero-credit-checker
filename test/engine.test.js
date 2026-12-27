@@ -36,12 +36,9 @@ test('日期：星期、不存在日期、閏年', () => {
 test('總節數：無假日時三模式相同；第0節、課後輔導、無學分科目不計', () => {
   const r = computeClass(baseInput());
   const got = Object.fromEntries(r.subjects.map((s) => [s.subject, s.totals.loose]));
-  assert.deepEqual(got, { 數學: 24, 英文: 16, 國文: 8, 物理: 8, 美術: 4, 音樂: 4 });
-  // 10/30 是休業式（學期結束日），下午第6節的音樂固定沒有課：只算授課、到校都算各少 1 節（2026-12-26 裁決）
-  for (const s of r.subjects) {
-    const off = s.subject === '音樂' ? 1 : 0;
-    assert.deepEqual([s.totals.narrow, s.totals.broad], [s.totals.loose - off, s.totals.loose - off], s.subject);
-  }
+  assert.deepEqual(got, { 數學: 24, 英文: 16, 國文: 8, 物理: 8, 美術: 4, 音樂: 3 });
+  // 10/30 是休業式（學期結束日），中午以後學期結束，下午第6節的音樂三種算法都不列入（2026-12-27 裁決）
+  for (const s of r.subjects) assert.deepEqual([s.totals.narrow, s.totals.broad], [s.totals.loose, s.totals.loose], s.subject);
   assert.deepEqual(r.nonCreditSubjects, ['國文彈性', '社團', '自主學習']);
   assert.ok(!r.subjects.some((s) => s.subject === '晨讀')); // 第0節
   assert.equal(r.anomalies.length, 0);
@@ -233,7 +230,7 @@ test('單雙週：可指定第一週的週一（例如開學週不算第1週）'
   // 09/07 為第0週（雙）→ 音樂；09/18 為第1週（單）→ 美術
   assert.equal(daySlots(r.schedule, '2026-09-11').find((s) => s.period === '6').subject, '音樂');
   assert.equal(daySlots(r.schedule, '2026-09-18').find((s) => s.period === '6').subject, '美術');
-  assert.equal(subjectOf(r, '美術').totals.loose, 4);
+  assert.equal(subjectOf(r, '美術').totals.loose, 3);   // 10/30 下午不列入
   assert.equal(subjectOf(r, '音樂').totals.loose, 4);
 });
 
