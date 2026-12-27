@@ -3,7 +3,6 @@ import { html, icon } from '../ui.js';
 import { STEPS, canGoNext } from '../flow.js';
 import { trackedStudents, trackedClasses } from '../model.js';
 import { scopeSummary, scopeDetail } from './classes.js';
-import { scopeShort } from '../scope.js';
 import { MULTI_KINDS } from '../importbatch.js';
 
 const numOf = (s, current) => {
@@ -35,7 +34,7 @@ export function flowNav(flow, current) {
 export function flowMobileButton(flow, current, open, here = false) {
   const s = flow.steps.find((x) => x.key === current);
   const right = flow.attention ? `! ${flow.attention} 項待處理` : !flow.prepDone ? `準備 ${flow.prepCount}／3` : '';
-  return html`<button class="btn sm flow-m" data-action="ui-toggle" data-key="stepMenu" aria-expanded="${!!open}" aria-haspopup="dialog">${here ? '工作流程' : s ? `第 ${s.num} 步・${s.label}` : '計算設定與備份'}<span class="small">${right} ${open ? '▴' : '▾'}</span></button>`;
+  return html`<button class="btn sm flow-m" data-action="ui-toggle" data-key="stepMenu" aria-expanded="${!!open}" aria-haspopup="dialog">${here ? '工作流程' : s ? html`第 ${s.num} 步／6<span class="m-label">・${s.label}</span>` : '計算設定與備份'}<span class="small">${right ? html`<span class="right">${right}</span> ` : ''}${open ? '▴' : '▾'}</span></button>`;
 }
 
 /** 配色：淺色／深色／跟隨系統（DESIGN.md §2） */
@@ -44,16 +43,17 @@ export function themeSwitch(theme = 'system') {
   return html`<span class="seg theme-seg" role="group" aria-label="配色">${opt('light', '淺色', 'sun')}${opt('dark', '深色', 'moon')}${opt('system', '跟隨系統', 'monitor')}</span>`;
 }
 
-export function stepMenu(flow, current, scope = '', theme = 'system', folder = false) {
+export function stepMenu(flow, current, scope = '', theme = 'system', folder = false, extra = '') {
   const row = (s) => html`<a href="${s.route}" class="sr" aria-current="${s.key === current ? 'page' : 'false'}" data-action="close-menu">${numOf(s, current)}<span><span class="${s.key === current ? 'strong' : ''}">${s.label}</span><span class="small muted" style="display:block">${summaryOf(s, current)}</span></span></a>`;
   const weekly = flow.steps.filter((s) => s.phase === 'weekly');
   const prep = flow.steps.filter((s) => s.phase === 'prep');
   return html`<div class="sheet-back" data-action="close-menu"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-label="工作流程">
     <div class="grip" aria-hidden="true"></div>
-    ${scope ? html`<button class="btn sheet-scope" data-action="scope-open"><span class="muted">0 學分檢核對象</span>&nbsp;${scope}<span class="small">挑選 ›</span></button>` : ''}
+    ${scope ? html`<div class="sheet-scope">${scope}</div>` : ''}
     <div class="lbl">一次準備${flow.prepDone ? '（已完成）' : ''}</div>${prep.map(row)}
     <div class="lbl">每週例行</div>${weekly.map(row)}
+    ${extra}
     <div class="sheet-theme"><span class="small muted">配色</span>${themeSwitch(theme)}</div>
     <div class="actions"><a class="btn" href="#/settings" data-action="close-menu">計算設定</a><a class="btn" href="#/settings?backup=1" data-action="close-menu">備份與還原</a>${folder ? html`<button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>` : ''}</div>
   </section>`;
@@ -105,40 +105,25 @@ export function prevNextBar(flow, current) {
   </footer>`;
 }
 
-/** 頂部「0 學分檢核對象」摘要按鈕：桌機短寫法、手機縮寫，按下開摘要浮層；浮層再進挑選對話框（DESIGN.md §5〈0 學分檢核對象〉） */
-export function scopeButton(data, open = false) {
-  if (!data.classes.length && !Object.keys(data.school?.classes ?? {}).length) return '';
+/** 頂部只用文字寫檢核對象人數；設定在第 1 步（第三批回饋第 03 項） */
+export function scopeText(data) {
+  if (!data.classes.length) return '';
   const total = data.classes.reduce((n, c) => n + trackedStudents(c).length, 0);
-  return html`<span class="scope-wrap"><button id="scope-btn" class="btn sm scope-btn" data-action="scope-pop" aria-haspopup="dialog" aria-expanded="${!!open}" aria-label="${scopeDetail(data)}，共 ${total} 人。按下看摘要" title="${scopeDetail(data)}">
-    <span class="long"><span class="muted">0 學分檢核對象</span>&nbsp;${scopeSummary(data)} ▾</span><span class="short">${scopeShort(data)} ▾</span></button>${open ? scopePopover(data) : ''}</span>`;
-}
-
-/** 摘要浮層：逐班寫「整班／挑學生」與人數，可進挑選對話框或到「班級與學生」（模擬頁 跨班總覽.html） */
-export function scopePopover(data) {
-  const rows = data.classes.filter((c) => (c.scope ?? 'class') !== 'none');
-  return html`<div class="scope-pop" role="dialog" aria-labelledby="scope-pop-title">
-    <div class="strong" id="scope-pop-title" tabindex="-1">${scopeSummary(data)}</div>
-    ${rows.length ? html`<ul>${rows.map((c) => {
-      const n = trackedStudents(c).length;
-      const whole = c.scope !== 'students';
-      return html`<li class="small"><span class="scope-tag ${whole ? 'whole' : ''}">${whole ? '整班' : '挑學生'}</span><span class="name">${c.name}${!n && !whole ? html` <span class="warn-text">! 目前不會檢核任何人</span>` : ''}</span><span class="muted">${n} 人</span></li>`;
-    })}</ul>` : html`<p class="small muted">還沒有任何班級要檢核。</p>`}
-    <div class="actions"><button class="btn sm" data-action="scope-open" aria-haspopup="dialog">挑選 0 學分檢核對象…</button><a class="btn sm ghost" href="#/classes" data-action="scope-pop-close">到「班級與學生」設定</a></div>
-  </div>`;
+  return html`<span class="scope-text"><a class="small" href="#/classes" title="${scopeDetail(data)}" data-action="close-menu">檢核對象 ${total} 人</a></span>`;
 }
 
 /**
  * 頂部第一列的目前班級選單（DESIGN.md §3）：跨班（只有檢核結果有）、檢核中的班、不檢核的班、全校課表裡其他班（只看課表）
  * @param {{ label?: string, allowCross?: boolean, cross?: boolean }} opts
  */
-export function classSelect(data, { label = '班級', allowCross = false, cross = false } = {}) {
+export function classSelect(data, { label = '班級', allowCross = false, cross = false, id = 'class-switch' } = {}) {
   const others = Object.entries(data.school?.classes ?? {}).filter(([k]) => !data.classes.some((c) => c.classKey === k));
   if (!data.classes.length && !others.length) return '';
   const on = data.classes.filter((c) => c.scope !== 'none');
   const off = data.classes.filter((c) => c.scope === 'none');
   const isCross = allowCross && cross;
   const opt = (c) => html`<option value="${c.id}" ${!isCross && c.id === data.currentClassId ? 'selected' : ''}>${c.name}${c.scope === 'students' ? `（挑 ${trackedStudents(c).length} 位）` : c.scope === 'class' ? '（整班）' : ''}</option>`;
-  return html`<select id="class-switch" class="class-pick" data-action="class-switch" aria-label="${label}" title="${label}">
+  return html`<select id="${id}" class="class-pick" data-action="class-switch" aria-label="${label}" title="${label}">
     ${!isCross && !data.classes.some((c) => c.id === data.currentClassId) ? html`<option value="" disabled selected>選一班</option>` : ''}
     ${allowCross && (trackedClasses(data).length > 1 || cross) ? html`<option value="__all__" ${isCross ? 'selected' : ''}>所有 0 學分檢核對象（跨班）</option>` : ''}
     ${on.length ? html`<optgroup label="檢核中">${on.map(opt)}</optgroup>` : ''}

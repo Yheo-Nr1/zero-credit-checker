@@ -32,12 +32,12 @@ export function overviewRange(app, cls) {
   const { data, ui } = app;
   const tracked = trackedClasses(data);
   const grades = [1, 2, 3].filter((g) => tracked.some((c) => gradeOfClass(data, c) === g));
+  if (tracked.length <= 1) return '';   // 只有一班：用頂端的「目前查看」就好
   const picking = ui.cross && !!ui.range?.ids;
   const btn = (kind, label, on, extra = '') => html`<button type="button" class="btn" data-action="range" data-kind="${kind}" ${extra} aria-pressed="${!!on}">${label}</button>`;
   const controls = html`
     ${tracked.length > 1 ? btn('all', '全部 0 學分檢核對象', ui.cross && ui.range?.grade == null && !ui.range?.ids) : ''}
     ${tracked.length > 1 ? grades.map((g) => btn('grade', GRADE_NAMES[g], ui.cross && ui.range?.grade === g, raw(`data-grade="${g}"`))) : ''}
-    <label class="field">班級<select id="range-class" data-action="range-class">${ui.cross ? html`<option value="" selected>選班級…</option>` : ''}${data.classes.map((c) => html`<option value="${c.id}" ${!ui.cross && c.id === cls?.id ? raw('selected') : ''}>${c.name}${c.scope === 'none' ? '（不檢核）' : ''}</option>`)}</select></label>
     ${tracked.length > 1 ? btn('pick', '自選幾班', picking) : ''}`;
   const extra = picking ? html`<div class="scope-picks no-print" role="group" aria-label="勾選要看的班級">${tracked.map((c) => {
     const on = ui.range.ids.includes(c.id);
