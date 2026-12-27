@@ -114,3 +114,8 @@ test('內容寬度全站一致，矩陣在卡片裡左右捲（設計稿第 18 �
   assert.doesNotMatch(css, /\.page:has\([^)]*\) \{ max-width/);
   assert.match(css, /\.ov-matrix \.scroll \{ max-width: 100%; overflow-x: auto; \}/);
 });
+
+test('返回原頁時先套上頂端收起的版面再捲回原位，避免畫面上移', () => {
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
+  assert.match(main, /moved\.restoreY > 220\) document\.body\.classList\.add\('scrolled'\);\s*window\.scrollTo\(0, moved\.restoreY\)/);
+});

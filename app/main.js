@@ -605,7 +605,11 @@ window.addEventListener('hashchange', () => {
   lastRoute = key;
   if (r.name === 'settings' && r.query.get('backup')) { app.ui.setTab = 'backup'; history.replaceState(null, '', '#/settings'); render(); document.getElementById('backup')?.focus(); return; }
   render();
-  if (moved.restoreY != null) window.scrollTo(0, moved.restoreY);
+  if (moved.restoreY != null) {
+    // 頂端在捲動後會收成一行：先套上收起的版面再捲，否則頂端變矮時畫面會往上跑
+    if (moved.restoreY > 220) document.body.classList.add('scrolled');
+    window.scrollTo(0, moved.restoreY);
+  }
   const ded = r.name === 'subject' && r.query.get('at') === 'ded' ? document.getElementById('ded') : null;
   if (ded) {   // 頂部導覽列固定在上方、高度隨寬度換行而變
     ded.style.scrollMarginTop = `${(document.querySelector('.nav')?.offsetHeight ?? 0) + 12}px`;
