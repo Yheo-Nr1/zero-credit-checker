@@ -819,8 +819,8 @@ root.addEventListener('click', async (e) => {
         const type = document.querySelector('select[name=absType]').value;
         const majorEvent = document.querySelector('input[name=absMajor]').checked && type === 'personal';
         const note = document.querySelector('input[name=absNote]').value.trim();
-        change(() => { c.absences = [...c.absences, ...periods.map((p) => ({ id: uid('a'), studentId: d.student, date, period: /^\d+$/.test(p) ? Number(p) : p, type, ...(majorEvent ? { majorEvent } : {}), ...(note ? { note } : {}), source: '人工登記' }))]; });
-        toast(`已加入 ${periods.length} 節`); break;
+        applyUndoable(() => { c.absences = [...c.absences, ...periods.map((p) => ({ id: uid('a'), studentId: d.student, date, period: /^\d+$/.test(p) ? Number(p) : p, type, ...(majorEvent ? { majorEvent } : {}), ...(note ? { note } : {}), source: '人工登記' }))]; }).label = `已登記 ${periods.length} 節`;
+        render(); break;
       }
       case 'del-absence':
         if (app.ui.confirmDelAbs !== d.id) { app.ui.confirmDelAbs = d.id; render(); break; }
@@ -2048,7 +2048,7 @@ function applyIcs() {
   const endDate = val('ics-end') || cal.semester?.endDate;
   const acceptedSources = app.ui.impIcsAccept ?? [];
   const { removed } = calendarImportChanges(app.data, cal, { acceptedSources });
-  change((data) => { applyCalendarImport(data, cal, { acceptedSources, startDate, endDate, fileName: cal.fileName ?? '', dropMovedActual: app.ui.impIcsDrop ?? [] }); }, { rerender: false });
+  applyUndoable((data) => { applyCalendarImport(data, cal, { acceptedSources, startDate, endDate, fileName: cal.fileName ?? '', dropMovedActual: app.ui.impIcsDrop ?? [] }); }).label = '已套用行事曆';
   app.ui.imp = {};
   toast(`已套用行事曆（全校一份，依年級、班級套到各班）${removed.length ? `；移除原有標記 ${removed.length} 筆` : ''}`);
   continueImport(next);
@@ -2078,7 +2078,8 @@ function applyTimetable() {
   const chosen = app.ui.impTtClasses ?? defaultTimetableChoice(app.data, tt);
   const labelOf = (v) => v.label || (v.startsFromRemark ? `${fmtDate(v.startDate, false)} 起課表` : '課表');
   let out;
-  change((data) => { out = applyTimetableImport(data, tt, chosen, { semester: semesterOrNull(), labelOf, replaceSameDate: app.ui.impTtReplace === 'replace', from: validFrom(app.ui.impTtFrom) }); }, { rerender: false });
+  const undo = applyUndoable((data) => { out = applyTimetableImport(data, tt, chosen, { semester: semesterOrNull(), labelOf, replaceSameDate: app.ui.impTtReplace === 'replace', from: validFrom(app.ui.impTtFrom) }); });
+  undo.label = `已匯入課表：新增 ${out.versions} 個版本`;
   app.ui.imp = {}; app.ui.impTtFrom = '';
   toast(`課表已匯入：讀到 ${out.stored} 班、新增 ${out.versions} 個版本${out.unchanged ? `（${out.unchanged} 班已經匯入過，沒有重複新增）` : ''}${out.added ? `，新增檢核班級 ${out.added} 個` : ''}${out.replaced ? `；${out.replaced} 班的舊版本已取代` : ''}${out.moved ? `；${out.moved} 班原有版本的日期改到較晚` : ''}`);
   continueImport(next);
@@ -2092,7 +2093,8 @@ function applyTimetableList() {
   const chosen = app.ui.impTtClasses ?? tts.flatMap((tt) => defaultTimetableChoice(app.data, tt));
   const labelOf = (v) => v.label || (v.startsFromRemark ? `${fmtDate(v.startDate, false)} 起課表` : '課表');
   let out;
-  change((data) => { out = applyTimetableFiles(data, files, chosen, { semester, labelOf, replaceSameDate: app.ui.impTtReplace === 'replace' }); }, { rerender: false });
+  const undo = applyUndoable((data) => { out = applyTimetableFiles(data, files, chosen, { semester, labelOf, replaceSameDate: app.ui.impTtReplace === 'replace' }); });
+  undo.label = `已匯入 ${tts.length} 份課表`;
   app.ui.imp = {}; app.ui.impTtFroms = {};
   toast(`已匯入 ${tts.length} 份課表：新增 ${out.versions ?? 0} 個版本${out.unchanged ? `（${out.unchanged} 班次已經匯入過，沒有重複新增）` : ''}${out.added ? `，新增檢核班級 ${out.added} 個` : ''}${out.replaced ? `；取代 ${out.replaced} 個舊版本` : ''}`);
   continueImport(next);
@@ -2102,7 +2104,8 @@ function applyRoster() {
   const { groups } = rosterFileCandidates(app.data, roster);
   const keys = app.ui.impRoster ?? defaultRosterChoice(app.data, groups);
   let n = 0;
-  change((data) => { n = addRoster(data, groups, keys); }, { rerender: false });
+  const undo = applyUndoable((data) => { n = addRoster(data, groups, keys); });
+  undo.label = `名單加入 ${n} 位學生`;
   app.ui.imp = {};
   (roster.problems.length ? problem : toast)(`名單加入 ${n} 位學生${roster.problems.length ? `；注意：有 ${roster.problems.length} 列讀不準、沒有匯入` : ''}`);
   continueImport(next);
@@ -2112,7 +2115,8 @@ function applyMoves() {
   const { mv, next } = app.ui.imp;
   markBeforeImport();
   let n;
-  change((data) => { n = applyMovesBatch(data, mv, app.ui.impMvConfirm ?? [], app.ui.impMvRestore ?? [], { dropMissing: !!app.ui.impMvDropMissing }); }, { rerender: false });
+  const undo = applyUndoable((data) => { n = applyMovesBatch(data, mv, app.ui.impMvConfirm ?? [], app.ui.impMvRestore ?? [], { dropMissing: !!app.ui.impMvDropMissing }); });
+  undo.label = `已套用 ${n.applied} 筆調課${n.pending ? `，${n.pending} 筆待確認` : ''}`;
   app.ui.imp = {};
   const leftover = [...new Set(mv.files.flatMap((f) => f.preview.sheets.map((s) => s.classKey)))].reduce((k, ck) => k + leftoverMovesOf(app.data, ck).length, 0);
   (mv.failed.length || mv.unmatched.length ? problem : toast)(`${mv.failed.length ? `注意：${mv.failed.length} 個檔案讀不了，沒有匯入。` : ''}${mv.unmatched.length ? `注意：${mv.unmatched.length} 張調課單對不到課表，沒有套用。` : ''}已套用 ${n.applied} 筆調課${n.pending ? `；${n.pending} 筆簡稱不符或單據有疑慮（刪除線、可能取消、換課對不上），存成「待確認」，確認前不套用` : ''}${n.cleaned ? `；清掉先前記錯班或重複的 ${n.cleaned} 筆` : ''}${n.dropped ? `；刪除更正單上已沒有的 ${n.dropped} 筆` : ''}${leftover ? `；注意：${leftover} 節同節多課可能是舊調課沒作廢，請到「調課單」確認` : ''}${n.skippedDeleted ? `；${n.skippedDeleted} 筆先前刪除過，沒有加回` : ''}${next ? '' : finishImportBatch()}`);
@@ -2130,11 +2134,12 @@ function applyAttendance() {
   const typedNames = app.ui.impAttDiffNames ?? {};
   const sameKeys = new Set(app.ui.impAttSame ?? []);
   const keep = live.flatMap((x) => x.summary.nameDiffers).filter((x) => sameKeys.has(x.fixKey) || (typedNames[x.fixKey]?.trim() && typedNames[x.fixKey].trim() !== x.roster));
-  change((data) => {
+  const undo = applyUndoable((data) => {
     joined = addRoster(data, roster?.groups, app.ui.impAttRoster ?? [], app.ui.impAttNames);
     out = applyAttendanceBatch(data, items);
     for (const x of keep) confirmSameName(data, x, typedNames[x.fixKey]);
-  }, { rerender: false });
+  });
+  undo.label = `已匯入缺曠檔${left ? `（另有 ${left} 個檔案沒有匯入）` : ''}`;
   app.ui.imp = {}; app.ui.attSel = null;
   const kept = live.length === 1 ? live[0].summary.plan.reduce((n, p) => n + p.kept, 0) : 0;
   const cleared = live.reduce((n, x) => n + x.summary.plan.reduce((m, p) => m + p.cleared, 0), 0);
