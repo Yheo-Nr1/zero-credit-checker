@@ -1,6 +1,7 @@
 // 第 4 步 調課單：匯入調課單（預覽對話框）、調課紀錄、待確認的調課、手動新增、「本學期沒有調課」
 import { html, raw, fmtDate, periodLabel, icon, todayIso } from '../ui.js';
 import { moveNote } from './movenote.js';
+import { movesStatus } from './movesconfirm.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { trackedKeys, leftoverMovesOf } from '../school.js';
 import { schoolClassOf } from '../model.js';
@@ -35,7 +36,7 @@ export function movesView(app, cls, result) {
   }
   const schoolN = Object.values(app.data.school?.classes ?? {}).reduce((n, sc) => n + (sc.moves?.length ?? 0), 0);
   const toggle = html`<div class="seg" role="group" aria-label="顯示範圍"><button aria-pressed="${!all}" data-action="ui" data-key="movesAll" data-value="">${cls.name}（${cls.moves.length} 筆）</button><button aria-pressed="${!!all}" data-action="ui" data-key="movesAll" data-value="1">全校（${schoolN} 筆）</button></div>`;
-  return html`<div class="page">${head()}<div class="toolbar no-print"><span class="small muted">顯示</span>${toggle}</div>${leftoverNotes(app, all ? Object.keys(app.data.school?.classes ?? {}) : [cls.classKey])}${all ? schoolMoves(app) : html`${elsewhere}${moveNote(app, cls)}${movesTab(app, cls, result)}`}</div>`;
+  return html`<div class="page">${head()}<div class="toolbar no-print"><span class="small muted">顯示</span>${toggle}</div>${movesStatus(app.data)}${leftoverNotes(app, all ? Object.keys(app.data.school?.classes ?? {}) : [cls.classKey])}${all ? schoolMoves(app) : html`${elsewhere}${moveNote(app, cls)}${movesTab(app, cls, result)}`}</div>`;
 }
 
 /** 導覽列的「N 筆待確認」算的是所有檢核班；不在目前班級的要指出是哪一班 */

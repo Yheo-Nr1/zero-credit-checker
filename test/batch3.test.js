@@ -5,6 +5,10 @@ import { statTotal, statRecords, isStatPeriod } from '../src/attendance/index.js
 import { parseLeavePaste, toAbsences, rowEffect } from '../app/leavepaste.js';
 import { applyLeaveRecords } from '../app/model.js';
 import { leavePreviewView } from '../app/views/importview.js';
+import { movesFacts, movesAskDialog, movesStatus } from '../app/views/movesconfirm.js';
+import { movesSignature } from '../app/model.js';
+import { demoData } from '../app/demo.js';
+import { readFileSync } from 'node:fs';
 
 test('缺曠統計不含第 8、9 節（使用者 2026-12-27）', () => {
   const att = { records: [0, 1, 7, 8, 9].map((period) => ({ period })) };
@@ -72,4 +76,22 @@ test('影響欄：沒有課要確認日期；正式判定扣掉的節次寫出�
   assert.equal(at('2026-12-05', null).text, '沒有課，請確認日期');
   assert.equal(at('2026-12-02', '班會').text, '不計學分的課，不計入 1/3');
   assert.equal(at('2026-12-02', '數學', 'sick').text, '病假不計入缺課');
+});
+
+// ───────── 調課單確認（第 28 項、規則 15） ─────────
+test('確認框列出依據；沒確認前不再有「再按一次」；下載鈕不停用', () => {
+  const d = demoData();
+  d.settings.movesConfirmed = null;
+  const f = movesFacts(d);
+  assert.ok(f.sheets > 0 && f.moves > 0 && /^\d{4}-/.test(f.latest));
+  const box = String(movesAskDialog({ data: d, ui: { movesAsk: { action: 'report', data: {}, at: 0 } } }));
+  assert.match(box, /role="alertdialog"/);
+  assert.match(box, new RegExp(`${f.sheets} 張調課單`));
+  assert.match(box, /data-action="moves-ask-yes">確認都匯入了，並下載/);
+  assert.match(String(movesStatus(d)), /還沒確認/);
+  d.settings.movesConfirmed = { sig: movesSignature(d), at: '2026-12-27 09:05' };
+  assert.match(String(movesStatus(d)), /12\/27（日） 09:05 確認[\s\S]*data-action="moves-revoke"/);
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /再按一次下載/);
+  assert.match(main, /e\.detail > 1 \|\| Date\.now\(\) - ask\.at < 600/);   // 連按兩下不會完成確認
 });

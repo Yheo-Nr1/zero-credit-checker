@@ -82,7 +82,8 @@ export function reportGate(app, confirmed) {
     const note = html`<div class="note info">● <span class="pill info">參考試算</span> 這一頁依「${modeLabel(reportModeOf(app))}」算，不能當正式結果，也不能下載證據報告。</div>`;
     return { reason: '參考試算不能下載證據報告', note };
   }
-  if (!confirmed) return { reason: '還沒確認調課單都已匯入', note: html`<div class="note warn">! 還沒確認調課單都已匯入，證據報告暫時不能下載。<button type="button" class="btn sm no-print" data-action="moves-confirm">確認都匯入了</button></div>` };
+  // 沒確認不停用下載鈕：按下去會開確認框（第三批回饋第 28 項）
+  if (!confirmed) return { reason: '', note: html`<div class="note warn">! 還差一步：還沒確認調課單都已匯入。按下載會先跳出確認框。<button type="button" class="btn sm no-print" data-action="moves-confirm">現在確認…</button></div>` };
   return { reason: '', note: '' };
 }
 

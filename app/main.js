@@ -42,6 +42,7 @@ import { draftFromData, draftSetScope, draftToggleStudent, applyDraft, scopeShor
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
 import { undoBar } from './views/undo.js';
+import { movesAskDialog } from './views/movesconfirm.js';
 import { readAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
 import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
@@ -443,7 +444,7 @@ function render() {
   const rangeOnPage = r.name === 'overview' && String(body).includes('class="scope-card"');   // 範圍在頁面的卡片上切換，頂端列不再放一份
   root.innerHTML = String(nav(r.name, flow, rangeOnPage)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
-    + String(reportPickView(app)) + String(importDialog(app)) + String(scopePicker(app)) + String(folderDialog(app.ui.folderAsk))
+    + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(scopePicker(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, app.data.classes.length ? scopeShort(app.data) : '', app.theme, app.mode === 'folder')) : '');
   window.scrollTo(0, y);
   const dlg = document.querySelector('.dialog > .body');
@@ -605,15 +606,35 @@ function refreshCalPreview(c) {
   if (box) box.innerHTML = String(formPreview(app, c, app.ui.calForm.values, app.ui.calForm.ref, previewStudent()));
 }
 
-const saveMovesConfirmed = (data) => { data.settings.movesConfirmed = { sig: movesSignature(data), at: todayIso() }; };
-/** 正式文件（證據報告、總表）下載前要確認調課單都匯入了（使用者 2026-12-26）：第一下提醒，再按一次＝確認並下載 */
-function confirmMoves() {
+const saveMovesConfirmed = (data) => {
+  const now = new Date();
+  data.settings.movesConfirmed = { sig: movesSignature(data), at: `${todayIso()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` };
+};
+/** 開確認框；action／data＝確認後要接著做的動作（下載） */
+function askMoves(action = '', data = {}) {
+  app.ui.movesAsk = { action, data, at: Date.now() };
+  render();
+  document.getElementById('moves-ask-title')?.focus();
+}
+/** 正式文件（證據報告、總表）下載前要確認調課單都匯入了（使用者 2026-12-26）。沒確認就開確認框，不是「再按一次」 */
+function confirmMoves(el) {
   if (movesConfirmed(app.data)) return true;
-  // 單獨的總表仍走「再按一次確認」
-  if (app.ui.armed !== 'moves-imported') { app.ui.armed = 'moves-imported'; toast('先確認：本學期的調課單都匯入了嗎？都匯入了就再按一次下載。'); return false; }
-  app.ui.armed = '';
+  askMoves(el.dataset.action, { ...el.dataset });
+  return false;
+}
+/** 確認框按「確認」：記下確認，再接著做原本要做的下載 */
+function answerMoves(e) {
+  const ask = app.ui.movesAsk;
+  // 連按兩下的第二下不算確認（確認框剛出現時，滑鼠可能還停在按鈕的位置）
+  if (!ask || e.detail > 1 || Date.now() - ask.at < 600) return;
+  app.ui.movesAsk = null;
   change(saveMovesConfirmed);
-  return true;
+  if (!ask.action) { toast('已確認調課單都已匯入；之後有新的調課單或缺曠檔會再問一次'); return; }
+  const next = document.createElement('button');
+  Object.assign(next.dataset, ask.data);
+  root.appendChild(next);
+  next.click();
+  next.remove();
 }
 
 /** 打包下載（學生頁：本生全部科目；總覽：已達 1/3 的科目）。回傳是否有產生 */
@@ -693,7 +714,10 @@ root.addEventListener('click', async (e) => {
       case 'denom-notice-ok': change((data) => { delete data.settings.denomNotice; }); break;
       case 'week-notice-ok': change((data) => { delete data.settings.weekNotice; }); break;
       case 'closing-notice-ok': change((data) => { delete data.settings.closingNotice; }); break;
-      case 'moves-confirm': change(saveMovesConfirmed); toast('已確認調課單都已匯入；之後有新的調課單或缺曠檔會再問一次'); break;
+      case 'moves-confirm': askMoves(); break;
+      case 'moves-ask-yes': answerMoves(e); break;
+      case 'moves-ask-no': app.ui.movesAsk = null; if (t.getAttribute('href') === location.hash || !t.getAttribute('href')) render(); break;
+      case 'moves-revoke': change((data) => { data.settings.movesConfirmed = null; }); toast('已撤銷確認'); break;
       case 'range': {
         app.ui.cross = true;
         app.ui.range = d.kind === 'grade' ? { grade: Number(d.grade) } : d.kind === 'pick' ? { ids: rangeClasses(app.data, app.ui.cross ? app.ui.range : null).map((x) => x.id) } : null;
@@ -1058,7 +1082,7 @@ root.addEventListener('click', async (e) => {
 
       // 證據報告
       case 'report': {
-        if (!officialOnly() || !confirmMoves()) break;
+        if (!officialOnly() || !confirmMoves(t)) break;
         const result = compute(app.data, c, app.rev);
         try {
           const out = subjectReport(app.data, c, result, d.student, d.subject, undefined, { mode: reportModeOf(app) });
@@ -1068,7 +1092,7 @@ root.addEventListener('click', async (e) => {
         break;
       }
       case 'report-bundle': {
-        if (!officialOnly() || !confirmMoves()) break;
+        if (!officialOnly() || !confirmMoves(t)) break;
         const result = compute(app.data, c, app.rev);
         downloadBundle(c, result, d.scope, d.student, ['docx', 'xlsx'], undefined);
         break;
@@ -1076,7 +1100,7 @@ root.addEventListener('click', async (e) => {
 
       // 缺課達 1/3 總表（每生或全班）
       case 'report-summary': {
-        if (!confirmMoves()) break;
+        if (!confirmMoves(t)) break;
         const result = compute(app.data, c, app.rev);
         try {
           const out = summaryReport(app.data, c, result, d.scope === 'student' ? d.student : undefined, { mode: reportModeOf(app) });
@@ -1094,7 +1118,7 @@ root.addEventListener('click', async (e) => {
       case 'pick-mode': app.ui.pickMode = d.value; app.ui.pickModeSet = true; render(); break;
       case 'pick-all': change((data) => { data.settings.reportSections = d.value === '1' ? REPORT_SECTIONS.map((x) => x.key) : []; }); break;
       case 'pick-download': {
-        if (!officialOnly() || !confirmMoves()) break;
+        if (!officialOnly() || !confirmMoves(t)) break;
         const p = app.ui.pick;
         const kinds = [app.ui.pickWord !== false ? 'docx' : null, app.ui.pickExcel !== false ? 'xlsx' : null].filter(Boolean);
         const sections = pickedSections(app);
@@ -1276,7 +1300,8 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (app.ui.rollMenu || app.ui.rollAnchor) { app.ui.rollMenu = null; app.ui.rollAnchor = null; render(); return; }
-  if (app.ui.folderAsk) closeFolderAsk();
+  if (app.ui.movesAsk) { app.ui.movesAsk = null; render(); }
+  else if (app.ui.folderAsk) closeFolderAsk();
   else if (app.ui.folderPop) { app.ui.folderPop = false; render(); document.getElementById('save-status')?.focus(); }
   else if (Object.values(app.ui.imp ?? {}).some(Boolean)) closeImport();
   else if (app.ui.calForm) { app.ui.calForm = null; render(); }

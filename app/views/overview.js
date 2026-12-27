@@ -1,4 +1,5 @@
 // 檢核結果（清單 27）：結論、三張名單卡、原因清單（讀 app/issues.js，和待處理頁同一份）、預設收起的全班矩陣、明細抽屜。
+import { movesStatus } from './movesconfirm.js';
 import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
 import { overviewRange } from './rangecard.js';
 import { html, raw, modeLabel, verdictView, fmtDate, periodLabel, officialOf, officialResult, reportModeOf, splitText, icon } from '../ui.js';
@@ -91,14 +92,14 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const total = issues.items.length;
 
   const confirmedMoves = movesConfirmed(app.data);
-  const blockReason = trial ? '參考試算不能下載證據報告' : !confirmedMoves ? '還沒確認調課單都已匯入' : allHeld ? '整班暫停判定' : '';
+  const blockReason = trial ? '參考試算不能下載證據報告' : allHeld ? '整班暫停判定' : '';
   const reportCount = reportItems(result, { mode, variant }).length;
   const bundle = (extra) => (cross ? html`<span class="small muted">證據報告請切到各班下載</span>`
     : html`<button type="button" class="btn ${extra}" data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表，打包成 zip'}">全部下載證據報告（${reportCount} 份）</button>`);
   const open = (st, subject) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${subject ?? ''}"`;
   const nameBtn = (st, subject) => html`<button type="button" class="ov-name" ${open(st, subject)}>${cross ? `${st.className} ` : ''}${seatName(st.student)}</button>`;
   const numbers = (sr) => officialResult(sr, variant, mode);
-  const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
+  const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : !confirmedMoves ? html`<span class="small st-warn">! 下載前要先確認調課單</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
 
   const reachedCard = html`<section class="card ov-card ov-reached" aria-label="已達 1/3">
     <div class="card-head"><h2>✕ 已達 1/3，這科 0 分</h2><span class="small muted">${reached.length} 人・${reached.reduce((n, x) => n + x.reached.length, 0)} 科次</span></div>
@@ -108,7 +109,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button>
         ${cross ? '' : html`<button type="button" class="btn sm" data-action="report-bundle" data-scope="student-flagged" data-student="${st.student.id}" ${blockReason ? 'disabled' : ''}>下載證據報告</button>`}</div>
     </div>`)}
-    ${reached.length ? html`<div class="actions no-print">${bundle('primary')}</div>${blockReason ? html`<p class="small muted">${blockReason}。</p>` : ''}` : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人達 1/3。'}</p>`}
+    ${reached.length ? html`<div class="actions no-print">${bundle('primary')}</div>${blockReason ? html`<p class="small muted">${blockReason}。</p>` : confirmedMoves ? '' : html`<p class="small st-warn">! 還差一步：還沒確認調課單都已匯入，按下載會先跳出確認框。</p>`}` : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人達 1/3。'}</p>`}
   </section>`;
 
   const warnCount = warn.reduce((n, x) => n + x.near.length, 0);
@@ -162,6 +163,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="ov-foot">
       <p class="small muted"><span class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，超過一週沒有匯入' : ''}</span>・${moveNoteOf(app, cls)}・總節數扣 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}
         <a href="#/calendar">看扣除清單</a>${issues.open.length ? html`　<button type="button" class="st-link" data-action="goto-reasons">看原因清單 ↓</button>` : ''}</p>
+      ${confirmedMoves ? movesStatus(app.data) : ''}
       <div class="actions no-print">
         <div class="check" role="group" aria-label="重大變故事假"><span class="muted">重大變故事假</span>${variantSeg(ui, true)}</div>
         <a class="btn sm" href="#/leave">登記請假</a>

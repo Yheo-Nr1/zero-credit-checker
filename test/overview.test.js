@@ -19,7 +19,7 @@ test('第一屏：結論句、狀態標籤、進度與資料範圍；下面是�
   assert.ok(!s.includes('aria-label="判定前檢查"'));
 });
 
-test('名單卡：座號姓名、各科缺課與應上節數；只有「調課單都已匯入」沒確認才全班停用下載', () => {
+test('名單卡：座號姓名、各科缺課與應上節數；「調課單都已匯入」沒確認時下載鈕照常可按，按下去出確認框', () => {
   const s = render();
   assert.match(s, /1 號 林一帆[\s\S]*數學[\s\S]*缺課 37（曠課 \d+・事假 \d+）／應上 93・超過 1\/3 共 6 節/);
   assert.doesNotMatch(s, /data-scope="student-flagged"[^>]*disabled/);
@@ -27,7 +27,8 @@ test('名單卡：座號姓名、各科缺課與應上節數；只有「調課�
   delete other.settings.movesConfirmed;
   const c = other.classes[0];
   const unconfirmed = String(overviewView({ data: other, rev: 1, ui: freshUi() }, classView(other, c), compute(other, c, 9001)));
-  assert.match(unconfirmed, /data-scope="student-flagged"[^>]*disabled/);
+  assert.doesNotMatch(unconfirmed, /data-scope="student-flagged"[^>]*disabled/);
+  assert.match(unconfirmed, /還差一步：還沒確認調課單都已匯入，按下載會先跳出確認框/);
   assert.match(unconfirmed, /還沒確認調課單都已匯入[\s\S]*data-action="moves-confirm"/);
   assert.match(unconfirmed, /還不能定案（\d+ 件待處理）/);
 });
