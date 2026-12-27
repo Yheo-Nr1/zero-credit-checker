@@ -41,9 +41,11 @@ export function hasAbsenceData(data, classes) {
  * state：done 完成、attn 待確認（摘要寫原因）、todo 未開始、blocked 資料不足（只用在檢核結果）
  * @param {object} data 存檔資料
  * @param {{students?:number, heldSubjects?:number, classHeld?:boolean}|null} [verdicts] 檢核結果（目前範圍）：已達人數、暫停判定科數、是否整班暫停；沒有就不寫
+ * @param {{ok: boolean}|null} [final] 能不能定案（app/issues.js 的 finalStatus）：第 6 步摘要和結論卡一致
+ * @param {{open: object[]}|null} [issues] 待處理清單（app/issues.js）：第 4、5 步的待確認數字讀這一份，和待處理頁一致
  * @returns {{ steps: Array<{key,num,label,route,phase,state,summary}>, prepDone: boolean, guide: boolean, prepCount: number, attention: number }}
  */
-export function flowStatus(data, verdicts = null) {
+export function flowStatus(data, verdicts = null, issues = null, final = null) {
   const classes = data.classes ?? [];
   const active = classes.filter((c) => (c.scope ?? 'class') !== 'none');
   const trackedN = active.reduce((n, c) => n + trackedStudents(c).length, 0);
@@ -91,6 +93,14 @@ export function flowStatus(data, verdicts = null) {
     : verdicts?.classHeld ? { state: 'attn', summary: '整班暫停判定' }
     : verdicts?.heldSubjects ? { state: 'attn', summary: `${verdicts.heldSubjects} 科暫停判定` }
     : { state: 'done', summary: verdicts ? (verdicts.students ? `已達 ${verdicts.students} 人` : '沒有已達') : '可以檢核' };
+
+  // 第 4、5 步：和待處理頁讀同一份清單
+  const slips = issues?.open.filter((x) => x.group === 'slip').length ?? 0;
+  if (slips) st.moves = { state: 'attn', summary: `${slips} 件待處理` };
+  const roster = issues?.open.filter((x) => x.group === 'roster' && x.students.size && !x.id.endsWith(':ready|moves_imported')).length ?? 0;
+  if (roster && st.leave.state === 'done') st.leave = { state: 'attn', summary: `${roster} 件待處理` };
+
+  if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: `${issues.open.length} 件待處理` };
 
   const steps = STEPS.map((s) => ({ ...s, ...st[s.key] }));
   const prep = steps.filter((s) => s.phase === 'prep');

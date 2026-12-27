@@ -233,7 +233,7 @@ export function computeClass(input) {
   const markTypes = { ...BUILTIN_MARK_TYPES, ...(input.markTypes ?? {}) };
   for (const mode of MODES) {
     for (const t of modeRules[mode]) {
-      if (!markTypes[t]) anomalies.push({ code: 'mode_rule_unknown_type', severity: 'error', mode, message: `${mode} 模式的扣除項目「${t}」不是已定義的類別` });
+      if (!markTypes[t]) anomalies.push({ code: 'mode_rule_unknown_type', severity: 'error', mode, message: `「${MODE_LABELS[mode] ?? mode}」的扣除項目「${t}」不是已定義的類別` });
     }
   }
   // 扣除規則應有 表定 ⊆ 應上 ⊆ 實際 的包含關係，才能保證 實際 ≤ 應上 ≤ 表定
@@ -364,6 +364,7 @@ export function computeClass(input) {
       let creditTotals = null;
       let weekAllotment = null;
       let creditFormula = null;
+      let basisNote = null;
       if (cr.credits != null) {
         creditTotals = {};
         weekAllotment = [];
@@ -392,10 +393,14 @@ export function computeClass(input) {
         if (checkBase + makeupCount !== slotTotals.loose) {
           const what = (weekRule !== 'whole' ? creditFormula : `${cr.credits}學分×${fullWeeks}完整週＋零星週課表節數＝${checkBase}`)
             + (makeupCount ? `，加週末補課 ${makeupCount} 節＝${checkBase + makeupCount}` : '');
-          anomalies.push({
-            code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,
-            message: `${s.subject}：${what} 節，但實際課表逐節計數為 ${slotTotals.loose} 節，請核對學分、週數或課表`,
-          });
+          basisNote = explainBasis({ subject: s.subject, credits: cr.credits, weekPlan, weekAllotment, baseCount, versions: input.timetableVersions ?? [], countedPeriods, schedule, formula: checkBase + makeupCount, makeupCount, actual: slotTotals.loose, what });
+          // 調課、單雙週、換課表版本能解釋的只寫在科目明細；解釋不了的差額才列待確認
+          if (basisNote.unexplained.length) {
+            anomalies.push({
+              code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,
+              message: `${s.subject}：${what} 節，但實際課表逐節計數為 ${slotTotals.loose} 節；${basisNote.unexplained.map((u) => `第${u.week}週${u.why}`).join('、')}，請核對學分、週數或課表`,
+            });
+          }
         }
       }
       let totals = slotTotals;
@@ -412,7 +417,7 @@ export function computeClass(input) {
       return {
         subject: s.subject, teachers: [...s.teachers].sort(),
         credits: cr.credits, creditsSource: cr.source, weeks, basis: usedBasis, creditFormula, weekAllotment,
-        totals, slotTotals, creditTotals, deducted, added: creditTotals ? added : Object.fromEntries(MODES.map((m) => [m, 0])), makeupCount, deductedByType, sessions: s.sessions,
+        basisNote, totals, slotTotals, creditTotals, deducted, added: creditTotals ? added : Object.fromEntries(MODES.map((m) => [m, 0])), makeupCount, deductedByType, sessions: s.sessions,
         elective: electiveKind(s.subject),   // 跨班選修／分組上課：結果要提醒人工對照修課名單
       };
     })
@@ -539,6 +544,8 @@ function computeStudent(student, rawAbsences, ctx) {
       continue;
     }
     seen.set(key, rec);
+    // 使用者把這個活動上的曠課登記設為「不計」（規則 9）：分子和曠課累計都不算
+    if (a.activitySkipped) { rec.status = 'activity_skipped'; continue; }
     if (a.date < semester.startDate || a.date > semester.endDate) {
       rec.status = 'outside_semester';
       flag('absence_outside_semester', 'warning', `${a.date} 不在學期內（${semester.startDate}～${semester.endDate}）`);
@@ -586,7 +593,7 @@ function computeStudent(student, rawAbsences, ctx) {
   // 曠課累計（曠課＋缺：使用者 2026-12-11「缺就是曠」；第 0～7 節、全部科目含沒對到科目的節次，去重後、學期內。
   // 第 8、9 節輔導課不算（使用者 2026-12-15 定案）
   const absentTotal = mapped.filter((r) => ABSENT_TALLY_TYPES.includes(r.type) && !ABSENT_TALLY_EXCLUDED_PERIODS.includes(String(r.period))
-    && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled'].includes(r.status)
+    && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled', 'activity_skipped'].includes(r.status)
     && !r.deductions.some((d) => d.noClass)).length;
 
   // 「缺」：自返校日起超過一個月仍未請假才轉曠課，其餘標暫定／待補假（分子一樣照算）
@@ -771,4 +778,65 @@ export function weeklyBreakdown(classResult, studentId, subject, mode, variant =
     r.cumulativeCounted = cc;
   }
   return { basis: s.basis, rows, totalSessions: cs, totalCounted: cc };
+}
+
+/** 某課表版本裡某科單週、雙週各幾節 */
+function weeklyCounts(version, subject, countedPeriods) {
+  let odd = 0;
+  let even = 0;
+  const is = (e) => String(e?.subject ?? '').trim() === subject;
+  for (const row of Object.values(version.cells ?? {})) {
+    for (const [p, cell] of Object.entries(row ?? {})) {
+      if (!cell || !countedPeriods.has(periodKey(p))) continue;
+      if (cell.odd !== undefined || cell.even !== undefined) { if (is(cell.odd)) odd++; if (is(cell.even)) even++; }
+      else if (is(cell)) { odd++; even++; }
+    }
+  }
+  return { odd, even };
+}
+
+/**
+ * 學分公式和逐節計數為什麼不同：逐週分成「課表本身」（單雙週、換版本＝可解釋；每週節數與學分不合、缺課表＝解釋不了）
+ * 和「調課」（移入移出的淨增減）。
+ * @returns {{ formula: number, actual: number, lines: string[], unexplained: {week:number, why:string}[] }}
+ */
+function explainBasis({ subject, credits, weekPlan, weekAllotment, baseCount, versions, countedPeriods, schedule, formula, makeupCount, actual, what }) {
+  const lines = [`公式：${what} 節；實際課表逐節計數 ${actual} 節`];
+  const unexplained = [];
+  const parityWeeks = [];
+  const switchWeeks = [];
+  let base = 0;
+  let parityNet = 0;
+  weekPlan.forEach((w, i) => {
+    const has = baseCount(subject, w.days);
+    base += has;
+    if (!w.full) return;   // 零星週本來就照課表算
+    const expected = weekAllotment?.[i]?.periods ?? credits;
+    if (has === expected) return;
+    const days = w.days.filter((d) => weekdayOf(d) <= 5);
+    const used = [...new Set(days.map((d) => versions.filter((v) => v.startDate <= d && d <= v.endDate).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null))];
+    const counts = used.filter(Boolean).map((v) => weeklyCounts(v, subject, countedPeriods));
+    if (used.includes(null)) unexplained.push({ week: w.week, why: '有上課日沒有課表' });
+    else if (counts.every((c) => c.odd + c.even === credits * 2)) {
+      if (counts.some((c) => c.odd !== c.even)) { parityWeeks.push(`第${w.week}週 ${has} 節`); parityNet += has - expected; }
+      else if (used.length > 1) switchWeeks.push(`第${w.week}週 ${has} 節`);
+      else unexplained.push({ week: w.week, why: `課表只排到 ${has} 節` });
+    } else {
+      const c = counts.find((x) => x.odd + x.even !== credits * 2);
+      unexplained.push({ week: w.week, why: `課表每週 ${c.odd === c.even ? c.odd : `${c.odd}／${c.even}`} 節，學分是 ${credits}` });
+    }
+  });
+  if (parityWeeks.length) lines.push(`單雙週輪替（合計 ${parityNet > 0 ? '+' : ''}${parityNet} 節）：${parityWeeks.join('、')}`);
+  if (switchWeeks.length) lines.push(`更換課表版本的週：${switchWeeks.join('、')}`);
+  let shared = 0;   // 同一節排了兩科：只算在其中一科（另列「同節多課」）
+  for (const [, day] of schedule.days ?? []) for (const [p, slot] of day) if (countedPeriods.has(p)) shared += (slot.displaced ?? []).filter((d) => d.subject === subject).length;
+  if (shared) lines.push(`同節多課少算 ${shared} 節`);
+  const moved = actual - makeupCount - base + shared;
+  if (moved) {
+    const where = (schedule.moveLog ?? []).filter((m) => m.status === 'applied' && m.resolvedSubject === subject && countedPeriods.has(periodKey(m.from.period)) !== countedPeriods.has(periodKey(m.to.period)))
+      .map((m) => `${m.from.date} 第${periodKey(m.from.period)}節→${m.to.date} 第${periodKey(m.to.period)}節`);
+    lines.push(`調課淨增減 ${moved > 0 ? '+' : ''}${moved} 節${where.length ? `：${where.join('、')}` : ''}`);
+  }
+  if (makeupCount) lines.push(`週末補課加回 ${makeupCount} 節`);
+  return { formula, actual, lines, unexplained };
 }

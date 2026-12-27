@@ -9,7 +9,7 @@ import { newClass, classKeyOf, uid, trackedClasses, canCompute, compute } from '
 import { verdictView, officialResult } from './ui.js';
 
 /** 可以一次選多個檔的種類；課表、行事曆、備份檔一次只能一個 */
-export const MULTI_KINDS = new Set(['mv', 'att']);
+export const MULTI_KINDS = new Set(['mv', 'att', 'tt']);
 const NOT_SLIP = '非調課單格式，已略過';
 export const KIND_NAME = { tt: '課表', mv: '調課單', att: '缺曠檔', ics: '行事曆', backup: '備份檔', roster: '名單' };
 
@@ -237,8 +237,7 @@ export function noChangeText({ held }) {
 // ---------------------------------------------------------------- 調課單
 
 /** 一個調課單檔的預覽：每一列對全校課表核對（每一班都核對，不只檢核中的班） */
-function movePreview(data, preview, fileName, sem) {
-  const check = sem ? importers.checkMovesAgainstTimetable(preview, versionsByClass(data), sem, movesContext(data)) : { results: [] };
+function movePreview(data, preview, fileName, check, sem) {
   const byId = new Map(check.results.map((r) => [r.moveId, r]));
   const tracked = trackedKeys(data);
   const rows = preview.sheets.flatMap((sh) => sh.moves.map((m) => ({ ...(byId.get(m.id) ?? { status: sem ? 'invalid' : 'no_timetable', message: sem ? '' : '請先設定學期' }), moveId: m.id, className: sh.className, classKey: sh.classKey, tracked: tracked.has(sh.classKey), deleted: previouslyDeleted(data, sh.classKey, m, sh.issuedDate, fileName), subject: m.subject, from: m.from, to: m.to })));
@@ -257,15 +256,16 @@ function movePreview(data, preview, fileName, sem) {
 }
 
 /**
- * 調課單的預覽：每一個檔都以「前面幾個檔已經匯入」的狀態核對，跨檔的連鎖調課才會和一個一個匯入相同；不改動 data。
+ * 調課單的預覽：所有檔的單合在一起照發單日核對（跨檔的連鎖調課、更改單才接得起來）；不改動 data。
  * @param {Array<{ preview, fileName }>} reads parseMovesDocx 的結果
  * @param {{ startDate, endDate }} [semester] 學期未設定時不核對
  */
-export function previewMoves(data, reads, failed = [], semester = undefined) {
+export function previewMoves(data, reads, failed = [], semester = undefined, options = {}) {
   const school = { ...data.school, classes: Object.fromEntries(Object.entries(data.school?.classes ?? {}).map(([k, c]) => [k, { ...c }])) };
   const sim = { ...data, school };
-  const files = reads.map(({ preview, fileName }) => {
-    const f = movePreview(sim, preview, fileName, semester);
+  const checks = semester ? importers.checkMoveFiles(reads.map((r) => r.preview), versionsByClass(data), semester, movesContext(data), { previousVersion: options.previousVersion ?? [], learned: data.school?.learnedAliases ?? [] }) : reads.map(() => ({ results: [] }));
+  const files = reads.map(({ preview, fileName }, i) => {
+    const f = movePreview(sim, preview, fileName, checks[i], semester);
     applyMovesImport(sim, f.preview, f.check, { fileName });
     return f;
   });
@@ -284,6 +284,7 @@ export function combineMoves(files, failed = []) {
     files, failed, many,
     rows: files.flatMap((f, i) => f.rows.map(settle).map((r) => ({ ...r, key: `${i}|${r.moveId}`, fileName: f.fileName }))),
     unmatched: files.flatMap((f) => f.unmatched.map((u) => ({ ...u, fileName: f.fileName }))),
+    pairs: files.flatMap((f, i) => (f.check.pairs ?? []).map((p) => ({ ...p, key: `${i}|${p.sheetId}`, fileName: f.fileName }))),
     ignored: files.flatMap((f) => (f.ignored ?? []).map((u) => ({ ...u, fileName: f.fileName }))),
     warnings: files.flatMap((f) => f.preview.warnings.map((w) => (many ? { ...w, message: `${f.fileName}：${w.message}` } : w))),
   };

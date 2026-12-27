@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { demoData } from '../app/demo.js';
 import { compute, classView, ensureSchoolClass, movesOf } from '../app/model.js';
 import { pendKey, pendSource, isAcked, ackPending, deletePending, restorePending } from '../app/pending.js';
-import { overviewView, openItems } from '../app/views/overview.js';
+import { openItems } from '../app/views/overview.js';
+import { todoView } from '../app/views/todo.js';
 import { freshUi } from '../app/ui.js';
 
 const setup = () => {
@@ -62,11 +63,13 @@ test('清單：錯誤只有修改／刪除，提醒多「確認」；點開看�
   const app = { data, ui: { ...freshUi(), showAnomalies: true }, rev: 1 };
   const items = openItems(app, view, result, result.students);
   app.ui.pendOpen = pendKey(items[0]);
-  const page = String(overviewView(app, view, result));
-  assert.match(page, /待人工確認（2）/);
+  const page = String(todoView(app, view, result));
+  assert.match(page, /缺曠與修課名單/);
   assert.equal((page.match(/data-action="pend-ack"/g) ?? []).length, 1);
   assert.match(page, /class="pend-detail small"/);
   assert.match(page, /暫停判定，處理後才顯示/);
   ackPending(data, items[1]);
-  assert.match(String(overviewView(app, view, result)), /待人工確認（1）[\s\S]*已確認／已刪除（1）/);
+  const after = String(todoView(app, view, result));
+  assert.doesNotMatch(after, /示範提醒<\/button>/);
+  assert.match(after, /已確認／已刪除（1）/);
 });

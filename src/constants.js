@@ -71,7 +71,7 @@ export const DEFAULT_OPENING_PERIODS = Object.freeze([1, 2, 3]);
 /** 計算模式（程式代號沿用 narrow／broad／loose，以免舊存檔失效） */
 export const MODES = Object.freeze(['narrow', 'broad', 'loose']);
 /** 畫面與報表上的名稱（使用者 2026-12-26 定案）：2026-12-27 加編號 */
-export const MODE_LABELS = Object.freeze({ narrow: '模式一：只算授課', broad: '模式二：到校都算', loose: '模式三：照學分算' });
+export const MODE_LABELS = Object.freeze({ narrow: '只算授課', broad: '到校都算', loose: '照學分算' });
 /** 手機、窄欄用的短寫 */
 export const MODE_SHORT = MODE_LABELS;
 

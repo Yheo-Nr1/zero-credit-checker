@@ -102,6 +102,18 @@ function reportTab(app) {
     </section>`;
 }
 
+/** 使用者確認過的「單據寫法 → 課表科目」：之後匯入調課單只帶入建議，可在這裡刪除 */
+function aliasCard(app) {
+  const list = app.data.school?.learnedAliases ?? [];
+  const name = (ck) => app.data.school?.classes?.[ck]?.className ?? ck;
+  return html`<section class="card">
+    <h2>調課單科目對應</h2>
+    <p class="small muted">你在匯入調課單時按「依日期節次套用」確認過的寫法。下次同班遇到同一組，會先幫你勾好，按套用前仍可取消。</p>
+    ${list.length ? html`<div class="scroll"><table class="t"><thead><tr><th scope="col">班級</th><th scope="col">單據寫</th><th scope="col">課表科目</th><th scope="col">操作</th></tr></thead>
+      <tbody>${list.map((a, i) => html`<tr><td class="nw">${name(a.classKey)}</td><td>${a.hint}</td><td>${a.subject}</td><td><button class="btn sm" data-action="alias-delete" data-i="${i}" aria-label="刪除 ${a.hint} 對應 ${a.subject}">刪除</button></td></tr>`)}</tbody></table></div>` : html`<div class="empty-state">還沒有記住任何對應。</div>`}
+  </section>`;
+}
+
 function backupTab(app) {
   return html`<section class="card" id="backup" tabindex="-1">
     <h2>備份與還原</h2>
@@ -116,6 +128,6 @@ export function settingsView(app, cls, result) {
   return html`<div class="page">
     ${stepHead(null, '計算設定與備份', '這一頁是計算的依據：修改後所有判定立即重算，報表會記下使用的規則。')}
     <div class="tabs big no-print" role="tablist" aria-label="計算設定">${SETTINGS_TABS.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}">${l}</button>`)}</div>
-    ${tab === 'rules' ? rulesTab(app) : tab === 'credits' ? creditsTab(app, cls, result) : tab === 'report' ? reportTab(app) : backupTab(app)}
+    ${tab === 'rules' ? rulesTab(app) : tab === 'credits' ? html`${creditsTab(app, cls, result)}${aliasCard(app)}` : tab === 'report' ? reportTab(app) : backupTab(app)}
   </div>`;
 }

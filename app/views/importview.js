@@ -4,9 +4,10 @@ import { html, fmtDate, periodLabel, readableDates, modeLabel, officialOf } from
 import { LEAVE_TYPES as LEAVE } from '../../src/index.js';
 import { SCOPES, normalizeData } from '../model.js';
 import { attendanceCoverage } from '../dashboard.js';
-import { defaultTimetableChoice, planTimetableImport, timetablePublishDate, calendarImportChanges } from '../school.js';
+import { defaultTimetableChoice, planTimetableImport, planTimetableFiles, timetablePublishDate, calendarImportChanges } from '../school.js';
 import { versionNo } from '../credits.js';
 import { attPreview, failedFiles } from './attendance.js';
+import { askable, reviewBlock } from './mvreview.js';
 import { seatName } from './overview.js';
 import { carryBlock } from './deductions.js';
 import { KIND_NAME, rosterFileCandidates, defaultRosterChoice } from '../importbatch.js';
@@ -19,6 +20,7 @@ export function importDialog(app) {
   const p = app.ui.imp ?? {};
   let d = null;
   if (p.tt) d = ttPreview(app, p.tt);
+  else if (p.tts) d = ttListPreview(app, p.tts);
   else if (p.mv) d = mvPreview(app, p.mv);
   else if (p.ics) d = icsPreview(app, p.ics);
   else if (p.att) d = attPreview(app, p.att);
@@ -250,6 +252,51 @@ function ttPreview(app, tt) {
   };
 }
 
+/** 多份課表：一張清單確認各檔的生效日，按一次匯入 */
+function ttListPreview(app, tts) {
+  const { startDate, endDate } = app.data.semester;
+  const sem = startDate && endDate ? { startDate, endDate } : null;
+  const typed = app.ui.impTtFroms ?? {};
+  const inSem = (d) => (sem ? d >= sem.startDate && d <= sem.endDate : d >= '2000-01-01');
+  const files = tts.map((tt, i) => ({ tt, from: typed[i] && inSem(typed[i]) ? typed[i] : '' }));
+  const classes = [...new Map(tts.flatMap((tt) => tt.classes).map((c) => [c.classKey, c])).values()];
+  const chosen = new Set(app.ui.impTtClasses ?? tts.flatMap((tt) => defaultTimetableChoice(app.data, tt)));
+  const plans = planTimetableFiles(app.data, files, [...chosen], { semester: sem, replaceSameDate: app.ui.impTtReplace === 'replace' });
+  const countOf = (i, fn) => plans[i].filter(fn).length;
+  const conflicts = plans.reduce((n, _, i) => n + countOf(i, (p) => p.status === 'conflict'), 0);
+  const needDate = plans.reduce((n, _, i) => n + countOf(i, (p) => p.status === 'needdate'), 0);
+  const choice = app.ui.impTtReplace;
+  const option = (value, text) => html`<label class="check"><input type="radio" name="tt-replace" data-action="tt-replace" data-value="${value}" ${choice === value ? 'checked' : ''}> ${text}</label>`;
+  const result = (i) => {
+    const added = countOf(i, (p) => !p.duplicate && p.status !== 'needdate' && p.status !== 'conflict');
+    const same = countOf(i, (p) => p.status === 'same');
+    const hit = countOf(i, (p) => p.status === 'conflict');
+    const need = countOf(i, (p) => p.status === 'needdate');
+    const bad = (tts[i].skipped ?? []).filter((x) => x.reason !== '非高中部班級').length;
+    const parts = [added ? `新增 ${added} 班版本` : '', same ? `${same} 班已匯入過` : '', hit ? `! ${hit} 班同日內容不同` : '', need ? `! ${need} 班要填生效日` : '', bad ? `✕ ${bad} 張表讀不到` : ''].filter(Boolean);
+    return parts.join('・') || (tts[i].classes.length ? '沒有變更' : '✕ 找不到高中部課表');
+  };
+  const ready = !needDate && (!conflicts || choice) && classes.length;
+  return {
+    title: `匯入 ${tts.length} 份課表：確認生效日再套用`,
+    sub: '依生效日由早到晚套用',
+    pills: html`<span class="pill ok">✓ ${tts.length} 個檔、${classes.length} 班</span>`,
+    body: html`
+      <p class="small muted">生效日已照各檔的備註與檔名預填，可以改；空白代表整學期（第一份課表）。</p>
+      <div class="scroll"><table class="t"><thead><tr><th>檔案</th><th>班級數</th><th>生效日</th><th>結果</th></tr></thead>
+        <tbody>${tts.map((tt, i) => html`<tr class="${countOf(i, (p) => p.status === 'conflict' || p.status === 'needdate') || !tt.classes.length ? 'row-warn' : ''}">
+          <td class="l">${tt.fileName}</td><td>${tt.classes.length}</td>
+          <td><input type="date" value="${typed[i] ?? timetablePublishDate(tt, sem) ?? ''}" data-action="tt-file-from" data-i="${i}" aria-label="${tt.fileName} 的生效日" ${sem ? html`min="${sem.startDate}" max="${sem.endDate}"` : ''}></td>
+          <td class="small l">${result(i)}${typed[i] && !inSem(typed[i]) ? html`<div>! ${typed[i]} 不在學期內，沒有採用</div>` : ''}</td></tr>`)}</tbody></table></div>
+      ${conflicts ? html`<div class="note warn tt-same" role="radiogroup" aria-label="同一生效日的舊版本"><span class="strong">! ${conflicts} 班次同一生效日已有內容不同的課表，要取代舊版本嗎？</span>
+        ${option('replace', '取代舊版本（照生效日順序，後面的蓋掉前面的）')}${option('keep', '兩份都保留（日期重疊，相關班級會暫停判定）')}</div>` : ''}
+      <details><summary class="strong" style="min-height:40px;cursor:pointer">整班檢核的班級（已勾 ${chosen.size} 班）</summary>
+        <div class="chips">${classes.map((c) => html`<label class="check small"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''}> ${c.className}</label>`)}</div></details>`,
+    note: needDate ? '請先填缺的生效日。按套用前不會改動任何資料。' : conflicts && !choice ? '請先選擇要不要取代舊版本。按套用前不會改動任何資料。' : '按套用前不會改動任何資料。',
+    apply: html`<button class="btn primary" data-action="tt-apply-many" ${ready ? '' : 'disabled'}>套用 ${tts.length} 份課表${chosen.size ? `（檢核 ${chosen.size} 班）` : ''}</button>`,
+  };
+}
+
 function mvPreview(app, mv) {
   const confirmed = new Set(app.ui.impMvConfirm ?? []);
   const restored = new Set(app.ui.impMvRestore ?? []);
@@ -257,7 +304,6 @@ function mvPreview(app, mv) {
   // 同一張單之前匯入過的那一筆（原訂、改訂、科目都相同）
   const same = (m) => `${m.from?.date}#${m.from?.period}>${m.to?.date}#${m.to?.period}|${m.subject ?? ''}`;
   const saved = (r) => (r.from && r.to && !r.deleted ? (app.data.school?.classes?.[r.classKey]?.moves ?? []).find((m) => same(m) === same(r)) : null);
-  const askable = (r) => r.status === 'mismatch' || (r.status === 'cancelled' && !!r.from && !!r.to);
   const acked = (r) => askable(r) && !!saved(r)?.confirmed && !saved(r).cancelled;
   const live = mv.rows.filter((r) => !off(r));
   const deletedN = mv.rows.filter((r) => r.deleted).length;
@@ -284,6 +330,7 @@ function mvPreview(app, mv) {
   const cancelN = live.filter((r) => r.status === 'cancelled' && !acked(r)).length;
   const subN = mv.rows.filter((r) => r.status === 'substitute').length;
   const moveN = mv.rows.length - subN;
+  const need = live.filter((r) => (askable(r) && !acked(r)) || !['ok', 'cancelled', 'mismatch', 'substitute'].includes(r.status));
   const haveN = live.filter(saved).length;
   const pill = (key, cls, label, n) => html`<button type="button" class="pill ${cls} filter-pill" aria-pressed="${filter === key ? 'true' : 'false'}" data-action="ui" data-key="mvFilter" data-value="${key}">${label} ${n}</button>`;
   return {
@@ -300,6 +347,7 @@ function mvPreview(app, mv) {
         <label class="check"><input type="checkbox" data-action="ui-check" data-key="impMvDropMissing" ${app.ui.impMvDropMissing ? 'checked' : ''}> 這次是更正版，一併刪除這 ${mv.missing.length} 筆（不勾就保留）</label></div>` : ''}
       ${mv.ignored?.length ? html`<div class="note info">● 下列內容沒有當成調課單，不影響其他資料：<ul>${mv.ignored.map((u) => html`<li>${mv.many ? `${u.fileName}：` : ''}${u.tableIndex ? `第 ${u.tableIndex} 張表：` : ''}${u.reason}</li>`)}</ul></div>` : ''}
       ${warnList(mv.warnings)}
+      ${reviewBlock(mv, need, moveN, confirmed, app.ui.impMvPrev ?? [])}
       <p class="small muted">點上方的標籤只列那一類。沒有 0 學分檢核對象的班排在後面，一樣會存進全校調課。</p>
       <div class="scroll"><table class="t" style="min-width:760px"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
         <tbody>${rows.map((r) => { const [c, t, message] = st(r); const more = [message, r.targetWarning, r.weekdayWarning].filter(Boolean); const tone = c === 'danger' ? 'danger' : 'warn'; const bg = c === 'danger' ? 'row-danger' : c === 'warn' ? 'row-warn' : ''; return html`<tr class="${bg} ${more.length ? 'has-msg' : ''}">

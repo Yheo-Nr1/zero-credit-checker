@@ -5,13 +5,15 @@ import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
 import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature } from './model.js';
-import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester } from './school.js';
+import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles } from './school.js';
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
 import { html, icon, fmtDate, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold } from './views/overview.js';
 import { todoView } from './views/todo.js';
+import { issuesFor, finalStatus } from './issues.js';
+import { askable, sheetKeys, suggestedKeys, causeOf } from './views/mvreview.js';
 import { wipeZone, wipeDialog } from './views/wipe.js';
 import { wipe } from './wipe.js';
 import { dashboardView } from './views/dashboard.js';
@@ -39,7 +41,7 @@ import { rangeClasses, rangeName } from './views/rangecard.js';
 import { draftFromData, draftSetScope, draftToggleStudent, applyDraft, scopeShort } from './scope.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver } from './leavepaste.js';
-import { readAttendanceFile, rememberName, rememberNameEdit } from './attendance.js';
+import { readAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
 import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
@@ -47,7 +49,7 @@ import { dataDates, dataDatesText } from './datadates.js';
 import { formatShortDate } from '../src/report/model.js';
 import { reportPickView, customSections, pickedSections } from './views/reportpick.js';
 import { REPORT_SECTIONS } from '../src/report/index.js';
-import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart } from '../src/report/index.js';
+import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip } from '../src/report/index.js';
 import { daySlots } from '../src/index.js';
 import { creditsInput } from './credits.js';
 
@@ -378,6 +380,7 @@ function render() {
   switch (r.name) {
     case 'todo': {
       app.ui.showAnomalies = true;
+      app.ui.issueAt = r.query.get('item') ?? '';
       if (app.ui.cross) {
         const members = rangeClasses(app.data, app.ui.range);
         const all = canCompute(app.data, c) ? computeAll(app.data, app.rev, members) : null;
@@ -408,7 +411,8 @@ function render() {
     default: body = needs('找不到這個頁面');
   }
   if (!verdicts && ready && !app.ui.cross) verdicts = countVerdicts(result);
-  const flow = flowStatus(app.data, verdicts);
+  const issues = ready && !app.ui.cross ? issuesFor(app, view, result) : null;
+  const flow = flowStatus(app.data, verdicts, issues, issues ? finalStatus(result, issues) : null);
   const cur = stepOfRoute(r.name);
   const y = window.scrollY;
   const focus = captureFocus();
@@ -496,7 +500,7 @@ window.addEventListener('hashchange', () => {
   const key = `${r.name}/${r.args.join('/')}`;
   app.ui.scopePop = false;
   app.ui.folderPop = false;
-  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.moveAt = null; app.ui.gcal = null; window.scrollTo(0, 0); }
+  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.moveAt = null; app.ui.gcal = null; window.scrollTo(0, 0); }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯
   lastRoute = key;
   if (r.name === 'settings' && r.query.get('backup')) { app.ui.setTab = 'backup'; history.replaceState(null, '', '#/settings'); render(); document.getElementById('backup')?.focus(); return; }
@@ -506,7 +510,7 @@ window.addEventListener('hashchange', () => {
     ded.style.scrollMarginTop = `${(document.querySelector('.nav')?.offsetHeight ?? 0) + 12}px`;
     ded.scrollIntoView({ block: 'start' });
   }
-  if (r.query.get('at') || r.query.get('move')) {   // 「前往處理」帶來的那一筆：捲到畫面中間並聚焦
+  if (r.query.get('at') || r.query.get('move') || r.query.get('item')) {   // 「前往處理」帶來的那一筆：捲到畫面中間並聚焦
     const row = document.querySelector('.row-focus');
     row?.scrollIntoView({ block: 'center' });
     row?.focus({ preventScroll: true });
@@ -583,6 +587,7 @@ const saveMovesConfirmed = (data) => { data.settings.movesConfirmed = { sig: mov
 /** 正式文件（證據報告、總表）下載前要確認調課單都匯入了（使用者 2026-12-26）：第一下提醒，再按一次＝確認並下載 */
 function confirmMoves() {
   if (movesConfirmed(app.data)) return true;
+  // 單獨的總表仍走「再按一次確認」
   if (app.ui.armed !== 'moves-imported') { app.ui.armed = 'moves-imported'; toast('先確認：本學期的調課單都匯入了嗎？都匯入了就再按一次下載。'); return false; }
   app.ui.armed = '';
   change(saveMovesConfirmed);
@@ -590,12 +595,25 @@ function confirmMoves() {
 }
 
 /** 打包下載（學生頁：本生全部科目；總覽：已達 1/3 的科目）。回傳是否有產生 */
-function downloadSlip(cls, studentId, kind) {
+function downloadSlip(cls, studentId, kind, mode) {
+  const file = slipFile(cls, studentId, kind, mode);
+  if (file) downloadFile(file);
+}
+
+/** 多位學生的預警單打包成一個 zip */
+function downloadSlips(cls, studentIds, mode) {
+  const files = studentIds.map((id) => slipFile(cls, id, 'docx', mode)).filter(Boolean);
+  if (!files.length) return;
+  downloadFile({ bytes: createZip(files.map((f) => ({ name: f.fileName, data: f.bytes }))), mime: 'application/zip', fileName: `缺曠預警單_${fileNamePart(cls.name)}_${todayIso().replace(/-/g, '')}.zip` });
+  toast(`已打包 ${files.length} 份預警單`);
+}
+
+function slipFile(cls, studentId, kind, mode) {
   const result = compute(app.data, cls, app.rev);
-  if (!result || result.error) { toast('還不能計算，無法產生預警單'); return; }
+  if (!result || result.error) { toast('還不能計算，無法產生預警單'); return null; }
   const dates = result.students.flatMap((s) => s.absences.map((a) => a.date)).sort();   // 含缺曠檔匯入的
   const model = buildWarningSlip(result, {
-    studentId, mode: app.ui.slipMode ?? officialOf(app.data), variant: app.ui.variant,
+    studentId, mode: mode || (app.ui.slipMode ?? reportModeOf(app)), variant: app.ui.variant,
     className: cls.name, termLabel: app.data.semester.label ?? '',
     homeroom: app.data.school?.classes?.[cls.classKey]?.homeroomTeacher ?? cls.homeroomTeacher ?? '',
     through: dates.at(-1) ?? '', generatedAt: todayIso(),
@@ -603,14 +621,21 @@ function downloadSlip(cls, studentId, kind) {
   });
   const bytes = kind === 'docx' ? renderWarningDocx(model) : renderWarningXlsx(model);
   const clean = fileNamePart;
-  downloadFile({ bytes, mime: MIME[kind], fileName: `缺曠預警單_${clean(cls.name)}_${clean(model.student.seat)}_${clean(model.student.name)}_${todayIso().replace(/-/g, '')}.${kind}` });
+  return { bytes, mime: MIME[kind], fileName: `缺曠預警單_${clean(cls.name)}_${clean(model.student.seat)}_${clean(model.student.name)}_${todayIso().replace(/-/g, '')}.${kind}` };
+}
+
+/** 參考試算不能下載證據報告（2026-12-27 裁示） */
+function officialOnly() {
+  if (reportModeOf(app) === officialOf(app.data)) return true;
+  toast('現在是參考試算，不能下載證據報告；切回正式的算法再下載');
+  return false;
 }
 
 function downloadBundle(c, result, scope, studentId, kinds, sections) {
   const mode = reportModeOf(app);
   const items = reportItems(result, { mode, variant: app.ui.variant, scope, studentId });
   if (!items.length) { toast('沒有需要產生報告的科目'); return false; }
-  const name = scope === 'student' ? `證據報告_${result.students.find((s) => s.student.id === studentId)?.student.name ?? ''}` : '證據報告_已達';
+  const name = scope === 'student' || scope === 'student-flagged' ? `證據報告_${result.students.find((s) => s.student.id === studentId)?.student.name ?? ''}` : '證據報告_已達';
   const label = `${name}${mode === officialOf(app.data) ? '' : '_參考試算'}${sections ? '_選擇版' : ''}`;
   const out = bundleReports(app.data, c, result, items, kinds, label, sections, new Date(), { mode, summaries: true });
   if (out.count) downloadFile(out.file);
@@ -844,9 +869,29 @@ root.addEventListener('click', async (e) => {
       case 'move-cancel-leftover': { let n = 0; change((data) => { n = cancelMoves(data, d.ck, JSON.parse(d.ids)); }); toast(`已取消 ${n} 筆舊調課；要改回來在調課紀錄按「恢復」`); break; }
       case 'move-del': if (!armed(`move-del:${d.id}`)) break; change((data) => { deleteMove(data, c.classKey, d.id); }); break;
       case 'mv-filter-clear': app.ui.mvf = {}; render(); break;
+      case 'issue-ack': {
+        const item = issuesFor(app, app.ui.cross ? { id: '__all__', name: '', members: rangeClasses(app.data, app.ui.range) } : classView(app.data, c), app.ui.cross ? computeAll(app.data, app.rev, rangeClasses(app.data, app.ui.range)) : compute(app.data, c, app.rev)).items.find((x) => x.id === d.id);
+        if (!item?.acks?.length) break;
+        change((data) => { for (const a of item.acks) for (const x of a.members ?? [a]) ackPending(data, x); });
+        toast('已解除這一項的提示，可在頁面下方取回');
+        break;
+      }
+      case 'issue-move-cancel': { let n = 0; change((data) => { n = rejectPendingMoves(data, d.ck, d.ids.split(',')); }); toast(`已記成不套用 ${n} 筆；要改回來在調課紀錄按「恢復」`); break; }
+      case 'activity-decide': {
+        change((data) => {
+          const cls2 = data.classes.find((x) => x.id === d.class);
+          if (!cls2) return;
+          const all = { ...(cls2.activityDecisions ?? {}) };
+          if (d.value) all[d.key] = d.value; else delete all[d.key];
+          cls2.activityDecisions = all;
+        });
+        toast(d.value === 'skip' ? '這個活動上的曠課改為不計' : d.value === 'count' ? '照原本的登記計算' : '已改回未決定');
+        break;
+      }
+      case 'alias-delete': change((data) => { forgetAlias(data, Number(d.i)); }); toast('已刪除這筆對應'); break;
       case 'move-confirm': change((data) => { confirmPendingMove(data, d.ck ?? c.classKey, d.id); }); toast('已確認，這筆調課開始套用'); break;
       // 學生缺曠預警單
-      case 'slip-dl': downloadSlip(app.data.classes.find((x) => x.id === d.cls) ?? c, d.student, d.kind); break;
+      case 'slip-dl': downloadSlip(app.data.classes.find((x) => x.id === d.cls) ?? c, d.student, d.kind, d.mode); break;
 
       // 缺曠儀表板
       case 'dash-basis': {
@@ -991,7 +1036,7 @@ root.addEventListener('click', async (e) => {
 
       // 證據報告
       case 'report': {
-        if (!confirmMoves()) break;
+        if (!officialOnly() || !confirmMoves()) break;
         const result = compute(app.data, c, app.rev);
         try {
           const out = subjectReport(app.data, c, result, d.student, d.subject, undefined, { mode: reportModeOf(app) });
@@ -1001,7 +1046,7 @@ root.addEventListener('click', async (e) => {
         break;
       }
       case 'report-bundle': {
-        if (!confirmMoves()) break;
+        if (!officialOnly() || !confirmMoves()) break;
         const result = compute(app.data, c, app.rev);
         downloadBundle(c, result, d.scope, d.student, ['docx', 'xlsx'], undefined);
         break;
@@ -1027,7 +1072,7 @@ root.addEventListener('click', async (e) => {
       case 'pick-mode': app.ui.pickMode = d.value; app.ui.pickModeSet = true; render(); break;
       case 'pick-all': change((data) => { data.settings.reportSections = d.value === '1' ? REPORT_SECTIONS.map((x) => x.key) : []; }); break;
       case 'pick-download': {
-        if (!confirmMoves()) break;
+        if (!officialOnly() || !confirmMoves()) break;
         const p = app.ui.pick;
         const kinds = [app.ui.pickWord !== false ? 'docx' : null, app.ui.pickExcel !== false ? 'xlsx' : null].filter(Boolean);
         const sections = pickedSections(app);
@@ -1113,7 +1158,39 @@ root.addEventListener('click', async (e) => {
         render(); break;
       }
       case 'tt-apply': applyTimetable(); break;
+      case 'tt-apply-many': applyTimetableList(); break;
       case 'mv-apply': applyMoves(); break;
+      case 'calc-mode': app.ui.reportMode = d.value; app.ui.slipMode = undefined; render(); break;
+      case 'drawer': app.ui.drawer = { student: d.student, subject: d.subject }; render(); document.getElementById('dr-title')?.focus(); break;
+      case 'drawer-close': app.ui.drawer = null; render(); break;
+      case 'goto-reasons': document.getElementById('reasons')?.scrollIntoView({ block: 'start' }); break;
+      case 'slip-all': downloadSlips(c, d.students.split(','), d.mode); break;
+      case 'mv-group': {
+        const { mv } = app.ui.imp;
+        const s = new Set(app.ui.impMvConfirm ?? []);
+        for (const r of mv.rows.filter((x) => askable(x) && causeOf(x) === d.cause)) for (const k of sheetKeys(mv, r.key)) if (d.value) s.add(k); else s.delete(k);
+        app.ui.impMvConfirm = [...s]; render(); break;
+      }
+      case 'mv-pair-confirm': {
+        const { mv } = app.ui.imp;
+        const pair = mv.pairs.find((p) => p.key === d.key);
+        if (!pair) break;
+        const file = d.key.split('|')[0];
+        const keys = mv.rows.filter((r) => r.key.split('|')[0] === file && r.sheetId === pair.sheetId && askable(r)).map((r) => r.key);
+        const s = new Set(app.ui.impMvConfirm ?? []);
+        const on = keys.every((k) => s.has(k));
+        for (const k of keys) if (on) s.delete(k); else s.add(k);
+        app.ui.impMvConfirm = [...s]; render(); break;
+      }
+      case 'mv-prev': {
+        const imp = app.ui.imp;
+        const set = new Set(app.ui.impMvPrev ?? []);
+        if (set.has(d.sheet)) set.delete(d.sheet); else set.add(d.sheet);
+        app.ui.impMvPrev = [...set];
+        imp.mv = previewMoves(app.data, imp.reads, imp.failedReads, semesterOrNull(), { previousVersion: app.ui.impMvPrev });
+        app.ui.impMvConfirm = suggestedKeys(imp.mv);
+        render(); break;
+      }
       case 'roster-all': app.ui.impRoster = d.value ? rosterFileCandidates(app.data, app.ui.imp.roster).groups.map((g) => g.key) : []; render(); break;
       case 'roster-apply': applyRoster(); break;
       case 'folder-all': app.ui.impFolder = d.value ? app.ui.imp.folder.items.filter((i) => i.kind).map((i) => i.id) : []; render(); break;
@@ -1177,6 +1254,7 @@ document.addEventListener('keydown', (e) => {
   else if (app.ui.scopeDraft) closeScope();
   else if (app.ui.scopePop) { app.ui.scopePop = false; render(); document.getElementById('scope-btn')?.focus(); }
   else if (app.ui.pick) { app.ui.pick = null; render(); }
+  else if (app.ui.drawer) { app.ui.drawer = null; render(); }
   else if (app.ui.stepMenu) { app.ui.stepMenu = false; render(); }
 });
 
@@ -1521,7 +1599,7 @@ root.addEventListener('change', async (e) => {
       // 日期還在輸入中就重畫會打斷：離開欄位後才更新預覽（稍等一下，讓同時按下的按鈕先生效）
       case 'ics-sem': t.addEventListener('blur', () => setTimeout(() => { if (syncIcsSemester()) render(); }, 250), { once: true }); break;
       case 'slip-mode': app.ui.slipMode = t.value; render(); break;
-      case 'report-mode': app.ui.reportMode = t.value; render(); break;
+      case 'report-mode': app.ui.reportMode = t.value; app.ui.slipMode = undefined; render(); break;
       case 'scope-stu': draftToggleStudent(app.ui.scopeDraft, d.key, d.id, t.checked); render(); break;
       case 'scope-filter': if (d.key === 'grade') app.ui.scopeGrade = t.value; else app.ui.scopeOnlySel = t.value === '1'; render(); break;
       case 'pick-format': app.ui[d.key] = t.checked; render(); break;
@@ -1630,13 +1708,29 @@ root.addEventListener('change', async (e) => {
         t.addEventListener('blur', () => setTimeout(() => { if (syncTtFrom()) render(); }, 250), { once: true });
         break;
       }
-      case 'tt-choose': { const tt = app.ui.imp.tt; const s = new Set(app.ui.impTtClasses ?? defaultTimetableChoice(app.data, tt)); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impTtClasses = [...s]; render(); break; }
+      case 'tt-file-from': {
+        const i = Number(d.i);
+        t.addEventListener('blur', () => setTimeout(() => {
+          if (!app.ui.imp?.tts || t.value === (app.ui.impTtFroms?.[i] ?? timetablePublishDate(app.ui.imp.tts[i], semesterOrNull()) ?? '')) return;
+          app.ui.impTtFroms = { ...app.ui.impTtFroms, [i]: t.value };
+          app.ui.impTtReplace = '';
+          render();
+        }, 250), { once: true });
+        break;
+      }
+      case 'tt-choose': { const tts = app.ui.imp.tts; const s = new Set(app.ui.impTtClasses ?? (tts ? tts.flatMap((x) => defaultTimetableChoice(app.data, x)) : defaultTimetableChoice(app.data, app.ui.imp.tt))); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impTtClasses = [...s]; render(); break; }
       case 'wipe-manual': { if (app.ui.wipe) app.ui.wipe.manual = t.checked; render(); break; }
       case 'att-clear': { app.ui.impAttClear = t.checked; reprepareAttendance(); render(); break; }
       case 'att-name': { app.ui.impAttNames = { ...app.ui.impAttNames, [d.key]: t.value }; break; }
-      case 'att-name-keep': { app.ui.impAttKeepNames = t.checked; break; }
+      case 'att-name-keep': {
+        const s = new Set(app.ui.impAttSame ?? []);
+        for (const k of (d.keys ?? '').split(' ').filter(Boolean)) if (t.checked) s.add(k); else s.delete(k);
+        app.ui.impAttSame = [...s]; render(); break;
+      }
+      case 'att-same': { const s = new Set(app.ui.impAttSame ?? []); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impAttSame = [...s]; render(); break; }
+      case 'att-diff-name': { app.ui.impAttDiffNames = { ...app.ui.impAttDiffNames, [d.key]: t.value }; break; }
       case 'att-roster': { const s = new Set(app.ui.impAttRoster ?? []); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impAttRoster = [...s]; reprepareAttendance(); render(); break; }
-      case 'mv-confirm': { const s = new Set(app.ui.impMvConfirm ?? []); if (t.checked) s.add(d.id); else s.delete(d.id); app.ui.impMvConfirm = [...s]; render(); break; }
+      case 'mv-confirm': { const s = new Set(app.ui.impMvConfirm ?? []); for (const k of d.id.split(',').flatMap((id) => sheetKeys(app.ui.imp.mv, id))) if (t.checked) s.add(k); else s.delete(k); app.ui.impMvConfirm = [...s]; render(); break; }
       case 'mv-restore': { const s = new Set(app.ui.impMvRestore ?? []); if (t.checked) s.add(d.id); else s.delete(d.id); app.ui.impMvRestore = [...s]; render(); break; }
       default: break;
     }
@@ -1780,12 +1874,13 @@ async function readImport(kind, files, next = null) {
   if (app.ui.imp !== mine) return;   // 讀檔期間又選了別的檔，或已經換成別份資料
   if (!read.length) { if (failed.length) Object.assign(mine, { error: failed[0].message, failed }); }
   else try {
-    if (kind === 'mv') { mine.mv = previewMoves(app.data, read, failed, semesterOrNull()); app.ui.impMvConfirm = []; app.ui.impMvRestore = []; app.ui.impMvDropMissing = false; app.ui.mvFilter = ''; }
-    else if (kind === 'att') { const items = prepareAttendance(app.data, read); mine.att = { items, failed, roster: rosterCandidates(app.data, items) }; app.ui.impAttConflict = false; app.ui.impAttClear = false; app.ui.impAttRoster = []; app.ui.impAttNames = {}; app.ui.impAttKeepNames = false; }
+    if (kind === 'mv') { mine.reads = read; mine.failedReads = failed; app.ui.impMvPrev = []; mine.mv = previewMoves(app.data, read, failed, semesterOrNull()); app.ui.impMvConfirm = suggestedKeys(mine.mv); app.ui.impMvRestore = []; app.ui.impMvDropMissing = false; app.ui.mvFilter = ''; }
+    else if (kind === 'att') { const items = prepareAttendance(app.data, read); mine.att = { items, failed, roster: rosterCandidates(app.data, items) }; app.ui.impAttConflict = false; app.ui.impAttClear = false; app.ui.impAttRoster = []; app.ui.impAttNames = {}; app.ui.impAttSame = []; app.ui.impAttDiffNames = {}; }
+    else if (kind === 'tt' && read.length > 1) { mine.tts = read; app.ui.impTtClasses = null; app.ui.impTtReplace = ''; app.ui.impTtFroms = {}; }
     else mine[kind] = read[0];
     if (kind === 'roster') app.ui.impRoster = null;
     if (kind === 'ics') { app.ui.impIcsAccept = rememberedAccepts(app.data, mine.ics); app.ui.impIcsDrop = []; app.ui.impIcsAllRemoved = false; app.ui.impIcsAllHeld = false; }
-    if (kind === 'tt') { app.ui.impTtClasses = null; app.ui.impTtReplace = ''; app.ui.impTtFrom = ''; if (!read[0].classes.length) mine.error = '這個檔案裡找不到高中部的課表。'; }
+    if (kind === 'tt' && mine.tt) { app.ui.impTtClasses = null; app.ui.impTtReplace = ''; app.ui.impTtFrom = ''; if (!read[0].classes.length) mine.error = '這個檔案裡找不到高中部的課表。'; }
   } catch (err) {
     console.error(err);
     app.ui.imp = { error: `無法預覽：${err.message}`, next, kind };
@@ -1903,6 +1998,20 @@ function applyTimetable() {
   toast(`課表已匯入：讀到 ${out.stored} 班、新增 ${out.versions} 個版本${out.unchanged ? `（${out.unchanged} 班已經匯入過，沒有重複新增）` : ''}${out.added ? `，新增檢核班級 ${out.added} 個` : ''}${out.replaced ? `；${out.replaced} 班的舊版本已取代` : ''}${out.moved ? `；${out.moved} 班原有版本的日期改到較晚` : ''}`);
   continueImport(next);
 }
+/** 多份課表一次套用：生效日照清單上的值 */
+function applyTimetableList() {
+  const { tts, next } = app.ui.imp;
+  const semester = semesterOrNull();
+  const typed = app.ui.impTtFroms ?? {};
+  const files = tts.map((tt, i) => ({ tt, from: validFrom(typed[i]) }));
+  const chosen = app.ui.impTtClasses ?? tts.flatMap((tt) => defaultTimetableChoice(app.data, tt));
+  const labelOf = (v) => v.label || (v.startsFromRemark ? `${fmtDate(v.startDate, false)} 起課表` : '課表');
+  let out;
+  change((data) => { out = applyTimetableFiles(data, files, chosen, { semester, labelOf, replaceSameDate: app.ui.impTtReplace === 'replace' }); }, { rerender: false });
+  app.ui.imp = {}; app.ui.impTtFroms = {};
+  toast(`已匯入 ${tts.length} 份課表：新增 ${out.versions ?? 0} 個版本${out.unchanged ? `（${out.unchanged} 班次已經匯入過，沒有重複新增）` : ''}${out.added ? `，新增檢核班級 ${out.added} 個` : ''}${out.replaced ? `；取代 ${out.replaced} 個舊版本` : ''}`);
+  continueImport(next);
+}
 function applyRoster() {
   const { roster, next } = app.ui.imp;
   const { groups } = rosterFileCandidates(app.data, roster);
@@ -1932,11 +2041,14 @@ function applyAttendance() {
   const left = failed.length + items.length - live.length;
   let out;
   let joined = 0;
-  const keep = app.ui.impAttKeepNames ? items.filter((x) => !x.skip).flatMap((x) => x.summary.nameDiffers) : [];
+  // 勾了「同一人」或改過正確姓名的列
+  const typedNames = app.ui.impAttDiffNames ?? {};
+  const sameKeys = new Set(app.ui.impAttSame ?? []);
+  const keep = live.flatMap((x) => x.summary.nameDiffers).filter((x) => sameKeys.has(x.fixKey) || (typedNames[x.fixKey]?.trim() && typedNames[x.fixKey].trim() !== x.roster));
   change((data) => {
     joined = addRoster(data, roster?.groups, app.ui.impAttRoster ?? [], app.ui.impAttNames);
     out = applyAttendanceBatch(data, items);
-    for (const x of keep) rememberName(data, x.fixKey, x.file, x.roster);
+    for (const x of keep) confirmSameName(data, x, typedNames[x.fixKey]);
   }, { rerender: false });
   app.ui.imp = {}; app.ui.attSel = null;
   const kept = live.length === 1 ? live[0].summary.plan.reduce((n, p) => n + p.kept, 0) : 0;

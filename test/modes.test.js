@@ -1,8 +1,8 @@
-// 三種節數算法（使用者 2026-12-11 定案、2026-12-26 改模式二：到校都算的扣除項目）的標準答案測試，全部虛構資料。
-//   模式三：照學分算（loose）＝學分 × 學期涵蓋週數（零星週算整週），不扣任何日子
-//   模式二：到校都算（broad）＝照學分 − 假日、颱風假、考試節次、休業式下午（沒有課）；始業式、休業式上午留在分母
-//   模式一：只算授課（narrow）＝照學分 − 假日、颱風假、始業式第 1～3 節、休業式（上午第 1～4 節＋下午沒有課）、考試、學校活動
-// 預設規則下 模式一：只算授課 ≤ 模式二：到校都算 ≤ 模式三：照學分算。
+// 三種節數算法（使用者 2026-12-11 定案、2026-12-26 改到校都算的扣除項目）的標準答案測試，全部虛構資料。
+//   照學分算（loose）＝學分 × 學期涵蓋週數（零星週算整週），不扣任何日子
+//   到校都算（broad）＝照學分 − 假日、颱風假、考試節次、休業式下午（沒有課）；始業式、休業式上午留在分母
+//   只算授課（narrow）＝照學分 − 假日、颱風假、始業式第 1～3 節、休業式（上午第 1～4 節＋下午沒有課）、考試、學校活動
+// 預設規則下 只算授課 ≤ 到校都算 ≤ 照學分算。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass, DEFAULT_MODE_RULES, MODE_LABELS } from '../src/index.js';
@@ -29,11 +29,11 @@ const marks = {
   periodMarks: [{ date: '2026-10-26', periods: [2], kind: 'activity', label: '校慶預演' }], // 週一第2節：數學 1
 };
 
-test('名稱：只算授課、模式二：到校都算、模式三：照學分算（程式代號 narrow／broad／loose 不變）', () => {
-  assert.deepEqual(MODE_LABELS, { narrow: '模式一：只算授課', broad: '模式二：到校都算', loose: '模式三：照學分算' });
+test('名稱：只算授課、到校都算、照學分算（程式代號 narrow／broad／loose 不變）', () => {
+  assert.deepEqual(MODE_LABELS, { narrow: '只算授課', broad: '到校都算', loose: '照學分算' });
 });
 
-test('預設扣除：到校都算扣假日、颱風假、考試；模式一：只算授課再扣始業式、休業式、學校活動（模擬考預設列為上課）；模式三：照學分算不扣', () => {
+test('預設扣除：到校都算扣假日、颱風假、考試；只算授課再扣始業式、休業式、學校活動（模擬考預設列為上課）；照學分算不扣', () => {
   assert.deepEqual([...DEFAULT_MODE_RULES.broad], ['holiday', 'typhoon', 'exam']);
   assert.deepEqual([...DEFAULT_MODE_RULES.narrow], ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'activity']);
   assert.deepEqual([...DEFAULT_MODE_RULES.loose], []);
@@ -44,13 +44,13 @@ test('預設扣除：到校都算扣假日、颱風假、考試；模式一：�
 test('標準答案：三種節數與各類扣除（含始業式第1～3節、休業式只上半天）', () => {
   const r = computeClass(modeInput(marks));
   assert.equal(r.meta.weekRule, 'whole');
-  // 數學 3×8＝24；模式二：到校都算 24−假日2−考試1＝21；模式一：只算授課 24−始業式2−假日2−考試1−活動1＝18
+  // 數學 3×8＝24；到校都算 24−假日2−考試1＝21；只算授課 24−始業式2−假日2−考試1−活動1＝18
   assert.deepEqual(subjectOf(r, '數學').totals, { loose: 24, broad: 21, narrow: 18 });
   assert.deepEqual(subjectOf(r, '數學').deductedByType.broad, { holiday: 2, exam: 1 });
   assert.deepEqual(subjectOf(r, '數學').deductedByType.narrow, { opening: 2, holiday: 2, exam: 1, activity: 1 });
-  // 國文 1×8＝8；模式二：到校都算 8−假日1＝7；模式一：只算授課再扣始業式1＝6
+  // 國文 1×8＝8；到校都算 8−假日1＝7；只算授課再扣始業式1＝6
   assert.deepEqual(subjectOf(r, '國文').totals, { loose: 8, broad: 7, narrow: 6 });
-  // 英文 2×8＝16；模式二：到校都算 16；模式一：只算授課 16−模擬考2＝14（本檔的 narrow 勾了模擬考）
+  // 英文 2×8＝16；到校都算 16；只算授課 16−模擬考2＝14（本檔的 narrow 勾了模擬考）
   assert.deepEqual(subjectOf(r, '英文').totals, { loose: 16, broad: 16, narrow: 14 });
   // 物理 1×8＝8；兩種都扣颱風假1＝7
   assert.deepEqual(subjectOf(r, '物理').totals, { loose: 8, broad: 7, narrow: 7 });
@@ -80,12 +80,12 @@ test('表定上課節數：3 學分、學期跨 21 週（兩端零星週）＝63
   assert.equal(g.credits, 3);
   assert.equal(g.totals.loose, 63);
   assert.equal(g.creditFormula, '3學分×21週（含零星週2週，算整週）＝63');
-  // 第4節不在始業式第1～3節；休業式 01/20（三）第4節是上午：只算授課扣 1 節，模式二：到校都算留在分母
+  // 第4節不在始業式第1～3節；休業式 01/20（三）第4節是上午：只算授課扣 1 節，到校都算留在分母
   assert.equal(g.totals.narrow, 62);
   assert.equal(g.totals.broad, 63);
 });
 
-test('缺席落在始業式節次：只算授課不計（該節不在分母），模式二：到校都算、模式三：照學分算要計', () => {
+test('缺席落在始業式節次：只算授課不計（該節不在分母），到校都算、照學分算要計', () => {
   const r = computeClass(modeInput({
     absences: [
       { id: 'o1', studentId: 's1', date: '2026-09-07', period: 1, type: '曠課' },

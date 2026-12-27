@@ -1,60 +1,42 @@
-// 待處理專區（使用者 2026-12-27）：暫停判定的原因、調課待再確認、行事曆待確認、待人工確認集中在一頁。
-// 同一個問題只列一次，底下列出受影響的學生與科目；處理掉之後所有人一起重算。
+// 待處理頁（2026-12-27 開修裁示）：唯一的處理畫面。項目來自 app/issues.js，和檢核結果頁的摘要是同一份、同一套分組與標題。
 import { html } from '../ui.js';
-import { moveAlerts } from './movenote.js';
-import { seatName, anomalyCard, readinessCard } from './overview.js';
+import { issuesFor, issueState } from '../issues.js';
+import { openItems, pendRow, seatName } from './overview.js';
 import { fixLink } from './fixlink.js';
 
-/** 暫停判定依原因合併：同一個問題一組，列出受影響的學生與科目 */
-export function holdGroups(students) {
-  const groups = new Map();
-  const add = (key, make, who) => {
-    if (!groups.has(key)) groups.set(key, { ...make, who: [] });
-    groups.get(key).who.push(who);
-  };
-  for (const st of students) {
-    for (const sr of st.subjects) {
-      const who = { studentId: st.student.id, name: `${st.className ? `${st.className} ` : ''}${seatName(st.student)}`, subject: sr.subject, classId: st.classId };
-      for (const r of sr.hold ?? []) {
-        if (r.code === 'range_open') for (const i of r.items) add(`range|${i.key}`, { title: i.title, href: i.href, reason: r }, who);
-        else add(`${r.code ?? r.kind}|${r.message}`, { title: r.message, reason: r }, who);
-      }
-    }
-  }
-  return [...groups.values()];
-}
+const act = (a) => html`<button type="button" class="btn sm ${a.primary ? 'primary' : ''}" data-action="${a.action}" ${Object.entries(a.data).map(([k, v]) => html`data-${k}="${v}" `)}>${a.label}</button>`;
 
-function holdCard(cls, groups) {
-  if (!groups.length) return '';
-  return html`<section class="card" aria-label="暫停判定">
-    <div class="card-head"><h2>暫停判定的原因（${groups.length}）</h2><span class="small muted">同一個問題只列一次，處理後所有人一起重算</span></div>
-    <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
-      ${groups.map((g) => {
-        const w = g.who[0];
-        const link = g.href ? html` <a class="fix-link no-print" href="${g.href}">去確認 ›</a>` : fixLink(g.reason, { studentId: w.studentId, classId: w.classId ?? cls.id });
-        return html`<li class="note danger"><b>✕ ${g.title}</b>${link || html` <a class="fix-link no-print" href="#/subject/${encodeURIComponent(w.studentId)}/${encodeURIComponent(w.subject)}">看明細 ›</a>`}
-          <details class="small"${g.who.length <= 6 ? ' open' : ''}><summary>受影響 ${g.who.length} 個學生科目</summary>
-            <span class="todo-who">${g.who.map((x) => html`<a href="#/subject/${encodeURIComponent(x.studentId)}/${encodeURIComponent(x.subject)}">${x.name}・${x.subject}</a>`)}</span></details></li>`;
-      })}
-    </ul>
-  </section>`;
+function row(app, item, focus, names) {
+  const open = focus === item.id;
+  const tone = item.status === 'done' ? 'info' : item.students.size ? 'danger' : 'warn';
+  const link = item.href ? html`<a class="btn sm" href="${item.href}">${item.group === 'slip' ? '看調課單（修改、刪除）' : '前往處理'}</a>` : item.check ? fixLink(item.check, { classId: item.classId }) : '';
+  return html`<li class="note ${tone} issue ${item.status === 'done' ? 'issue-done' : ''} ${open ? 'row-focus' : ''}" id="iss-${item.id}" tabindex="-1">
+    <div class="issue-head"><b>${item.status === 'done' ? '✓ ' : item.students.size ? '✕ ' : '! '}${item.title}</b><span class="small">${issueState(item)}</span></div>
+    ${item.detail ? html`<div class="small">${item.detail}</div>` : ''}
+    ${item.anomalies && item.status === 'open' ? html`<details class="small" ${open || item.anomalies.length <= 3 ? 'open' : ''}><summary>逐筆修改、確認、刪除（${item.anomalies.length}）</summary><ul class="issue-sub">${item.anomalies.map((a) => pendRow(app, a))}</ul></details>` : ''}
+    ${item.lines.length > 1 ? html`<details class="small" ${open ? 'open' : ''}><summary>連帶影響 ${item.lines.length} 筆</summary><ul class="issue-sub">${item.lines.map((l) => html`<li>${l}</li>`)}</ul></details>` : ''}
+    ${item.links?.length ? html`<div class="small">${item.links.slice(0, 12).map((l) => html`<a class="fix-link" href="#/subject/${encodeURIComponent(l.studentId)}/${encodeURIComponent(l.subject)}">${names.get(l.studentId) ?? l.studentId}・${l.subject} 逐週明細 ›</a> `)}</div>` : ''}
+    ${item.affected?.size && !item.students.size ? html`<details class="small"><summary>影響到的學生（結論不變）</summary><div>${[...item.affected].join('、')}</div></details>` : ''}
+    ${item.actions.length || link ? html`<div class="actions no-print">${item.actions.map(act)}${link}</div>` : ''}
+  </li>`;
 }
 
 export function todoView(app, cls, result, { cross = false } = {}) {
-  const students = result.students ?? [];
-  const groups = holdGroups(students);
-  const readiness = readinessCard(app, result, [], cross);
-  const notices = moveAlerts(result.moveNotices);
-  const manual = anomalyCard(app, cls, result, students);
-  const pend = students.filter((s) => s.pendingVerify);
+  const issues = issuesFor(app, cls, result);
+  // 逐筆的「修改／確認／刪除」按鈕用 key 找回那一筆
+  app.pendingList = cross ? [] : openItems(app, cls, result, result.students ?? []);
+  const names = new Map((result.students ?? []).map((s) => [s.student.id, seatName(s.student)]));
+  const focus = app.ui.issueAt;
+  const n = issues.open.length;
+  const done = app.data.pendingDone ?? [];
   return html`<div class="page">
     <nav class="crumbs no-print" aria-label="位置"><a href="#/overview">檢核結果</a><span>›</span><span>待處理</span></nav>
-    <div class="page-head"><div><h1>待處理事項</h1><p class="sub">${cls.name}</p></div></div>
-    ${pend.length ? html`<div class="note danger">✕ 缺曠驗算不一致：${pend.map((s) => seatName(s.student)).join('、')} <a class="fix-link" href="#/leave">到請假與缺曠 ›</a></div>` : ''}
-    ${holdCard(cls, groups)}
-    ${readiness}
-    ${notices}
-    ${manual}
-    ${!groups.length && !readiness && !notices && !manual && !pend.length ? html`<div class="card empty-state"><h2>✓ 目前沒有要處理的事項</h2></div>` : ''}
+    <div class="page-head"><div><h1>待處理事項</h1><p class="sub">${cls.name}・${n ? `還有 ${n} 件` : '沒有待處理的事'}</p></div>
+      <div class="actions no-print"><a class="btn primary" href="#/overview">回檢核結果</a></div></div>
+    ${issues.groups.map((g) => html`<section class="card" aria-label="${g.title}">
+      <div class="card-head"><h2>${g.title}（${g.items.filter((x) => x.status === 'open').length}）</h2></div>
+      <ul class="issue-list">${g.items.map((i) => row(app, i, focus, names))}</ul></section>`)}
+    ${n ? '' : html`<div class="card empty-state"><h2>✓ 沒有待處理的事。</h2></div>`}
+    ${done.length ? html`<details class="card no-print"><summary>已確認／已刪除（${done.length}）</summary><ul>${done.map((x) => html`<li class="small"><span>${x.action === 'ack' ? '已確認' : '已刪除'}：${x.label}</span> <button class="btn sm" data-action="pend-restore" data-id="${x.id}">${x.action === 'ack' ? '取回' : '復原'}</button></li>`)}</ul></details>` : ''}
   </div>`;
 }

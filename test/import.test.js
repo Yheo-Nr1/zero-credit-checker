@@ -195,13 +195,16 @@ test('調課單對照課表：簡稱相符 → 接受；不符 → 標紅不套�
     ],
   })));
   const chk = checkMovesAgainstTimetable(mv, byClass, SEM);
-  assert.deepEqual(chk.results.map((r) => r.status), ['ok', 'ok', 'mismatch', 'from_empty']);
+  // 有問題的列讓整張暫緩：前兩列對得上也先不套用
+  assert.deepEqual(chk.results.map((r) => r.status), ['mismatch', 'mismatch', 'mismatch', 'from_empty']);
+  assert.deepEqual(chk.results.map((r) => !!r.hold), [true, true, false, false]);
+  assert.match(chk.results[0].message, /整張待確認/);
   assert.equal(chk.results[0].timetableSubject, '數學');
   assert.equal(chk.results[2].severity, 'error');
   assert.equal(chk.results[0].targetWarning, undefined); // 互換：改訂節次被另一筆移出
   const em = toEngineMoves(mv, chk);
-  assert.equal(em.length, 2);
-  const em2 = toEngineMoves(mv, chk, { confirmedIds: [chk.results[2].moveId] });
+  assert.equal(em.length, 0);
+  const em2 = toEngineMoves(mv, chk, { confirmedIds: chk.results.slice(0, 3).map((r) => r.moveId) });
   assert.equal(em2.length, 3);
 });
 

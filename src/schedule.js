@@ -1,6 +1,9 @@
 // 實際課表還原：課表版本 → 單雙週 → 補課日 → 調課（逐筆）
 import { weekdayOf, eachDay, weekIndex, mondayOf, isValidDate } from './date.js';
 import { toHalfWidth } from './import/common.js';
+import { pairSheets, groupSheets, orderDateOf, issuedDateOf, rowCancelled } from './slips.js';
+
+export { issuedDateOf };
 
 /** 節次鍵：全形轉半形並去空白（'１'、' 1 ' 都是 '1'），避免手動編輯的存檔或貼上值靜默對不到課表 */
 export function periodKey(p) {
@@ -33,6 +36,20 @@ export function abbreviationMatches(hint, fullName) {
   let i = 0;
   for (const ch of f) if (ch === h[i]) i++;
   return i === h.length;
+}
+
+/** 單據上常見、縮寫比對認不出的寫法 */
+export const BUILTIN_ALIASES = Object.freeze([{ hint: '靈', subject: '靈智教育' }, { hint: '數彈', subject: '數學' }, { hint: '英作', subject: '英文作文' }]);
+/** 同音、近形的錯字先改成同一個字（曆／歷） */
+const sameGlyph = (s) => String(s ?? '').replace(/\s/g, '').replace(/曆/g, '歷');
+
+/** 單據科目和課表科目算不算同一科：縮寫比對（含曆／歷）→ 內建別名 */
+export function subjectMatches(hint, fullName) {
+  if (!hint) return true;
+  const h = sameGlyph(hint);
+  const f = sameGlyph(fullName);
+  if (abbreviationMatches(h, f)) return true;
+  return BUILTIN_ALIASES.some((a) => sameGlyph(a.hint) === h && sameGlyph(a.subject) === f);
 }
 
 function isEmptyEntry(e) {
@@ -150,22 +167,20 @@ export function buildActualSchedule(input) {
     } else if (di.schoolDay) gapRun = null;
   }
 
-  // 2) 調課：依發單日先後一批一批疊上去（2026-12-15，報告問題 4）。
-  //    同一天發的單（含兩節互換）是同一批：先全部「移出」，再全部「移入」，因此互換不受順序影響。
-  //    較晚發的單用「已經調整過」的課表找科目，所以「調過的節再調一次」會對到調進來的那一科；
-  //    學校重發的單（科目是這一節原本那一科）會先由 resolveMoves 取代掉舊單，仍對到原本那一科。
-  //    沒有發單日的（手動登記）排在最後一批。
+  // 2) 調課：依「發單日 → 張次」一張一張套用（2026-12-27 通案規則 1）。
+  //    同一張單是一條換課鏈：先全部「移出」，再全部「移入」，互換不受列順序影響。
+  //    後面的單用「已經調整過」的課表找科目。同節多課只在全部套用完之後檢查（規則 4）。
+  //    更改／取消單先找到原單、停掉被取代的列（規則 3，見 slips.js）。沒有日期的（手動登記）排最後。
   const moveLog = [];
   const candidates = [];
   const replaced = resolveMoves(input.moves);
-  // 標示更改、卻沒有任何可對應的舊列（原單沒匯入）：照常套用，提示一下
-  for (const m of input.moves ?? []) {
-    if (!isCorrection(m) || m.cancelled || m.pending || replaced.has(m) || !issuedDateOf(m)) continue;
-    const found = input.moves.some((o) => o !== m && (isOlderTarget(o, m)
-      || (issuedDateOf(o) < issuedDateOf(m) && o.from?.date === m.from?.date && String(o.from?.period) === String(m.from?.period))));
-    if (!found) anomalies.push({ code: 'move_correction_no_original', severity: 'warning', moveId: m.id, date: m.from?.date, message: `${moveName(m)}：標示更改但找不到原單，已照常套用` });
+  // 標示更改／取消、卻找不到原單：照常套用，列出來請使用者確認
+  for (const s of pairSheets(input.moves).orphans) {
+    const m = s.rows[0];
+    if (s.rows.some((x) => x.confirmed)) continue;
+    anomalies.push({ code: 'move_correction_no_original', severity: 'warning', moveId: m.id, date: m.from?.date, message: `${moveName(m)}：標示${s.kind === 'cancel' ? '取消' : '更改'}但找不到原單，已照常套用` });
   }
-  (input.moves ?? []).forEach((mv, order) => {
+  (input.moves ?? []).forEach((mv, index) => {
     const entry = { ...mv, status: 'applied', resolvedSubject: null, resolvedTeacher: null };
     moveLog.push(entry);
     const r = replaced.get(mv);
@@ -187,15 +202,30 @@ export function buildActualSchedule(input) {
       anomalies.push({ code: 'move_outside_semester', severity: 'error', moveId: mv.id, message: `${moveName(mv)}：日期不在學期內，未套用` });
       return;
     }
-    candidates.push({ mv, entry, order, fromP: periodKey(mv.from.period), toP: periodKey(mv.to.period), batch: issuedDateOf(mv) ?? '\uffff' });
+    candidates.push({ mv, entry, index, fromP: periodKey(mv.from.period), toP: periodKey(mv.to.period), day: orderDateOf(mv) ?? '\uffff' });
   });
+  const byMove = new Map(candidates.map((c) => [c.mv, c]));
+  const sheets = groupSheets(candidates.map((c) => c.mv));
 
   // 每一節目前的「佔用者」清單：一般只有一個；兩科同時在一節時有多個，最後才報同節多課
   const occ = new Map();
+  // 早於最早課表版本的日期（學期內）：調課的科目用最早那一版推定（規則 18），節數統計不因此改變
+  const earliest = versions.reduce((a, v) => (!a || v.startDate < a.startDate ? v : a), null);
+  const assumedAt = (date, p) => {
+    const di = info.get(date);
+    if (!di?.schoolDay || di.versionId || !earliest || date >= earliest.startDate) return null;
+    const wd = di.followWeekday;
+    const r = resolveCell((earliest.cells?.[wd] ?? earliest.cells?.[String(wd)])?.[p], di.parity);
+    return r ? { date, period: p, subject: r.subject, teacher: r.teacher, parity: r.parity, origin: 'timetable', versionId: earliest.id } : null;
+  };
   const occAt = (date, p) => {
     const k = `${date}#${p}`;
     if (!occ.has(k)) {
-      const cur = days.get(date)?.get(p);
+      let cur = days.get(date)?.get(p);
+      if (!cur) {
+        cur = assumedAt(date, p);
+        if (cur && !anomalies.some((a) => a.code === 'timetable_version_assumed')) anomalies.push({ code: 'timetable_version_assumed', severity: 'warning', date, message: `${date} 早於最早的課表版本，調課的科目用最早版本推定` });
+      }
       occ.set(k, cur ? [cur] : []);
     }
     return occ.get(k);
@@ -205,7 +235,8 @@ export function buildActualSchedule(input) {
     if (!list.length) return null;
     let i = list.length - 1;
     if (list.length > 1 && hint) {
-      const j = list.findIndex((x) => abbreviationMatches(hint, x.subject));
+      let j = list.findIndex((x) => x.subject === hint);
+      if (j < 0) j = list.findIndex((x) => subjectMatches(hint, x.subject));
       if (j >= 0) i = j;
     }
     return list.splice(i, 1)[0];
@@ -216,26 +247,25 @@ export function buildActualSchedule(input) {
     for (const v of versions) for (const row of Object.values(v.cells ?? {})) for (const cell of Object.values(row ?? {})) {
       for (const e of [cell, cell?.odd, cell?.even]) if (!isEmptyEntry(e)) all.add(String(e.subject).trim());
     }
-    return [...all].filter((s) => abbreviationMatches(hint, s));
+    return [...all].filter((s) => subjectMatches(hint, s));
   };
-  const batches = [...new Set(candidates.map((c) => c.batch))].sort();
-  for (const batch of batches) {
-    const group = candidates.filter((c) => c.batch === batch).sort((a, b) => a.order - b.order);
-    // 同一批內同一原訂節次被移出兩次
-    const fromSeen = new Map();
+  // 同一天發的單把同一節移出兩次（中間沒有課調進來）＝單據互相矛盾
+  let fromSeen = new Map();
+  let seenDay = null;
+  for (const sheet of sheets) {
+    const group = sheet.rows.map((m) => byMove.get(m)).sort((a, b) => a.index - b.index);
+    if (group[0].day !== seenDay) { fromSeen = new Map(); seenDay = group[0].day; }
     const active = [];
-    for (const a of group) {
-      const k = `${a.mv.from.date}#${a.fromP}`;
+    // 移出（依目前課表找科目）
+    const take = (a) => {
+      const { mv, entry, fromP } = a;
+      const k = `${mv.from.date}#${fromP}`;
       if (fromSeen.has(k)) {
         anomalies.push({
-          code: 'move_duplicate_from', severity: 'error', moveIds: [fromSeen.get(k), a.mv.id], date: a.mv.from.date, period: a.fromP,
-          message: `${a.mv.from.date} 第${a.fromP}節 被兩筆調課移出`,
+          code: 'move_duplicate_from', severity: 'error', moveIds: [fromSeen.get(k), mv.id], date: mv.from.date, period: fromP,
+          message: `${mv.from.date} 第${fromP}節 被兩筆調課移出`,
         });
-      } else fromSeen.set(k, a.mv.id);
-    }
-    // 移出（依目前課表找科目）
-    for (const a of group) {
-      const { mv, entry, fromP } = a;
+      } else fromSeen.set(k, mv.id);
       const src = takeFrom(occAt(mv.from.date, fromP), mv.subject);
       if (!src) {
         entry.status = 'from_empty';
@@ -243,12 +273,12 @@ export function buildActualSchedule(input) {
           code: 'move_from_empty', severity: 'error', moveId: mv.id, date: mv.from.date, period: fromP,
           message: `${moveName(mv)}：原訂 ${mv.from.date} 第${fromP}節 課表上沒有課（或已被別的調課移走），未套用`,
         });
-        continue;
+        return;
       }
       entry.resolvedSubject = src.subject;
       entry.resolvedTeacher = src.teacher;
       if (src.origin === 'move' && src.move) entry.chainedFrom = src.move.id;
-      if (mv.subject && !abbreviationMatches(mv.subject, src.subject)) {
+      if (mv.subject && !subjectMatches(mv.subject, src.subject)) {
         // 匯入的單沒經使用者確認就搬到別的科目：可能算錯，相關科目先暫停判定；使用者確認過或手動登記的只提醒
         const trusted = mv.confirmed || !issuedDateOf(mv);
         entry.mismatch = !trusted;
@@ -267,16 +297,24 @@ export function buildActualSchedule(input) {
         });
       }
       active.push({ ...a, src });
+    };
+    // 同一張單裡「調進來又調走」的列，等移入之後再取
+    const later = [];
+    for (const a of group) {
+      if (occAt(a.mv.from.date, a.fromP).length || !group.some((b) => b !== a && b.mv.to.date === a.mv.from.date && b.toP === a.fromP)) take(a);
+      else later.push(a);
     }
     // 移入
-    for (const a of active) {
-      const { mv, src, toP } = a;
+    const put = ({ mv, src, fromP, toP }) => {
+      fromSeen.delete(`${mv.to.date}#${toP}`);
       occAt(mv.to.date, toP).push({
         date: mv.to.date, period: toP, subject: src.subject, teacher: src.teacher, parity: src.parity,
         origin: 'move', versionId: src.versionId,
-        move: { id: mv.id, fromDate: mv.from.date, fromPeriod: a.fromP, ...(src.origin === 'move' && src.move ? { prev: src.move } : {}) },
+        move: { id: mv.id, fromDate: mv.from.date, fromPeriod: fromP, ...(src.origin === 'move' && src.move ? { prev: src.move } : {}) },
       });
-    }
+    };
+    active.splice(0).forEach(put);
+    for (const a of later) { take(a); active.splice(0).forEach(put); }
   }
   // 寫回課表；一節有兩科以上＝同節多課（暫以最後調入的計算）
   for (const [k, list] of occ) {
@@ -323,12 +361,6 @@ export function moveName(m) {
   return label === '手動登記' ? '手動登記的調課' : label ? `${label}調課單` : '調課';
 }
 
-/** 調課單發單日：匯入時存在 issuedDate；舊存檔從單號尾端的「@YYYY-MM-DD」取；手動登記的沒有 */
-export const issuedDateOf = (m) => m.issuedDate ?? /@(\d{4}-\d{2}-\d{2})(~\d+)?$/.exec(m.sheetId ?? '')?.[1] ?? null;
-
-/** 備註寫取消的調課單列（舊存檔沒有 slipCancel，用備註判斷）；使用者在畫面上按「取消調課」的不算 */
-const isSlipCancel = (m) => !!m.slipCancel || (/取消|作廢|撤銷|不調/.test(m.note ?? '') && !!issuedDateOf(m));
-
 /**
  * 同一原訂節次出現多筆調課時決定哪一筆有效（使用者 2026-12-14 裁示）：
  * - 改訂時段（與是否取消）完全相同 → 只算一次（留發單日最晚的那筆）。
@@ -338,14 +370,14 @@ const isSlipCancel = (m) => !!m.slipCancel || (/取消|作廢|撤銷|不調/.tes
  * - 科目和「之前從這一節調走的那一科」相同 → 學校重發（單據註記「更改」），從原課表重新寫起，算覆蓋。
  * - 其他（含單據沒寫科目）→ 在調「調進來的那一科」，不算覆蓋（分開比較）。
  * 使用者手動取消的不參與比較。
- * 備註寫「更改」＝更正前一張單（2026-12-27）：較早發出、同科目、移入同一節的舊列停用（corrected）。
- * @returns {Map<object, {status:'superseded'|'duplicate'|'corrected', by:object}>} 不再生效的調課
+ * 更改／取消單（2026-12-27 規則 3）先依 slips.js 找原單停掉，剩下的列才照上面的規則比。
+ * @returns {Map<object, {status:'superseded'|'duplicate'|'corrected'|'withdrawn'|'notice', by:object}>} 不再生效的調課
  */
 export function resolveMoves(moves) {
-  const out = new Map();
+  const out = new Map(pairSheets(moves).replaced);
   const bySlot = new Map();
   for (const m of moves ?? []) {
-    if (m.pending || (m.cancelled && !isSlipCancel(m))) continue;
+    if (out.has(m) || m.pending || (m.cancelled && !rowCancelled(m))) continue;
     if (!isValidDate(m.from?.date ?? '') || !isValidDate(m.to?.date ?? '') || m.from.period == null || m.to.period == null) continue;
     const k = `${m.from.date}#${periodKey(m.from.period)}`;
     if (!bySlot.has(k)) bySlot.set(k, []);
@@ -354,7 +386,7 @@ export function resolveMoves(moves) {
   // 調入某節的單（依發單日）：之後再從這一節調出的單，可能是調「調進來的那一科」（報告問題 4），也可能是重發
   const incoming = new Map();
   for (const m of moves ?? []) {
-    if (m.pending || m.cancelled || !issuedDateOf(m)) continue;
+    if (out.has(m) || m.pending || m.cancelled || !issuedDateOf(m)) continue;
     if (!isValidDate(m.to?.date ?? '') || m.to.period == null) continue;
     const k = `${m.to.date}#${periodKey(m.to.period)}`;
     if (!incoming.has(k)) incoming.set(k, []);
@@ -408,24 +440,8 @@ export function resolveMoves(moves) {
     const top = rest.reduce((a, b) => (newer(b, a) ? b : a));
     for (const m of rest) if (newer(top, m)) out.set(m, { status: 'superseded', by: top });
   }
-  // 由新到舊：連續更正時留最新的那一筆
-  const fixes = (moves ?? []).filter((m) => isCorrection(m) && !m.pending && !m.cancelled && issuedDateOf(m))
-    .sort((a, b) => issuedDateOf(b).localeCompare(issuedDateOf(a)));
-  for (const m of fixes) {
-    if (out.has(m)) continue;
-    for (const o of moves) {
-      if (o === m || out.has(o) || o.pending || (o.cancelled && !isSlipCancel(o))) continue;
-      if (isOlderTarget(o, m)) out.set(o, { status: 'corrected', by: m });
-    }
-  }
   return out;
 }
-
-const isCorrection = (m) => /更改|更正/.test(m.note ?? '');
-const alikeSubject = (a, b) => abbreviationMatches(a, b) || abbreviationMatches(b, a);
-/** o 是不是「更正單 m」要取代的舊列：較早發出、同科目、移入同一節 */
-const isOlderTarget = (o, m) => !!issuedDateOf(o) && issuedDateOf(o) < issuedDateOf(m)
-  && o.to?.date === m.to?.date && periodKey(o.to?.period ?? '') === periodKey(m.to?.period ?? '') && alikeSubject(o.subject ?? '', m.subject ?? '');
 
 /**
  * 學校重發調課單只改其中一部分時，舊單剩下的列仍在套用，會和新單撞成「同節多課」。

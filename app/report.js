@@ -39,7 +39,8 @@ export function summaryReport(data, cls, result, studentId, extra = {}) {
 export function reportItems(result, { mode, variant = 'noExclusion', scope = 'flagged', studentId }) {
   const items = [];
   for (const st of result.students ?? []) {
-    if (scope === 'student' ? st.student.id !== studentId : st.pendingVerify) continue;
+    const one = scope === 'student' || scope === 'student-flagged';
+    if (one ? st.student.id !== studentId : st.pendingVerify) continue;
     for (const sr of st.subjects) {
       if (sr.hold?.length) continue;
       if (scope === 'student' || sr.modes[mode][variant].reached) items.push({ studentId: st.student.id, subject: sr.subject });

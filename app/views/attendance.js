@@ -8,7 +8,7 @@ import { subjectOrder } from '../model.js';
 import { fileButton } from './shell.js';
 import { effectiveAttendance } from '../roll.js';
 import { localDate } from '../dashboard.js';
-import { fixedName } from '../attendance.js';
+import { fixedName, nameKey } from '../attendance.js';
 
 const SEV = { error: 'danger', warning: 'warn', info: 'info' };
 const SEV_MARK = { error: '✕', warning: '!', info: '●' };
@@ -74,6 +74,20 @@ function nameEditor(app, g) {
     <ul class="att-list">${rows.map((s) => html`<li class="small"><label>${s.seat ?? s.studentNo} <input type="text" data-action="att-name" data-key="${s.nameKey}" value="${app.ui.impAttNames?.[s.nameKey] ?? s.name}" aria-label="姓名（${s.seat ?? s.studentNo} 號）">${s.odd ? ' ! 請核對' : ''}</label></li>`)}</ul></details>`;
 }
 
+/** 學號或座號對到、姓名不同的學生：逐筆列出，可一次全選確認，也可以直接改成正確姓名 */
+function nameDiffTable(app, diffs) {
+  const same = new Set(app.ui.impAttSame ?? []);
+  const typed = app.ui.impAttDiffNames ?? {};
+  const keys = diffs.map((x) => x.fixKey).filter(Boolean);
+  const all = keys.length && keys.every((k) => same.has(k));
+  return html`<div class="note warn att-diff">! ${diffs.length} 人學號或座號對到了，但姓名不同。勾「同一人」再匯入就記住、以後不再提醒；姓名有錯字可直接改，名單會一併更正。
+    <label class="check"><input type="checkbox" data-action="att-name-keep" data-keys="${keys.join(' ')}" ${all ? 'checked' : ''}> 全部都是同一人（以名單姓名為準）</label>
+    <div class="scroll"><table class="t"><thead><tr><th scope="col">座號</th><th scope="col">缺曠檔姓名</th><th scope="col">名單姓名</th><th scope="col">正確姓名</th><th scope="col">同一人</th></tr></thead>
+      <tbody>${diffs.map((x) => html`<tr><td>${x.seat ?? '—'}</td><td>${x.file}</td><td>${x.roster}</td>
+        <td><input type="text" data-action="att-diff-name" data-key="${x.fixKey}" value="${typed[x.fixKey] ?? x.roster}" aria-label="${x.seat ?? ''} 號正確姓名" style="width:8em"></td>
+        <td><input type="checkbox" data-action="att-same" data-key="${x.fixKey}" ${same.has(x.fixKey) ? 'checked' : ''} aria-label="${x.seat ?? ''} 號是同一人"></td></tr>`)}</tbody></table></div></div>`;
+}
+
 /** 名單上沒有的學生：可以直接用缺曠檔建名單（勾哪一班就加哪一班） */
 function rosterAsk(app, roster) {
   if (!roster?.groups.length && !roster?.skipped.length) return '';
@@ -136,9 +150,11 @@ function attOne(app, p, batch = false, roster = null) {
   const att = analysis.attendance;
   const conflicts = conflictsOf(analysis);
   const errors = pv.anomalies.filter((a) => a.severity === 'error' && a.code !== 'conflicting_cell');
-  // 姓名已改正過的人不再提醒核對（#131）
+  const diffs = summary.nameDiffers;
+  const differKeys = new Set(diffs.map((x) => x.fixKey));
+  // 姓名已改正過、或已列在下面姓名清單裡的人，不再另外提醒核對造字（#131）
   const others = pv.anomalies.filter((a) => a.severity !== 'error'
-    && !(a.code === 'name_extended_chars' && a.students?.every((s) => fixedName(app.data, s) !== s.name)));
+    && !(a.code === 'name_extended_chars' && a.students?.every((s) => fixedName(app.data, s) !== s.name || differKeys.has(nameKey(s)))));
   const ok = analysis.verification.ok;
   const mergedOk = summary.mergedCheck?.ok !== false;
   const accept = !!app.ui.impAttConflict;
@@ -173,8 +189,7 @@ function attOne(app, p, batch = false, roster = null) {
       <div><h3>對名單</h3>
         <p class="small">對到 ${summary.matched} 人（${summary.classes.map((c) => c.name).join('、') || '沒有'}）。學號優先，其次班級＋座號。</p>
         ${summary.unmatched.length ? html`<div class="note warn">! 名單上找不到 ${summary.unmatched.length} 人，這些人的缺曠不會匯入：${summary.unmatched.slice(0, 12).map((s) => `${s.className || s.classCode || ''} ${s.seat ?? ''} ${s.name ?? ''}`.trim()).join('、')}${summary.unmatched.length > 12 ? '⋯' : ''}。要檢核他們，${roster?.groups.length ? '勾選上面的建名單，或' : ''}到第 1 步加入名單。</div>` : ''}
-        ${summary.nameDiffers.length ? html`<div class="note warn">! ${summary.nameDiffers.length} 人學號或座號對到了，但姓名不同：${summary.nameDiffers.slice(0, 8).map((x) => `${x.roster}／${x.file}`).join('、')}。請確認是同一人。
-          <label class="check"><input type="checkbox" data-action="att-name-keep" ${app.ui.impAttKeepNames ? 'checked' : ''}> 是同一人，以名單上的姓名為準，以後不再提醒</label></div>` : ''}
+        ${diffs.length ? nameDiffTable(app, diffs) : ''}
       </div>
       ${batch ? '' : staleAsk(app, [p])}
       ${mergePlan(summary.plan)}`,

@@ -86,13 +86,14 @@ export function defaultFolderChoice(items) {
 }
 
 /**
- * 勾選的檔排成佇列：課表、行事曆、名單一個檔一步；調課單、缺曠檔各併成一步。
+ * 勾選的檔排成佇列：行事曆、名單一個檔一步；課表、調課單、缺曠檔各併成一步。
  * @returns {{ kind, files, next }|null}
  */
 export function folderQueue(items) {
   const of = (kind) => items.filter((i) => i.kind === kind).map((i) => i.file);
   const steps = [];
-  for (const kind of ['tt', 'ics', 'roster']) for (const file of of(kind)) steps.push({ kind, files: [file] });
+  if (of('tt').length) steps.push({ kind: 'tt', files: of('tt') });
+  for (const kind of ['ics', 'roster']) for (const file of of(kind)) steps.push({ kind, files: [file] });
   for (const kind of ['mv', 'att']) if (of(kind).length) steps.push({ kind, files: of(kind) });
   return steps.reduceRight((next, step) => ({ ...step, next }), null);
 }
