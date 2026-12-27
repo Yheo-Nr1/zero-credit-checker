@@ -206,6 +206,11 @@ function sheetsFromBlocks(blocks) {
   return sheets;
 }
 
+/** Word、PDF 的名單：內容已經讀出（readDocx 的 blocks）時用，結果和 parseRosterFile 相同 */
+export function parseRosterBlocks(blocks) {
+  return { kind: 'roster', ...rosterFromSheets(sheetsFromBlocks(blocks)) };
+}
+
 /**
  * 讀名單檔。依內容分辨格式，不看副檔名。
  * @returns {Promise<{ kind: 'roster', classes, problems, notes }>}

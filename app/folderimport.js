@@ -33,7 +33,7 @@ async function describe(kind, file, blocks, semester) {
     return cal.stats.events ? { detail: `${cal.stats.events} 個行事曆事件` } : { reason: '行事曆裡沒有事件' };
   }
   if (kind === 'roster') {
-    const r = await importers.parseRosterFile(await file.arrayBuffer());
+    const r = blocks ? importers.parseRosterBlocks(blocks) : await importers.parseRosterFile(await file.arrayBuffer());
     return { detail: `名單 ${r.classes.length} 班 ${r.classes.reduce((n, c) => n + c.students.length, 0)} 人${r.problems.length ? `，另有 ${r.problems.length} 列讀不準` : ''}` };
   }
   return { detail: '學校系統的缺曠紀錄' };
