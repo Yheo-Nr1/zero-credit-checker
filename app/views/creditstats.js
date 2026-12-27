@@ -30,7 +30,7 @@ export function creditStatsCard(app, cls, version) {
   const v = stats.version;
   const rows = sortedRows(cls, stats.rows);
   return html`<section class="card" id="credit-stats">
-    <div class="card-head"><h2>每週節數與學分</h2>${creditBadge(stats)}</div>
+    <div class="card-head"><h2>每週節數與學分</h2>${creditBadge(stats)}<a class="small" href="#/settings?tab=credits">到計算設定看學分 ›</a></div>
     <p class="small muted">節數看的是版本 ${versionNo(stats.versions, v.id)}（${fmtDate(v.startDate, false)} 起），只算第 1～7 節。學分可直接改；不計學分的科目是 0，填大於 0 就會納入檢核。${stats.expected == null ? html`<a href="#/classes">到第 1 步設定年級</a>後才能核對應有學分。` : '應有學分：高一每學期 31、高二高三每學期 30，三年 182。'}</p>
     <div class="scroll"><table class="t stack stats-credit">
       <thead><tr><th>科目</th><th>每週節數</th><th>學分</th><th>納入檢核</th></tr></thead>

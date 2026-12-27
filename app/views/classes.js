@@ -173,7 +173,7 @@ export function classesView(app) {
   const cls = app.data.classes.find((c) => c.id === app.data.currentClassId);
   const hasSchool = Object.keys(app.data.school?.classes ?? {}).length > 0;
   return html`<div class="page">
-    ${stepHead('classes', '班級與學生', html`${hasSchool ? '全校課表的每一班都列在這裡。' : '全校班級要到第 2 步匯入課表後才會列出。'}每班選「不檢核」「整班」或「只挑幾位」；只挑幾位時名單可以只放被挑的人。課表、調課、行事曆全校共用一份；每班有自己的名單、請假紀錄與學分設定。<a href="#/settings">到計算設定改學分 ›</a>`,
+    ${stepHead('classes', '班級與學生', html`${hasSchool ? '全校課表的每一班都列在這裡。' : '全校班級要到第 2 步匯入課表後才會列出。'}每班選「不檢核」「整班」或「只挑幾位」；只挑幾位時名單可以只放被挑的人。課表、調課、行事曆全校共用一份；每班有自己的名單、請假紀錄與學分設定。<a href="#/settings?tab=credits">到計算設定改學分 ›</a>`,
       html`<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'}>貼上學生名單…</button>${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}`)}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
     ${scopeSection(app)}

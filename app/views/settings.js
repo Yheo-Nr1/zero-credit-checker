@@ -24,11 +24,6 @@ function rulesTab(app) {
   const weeksText = s.weekRule === 'count' ? '指定的週數' : '學期涵蓋週數（開學週、休業式週按實際上課日算）';
   const custom = Object.keys(types).some((k) => !(k in MARK_TYPES));   // 沒有自訂類別就不顯示「操作」欄
   return html`<section class="card">
-      <h2>正式判定依哪一種算法</h2>
-      <p class="small">總覽、各頁、預警單、證據報告與缺課二分之一提示都依這一項。下面寫的扣除內容是目前的勾選，改勾選會跟著變。</p>
-      <div class="rule-summary" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(s.modeRules, types).map((x) => html`<label class="check" style="align-items:flex-start"><input type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${x.key}" ${x.key === official ? 'checked' : ''} style="margin-top:3px"><span><b>${x.mode}</b><br><span class="small muted">${x.text}</span></span></label>`)}</div>
-    </section>
-    <section class="card">
     <div class="card-head"><h2>總節數要扣除的節次</h2><button class="btn sm" data-action="settings-reset">${app.ui.armed === 'settings-reset' ? '再按一次還原預設' : '扣除規則還原預設'}</button></div>
     <p class="small">總節數 ＝ 學分 × ${weeksText} − 勾選的扣除節數。休業式當天下午放學、沒有課，「${modeLabel('broad')}」「${modeLabel('narrow')}」固定扣除。</p>
     <div class="scroll"><table class="t stack"><thead><tr><th>扣除類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
@@ -39,6 +34,17 @@ function rulesTab(app) {
     <div class="actions"><input type="text" id="new-marktype" placeholder="新類別名稱，例如：校外教學" style="width:220px"><button class="btn" data-action="marktype-add">＋ 新增自訂類別</button></div>
     <p class="small muted">新增的類別會出現在課表的標示工具裡。三種算法的扣除應逐層包含，才能保證 ${MODES.map(modeLabel).join(' ≤ ')}。</p>
   </section>`;
+}
+
+/** 正式判定算法：影響全部頁面，放在分頁上面最顯眼的地方（第三批回饋第 26 項） */
+function officialCard(app) {
+  const rules = app.data.settings.modeRules;
+  const official = officialOf(app.data);
+  return html`<section class="card">
+      <h2>正式判定依哪一種算法</h2>
+      <p class="small">總覽、各頁、預警單、證據報告與缺課二分之一提示都依這一項。下面寫的扣除內容是目前的勾選，改勾選會跟著變。</p>
+      <div class="rule-summary" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(rules, allMarkTypes(app.data)).map((x) => html`<label class="check" style="align-items:flex-start"><input type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${x.key}" ${x.key === official ? 'checked' : ''} style="margin-top:3px"><span><b>${x.mode}</b><br><span class="small muted">${x.text}</span></span></label>`)}</div>
+    </section>`;
 }
 
 /** 科目與學分：合計驗算、每週節數、可直接修改的學分 */
@@ -93,9 +99,9 @@ function reportTab(app) {
   const s = app.data.settings;
   return html`<section class="card">
       <h2>警示</h2>
-      <label class="field">「預警」門檻<select data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
+      <label class="field">「預警」門檻<select class="short" data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
       <p class="small muted">缺課（曠課＋事假＋缺）達總節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級，改預警門檻時跟著調整。</p>
-      <label class="field">停課半天與休業式的「上午」到第幾節<select data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>第 1～${n} 節（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
+      <label class="field">停課半天與休業式的「上午」到第幾節<select class="short" data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>${n === 1 ? '只有第 1 節' : `第 1～${n} 節`}（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
       <label class="field">曠課累計提示（節）<input type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert" style="width:100px"></label>
       <p class="small muted">計入的節次：第 1～7 節（第 0 節、輔導課、課後營隊不計）。</p>
     </section>
@@ -132,6 +138,7 @@ export function settingsView(app, cls, result) {
   const tab = SETTINGS_TABS.some(([k]) => k === app.ui.setTab) ? app.ui.setTab : 'rules';
   return html`<div class="page">
     ${stepHead(null, '計算設定與備份', '這一頁是計算的依據：修改後所有判定立即重算，報表會記下使用的規則。')}
+    ${officialCard(app)}
     <div class="tabs big no-print" role="tablist" aria-label="計算設定">${SETTINGS_TABS.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}">${l}</button>`)}</div>
     ${tab === 'rules' ? rulesTab(app) : tab === 'credits' ? html`${creditsTab(app, cls, result)}${aliasCard(app)}` : tab === 'report' ? reportTab(app) : backupTab(app)}
   </div>`;

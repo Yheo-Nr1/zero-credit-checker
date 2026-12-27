@@ -1266,3 +1266,4 @@ table.mx td .c.none { color: var(--muted); }
 .dash-excluded summary { cursor: pointer; min-height: 32px; }
 .dash-excluded details { padding-left: 12px; }
 .pend-help { flex-basis: 100%; }
+.field select.short { width: auto; align-self: flex-start; }
