@@ -14,9 +14,9 @@ export function wipeZone(app, route) {
   if (!n.imported && !n.manual && !canUndo) return '';
   return html`<div class="page wipe-zone no-print">
     ${canUndo ? html`<div class="note info">● 已刪除全部${name}。<button type="button" class="btn sm" data-action="wipe-undo">復原</button></div>` : ''}
-    ${n.imported || n.manual ? html`<section class="card"><div class="card-head"><h2>整批重新匯入</h2>
-      <button type="button" class="btn row-del" data-action="wipe-open" data-kind="${kind}">${icon('trash', 16)}刪除全部${name}</button></div>
-      <p class="small muted">匯入的資料有錯、要整批重來時使用。按下去會先出現確認視窗。</p></section>` : ''}
+    ${n.imported || n.manual ? html`<details class="card"><summary class="small">管理（整批刪除、重新匯入）</summary>
+      <p class="small muted">匯入的資料有錯、要整批重來時使用。按下去會先出現確認視窗。</p>
+      <div class="actions"><button type="button" class="btn row-del" data-action="wipe-open" data-kind="${kind}">${icon('trash', 16)}刪除全部${name}</button></div></details>` : ''}
   </div>`;
 }
 

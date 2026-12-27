@@ -1257,3 +1257,5 @@ table.mx td .c.none { color: var(--muted); }
 }
 .manage { border-top: 1px solid var(--line); padding-top: 8px; }
 .manage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 8px; }
+.marking-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 72px; z-index: 5; }
+.tt.marking button { cursor: crosshair; }

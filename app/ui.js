@@ -33,8 +33,8 @@ export function fmtDate(iso, withWeekday = true) {
 export { readableDates };
 export const wdName = (wd) => `週${WD[wd]}`;
 export function periodLabel(p) {
-  if (p === 8 || p === '8') return '8(輔導課)';
-  if (p === 9 || p === '9') return '9(課後營隊)';
+  if (p === 8 || p === '8') return '第 8 節（輔導課）';
+  if (p === 9 || p === '9') return '第 9 節（課後營隊）';
   if (typeof p === 'string' && !/^\d+$/.test(p)) return p;
   return `第 ${p} 節`;
 }

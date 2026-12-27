@@ -16,7 +16,7 @@ export function creditInput(row, cls) {
   return html`<input type="number" class="credit" min="0" max="20" value="${value}" placeholder="?" aria-label="${row.subject} 學分" title="${row.credited && row.credits == null ? row.reason ?? '' : ''}" data-action="subj-credits" data-subject="${row.subject}">`;
 }
 
-export const creditedBox = (row) => html`<label class="check"><input type="checkbox" data-action="subj-credited" data-subject="${row.subject}" ${row.credited ? 'checked' : ''}> ${row.credited ? '納入' : '不計學分'}</label>`;
+export const creditedBox = (row) => html`<label class="check"><input type="checkbox" data-action="subj-credited" data-subject="${row.subject}" ${row.credited ? 'checked' : ''}> 納入檢核</label>`;
 
 export function sortedRows(cls, rows) {
   const order = subjectOrder(cls);
