@@ -11,7 +11,8 @@ import { subjectOrder, attendanceOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
 import { coverageNote, moveAlerts } from './movenote.js';
-import { effectiveAttendance } from '../roll.js';
+import { effectiveAttendance, cellKey } from '../roll.js';
+import { rowEffect } from '../leavepaste.js';
 import { halfStudentNote } from '../half.js';
 
 export const STATUS = { counted: '', not_counted_type: '不計入（假別）', activity_skipped: '活動上的曠課，已設為不計', no_class: '該節沒課', non_counted_period: '不計入的節次', non_credit: '無學分科目', duplicate: '重複登記', outside_semester: '學期外', after_term: '學期已結束', not_enrolled: '轉入前／休學期間', superseded: '缺曠檔沒有這筆，未計入', unknown_type: '假別無法辨識', invalid: '資料有誤' };
@@ -49,6 +50,15 @@ function enrollmentCard(app, st) {
     <div class="toolbar">${input('enrolledFrom', '轉入日')}${input('suspendFrom', '休學起日')}${input('suspendTo', '休學迄日（復學前一天）')}</div>
     ${error ? html`<div class="note danger">✕ ${error}</div>` : html`<p class="small muted">有填日期的學生，總節數與缺課只算在校期間；沒填照全學期。</p>`}
   </details>`;
+}
+
+/** 手動登記的節次選項：送出前就寫出會不會計入；同一節已有紀錄就顯示原紀錄，勾選＝取代（規則 28、免學習方案 6） */
+function slotChoice(app, cls, result, att, studentId, date, slot) {
+  const old = (cls.absences ?? []).find((a) => a.studentId === studentId && a.date === date && String(a.period) === String(slot.period));
+  const covered = () => Boolean(att.covered?.has(cellKey(studentId, date, slot.period)));
+  const effect = rowEffect({ date, period: slot.period, subject: slot.subject, type: 'absent' }, { result, mode: officialOf(app.data), covered });
+  return html`<label class="check slot-choice"><input type="checkbox" name="absPeriod" value="${slot.period}"> ${periodLabel(slot.period)}・${slot.subject}${slot.origin === 'move' ? '（調課）' : ''}
+    <span class="small ${effect.warn ? 'st-warn' : 'muted'}">${effect.warn ? '! ' : ''}${effect.text}</span>${old ? html`<span class="small st-warn">原為${LEAVE_TYPES[old.type] ?? old.type}，勾選＝取代</span>` : ''}</label>`;
 }
 
 export function studentView(app, cls, result, studentId) {
@@ -131,8 +141,9 @@ export function studentView(app, cls, result, studentId) {
         <label class="field">日期<input type="date" value="${date}" data-action="ui-input" data-key="absDate" min="${app.data.semester.startDate}" max="${app.data.semester.endDate}"></label>
         <div class="field">節次（勾選；科目依當天實際課表自動對應）
           <div style="display:flex;flex-direction:column;gap:2px">
-            ${slots.length ? slots.map((s) => html`<label class="check"><input type="checkbox" name="absPeriod" value="${s.period}"> ${periodLabel(s.period)}・${s.subject}${s.origin === 'move' ? '（調課）' : ''}</label>`) : html`<span class="muted">這天沒有課（非上課日或沒有課表）。</span>`}
+            ${slots.length ? slots.map((s) => slotChoice(app, cls, result, att, studentId, date, s)) : html`<span class="muted">這天沒有課（非上課日或沒有課表）。</span>`}
           </div>
+          <span class="small muted">右邊是登記曠課、事假、缺時的影響；其他假別只記錄，不計入缺課。</span>
         </div>
         <label class="field">假別<select name="absType">${Object.entries(LEAVE_TYPES).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></label>
         <label class="check"><input type="checkbox" name="absMajor"> 重大變故事假（經會議通過）</label>
