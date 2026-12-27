@@ -59,7 +59,7 @@ async function school() {
   };
 }
 const SWAP = [row('國', [9, 7, '一', 1], [9, 8, '二', 1]), row('數', [9, 8, '二', 1], [9, 7, '一', 1])];
-const view = (data, mv, ui = {}) => String(importDialog({ data, ui: { mvShowOthers: true, ...ui, imp: { mv } } }));
+const view = (data, mv, ui = {}) => String(importDialog({ data, ui: { ...ui, imp: { mv } } }));
 const read = async (body, fileName = '調課單.docx') => ({ preview: await parse(body, { fileName }), fileName });
 
 // ───────────── 1. 代課 ─────────────
@@ -74,7 +74,8 @@ test('改訂時間整個空白＝代課：略過、不列錯誤，結果清單�
 
   const { data } = await school();
   const mv = previewMoves(data, [{ preview: r, fileName: 'a.docx' }], [], SEM);
-  const page = view(data, mv);
+  assert.match(view(data, mv), /data-value="sub">● 代課 2</);   // 代課有自己的膠囊
+  const page = view(data, mv, { mvFilter: 'sub' });
   assert.match(page, /代課，不影響課表/);
   assert.match(page, /0 筆調課、2 筆代課/);
   assert.doesNotMatch(page, /✕ |note danger|note warn/);

@@ -1,5 +1,6 @@
 // 缺曠儀表板（DESIGN.md §5〈缺曠儀表板〉、mockups/缺曠儀表板.html）：全校 → 年級 → 班級 → 學生。
 // 路由：#/dashboard、#/dashboard/grade/1、#/dashboard/class/班級、#/dashboard/student/班級/學生
+import { moveAlerts } from './movenote.js';
 import { MODE_LABELS } from '../../src/index.js';
 import { rangeCard } from './rangecard.js';
 import { html, raw, fmtDate, todayIso, officialOf } from '../ui.js';
@@ -176,6 +177,7 @@ function studentBody(app, c, s) {
   const m = s.model;
   const dl = (kind, label) => html`<button class="btn" data-action="slip-dl" data-kind="${kind}" data-cls="${c.id}" data-student="${s.student.id}">${label}</button>`;
   return html`${nav}
+    ${moveAlerts(m.moveNotices)}
     ${s.held.length ? html`<section class="card att-bad"><span class="pill danger" style="align-self:flex-start">✕ ${s.held.length} 科暫停判定</span><h2>這些科目處理好才會判定，現在不能下載預警單</h2>
       <ul class="small">${s.held.map((h) => html`<li><b>${h.subject}</b>（計入 ${h.counted} 節，處理後可能會變）：${h.reasons.map((x) => x.message).join('；')}</li>`)}</ul></section>` : ''}
     <section class="card">

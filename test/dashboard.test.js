@@ -162,19 +162,17 @@ test('行事曆檔涵蓋日期只取學期內的部分（檔內有多年舊事�
 import { dashboardView } from '../app/views/dashboard.js';
 import { freshUi } from '../app/ui.js';
 
-/** 甲班多一筆原訂節次對不到課的調課（手動登記） */
-function withBadMove() {
+/** 甲班有一科學分無法確定（只擋那一科） */
+function withHeldSubject() {
   const d = demoData();
-  const slots = compute(d, d.classes[0], 'h0').schedule.days.get('2026-12-08');
-  const [period, slot] = [...slots].find(([, x]) => x.subject);
-  const sc = d.school.classes['高一甲'];
-  sc.moves = [...(sc.moves ?? []), { id: 'bad', subject: '不存在的科', from: { date: '2026-12-09', period: 9 }, to: { date: '2026-12-08', period } }];
-  return { d, subject: slot.subject };
+  const subject = compute(d, d.classes[0], 'h0').students[0].subjects[0].subject;
+  d.classes[0].subjectSettings = { ...d.classes[0].subjectSettings, [subject]: { credits: 1.5 } };
+  return { d, subject };
 }
 
-test('一科暫停判定：其他科照常顯示，缺曠節數不變，缺口寫科目與原因、導到調課單', () => {
+test('一科暫停判定：其他科照常顯示，缺曠節數不變，缺口寫科目與原因、導到課表', () => {
   const clean = dashboardData(demoData(), 'h1').classes.find((c) => c.name === '高一甲班');
-  const { d } = withBadMove();
+  const { d } = withHeldSubject();
   const r = compute(d, d.classes[0], 'h2');
   const data = dashboardData(d, 'h2');
   const c = data.classes.find((x) => x.name === '高一甲班');
@@ -191,12 +189,12 @@ test('一科暫停判定：其他科照常顯示，缺曠節數不變，缺口�
   const gaps = findGaps(d, data.classes).filter((g) => g.classId === c.id);
   assert.ok(!gaps.some((g) => g.text.includes('驗算不一致')));
   const g = gaps.find((x) => x.text.includes('暫停判定'));
-  assert.equal(g.action, 'moves');
+  assert.equal(g.action, 'timetable');
   assert.match(g.text, new RegExp(`影響 ${c.students.length} 位學生`));
 });
 
 test('暫停判定時的儀表板畫面：寫出幾人有科目暫停判定；學生頁列原因、不給下載', () => {
-  const { d } = withBadMove();
+  const { d } = withHeldSubject();
   const app = { data: d, rev: 'h3', ui: freshUi() };
   const all = String(dashboardView(app, []));
   assert.match(all, /另 \d+ 人有科目暫停判定/);

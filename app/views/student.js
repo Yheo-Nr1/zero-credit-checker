@@ -6,7 +6,7 @@ import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialO
 import { subjectOrder, attendanceOf } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
-import { coverageNote } from './movenote.js';
+import { coverageNote, moveAlerts } from './movenote.js';
 import { effectiveAttendance } from '../roll.js';
 import { halfStudentNote } from '../half.js';
 
@@ -87,6 +87,7 @@ export function studentView(app, cls, result, studentId) {
     ${tab === 'att' ? attendanceTab(app, cls, st, att) : ''}
     ${tab === 'subjects' ? html`
     ${pend ? html`<div class="note danger">✕ 這位學生的缺曠驗算不一致（${pend}），各科判定先標「待驗算」，不出報告。<button class="btn ghost sm" data-action="ui" data-key="stuTab" data-value="att">看缺曠檢核</button></div>` : ''}
+    ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}
     <section class="card">
       <div class="card-head"><h2>各科判定</h2><span class="no-print actions">${variantSeg(app.ui)}${reportModeSelect(app)}<button class="btn sm" data-action="pick-open" data-scope="student" data-student="${studentId}" ${pend ? 'disabled' : ''}>選擇項目…</button>${['docx', 'xlsx'].map((k) => html`<button class="btn sm" data-action="report-summary" data-scope="student" data-student="${studentId}" data-kind="${k}" ${pend || !subs.some((sr) => !sr.hold?.length && sr.modes[reportModeOf(app)].noExclusion.reached) ? 'disabled title="依所選算法沒有達 1/3 的科目"' : ''}>總表 ${k === 'docx' ? 'Word' : 'Excel'}</button>`)}<button class="btn sm" data-action="report-bundle" data-scope="student" data-student="${studentId}" ${pend ? 'disabled' : ''}>下載本生各科證據報告</button></span></div>
       <div class="scroll"><table class="t stack stu-subj">
@@ -96,7 +97,7 @@ export function studentView(app, cls, result, studentId) {
           if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺（正式）">—</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
-          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span></td>
+          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
             ${MODES.map((k) => html`<td class="num td-num" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}</td>`)}
             <td class="num td-rest" data-label="還能再缺（正式）">${officialResult(sr, variant).reached ? '已達' : officialResult(sr, variant).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>

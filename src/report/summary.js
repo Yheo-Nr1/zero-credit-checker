@@ -1,6 +1,7 @@
 // 缺課達 1/3 科目總表（使用者 2026-12-26）：每生一張、全班一張，只列已達 1/3 的科目，依下載時選的那一種算法。
 // 不做新的判定，數字直接取自引擎結果；輸出前核對「合計＝曠＋事＋缺」，不一致就停止。
 
+import { noticeSummary } from '../move-notices.js';
 import { buildDocx, para, table } from './docx-writer.js';
 import { Sheet, buildXlsx, colName } from './xlsx-writer.js';
 import { MODES, MODE_LABELS, officialModeOf, deductionText } from '../constants.js';
@@ -46,6 +47,7 @@ export function buildSummary(result, opts = {}) {
         r.provisionalMissing ? `含${r.awaitingLeave ? '待補假' : '暫定'}的缺 ${r.provisionalMissing} 節` : '',
         enrollmentText(st.student),
         result.subjects.find((s) => s.subject === sr.subject)?.elective ? '請人工對照修課名單' : '',
+        noticeSummary(sr.notices),
       ].filter(Boolean).join('；');
       details.push({
         ...who, subject: sr.subject, list: r.reached ? 'reached' : 'near',

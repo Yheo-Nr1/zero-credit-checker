@@ -5,6 +5,7 @@ import { resolveMoves, buildActualSchedule } from '../src/schedule.js';
 import { computeClass } from '../src/engine.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
+import { applyMoveNotices } from '../src/move-notices.js';
 import { applyMovesImport, confirmPendingMove } from '../app/school.js';
 
 const SEM = { startDate: '2026-08-31', endDate: '2026-10-30' };
@@ -53,15 +54,16 @@ test('重發單只改一部分、舊循環剩下的那筆：報同節多課並�
   assert.deepEqual([...a.subjects].sort(), ['英文', '國文'].sort());
 });
 
-test('匯入的單科目與實際不符且沒確認：相關科目暫停判定；確認後放行；手動登記只提醒', () => {
-  const run = (extra, issued = '2026-09-01') => { const r = computeClass(input([mv('z', '英', MON, '2026-09-11', issued, extra)])); applyHolds(r); return r; };
+test('匯入的單科目與實際不符且沒確認：不擋判定、相關科目提示；確認後不提示；手動登記只提醒', () => {
+  const run = (extra, issued = '2026-09-01') => { const r = computeClass(input([mv('z', '英', MON, '2026-09-11', issued, extra)])); applyHolds(r); applyMoveNotices(r, { classId: 'c' }); return r; };
   const bad = run({});
   assert.equal(bad.anomalies.find((a) => a.code === 'move_subject_mismatch').severity, 'error');
-  assert.deepEqual(bad.students[0].subjects.filter((s) => s.hold.length).map((s) => s.subject).sort(), ['國文', '英文'].sort());
+  assert.ok(bad.students[0].subjects.every((s) => !s.hold.length));
+  assert.deepEqual(bad.students[0].subjects.filter((s) => s.notices.length).map((s) => s.subject).sort(), ['國文', '英文'].sort());
   assert.equal(bad.moveLog[0].mismatch, true);
   for (const r of [run({ confirmed: true }), run({}, null)]) {
     assert.equal(r.anomalies.find((a) => a.code === 'move_subject_mismatch').severity, 'warning');
-    assert.ok(r.students[0].subjects.every((s) => !s.hold.length));
+    assert.ok(r.students[0].subjects.every((s) => !s.hold.length && !s.notices.length));
   }
 });
 

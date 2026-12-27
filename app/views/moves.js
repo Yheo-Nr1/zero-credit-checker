@@ -55,9 +55,12 @@ export function leftoverNotes(app, keys) {
     <button class="btn sm" data-action="move-cancel-leftover" data-ck="${k}" data-ids="${JSON.stringify(g.moves.map((m) => m.id))}">取消這 ${g.moves.length} 筆舊調課</button></div>`));
 }
 
+/** 有問題的調課：說明放在該筆下面一整列，不擠在狀態格裡 */
+const msgRow = (tone, cols, messages) => (messages.length ? html`<tr class="row-msg ${tone === 'danger' ? 'row-danger' : tone === 'warn' ? 'row-warn' : ''}"><td class="l td-full ${tone}" colspan="${cols}">${messages.map((x) => html`<div>${x}</div>`)}</td></tr>` : '');
+
 /** 被取代或重複的那筆：寫出以哪一張單為準 */
 function replacedNote(by) {
-  return html`<div class="small muted">以 ${sheetLabel(by) || '後發的單'}為準：${by.cancelled ? '取消調課' : `改訂 ${fmtDate(by.to.date)} ${periodLabel(by.to.period)}`}</div>`;
+  return `以 ${sheetLabel(by) || '後發的單'}為準：${by.cancelled ? '取消調課' : `改訂 ${fmtDate(by.to.date)} ${periodLabel(by.to.period)}`}`;
 }
 
 /** 手動新增的月份只列學期內的月份，年份自動帶（只有 12 月到 1 月會跨年） */
@@ -129,9 +132,15 @@ function movesTab(app, cls, result) {
         <thead><tr><th>序</th><th>單號</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上的科目</th><th>狀態</th><th>操作</th></tr></thead>
         <tbody>${moves.map((m, i) => { const l = log.get(m.id); const odd = !m.pending && l?.mismatch; const [c, t] = m.pending ? ['warn', '! 待確認'] : odd ? ['danger', '✕ 科目與課表不符'] : ST[l?.status] ?? ['info', l?.status ?? '—'];
           const at = isAt(app, m);
-          return html`<tr ${at ? raw('class="row-focus" tabindex="-1"') : ''} style="${m.pending ? 'background:var(--warn-soft)' : ''}"><td class="muted" data-label="序">${i + 1}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
-            <td class="nw" data-label="課表">${l?.resolvedSubject ?? '—'}</td><td class="td-full">${at ? AT_PILL : ''}<span class="pill ${c}">${t}</span>${l?.replacedBy ? replacedNote(l.replacedBy) : ''}${m.pending && m.pendingReason ? html`<div class="small" style="color:var(--warn-text)">${m.pendingReason}</div>` : ''}</td>
-            <td class="td-full"><div class="actions">${m.pending || odd ? html`<button class="btn sm primary" data-action="move-confirm" data-id="${m.id}">確認套用</button>` : ''}<button class="btn sm" data-action="move-cancel" data-id="${m.id}">${m.cancelled ? '恢復' : '取消調課'}</button><button class="btn sm row-del ${app.ui.armed === `move-del:${m.id}` ? 'confirm' : ''}" data-action="move-del" data-id="${m.id}">${icon('trash', 16)}${app.ui.armed === `move-del:${m.id}` ? '確定刪除？' : '刪除'}</button></div></td></tr>`; })}</tbody>
+          const messages = [
+            ...(m.pending && m.pendingReason ? [m.pendingReason] : []),
+            ...(l?.replacedBy ? [replacedNote(l.replacedBy)] : []),
+            ...(m.pending ? [] : (result?.anomalies ?? []).filter((a) => a.severity === 'error' && (a.moveId === m.id || a.moveIds?.includes(m.id))).map((a) => a.message)),
+          ];
+          const tone = m.pending ? 'warn' : c === 'danger' || messages.length && !l?.replacedBy ? 'danger' : 'info';
+          return html`<tr ${at ? raw('tabindex="-1"') : ''} class="${[at && 'row-focus', m.pending && 'row-warn', messages.length && 'has-msg'].filter(Boolean).join(' ')}"><td class="muted" data-label="序">${i + 1}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
+            <td class="nw" data-label="課表">${l?.resolvedSubject ?? '—'}</td><td class="td-full nw">${at ? AT_PILL : ''}<span class="pill ${c}">${t}</span></td>
+            <td class="td-full"><div class="actions">${m.pending || odd ? html`<button class="btn sm primary" data-action="move-confirm" data-id="${m.id}">確認套用</button>` : ''}<button class="btn sm" data-action="move-cancel" data-id="${m.id}">${m.cancelled ? '恢復' : '取消調課'}</button><button class="btn sm row-del ${app.ui.armed === `move-del:${m.id}` ? 'confirm' : ''}" data-action="move-del" data-id="${m.id}">${icon('trash', 16)}${app.ui.armed === `move-del:${m.id}` ? '確定刪除？' : '刪除'}</button></div></td></tr>${msgRow(tone, 8, messages)}`; })}</tbody>
       </table></div>` : html`<div class="empty-state">沒有調課紀錄。可以匯入調課單，或在右邊手動新增。</div>`}
     </section>
     <aside class="card side">
@@ -189,9 +198,9 @@ function schoolMoves(app) {
     ${pendingN ? html`<div class="note warn">! 全校有 ${pendingN} 筆調課簡稱與課表不符（或原始檔有刪除線），存成「待確認」，確認前不套用。</div>` : ''}
     ${rows.length ? html`${filterBar(app, rows, shown)}<div class="scroll"><table class="t stack">
       <thead><tr><th>序</th><th>班級</th><th>單號</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>狀態</th><th>操作</th></tr></thead>
-      <tbody>${shown.map(({ k, name, m, t }, i) => html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
-        <td class="td-full">${isAt(app, m) ? AT_PILL : ''}${m.pending ? html`<span class="pill warn">! 待確認</span>${m.pendingReason ? html`<div class="small" style="color:var(--warn-text)">${m.pendingReason}</div>` : ''}` : replaced.has(m) ? html`<span class="pill info">${replaced.get(m).status === 'superseded' ? '● 被後發單取代' : '● 重複，只算一次'}</span>${replacedNote({ ...replaced.get(m).by, issuedDate: issuedDateOf(replaced.get(m).by) })}` : m.cancelled ? html`<span class="pill info">● 已取消</span>` : html`<span class="pill ok">✓ 已存入</span>`}</td>
-        <td class="td-full"><div class="actions">${m.pending ? html`<button class="btn sm primary" data-action="move-confirm" data-ck="${k}" data-id="${m.id}">確認套用</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${k}" data-id="${m.id}">${m.cancelled ? '恢復' : '取消調課'}</button></div></td></tr>`)}</tbody>
+      <tbody>${shown.map(({ k, name, m, t }, i) => { const by = replaced.get(m); const messages = m.pending ? (m.pendingReason ? [m.pendingReason] : []) : by ? [replacedNote({ ...by.by, issuedDate: issuedDateOf(by.by) })] : []; return html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''} ${messages.length ? 'has-msg' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
+        <td class="td-full nw">${isAt(app, m) ? AT_PILL : ''}${m.pending ? html`<span class="pill warn">! 待確認</span>` : by ? html`<span class="pill info">${by.status === 'superseded' ? '● 被後發單取代' : '● 重複，只算一次'}</span>` : m.cancelled ? html`<span class="pill info">● 已取消</span>` : html`<span class="pill ok">✓ 已存入</span>`}</td>
+        <td class="td-full"><div class="actions">${m.pending ? html`<button class="btn sm primary" data-action="move-confirm" data-ck="${k}" data-id="${m.id}">確認套用</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${k}" data-id="${m.id}">${m.cancelled ? '恢復' : '取消調課'}</button></div></td></tr>${msgRow(m.pending ? 'warn' : 'info', 8, messages)}`; })}</tbody>
     </table></div>${shown.length ? '' : html`<div class="empty-state">沒有符合篩選的調課。</div>`}` : html`<div class="empty-state">全校都沒有調課紀錄。</div>`}
   </section>`;
 }

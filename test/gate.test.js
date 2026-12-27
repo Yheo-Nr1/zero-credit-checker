@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass } from '../src/index.js';
 import { applyHolds, isHeld } from '../src/gate.js';
+import { applyMoveNotices } from '../src/move-notices.js';
 import { baseInput, mathSlots, absencesAt } from './fixtures.js';
 
 const held = (result, subject, sid = 's1') => isHeld(result.students.find((s) => s.student.id === sid).subjects.find((x) => x.subject === subject));
@@ -63,10 +64,12 @@ test('學分無法確定（錯誤）：只擋那一科、全班', () => {
   assert.ok(!held(r, '英文'));
 });
 
-test('同節多課衝突：擋兩個相關科目', () => {
+test('同節多課衝突：不擋判定，提示掛在兩個相關科目', () => {
   const r = computeClass(baseInput({ moves: [{ id: 'm1', from: { date: '2026-09-07', period: 1 }, to: { date: '2026-09-08', period: 1 } }] }));
   applyHolds(r);
-  assert.deepEqual(heldSubjects(r), ['數學', '英文'].sort());
+  assert.deepEqual(heldSubjects(r), []);
+  applyMoveNotices(r, { classId: 'c' });
+  assert.deepEqual(r.moveNotices.flatMap((n) => n.subjects).sort(), ['數學', '英文'].sort());
 });
 
 test('對不到科目的班級錯誤（某上課日沒有課表）：擋整班', () => {

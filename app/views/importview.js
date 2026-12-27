@@ -260,11 +260,23 @@ function mvPreview(app, mv) {
   const acked = (r) => askable(r) && !!saved(r)?.confirmed && !saved(r).cancelled;
   const live = mv.rows.filter((r) => !off(r));
   const deletedN = mv.rows.filter((r) => r.deleted).length;
-  // 預設列有 0 學分檢核對象的班級，加上摘要算到的異常列（不管哪一班，#138）；其他班可切換顯示（全部都會存進全校調課）
-  const shown = (r) => r.tracked || r.unmatched || r.deleted || (!['ok', 'cancelled', 'substitute'].includes(r.status) && !acked(r));
-  const otherN = mv.rows.filter((r) => !shown(r)).length;
-  const rows = app.ui.mvShowOthers ? mv.rows : mv.rows.filter(shown);
-  const st = (r) => r.status === 'substitute' ? ['info', '● 代課，不影響課表'] : off(r) ? ['info', '● 先前刪除過，不會加回'] : acked(r) ? ['ok', '✓ 已匯入，你已確認'] : saved(r) && !saved(r).pending && r.status !== 'mismatch' ? ['info', '● 已匯入過'] : r.status === 'ok' ? (r.targetWarning ? ['warn', '! 相符，但改訂節次原本有課'] : ['ok', '✓ 可套用']) : r.status === 'cancelled' ? ['warn', `! ${r.message}`] : r.status === 'mismatch' ? ['warn', `! ${r.message}`] : ['danger', `✕ ${r.message}`];
+  // 膠囊就是篩選：預設「全部調課」，0 學分檢核對象的班排前面
+  const filter = app.ui.mvFilter || 'all';
+  const isLive = (r) => !off(r);
+  const FILTERS = {
+    all: (r) => r.status !== 'substitute',
+    ok: (r) => isLive(r) && r.status === 'ok',
+    mismatch: (r) => isLive(r) && r.status === 'mismatch' && !acked(r),
+    cancel: (r) => isLive(r) && r.status === 'cancelled' && !acked(r),
+    sub: (r) => r.status === 'substitute',
+    bad: (r) => isLive(r) && !['ok', 'cancelled', 'mismatch', 'substitute'].includes(r.status),
+    deleted: (r) => r.deleted,
+    have: (r) => isLive(r) && !!saved(r),
+  };
+  const match = FILTERS[filter] ?? FILTERS.all;
+  const rows = [...mv.rows.filter((r) => r.tracked), ...mv.rows.filter((r) => !r.tracked)].filter(match);
+  // [畫面短標籤, 長訊息]：長訊息另起一列，不擠在同一格
+  const st = (r) => r.status === 'substitute' ? ['info', '● 代課，不影響課表'] : off(r) ? ['info', '● 先前刪除過，不會加回'] : acked(r) ? ['ok', '✓ 已匯入，你已確認'] : saved(r) && !saved(r).pending && r.status !== 'mismatch' ? ['info', '● 已匯入過'] : r.status === 'ok' ? (r.targetWarning ? ['warn', '! 相符，請留意'] : ['ok', '✓ 可套用']) : r.status === 'cancelled' ? ['warn', '! 可能已取消', r.message] : r.status === 'mismatch' ? ['warn', '! 要確認', r.message] : ['danger', '✕ 無法套用', r.message];
   const okN = live.filter((r) => r.status === 'ok').length;
   const badN = live.filter((r) => !['ok', 'cancelled', 'mismatch', 'substitute'].includes(r.status)).length;
   const misN = live.filter((r) => r.status === 'mismatch' && !acked(r)).length;
@@ -272,10 +284,11 @@ function mvPreview(app, mv) {
   const subN = mv.rows.filter((r) => r.status === 'substitute').length;
   const moveN = mv.rows.length - subN;
   const haveN = live.filter(saved).length;
+  const pill = (key, cls, label, n) => html`<button type="button" class="pill ${cls} filter-pill" aria-pressed="${filter === key ? 'true' : 'false'}" data-action="ui" data-key="mvFilter" data-value="${key}">${label} ${n}</button>`;
   return {
     title: '匯入調課單：先確認再套用',
-    sub: `${mv.fileName ?? ''}・${moveN} 筆調課${subN ? `、${subN} 筆代課` : ''}${rows.length !== mv.rows.length ? `（列出 0 學分檢核對象的班 ${rows.length} 筆）` : ''}`,
-    pills: html`<span class="pill ok">✓ 可套用 ${okN}</span>${misN ? html`<span class="pill warn">! ${live.some((r) => r.struck || r.hold) ? '要確認' : '簡稱不符'} ${misN}</span>` : ''}${cancelN ? html`<span class="pill warn">! 可能已取消 ${cancelN}</span>` : ''}${subN ? html`<span class="pill info">● 代課 ${subN}</span>` : ''}${badN ? html`<span class="pill danger">✕ 無法套用 ${badN}</span>` : ''}${deletedN ? html`<span class="pill info">● 先前刪除過 ${deletedN}</span>` : ''}${haveN ? html`<span class="pill info">● 已匯入過 ${haveN}</span>` : ''}`,
+    sub: `${mv.fileName ?? ''}・${moveN} 筆調課${subN ? `、${subN} 筆代課` : ''}${filter !== 'all' ? `（篩選中，列出 ${rows.length} 筆）` : ''}`,
+    pills: html`${pill('all', 'info', '全部調課', moveN)}${pill('ok', 'ok', '✓ 可套用', okN)}${misN ? pill('mismatch', 'warn', `! ${live.some((r) => r.struck || r.hold) ? '要確認' : '簡稱不符'}`, misN) : ''}${cancelN ? pill('cancel', 'warn', '! 可能已取消', cancelN) : ''}${subN ? pill('sub', 'info', '● 代課', subN) : ''}${badN ? pill('bad', 'danger', '✕ 無法套用', badN) : ''}${deletedN ? pill('deleted', 'info', '● 先前刪除過', deletedN) : ''}${haveN ? pill('have', 'info', '● 已匯入過', haveN) : ''}`,
     body: html`
       <p class="small muted">依日期＋節次對照全校課表。簡稱不符、原始檔有刪除線、單據寫取消或換課對不上的可勾「依日期節次套用」；沒勾的存成「待確認」，之後在「調課單」確認。備註寫取消的列預設記成取消，要套用勾「仍要套用」。</p>
       ${deletedN ? html`<p class="small muted">標「先前刪除過」的列是你之前按「刪除」的，預設不加回；要加回請勾「仍要加回」。</p>` : ''}
@@ -286,12 +299,12 @@ function mvPreview(app, mv) {
         <label class="check"><input type="checkbox" data-action="ui-check" data-key="impMvDropMissing" ${app.ui.impMvDropMissing ? 'checked' : ''}> 這次是更正版，一併刪除這 ${mv.missing.length} 筆（不勾就保留）</label></div>` : ''}
       ${mv.ignored?.length ? html`<div class="note info">● 下列內容沒有當成調課單，不影響其他資料：<ul>${mv.ignored.map((u) => html`<li>${mv.many ? `${u.fileName}：` : ''}${u.tableIndex ? `第 ${u.tableIndex} 張表：` : ''}${u.reason}</li>`)}</ul></div>` : ''}
       ${warnList(mv.warnings)}
-      ${otherN ? html`<label class="check small"><input type="checkbox" data-action="ui-check" data-key="mvShowOthers" ${app.ui.mvShowOthers ? 'checked' : ''}> 顯示其他班（${otherN} 筆，沒有 0 學分檢核對象；一樣會存進全校調課）</label>` : ''}
+      <p class="small muted">點上方的標籤只列那一類。沒有 0 學分檢核對象的班排在後面，一樣會存進全校調課。</p>
       <div class="scroll"><table class="t" style="min-width:760px"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
-        <tbody>${rows.map((r) => { const [c, t] = st(r); return html`<tr class="${c === 'danger' ? 'row-danger' : c === 'warn' ? 'row-warn' : ''}">
+        <tbody>${rows.map((r) => { const [c, t, message] = st(r); const more = [message, r.targetWarning, r.weekdayWarning].filter(Boolean); const tone = c === 'danger' ? 'danger' : 'warn'; const bg = c === 'danger' ? 'row-danger' : c === 'warn' ? 'row-warn' : ''; return html`<tr class="${bg} ${more.length ? 'has-msg' : ''}">
           ${mv.many ? html`<td class="small">${r.fileName}</td>` : ''}<td class="nw">${r.className}</td><td class="strong">${r.subject ?? ''}</td><td class="nw">${r.from ? `${fmtDate(r.from.date)} ${periodLabel(r.from.period)}` : '—'}</td><td class="nw">${r.to ? `${fmtDate(r.to.date)} ${periodLabel(r.to.period)}` : '—'}</td>
-          <td>${r.timetableSubject ?? '—'}</td><td class="small">${t}${r.targetWarning ? html`<div>${r.targetWarning}</div>` : ''}${r.weekdayWarning ? html`<div>${r.weekdayWarning}</div>` : ''}</td>
-          <td>${r.deleted ? html`<label class="check small"><input type="checkbox" data-action="mv-restore" data-id="${r.key}" ${restored.has(r.key) ? 'checked' : ''}> 仍要加回</label>` : ''}${askable(r) && !off(r) && !acked(r) ? html`<label class="check small"><input type="checkbox" data-action="mv-confirm" data-id="${r.key}" ${confirmed.has(r.key) ? 'checked' : ''}> ${r.status === 'cancelled' ? '仍要套用' : '依日期節次套用'}</label>` : ''}</td></tr>`; })}</tbody></table></div>`,
+          <td>${r.timetableSubject ?? '—'}</td><td class="small nw">${t}</td>
+          <td class="nw">${r.deleted ? html`<label class="check small"><input type="checkbox" data-action="mv-restore" data-id="${r.key}" ${restored.has(r.key) ? 'checked' : ''}> 仍要加回</label>` : ''}${askable(r) && !off(r) && !acked(r) ? html`<label class="check small"><input type="checkbox" data-action="mv-confirm" data-id="${r.key}" ${confirmed.has(r.key) ? 'checked' : ''}> ${r.status === 'cancelled' ? '仍要套用' : '依日期節次套用'}</label>` : ''}</td></tr>${more.length ? html`<tr class="row-msg ${bg}"><td class="l td-full ${tone}" colspan="${mv.many ? 8 : 7}">${more.map((x) => html`<div>${x}</div>`)}</td></tr>` : ''}`; })}</tbody></table></div>${rows.length ? '' : html`<div class="empty-state">這一類沒有調課。</div>`}`,
     note: '按套用前不會改動任何資料。無法套用的不會套用，請檢查課表版本。',
     apply: html`<button class="btn primary" data-action="mv-apply">套用 ${okN + live.filter((r) => confirmed.has(r.key) || acked(r)).length} 筆調課</button>`,
   };

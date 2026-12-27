@@ -192,7 +192,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 | timetable_version_overlap | error | 課表版本日期重疊 |
 | no_timetable_version | error | 上課日沒有課表版本 |
 | move_from_empty | error | 調課原訂節次沒課（不套用） |
-| move_subject_mismatch | error／warning | 調課單簡稱與實際搬走的科目不符。匯入的單沒經使用者確認＝error，相關科目暫停判定；確認過（`confirmed`）或手動登記＝warning |
+| move_subject_mismatch | error／warning | 調課單簡稱與實際搬走的科目不符。匯入的單沒經使用者確認＝error，相關科目提示再確認；確認過（`confirmed`）或手動登記＝warning |
 | move_target_conflict | error | 同節多課（暫以調入者計算） |
 | move_duplicate_from | error | 同一節被兩筆調課移出 |
 | move_to_non_school_day / move_on_marked_day | warning | 調課到非上課日／假日考試日 |
@@ -229,7 +229,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 | 課表涵蓋整學期 | 整班暫停判定 |
 | 已匯入行事曆（至少一個非補課日的標記） | 整班暫停判定 |
 | 班級年級已設定（行事曆有只限某年級的標記時） | 整班暫停判定 |
-| 調課都已確認 | 受影響的兩科暫停判定（原科目不明時整班） |
+| 調課都已確認 | 只提示再確認，不暫停判定（2026-12-27） |
 | 已有請假或缺曠資料 | 只提醒 |
 | 缺曠匯入驗算通過 | 只提醒（各生已另外標「待驗算」） |
 | 調課單都已匯入（使用者確認） | 只提醒；下載證據報告與總表前要先確認（2026-12-26） |
@@ -244,6 +244,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 - 學生層級的 error：`absence_invalid` 暫停該生全部科目；其他依日期、節次對到當節科目（含被調走的科目），對不到課就不暫停。
 - 第二套算法對不上：總節數不同 → 全班該科；某生某科不同 → 只有那一格；其他 → 整班。
 - 判定前檢查擋判定的項目：有給科目的只暫停那幾科，否則整班。
+- 調課問題（`move_` 開頭的 error）例外（2026-12-27 使用者裁示）：不暫停判定。`src/move-notices.js` 產生 `sr.notices` 與 `result.moveNotices`（待確認、無法套用的調課仍不套用），使用者按「確認，解除提示」後記在 `pendingDone`，可取回；不改任何節數。
 
 暫停判定的科目照常顯示數字供核對，但不顯示是否達 1/3、不計入風險清單，`subjectReport` 與 `buildWarningSlip` 會直接拒絕產出。
 

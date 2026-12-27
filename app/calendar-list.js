@@ -227,6 +227,40 @@ export function restoreEntry(data, index) {
   return null;
 }
 
+// ---------- 對話框的勾選（畫面上的勾選 ↔ 存檔值） ----------
+export const ALL_PERIODS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/**
+ * 對話框勾選狀態 → 存檔用的值。畫面上節次全勾＝整天（存空陣列）；一節都沒勾記成 periodsNone，不能存。
+ * 適用範圍：全校、年級、班級都沒勾記成 scopeNone，不能存。
+ */
+export function formEntry(v) {
+  const whole = (list) => (list.length === ALL_PERIODS.length ? [] : list);
+  const makeup = v.type === 'makeup';
+  if (v.byGrade && !makeup) {
+    return { ...v, periods: [], grades: [], classes: [], periodsNone: Object.values(v.byGrade).some((x) => !x.length), scopeNone: false,
+      byGrade: Object.fromEntries(Object.entries(v.byGrade).map(([g, list]) => [g, whole(list)])) };
+  }
+  return { ...v, periods: whole(v.periods), periodsNone: !makeup && !v.periods.length, scopeNone: !v.allSchool && !v.grades.length && !v.classes.length };
+}
+
+/** 勾選的節次剛好是哪一顆快捷鈕：'all'｜'am'｜'pm'｜''（half＝{ am, pm }） */
+export function quickPressed(picked, half) {
+  const same = (list) => list.length === picked.length && list.every((p) => picked.includes(p));
+  return same(ALL_PERIODS) ? 'all' : same(half.am) ? 'am' : same(half.pm) ? 'pm' : '';
+}
+
+/**
+ * 「全校」與年級、班級的連動。clicked：剛剛點的是 'all'｜'grade'｜'class'。
+ * 改選年級或班級就取消全校；三個年級都勾＝全校。
+ */
+export function pickScope({ allSchool, grades, classes }, clicked) {
+  if (clicked === 'all') return allSchool ? { allSchool: true, grades: [], classes: [] } : { allSchool, grades, classes };
+  if (grades.length === 3) return { allSchool: true, grades: [], classes };
+  if (clicked === 'class' && !classes.length && !grades.length) return { allSchool: true, grades, classes };
+  return { allSchool: false, grades, classes };
+}
+
 /** 表單值 → 錯誤訊息（null＝可以存）；semester 有起訖時，整段都在學期外的也擋（多半是年份打錯） */
 export function checkValues(v, semester = null) {
   if (!isValidDate(v.date ?? '')) return '請填日期';
@@ -235,6 +269,8 @@ export function checkValues(v, semester = null) {
   if (toDayNumber(v.endDate || v.date) - toDayNumber(v.date) > 366) return '日期範圍超過一年，請檢查結束日期的年份';
   if (semester?.startDate && semester?.endDate && (v.date > semester.endDate || (v.endDate || v.date) < semester.startDate)) return `日期不在學期內（${semester.startDate}～${semester.endDate}），請檢查年份`;
   if (!v.type) return '請選類別';
+  if (v.periodsNone) return '請選節次（整天請按「整天」）';
+  if (v.scopeNone) return '請選適用年級（全校，或高一、高二、高三）';
   if (v.type === 'makeup' && !v.followWeekday) return '補課日要指定上星期幾的課';
   if (v.byGrade && v.type !== 'makeup') {
     const lists = Object.values(v.byGrade);

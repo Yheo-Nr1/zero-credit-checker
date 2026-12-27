@@ -39,7 +39,7 @@ test('單科明細：算式、清單、開關；總節數和引擎一致', () =>
   assert.match(out, /data-action="ded-set" data-v="off" aria-pressed="true"/);
   assert.match(out, /不列上課<\/button>/);
   assert.match(out, /列為上課<\/button>/);
-  assert.match(out, /＋ 新增扣除日期/);
+  assert.match(out, /＋ 新增行事曆/);
   assert.doesNotMatch(out, /單筆指定<\/span>/);
 });
 
@@ -106,7 +106,7 @@ test('刪除的項目列在「已刪除」可復原；刪除前的對話框提�
 
 test('對話框試算：新增一天會寫出各科總節數的變化；不動原資料', () => {
   const s = setup();
-  const values = { date: '2026-10-20', endDate: '', type: 'activity', followWeekday: null, label: '虛構校外教學', periods: [], grades: [], classes: [], actual: null };
+  const values = { date: '2026-10-20', endDate: '', type: 'activity', followWeekday: null, label: '虛構校外教學', periods: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], grades: [], classes: [], allSchool: true, actual: null };
   const snapshot = JSON.stringify(engineInput(s.data, s.cls));
   const out = String(formPreview(s.app, s.cls, values, null, s.st.student));
   assert.match(out, /存檔後 高一甲班 各科「只算授課」總節數：.*\d+→\d+/);

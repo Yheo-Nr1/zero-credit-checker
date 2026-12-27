@@ -2,8 +2,9 @@
 // 「確認」只把提醒從清單移走，不改任何計算；「刪除」拿掉來源資料，都記在 data.pendingDone，可以取回。
 import { movesOf, uid } from './model.js';
 import { listEntries } from './calendar-list.js';
+import { isMoveProblem, noticeKey } from '../src/move-notices.js';
 
-export const pendKey = (a) => [a.code, a.classId, a.studentId, a.date, a.period, a.moveId ?? a.moveIds?.join(','), a.absenceId, a.message].map((x) => x ?? '').join('|');
+export const pendKey = (a) => (isMoveProblem(a) ? noticeKey(a) : [a.code, a.classId, a.studentId, a.date, a.period, a.moveId ?? a.moveIds?.join(','), a.absenceId, a.message].map((x) => x ?? '').join('|'));
 export const isAcked = (data, a) => (data.pendingDone ?? []).some((x) => x.action === 'ack' && x.key === pendKey(a));
 
 const classOf = (data, a) => data.classes.find((c) => c.id === (a.classId ?? data.currentClassId)) ?? null;
@@ -30,6 +31,11 @@ const log = (data, row) => { data.pendingDone = [...(data.pendingDone ?? []), { 
 const labelOf = (a) => `${a.who ? `${a.who}：` : ''}${a.message}`;
 
 export function ackPending(data, a) { log(data, { action: 'ack', key: pendKey(a), label: labelOf(a) }); }
+/** 解除一則調課提示（清單下方「已確認」可取回） */
+export function dismissMoveNotice(data, notice) {
+  if (data.pendingDone?.some((x) => x.action === 'ack' && x.key === notice.key)) return;
+  log(data, { action: 'ack', key: notice.key, label: `${notice.className ? `${notice.className}：` : ''}${notice.title}` });
+}
 
 const setCancelled = (data, classKey, ids, cancelled) => {
   const s = data.school.classes[classKey];
