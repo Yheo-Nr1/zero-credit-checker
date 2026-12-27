@@ -2,7 +2,7 @@
 // 每一筆判讀都附來源事件、理由與信心度；信心度不是 high 的，預設不採用（標黃待確認）。
 import { parseIcs } from './ics.js';
 import { toHalfWidth, classKey, classKeyBoundaryOk, warn, addDaysIso } from './common.js';
-import { toDayNumber, weekdayOf, eachDay } from '../date.js';
+import { toDayNumber, weekdayOf, eachDay, monthDay as md } from '../date.js';
 
 /** 預設各節時間（可由課表匯入的 periodTimes 取代） */
 export const DEFAULT_PERIOD_TIMES = Object.freeze({
@@ -199,7 +199,6 @@ function judgeEvent(ev, { periodTimes = DEFAULT_PERIOD_TIMES, classNames = null 
     return r('activity', 'low', classes.length ? '班級全天活動（如校外教學），請確認是否停課' : '全天活動，請確認是否停課', { periods: null });
   }
   if (dayPeriods) {
-    const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}`;
     const list = dayPeriods.filter((d) => d.periods.length).map((d) => `${md(d.date)} ${d.full ? '全天' : `第${d.periods.join('、')}節`}`).join('；');
     return r('activity', 'low', `跨日活動（${list}），請確認這些時段是否停課`, { periods: countedPeriods });
   }

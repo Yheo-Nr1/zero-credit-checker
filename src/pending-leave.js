@@ -3,7 +3,7 @@
 // - 返校日＝該生連續缺席後第一個到校日；一個月照日曆算（例：10/5 返校，到 11/5 仍未請假才轉）。
 // - 「仍未請假」只能依手上的缺曠資料判斷：資料涵蓋到的最後一天晚於 11/5 才轉。沒有匯入資料就一直是暫定。
 // - 學期定案（資料已涵蓋到休業式）時仍未滿一個月的標「待補假」，由生輔組人工確認。
-import { addDays } from './date.js';
+import { addDays, monthDay as md } from './date.js';
 
 /** 不代表缺席的假別：有遲到、早退紀錄表示人有到校 */
 const PRESENT_TYPES = new Set(['late', 'early']);
@@ -76,7 +76,6 @@ export function resolveMissing(records, { others = [], coverage = [], semesterEn
 
 /** 畫面與報表上的一句話：轉曠課的、暫定的各自說明 */
 export function missingNote(r) {
-  const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
   if (r.overdue) return `原為「缺」，${md(r.overdue.returnDate)} 返校後超過一個月（${md(r.overdue.deadline)}）未請假，轉曠課`;
   if (!r.pendingLeave) return '';
   const { returnDate: back, deadline, final } = r.pendingLeave;

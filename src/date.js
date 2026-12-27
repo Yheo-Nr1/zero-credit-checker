@@ -38,6 +38,9 @@ export function weekdayOf(iso) {
   return ((((n + 3) % 7) + 7) % 7) + 1;
 }
 
+/** '2026-09-01' → '9/1'；空值回傳空字串。src/crosscheck.js 刻意不共用本檔 */
+export const monthDay = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '');
+
 export function addDays(iso, k) {
   return fromDayNumber(toDayNumber(iso) + k);
 }

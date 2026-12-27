@@ -3,6 +3,7 @@
 import { buildWarningSlip } from '../src/report/warning.js';
 import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
+import { monthDay as md } from '../src/date.js';
 import { compute, canCompute, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
 import { effectiveAttendance, overlayOf, rollAbsences } from './roll.js';
 import { mergedAttendance } from './attendance.js';
@@ -15,7 +16,6 @@ export const ATT_EDGE_DAYS = 5;
 
 export const GRADE_NAMES = Object.freeze({ 1: '高一', 2: '高二', 3: '高三', 0: '未分年級' });
 
-const md = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '');
 export const mdRange = (a, b) => (a === b ? md(a) : `${md(a)}～${md(b)}`);
 /** ISO 時間戳 → 本地日期 */
 export const localDate = (iso) => {
