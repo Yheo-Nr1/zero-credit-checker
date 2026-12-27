@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetUi, freshUi } from '../app/ui.js';
 import { applyLeaveRecords } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 
 test('resetUi：清掉預覽、表單、草稿、日期與選取，保留顯示偏好', () => {
   const ui = {

@@ -1,5 +1,5 @@
 // 資料模型：存檔的資料結構、預設值、組成計算引擎的輸入。
-import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES, computeClass, dates, importers, officialModeOf } from '../src/index.js';
+import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES, computeClass, dates, importers, officialModeOf, MODE_LABELS } from '../src/index.js';
 import { attachOtherRecords, attendanceFor, attendanceSignature, importStamps, reconcileAttendance } from './attendance.js';
 import { inRange } from '../src/attendance/merge.js';
 import { normalizeLeaveType } from '../src/constants.js';
@@ -20,7 +20,7 @@ import { overlayOf, rollAbsences, cellKey } from './roll.js';
 // 8：零星週改回按實際上課日算、休業式中午以後不列入（2026-12-27），提示一次
 export const DATA_VERSION = 8;
 
-export const SCOPES = Object.freeze({ class: '整班', students: '挑學生', none: '不檢核' });
+export const SCOPES = Object.freeze({ class: '整班', students: '只挑幾位', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
 
 let seq = 0;
@@ -272,11 +272,12 @@ const later = (a, b) => (b && (!a || b > a) ? b : a);
  * - unknown：有調課但算不出實際課表（學期日期未設定或計算錯誤），這時 appliedThrough 不可信
  */
 export function moveSummary(data, classes, rev) {
-  const out = { count: 0, appliedThrough: null, latestIssued: null, unknown: false };
+  const out = { count: 0, appliedThrough: null, latestIssued: null, unknown: false, pending: 0 };
   for (const cls of classes) {
     const saved = movesOf(data, cls, { withPending: true });
     if (!saved.length) continue;
     out.count += saved.length;
+    out.pending += saved.filter((m) => m.pending && !m.cancelled).length;
     for (const m of saved) out.latestIssued = later(out.latestIssued, issuedDateOf(m));
     const result = compute(data, cls, rev);
     if (!result || result.error) { out.unknown = true; continue; }
@@ -499,14 +500,19 @@ export function canCompute(data, cls) {
  * @returns {{ added: number, skipped: number }}
  */
 export function applyLeaveRecords(data, list, currentClassId) {
-  let added = 0, skipped = 0;
-  for (const { classId, ...a } of list) {
+  let added = 0, skipped = 0, replaced = 0;
+  for (const { classId, replaceOf, ...a } of list) {
     const k = data.classes.find((x) => x.id === (classId ?? currentClassId));
     if (!k || !(k.students ?? []).some((s) => s.id === a.studentId)) { skipped++; continue; }
+    if (replaceOf) {
+      const before = (k.absences ?? []).length;
+      k.absences = (k.absences ?? []).filter((x) => x.id !== replaceOf);
+      replaced += before - k.absences.length;
+    }
     k.absences = [...(k.absences ?? []), { id: uid('a'), ...a }];
     added++;
   }
-  return { added, skipped };
+  return { added, skipped, ...(replaced ? { replaced } : {}) };
 }
 
 const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);
@@ -613,7 +619,7 @@ export function compute(data, cls, rev) {
     attachOtherRecords(att, result);
     // 驗算機制 B：第二套算法獨立重算總節數與分子，逐項比對
     try { result.crosscheck = crossCheck(input, result); }
-    catch (e) { result.crosscheck = { skipped: null, ok: false, checked: 0, mismatches: [{ kind: 'failed', message: `第二套算法執行失敗（${e.message}）` }] }; }
+    catch (e) { result.crosscheck = { skipped: null, ok: false, checked: 0, mismatches: [{ kind: 'failed', message: '第二套算法沒有跑完，這次無法驗算；請重新整理，仍然出現請回報開發者', detail: e.message }] }; }
     // 驗算機制 D：判定前檢查資料是否齊全
     result.readiness = readinessChecks(data, data.classes.find((c) => c.id === cls.id) ?? cls, result);
     // 待確認事項（調課、同節多課、行事曆待確認）算出最好與最壞的情況；結論不同才暫停判定
@@ -626,9 +632,39 @@ export function compute(data, cls, rev) {
     applyHolds(result, { crosscheck: result.crosscheck, classIssues: result.readiness.filter((c) => c.blocking && !c.ok) });
     // 調課問題：不擋判定，只在受影響的科目附提示
     applyMoveNotices(result, { classId: cls.id, pending: pendingMovesOf(data, data.classes.find((c) => c.id === cls.id) ?? cls), dismissed: dismissedNotices(data) });
+    readableResult(result, data.semester);
   } catch (e) { result = { error: e }; }
   cache.set(cls.id, { rev, sig, result });
   return result;
+}
+
+/**
+ * 訊息裡的日期一律寫成畫面格式「M/D（週）第 N 節」（第三批回饋規則 21）；學期外的日期加年份。
+ * ISO 只留在資料欄位與檔名。
+ */
+export function readableDates(text, semester) {
+  return String(text ?? '')
+    // 程式內部代號不可以出現在畫面上（第三批回饋第 01 項）
+    .replace(/\bnoExclusion\b/g, '不排除重大事假').replace(/\bmajorExcluded\b/g, '重大事假除外')
+    .replace(/\b(narrow|broad|loose)\b/g, (m) => MODE_LABELS[m])
+    .replace(/(\d{4})-(\d{2})-(\d{2})( (?=第))?/g, (all, y, m, d) => {
+      const iso = `${y}-${m}-${d}`;
+      if (!dates.isValidDate(iso)) return all;   // 打錯的日期照原文顯示，看得出哪裡錯
+      const outside = semester?.startDate && semester?.endDate && (iso < semester.startDate || iso > semester.endDate);
+      const wd = '日一二三四五六日'[weekdayOf(iso)] ?? '';
+      return `${outside ? `${y}/` : ''}${Number(m)}/${Number(d)}${wd ? `（${wd}）` : ''}`;
+    })
+    .replace(/第(\d+)節/g, '第 $1 節');
+}
+
+/** 引擎訊息換成畫面寫法（只改給人看的文字欄位） */
+function readableResult(result, semester) {
+  const fix = (x) => { if (x) for (const k of ['message', 'detail', 'title']) if (typeof x[k] === 'string') x[k] = readableDates(x[k], semester); };
+  for (const list of [result.anomalies, result.moveNotices, result.readiness, result.crosscheck?.mismatches]) for (const x of list ?? []) fix(x);
+  for (const st of result.students ?? []) {
+    for (const a of st.anomalies ?? []) fix(a);
+    for (const sr of st.subjects) for (const list of [sr.hold, sr.notices, sr.uncertain]) for (const x of list ?? []) { fix(x); for (const i of x.items ?? []) fix(i); }
+  }
 }
 
 /**

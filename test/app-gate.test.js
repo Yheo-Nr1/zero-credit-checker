@@ -1,7 +1,9 @@
 // 判定前檢查（驗算機制 D）、暫停判定（A）、第二套算法（B）接到畫面計算後的行為（虛構資料）
+import { issuesFor } from '../app/issues.js';
+import { classView } from '../app/model.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { dismissMoveNotice, restorePending } from '../app/pending.js';
 import { subjectReport } from '../app/report.js';
@@ -79,12 +81,14 @@ test('原訂節次沒課的調課（套不上）：不擋整班，照常判定�
   assert.equal(r.gate.held, 0);
   assert.equal(r.moveNotices.length, 1);
   assert.match(r.moveNotices[0].title, /請再確認 12\/9（三） 第 9 節/);
-  assert.ok(r.moveNotices[0].subjects.includes(slot.subject));
+  // 套不上的調課不歸到任何科目（第三批回饋規則 17）：科目、學生頁、預警單都不提，只在待處理列出
+  assert.deepEqual(r.moveNotices[0].subjects, []);
   const st = r.students[0];
+  assert.ok(st.subjects.every((x) => !x.notices.length));
   assert.doesNotThrow(() => subjectReport(d, d.classes[0], r, st.student.id, slot.subject));
-  const slip = buildWarningSlip(r, { studentId: st.student.id });
-  assert.equal(slip.moveNotices.length, 1);
-  assert.ok(slip.notes.some((n) => n.includes('調課待再確認')));
+  assert.equal(buildWarningSlip(r, { studentId: st.student.id }).moveNotices.length, 0);
+  const todo = issuesFor({ data: d, rev: 'n1', ui: {} }, classView(d, d.classes[0]), r);
+  assert.ok(todo.open.some((x) => x.lines.some((l) => /12\/9（三）第 9 節.*沒有課.*未套用/.test(l))));
 });
 
 test('暫停判定的科目：畫面判定顯示暫停，數字不變', async () => {

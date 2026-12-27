@@ -120,7 +120,6 @@ function scopeSection(app) {
       <div class="cls-sum-tools">
         <input type="search" id="cls-q" data-action="cls-search" value="${app.ui.clsQuery ?? ''}" placeholder="找班級或學生" aria-label="找班級或學生">
         <select data-action="ui-input" data-key="clsShow" aria-label="顯示"><option value="all" ${only ? '' : 'selected'}>全部 ${all.length} 班</option><option value="tracked" ${only ? 'selected' : ''}>只看有檢核的班</option></select>
-        <button class="btn" data-action="scope-open" aria-haspopup="dialog">挑選 0 學分檢核對象…</button>
       </div>
     </section>
     ${duplicateMessages(d).map((m) => html`<div class="note warn">! ${m}</div>`)}
@@ -174,7 +173,7 @@ export function classesView(app) {
   const cls = app.data.classes.find((c) => c.id === app.data.currentClassId);
   const hasSchool = Object.keys(app.data.school?.classes ?? {}).length > 0;
   return html`<div class="page">
-    ${stepHead('classes', '0 學分檢核對象設定', `${hasSchool ? '全校課表的每一班都列在這裡。' : '全校班級要到第 2 步匯入課表後才會列出。'}每班選「不檢核」「整班」或「挑學生」；挑學生時名單可以只放被挑的幾位。課表、調課、行事曆全校共用一份；每班有自己的名單、請假紀錄與學分設定。`,
+    ${stepHead('classes', '班級與學生', html`${hasSchool ? '全校課表的每一班都列在這裡。' : '全校班級要到第 2 步匯入課表後才會列出。'}每班選「不檢核」「整班」或「只挑幾位」；只挑幾位時名單可以只放被挑的人。課表、調課、行事曆全校共用一份；每班有自己的名單、請假紀錄與學分設定。<a href="#/settings?tab=credits">到計算設定改學分 ›</a>`,
       html`<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'}>貼上學生名單…</button>${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}`)}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
     ${scopeSection(app)}
@@ -196,13 +195,11 @@ function rosterCard(app, cls) {
       <div class="actions">
         <label class="check"><input type="checkbox" data-action="set-check" data-key="autoSeat" ${app.data.settings.autoSeat ? 'checked' : ''}> 座號自動編號</label>
         <button class="btn" data-action="student-add">＋ 新增一位</button>
-        <button class="btn" data-action="seat-renumber">依目前順序重編座號</button>
       </div></div>
     <div class="toolbar">
       <label class="field">班級名稱<input type="text" value="${cls.name}" data-action="class-field" data-key="name"></label>
       <label class="field">年級<select data-action="class-field" data-key="grade">${[['', '—'], [10, '高一'], [11, '高二'], [12, '高三']].map(([v, l]) => html`<option value="${v}" ${String(cls.grade ?? '') === String(v) ? 'selected' : ''}>${l}</option>`)}</select></label>
       <label class="field">導師<input type="text" value="${cls.homeroomTeacher ?? ''}" data-action="class-field" data-key="homeroomTeacher"></label>
-      <button class="btn sm danger" data-action="class-del" style="align-self:flex-end">${app.ui.confirmDelClass === cls.id ? '再按一次確定刪除（含名單與請假紀錄）' : '刪除班級'}</button>
     </div>
     ${picking ? html`<div class="note info">● 這班「挑學生」：只檢核勾選的學生。新增或貼上的學生預設勾選。</div>`
       : cls.scope === 'none' ? html`<div class="note warn">! 這班不檢核。名單與請假紀錄保留，但不計算。到上方改成整班或挑學生。</div>` : ''}
@@ -226,6 +223,10 @@ function rosterCard(app, cls) {
         <td class="td-name" data-label="姓名"><input type="text" value="${s.name ?? ''}" aria-label="姓名" data-action="student-field" data-id="${s.id}" data-key="name"></td>
         <td class="td-end"><button class="btn sm row-del ${app.ui.confirmDelStudent === s.id ? 'confirm' : ''}" data-action="student-del" data-id="${s.id}">${app.ui.confirmDelStudent === s.id ? '確定刪除？' : '刪除'}</button></td></tr>`)}</tbody>
     </table></div>` : html`<div class="empty-state">還沒有學生，可以整批貼上或逐一新增。</div>`}
+    <details class="manage" ${app.ui.confirmDelClass === cls.id || app.ui.armed === `renumber:${cls.id}` ? 'open' : ''}><summary class="small">管理（重編座號、刪除班級）</summary>
+      <div class="manage-row"><button class="btn sm" data-action="seat-renumber" ${cls.students.length ? '' : 'disabled'}>${app.ui.armed === `renumber:${cls.id}` ? '再按一次確定重編' : '依目前順序重編座號'}</button><span class="small muted">全班座號照現在的排列順序改成 1、2、3…；姓名、學號、請假紀錄不變。</span></div>
+      <div class="manage-row"><button class="btn sm danger" data-action="class-del">${app.ui.confirmDelClass === cls.id ? '再按一次確定刪除（含名單與請假紀錄）' : '刪除班級'}</button><span class="small muted">刪掉「${cls.name}」的名單與請假紀錄；刪除前會先備份到資料夾。</span></div>
+    </details>
   </section>`;
 }
 

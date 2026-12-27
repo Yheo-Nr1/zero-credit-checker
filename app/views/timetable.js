@@ -64,7 +64,8 @@ function shownVersion(app, cls, result, tab) {
 function toolBar(app) {
   const types = allMarkTypes(app.data);
   const t = app.ui.ttTool;
-  return html`<div class="tools" role="toolbar" aria-label="標示工具">
+  const doing = t ? (t === 'clear' ? '清除標示' : types[t]) : '';
+  return html`${doing ? html`<div class="note warn marking-note" role="status"><span>● 正在標示：<b>${doing}</b>。點格子就改課表，點錯按「還原上一步」。</span><button type="button" class="btn sm primary" data-action="ui" data-key="ttTool" data-value="">完成</button></div>` : ''}<div class="tools" role="toolbar" aria-label="標示工具">
     <span class="small">標示工具：選一種，再點格子（點星期＝整天）</span>
     ${Object.entries(types).map(([k, l]) => html`<button class="btn sm" aria-pressed="${t === k}" data-action="ui" data-key="ttTool" data-value="${t === k ? '' : k}">${t === k ? '✓ ' : ''}${l}</button>`)}
     <button class="btn sm" aria-pressed="${t === 'clear'}" data-action="ui" data-key="ttTool" data-value="${t === 'clear' ? '' : 'clear'}">${t === 'clear' ? '✓ ' : ''}清除標示</button>
@@ -139,7 +140,7 @@ function actual(app, cls, result) {
         ${vLabels.length ? html`<span class="pill info">課表${vLabels.join('、')}</span>` : ''}
       </div>
       ${toolBar(app)}
-      <div class="scroll"><div class="tt">
+      <div class="scroll"><div class="tt ${app.ui.ttTool ? 'marking' : ''}">
         <div class="ph"></div>${header}
         ${rows.map((p) => html`<div class="ph ${counted(p) ? '' : 'nc'}"><span class="strong m-long">${periodLabel(p)}</span><span class="strong m-short">${p}</span>${counted(p) ? '' : html`<span class="small m-long">不計入</span>`}</div>${cells(p)}`)}
       </div></div>
@@ -149,7 +150,7 @@ function actual(app, cls, result) {
         <span style="color:var(--alt-text)">單週／雙週</span><span class="muted">灰底節次不計入（第 0 節、課後）</span>
       </div>
     </section>
-    <aside class="card side">${sel ? cellPanel(app, cls, result, sel, absAt) : html`<h2>這一節</h2><p class="muted">點課表格子看詳細：原課表、調課、標記與當節缺席。</p>`}</aside>
+    <aside class="card side">${sel ? cellPanel(app, cls, result, sel, absAt) : html`<h2>這一節</h2><p class="muted">點一格看這節的詳細（原課表、調課、標記、當節缺席）。</p>`}</aside>
   </div>`;
 }
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass } from '../src/engine.js';
 import { crossCheck } from '../src/crosscheck.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 
 const T = (subject) => ({ subject, teacher: '虛構師' });

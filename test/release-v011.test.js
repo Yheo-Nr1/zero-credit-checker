@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, attendanceState, engineInput, normalizeData, toggleImportedMajor, readinessChecks } from '../app/model.js';
 import { readAttendanceFile, applyAttendanceImport } from '../app/attendance.js';
 import { applyMovesImport, applyCalendarImport, confirmPendingMove } from '../app/school.js';
@@ -118,7 +118,7 @@ test('全形節次的手動登記和補登是同一格，不會擋掉補登', ()
   assert.deepEqual(studentOf(r, 's2').absences.map((a) => [a.source, a.status]), [['週課表補登', 'counted']]);
 });
 
-test('第 8、9 節補登不計入 1/3 與曠課累計；第 0 節照算進曠課累計', () => {
+test('第 0、8、9 節補登不計入 1/3 與曠課累計（2026-12-27 定案）', () => {
   const d = clean();
   const cls = d.classes[0];
   const before = studentOf(run(d), 's2');
@@ -129,7 +129,7 @@ test('第 8、9 節補登不計入 1/3 與曠課累計；第 0 節照算進曠�
   assert.ok(st.absences.every((a) => a.status !== 'counted'));
   roll(cls, 's2', MON, 0, '曠');
   st = studentOf(run(d), 's2');
-  assert.equal(st.absentTotal, before.absentTotal + 1);
+  assert.equal(st.absentTotal, before.absentTotal);
   assert.ok(st.absences.every((a) => a.status !== 'counted'), '第 0 節不計入 1/3');
   assert.equal(effectiveAttendance(undefined, st.student, cls).att.counted, 0);
 });

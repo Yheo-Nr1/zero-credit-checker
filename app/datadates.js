@@ -1,5 +1,6 @@
 // 常變動資料（課表、調課單、缺曠）最後一次匯入日：每一頁頁首與匯出的報告共用。
 import { localDate } from './dashboard.js';
+import { issuedDateOf } from '../src/schedule.js';
 
 export const DATA_DATE_LABELS = { timetable: '課表', moves: '調課單', attendance: '缺曠' };
 
@@ -15,17 +16,23 @@ export function dataDates(data) {
   const sources = (kind) => (data.school?.sources ?? []).filter((s) => s.kind === kind);
   const classes = [...Object.values(data.school?.classes ?? {}), ...(data.classes ?? [])];
   const imports = data.attendance?.imports ?? [];
+  // 調課單寫發單日；沒有缺曠檔時寫最後一筆手動登記的日期（第三批回饋第 04 項）
+  const issued = classes.flatMap((c) => c.moves ?? []).filter((m) => m.sheetId !== '人工').map((m) => issuedDateOf(m)).filter(Boolean).sort().at(-1) ?? '';
+  const manual = classes.flatMap((c) => c.absences ?? []).map((a) => a.date).filter(Boolean).sort().at(-1) ?? '';
+  const movesDate = lastOf(sources('moves'), classes.some((c) => (c.moves ?? []).some((m) => m.sheetId !== '人工')));
+  const attendance = lastOf(imports, false);
   return {
     timetable: lastOf(sources('timetable'), classes.some((c) => c.timetableVersions?.length)),
     // 手動登記的調課（sheetId「人工」）不算匯入過
-    moves: lastOf(sources('moves'), classes.some((c) => (c.moves ?? []).some((m) => m.sheetId !== '人工'))),
-    attendance: lastOf(imports, false),
+    moves: issued ? { date: issued, state: 'date', from: 'issued' } : movesDate,
+    attendance: attendance.state === 'none' && manual ? { date: manual, state: 'date', from: 'manual' } : attendance,
   };
 }
 
 /** 「課表 9/1・調課單 日期未知・缺曠 未匯入」；fmt 決定日期寫法 */
 export function dataDatesText(dates, fmt) {
+  const when = ({ date, from }) => (from === 'issued' ? `${fmt(date)} 發出` : from === 'manual' ? `手動登記到 ${fmt(date)}` : `${fmt(date)} 匯入`);
   return Object.entries(DATA_DATE_LABELS)
-    .map(([key, label]) => `${label} ${dates[key].state === 'date' ? fmt(dates[key].date) : dates[key].state === 'unknown' ? '日期未知' : '未匯入'}`)
+    .map(([key, label]) => `${label} ${dates[key].state === 'date' ? when(dates[key]) : dates[key].state === 'unknown' ? '日期未知' : '未匯入'}`)
     .join('・');
 }

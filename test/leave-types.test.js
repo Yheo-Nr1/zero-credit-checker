@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeLeaveType, LEAVE_TYPES } from '../src/index.js';
 import { classifyCode } from '../src/attendance/index.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { readAttendanceFile, applyAttendanceImport } from '../app/attendance.js';
 import { buildXls, ATTENDANCE_HEADER, attendanceRow } from './helpers/xls-builder.js';

@@ -40,6 +40,13 @@ export function classifyCode(raw) {
   return type ? { type, label: ATTENDANCE_TYPE_LABELS[type] ?? LEAVE_TYPES[type] ?? code } : { type: null, label: code };
 }
 
+/** 第 8、9 節（輔導課、課後營隊）不列學分，缺曠統計也不算（使用者 2026-12-27）；原始紀錄與驗算仍完整保留 */
+export const NO_STAT_PERIODS = Object.freeze([8, 9]);
+export const isStatPeriod = (p) => !NO_STAT_PERIODS.includes(Number(p));
+/** 一位學生列入缺曠統計的紀錄／筆數 */
+export const statRecords = (att) => (att?.records ?? []).filter((r) => isStatPeriod(r.period));
+export const statTotal = (att) => statRecords(att).length;
+
 /** 檢核表用的假別鍵：已知假別用代碼，未知的以「?原字」區分 */
 export function typeKeyOf(rec) {
   return rec.type ?? `?${rec.code}`;

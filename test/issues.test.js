@@ -1,7 +1,7 @@
 // 待處理的唯一清單：依根因合併（通案規則 8、9）。全部用虛構資料。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, activityKey } from '../app/model.js';
 import { issuesFor, issueState } from '../app/issues.js';
 import { computeClass } from '../src/index.js';

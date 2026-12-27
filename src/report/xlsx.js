@@ -236,7 +236,7 @@ export function renderXlsx(model) {
     sum.merge(r, 1, r, NC, { v: `基準：${model.creditFormula ?? `實際課表逐節計數 ${model.slotTotals.loose} 節`}。課表逐節計數（核對用）：「${name}」${model.slotTotals[mode]} 節。`, s: 'note' });
     r += 2;
   }
-  sum.merge(r, 1, r, NC, { v: `全部科目曠課累計（曠課＋缺，第 0～7 節）：${model.absentTotal} 節${model.absentAlert ? '（已達 42 節，依規定應進行適性輔導）' : '（未達 42 節）'}`, s: model.absentAlert ? 'badL' : 'note' });
+  sum.merge(r, 1, r, NC, { v: `全部科目曠課累計（曠課＋缺，第 1～7 節）：${model.absentTotal} 節${model.absentAlert ? '（已達 42 節，依規定應進行適性輔導）' : '（未達 42 節）'}`, s: model.absentAlert ? 'badL' : 'note' });
   r++;
   if (SEC.anomalies && model.anomalies.length) {
     r++;
@@ -330,7 +330,7 @@ export function renderXlsx(model) {
     [`「${name}」扣除項目`, model.settings.modeRules[mode].join('、') || '不扣除'],
     ['總節數算法', model.basisText],
     ['週數規則', model.weekRuleText],
-    ['預警門檻', `≥ ${model.settings.near.numerator}/${model.settings.near.denominator}（提醒 ≥ 1/5）`],
+    ['預警門檻', `≥ ${model.settings.near.numerator}/${model.settings.near.denominator}（提醒 ≥ ${model.settings.near.numerator}/${model.settings.near.denominator + 1}）`],
   ];
   section('計算設定', settingRows.length);
   kv(settingRows);

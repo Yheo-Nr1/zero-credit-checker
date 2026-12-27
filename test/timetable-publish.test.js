@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyTimetableImport, planTimetableImport, timetablePublishDate } from '../app/school.js';
 import { emptyData, compute } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { importDialog } from '../app/views/importview.js';
 import { freshUi } from '../app/ui.js';
 

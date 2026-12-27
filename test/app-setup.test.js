@@ -33,7 +33,7 @@ test('第一次準備頁：有未存的修改時提醒並提供下載，按過�
   assert.doesNotMatch(out, /再按一次/);
   app.ui.confirmSource = 'manual-new';
   out = String(setupView(app, { folderAccess: false }));
-  assert.match(out, /再按一次確定從空白開始（未下載的修改會遺失）/);
+  assert.match(out, /再按一次確定開始建立（從空白）（未下載的修改會遺失）/);
   app.ui.confirmSource = 'manual-open';
   out = String(setupView(app, { folderAccess: false }));
   assert.match(out, /data-action="manual-open"/);

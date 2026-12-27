@@ -1,7 +1,7 @@
 // 缺曠超過約一週沒更新就提醒（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { applyAttendanceImport, readAttendanceFile } from '../app/attendance.js';
 import { dashboardData, findGaps, staleDays, localDate } from '../app/dashboard.js';
 import { coverageNote } from '../app/views/movenote.js';

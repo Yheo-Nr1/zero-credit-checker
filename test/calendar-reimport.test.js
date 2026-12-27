@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { importCalendar } from '../src/import/calendar.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { applyCalendarImport, calendarImportChanges } from '../app/school.js';
 import { listEntries } from '../app/calendar-list.js';
 import { importDialog } from '../app/views/importview.js';

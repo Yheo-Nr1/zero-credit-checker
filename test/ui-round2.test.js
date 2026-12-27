@@ -1,7 +1,7 @@
 // 第二輪介面修正：範圍卡、課表版本清單、人次用語（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { computeAll, compute, classView, trackedClasses, ensureSchoolClass } from '../app/model.js';
 import { overviewRange, rangeClasses, rangeName } from '../app/views/rangecard.js';
 import { overviewView } from '../app/views/overview.js';
@@ -15,11 +15,11 @@ const setup = () => {
   return { data, app, cls };
 };
 
-test('範圍卡：單班時班級選單選中目前班級，範例有兩個以上檢核班級時有整批按鈕', () => {
+test('範圍卡：不再放第二個班級選單，範例有兩個以上檢核班級時有整批按鈕', () => {
   const { data, app, cls } = setup();
   const out = String(overviewRange(app, cls));
   assert.match(out, /目前範圍/);
-  assert.match(out, new RegExp(`<option value="${cls.id}" selected>${cls.name}`));
+  assert.doesNotMatch(out, /<select/);
   if (trackedClasses(data).length > 1) {
     assert.match(out, /data-kind="all"[^>]*aria-pressed="false"/);
     assert.match(out, /data-kind="pick"/);

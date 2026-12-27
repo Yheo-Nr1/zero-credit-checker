@@ -105,6 +105,8 @@ export const DEFAULT_MODE_RULES = Object.freeze({
 /** 預警兩段（使用者 2026-12-26）：(曠課+事假+缺)×5 ≥ 總節數為「提醒」，×4 ≥ 為「預警」，×3 ≥ 為達零分。整數比較 */
 export const DEFAULT_REMIND = Object.freeze({ numerator: 1, denominator: 5 });
 export const DEFAULT_NEAR = Object.freeze({ numerator: 1, denominator: 4 });
+/** 「提醒」固定比「預警」低一級（已達＞預警＞提醒嚴格遞減）：預警 1/4 → 提醒 1/5、1/5 → 1/6、1/6 → 1/7 */
+export const remindFor = (near = DEFAULT_NEAR) => Object.freeze({ numerator: near.numerator, denominator: near.denominator + 1 });
 /** 畫面與報表上的層級名稱 */
 export const LEVEL_NAMES = Object.freeze({ reached: '已達 1/3', near: '預警', remind: '提醒' });
 

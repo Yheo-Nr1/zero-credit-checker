@@ -1,7 +1,7 @@
 // 更正後的缺曠檔重匯，最早或最晚那天已銷掉：問要不要清掉範圍外舊紀錄（預設保留）。全部虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { attendanceState, normalizeData } from '../app/model.js';
 import { readAttendanceFile, mergedAttendance } from '../app/attendance.js';
 import { prepareAttendance, applyAttendanceBatch } from '../app/importbatch.js';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { importCalendar, assembleVersions } from '../src/import/index.js';
 import { emptyData, compute } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { applyCalendarImport, applyTimetableImport } from '../app/school.js';
 import { checkValues } from '../app/calendar-list.js';
 

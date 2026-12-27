@@ -1,7 +1,7 @@
 // 清單 26、28：選了哪一種算法，學生頁與單科頁就依它顯示；非正式算法標「參考試算」且不能下載證據報告（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, classView } from '../app/model.js';
 import { freshUi, officialOf, modeLabel } from '../app/ui.js';
 import { studentView } from '../app/views/student.js';

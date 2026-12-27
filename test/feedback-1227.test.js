@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 // 使用者 2026-12-27 回饋：新增行事曆對話框的勾選（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { ALL_PERIODS, formEntry, quickPressed, pickScope, checkValues, saveEntry } from '../app/calendar-list.js';
 
 const form = (x = {}) => ({ date: '2026-10-20', endDate: '', type: 'activity', followWeekday: null, label: '虛構活動', periods: [...ALL_PERIODS], grades: [], classes: [], allSchool: true, actual: null, ...x });

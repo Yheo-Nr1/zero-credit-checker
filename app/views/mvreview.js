@@ -1,4 +1,5 @@
 // 調課匯入預覽的「要你看的」區塊（清單 14、16、17、19）：依原因分組、整張一起勾、新舊單並排、改用前一版課表。
+import { readableDates } from '../ui.js';
 import { html, fmtDate, periodLabel } from '../ui.js';
 import { sheetLabel } from '../../src/schedule.js';
 
@@ -53,7 +54,7 @@ export function reviewBlock(mv, need, total, confirmed, previous = []) {
       <ul>${bySheet(rows).map((list) => { const keys = list.filter(askable).map((r) => r.key); const on = keys.length && keys.every((k) => confirmed.has(k)); return html`<li class="note ${keys.length ? 'warn' : 'danger'}">
         <b>${mv.many ? `${list[0].fileName}：` : ''}${nameOf(list[0])}</b>（${list.length} 列${keys.length ? on ? '，已勾套用' : '，未勾＝存成待確認' : '，無法套用'}）
         ${keys.length ? html`<label class="check small"><input type="checkbox" data-action="mv-confirm" data-id="${keys.join(',')}" ${on ? 'checked' : ''}> 這張套用</label>` : ''}
-        <div class="small">${[...new Set(list.map((r) => r.message).filter(Boolean))].slice(0, 4).map((m) => html`<div>${m}</div>`)}</div>
+        <div class="small">${[...new Set(list.map((r) => r.message).filter(Boolean))].slice(0, 4).map((m) => html`<div>${readableDates(m)}</div>`)}</div>
         ${list.some((r) => r.versionHint) ? html`<button type="button" class="btn sm" data-action="mv-prev" data-sheet="${list[0].sheetId}">改用前一版課表比對</button>` : ''}
       </li>`; })}</ul></section>`;
   };

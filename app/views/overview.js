@@ -1,4 +1,8 @@
 // 檢核結果（清單 27）：結論、三張名單卡、原因清單（讀 app/issues.js，和待處理頁同一份）、預設收起的全班矩陣、明細抽屜。
+import { doubtLookup } from '../credits.js';
+import { doubtMark } from './doubt.js';
+import { remindFor } from '../../src/constants.js';
+import { movesStatus } from './movesconfirm.js';
 import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
 import { overviewRange } from './rangecard.js';
 import { html, raw, modeLabel, verdictView, fmtDate, periodLabel, officialOf, officialResult, reportModeOf, splitText, icon } from '../ui.js';
@@ -48,6 +52,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const near = app.data.settings.near;
   const absentAlert = app.data.settings.absentAlert;
 
+  const doubt = doubtLookup(app.data, cls, result);
   const reached = [], warn = [], held = [], remindIds = new Set();
   for (const st of students) {
     if (st.pendingVerify) continue;   // 缺曠待驗算：數字不可靠，不列入名單
@@ -91,33 +96,33 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const total = issues.items.length;
 
   const confirmedMoves = movesConfirmed(app.data);
-  const blockReason = trial ? '參考試算不能下載證據報告' : !confirmedMoves ? '還沒確認調課單都已匯入' : allHeld ? '整班暫停判定' : '';
+  const blockReason = trial ? '參考試算不能下載證據報告' : allHeld ? '整班暫停判定' : '';
   const reportCount = reportItems(result, { mode, variant }).length;
   const bundle = (extra) => (cross ? html`<span class="small muted">證據報告請切到各班下載</span>`
     : html`<button type="button" class="btn ${extra}" data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表，打包成 zip'}">全部下載證據報告（${reportCount} 份）</button>`);
   const open = (st, subject) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${subject ?? ''}"`;
   const nameBtn = (st, subject) => html`<button type="button" class="ov-name" ${open(st, subject)}>${cross ? `${st.className} ` : ''}${seatName(st.student)}</button>`;
   const numbers = (sr) => officialResult(sr, variant, mode);
-  const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
+  const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : !confirmedMoves ? html`<span class="small st-warn">! 下載前要先確認調課單</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
 
   const reachedCard = html`<section class="card ov-card ov-reached" aria-label="已達 1/3">
-    <div class="card-head"><h2>✕ 已達 1/3，這科 0 分</h2><span class="small muted">${reached.length} 人・${reached.reduce((n, x) => n + x.reached.length, 0)} 科次</span></div>
+    <div class="card-head"><h2>✕ 已達 1/3，這科 0 分</h2><span class="small muted">${headCount(reached.length, reached.reduce((n, x) => n + x.reached.length, 0))}</span></div>
     ${reached.map(({ st, reached: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}${own(st)}</div>
-      ${list.map((sr) => { const r = numbers(sr); const over = r.numerator - Math.ceil(r.total / 3); return html`<a class="ov-line danger" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・${over > 0 ? `超過 1/3 共 ${over} 節` : '剛好達 1/3'}</span></a>`; })}
+      ${list.map((sr) => { const r = numbers(sr); const over = r.numerator - Math.ceil(r.total / 3); return html`<a class="ov-line danger" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺 ${r.numerator}（${splitText(r, true)}）／總節數 ${r.total}（門檻 ${Math.ceil(r.total / 3)}）・${over > 0 ? `超過 ${over} 節` : '剛好達 1/3'}</span>${doubtMark(doubt(st, sr.subject))}</a>`; })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button>
         ${cross ? '' : html`<button type="button" class="btn sm" data-action="report-bundle" data-scope="student-flagged" data-student="${st.student.id}" ${blockReason ? 'disabled' : ''}>下載證據報告</button>`}</div>
     </div>`)}
-    ${reached.length ? html`<div class="actions no-print">${bundle('primary')}</div>${blockReason ? html`<p class="small muted">${blockReason}。</p>` : ''}` : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人達 1/3。'}</p>`}
+    ${reached.length ? html`<div class="actions no-print">${bundle('primary')}</div>${blockReason ? html`<p class="small muted">${blockReason}。</p>` : confirmedMoves ? '' : html`<p class="small st-warn">! 還差一步：還沒確認調課單都已匯入，按下載會先跳出確認框。</p>`}` : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人達 1/3。'}</p>`}
   </section>`;
 
   const warnCount = warn.reduce((n, x) => n + x.near.length, 0);
   const onlyRemind = [...remindIds].filter((id) => !warn.some((x) => x.st.student.id === id) && !reached.some((x) => x.st.student.id === id)).length;
   const warnCard = html`<section class="card ov-card ov-near" aria-label="要預警">
-    <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${warn.length} 人・${warnCount} 科次${onlyRemind ? `・另有 ${onlyRemind} 人達 1/5 提醒` : ''}</span></div>
+    <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${headCount(warn.filter((x) => !reached.some((r) => r.st === x.st)).length, warnCount)}（不含已達的人）${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
     ${warn.map(({ st, near: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}</div>
-      ${list.map((sr) => { const r = numbers(sr); return html`<a class="ov-line warn" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・再缺 ${r.remaining + 1} 節達 1/3</span></a>`; })}
+      ${list.map((sr) => { const r = numbers(sr); return html`<a class="ov-line warn" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺 ${r.numerator}（${splitText(r, true)}）／總節數 ${r.total}（門檻 ${Math.ceil(r.total / 3)}）・再缺 ${r.remaining + 1} 節達 1/3</span>${doubtMark(doubt(st, sr.subject))}</a>`; })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button>
         <button type="button" class="btn sm" data-action="slip-dl" data-student="${st.student.id}" data-kind="docx" data-mode="${mode}" data-cls="${st.classId ?? cls.id}">下載預警單</button></div>
     </div>`)}
@@ -140,7 +145,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const label = (x) => (x.group === 'crosscheck' ? BUTTON.crosscheck(x) : x.id.includes(':elective|') ? BUTTON.elective() : x.id.includes(':activity|') ? BUTTON.activity() : x.group === 'slip' ? BUTTON.slip() : '去處理');
   const reason = (x) => html`<li class="reason ${x.status}">
     <span class="dot ${x.status === 'done' ? 'ok' : x.students.size ? 'danger' : 'warn'}" aria-hidden="true">${x.status === 'done' ? '✓' : '●'}</span>
-    <span class="what"><b>${x.title}</b><span class="small muted one-line" title="${x.detail}">${x.status === 'done' ? '已處理' : x.check?.code === 'moves_imported' ? issueState(x) : x.id.includes(':elective|') || x.check ? x.detail : x.students.size || x.affected?.size || !x.detail ? issueState(x) : x.detail}</span></span>
+    <span class="what"><b>${x.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small muted one-line" title="${x.detail}">${x.status === 'done' ? '已處理' : x.check?.code === 'moves_imported' ? issueState(x) : x.id.includes(':elective|') || x.check ? x.detail : x.students.size || x.affected?.size || !x.detail ? issueState(x) : x.detail}</span></span>
     ${x.status === 'done' ? '' : x.id.endsWith(':ready|moves_imported') ? html`<button type="button" class="btn sm no-print" data-action="moves-confirm">確認都匯入了</button>`
       : html`<a class="btn sm no-print" href="#/todo?item=${encodeURIComponent(x.id)}">${label(x)}</a>`}
   </li>`;
@@ -160,8 +165,9 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="ov-foot"><p>${next}</p>
       ${total ? html`<div class="ov-progress"><progress max="${total}" value="${issues.done.length}" aria-label="處理進度"></progress><span class="small">已處理 ${issues.done.length}／共 ${total} 件</span></div>` : ''}</div>
       <div class="ov-foot">
-      <p class="small muted"><span class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，超過一週沒有匯入' : ''}</span>・${moveNoteOf(app, cls)}・總節數扣 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}
+      <p class="small muted"><span class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，超過一週沒有匯入' : ''}</span>・${moveNoteOf(app)}・總節數扣 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}
         <a href="#/calendar">看扣除清單</a>${issues.open.length ? html`　<button type="button" class="st-link" data-action="goto-reasons">看原因清單 ↓</button>` : ''}</p>
+      ${confirmedMoves ? movesStatus(app.data) : ''}
       <div class="actions no-print">
         <div class="check" role="group" aria-label="重大變故事假"><span class="muted">重大變故事假</span>${variantSeg(ui, true)}</div>
         <a class="btn sm" href="#/leave">登記請假</a>
@@ -210,6 +216,25 @@ const emptyText = (app, cls) => (cls?.scope === 'none' ? html`這個班「不檢
   : cls?.scope === 'students' ? '這個班還沒有挑選要檢核的學生。到「班級與學生」勾選。' : '這個班還沒有學生。');
 
 /** 全班矩陣：列全班、全部科目；格子寫「缺課合計／應上」與曠、事、缺分列，點格子看明細（使用者 2026-12-27） */
+const headCount = (people, times) => (people === times ? `${people} 人` : `${people} 人・${times} 科次`);
+
+/** 窄螢幕預設版型：一位學生一張卡，只列有缺課或待確認的科目（第三批回饋第 29 項） */
+function studentCard(st, subjects, { variant, mode, cross }) {
+  const lines = subjects.map((s) => {
+    const sr = st.subjects.find((x) => x.subject === s.subject);
+    if (!sr) return '';
+    const line = (kind, text) => html`<button type="button" class="ov-line ${kind}" data-action="drawer" data-student="${st.student.id}" data-subject="${s.subject}"><b>${s.subject}</b><span>${text}</span></button>`;
+    if (st.pendingVerify) return '';
+    if (sr.hold?.length) return line('', '暫停判定');
+    const v = verdictView(sr, variant, mode);
+    const r = officialResult(sr, variant, mode);
+    if (!r.numerator) return '';
+    return line(v.cls === 'all' ? 'danger' : v.cls === 'near' ? 'warn' : '', `${v.cls === 'all' ? '✕ ' : v.cls === 'near' ? '! ' : ''}缺 ${r.numerator}／總節數 ${r.total}`);
+  }).filter(Boolean);
+  return html`<div class="ov-person"><div class="row"><a href="${stuHref(st)}" class="ov-name">${cross ? `${st.className} ` : ''}${seatName(st.student)}</a><span class="small muted">曠課累計 ${st.absentTotal} 節</span></div>
+    ${st.pendingVerify ? html`<p class="small st-warn">! 待驗算</p>` : lines.length ? lines : html`<p class="small muted">— 沒有缺課</p>`}</div>`;
+}
+
 function matrix(app, cls, result, students, { variant, mode, cross }) {
   if (!students.length) return html`<div class="empty-state">${emptyText(app, cls)}</div>`;
   const order = subjectOrder(cls);
@@ -219,12 +244,14 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
   const onlyFlagged = Boolean(app.ui.ovOnly);
   const rows = onlyFlagged ? flagged : students;
   const subjects = all;
+  const doubt = doubtLookup(app.data, cls, result);
   const head = (s) => {
     // 扣除清單是全班同一份：點標頭用第一位有這一科的學生進單科明細
     const has = (st) => st.subjects.some((x) => x.subject === s.subject);
     const st = students.find((x) => !x.pendingVerify && has(x)) ?? students.find(has);
     const marked = students.some((x) => x.subjects.some((y) => y.subject === s.subject && y.notices?.length));
-    const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待再確認">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2">${s.totals[mode]}</div>`;
+    const why = students.map((x) => doubt(x, s.subject)).find(Boolean);
+    const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待處理">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2" title="${MODES.map((m) => `${modeLabel(m)} ${s.totals[m]} 節`).join('、')}">總 ${s.totals[mode]} 節</div>${why ? html`<div class="h2 st-warn" title="${why}">! 待確認</div>` : ''}`;
     return html`<th scope="col">${st ? html`<a class="mx-head" href="${dedHref(st, s.subject)}" title="看${s.subject}的扣除清單">${body}</a>` : body}</th>`;
   };
   const cell = (st, s) => {
@@ -239,11 +266,14 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
     if (v.cls === 'all') return btn('all', `✕ 缺課 ${r.numerator}／${r.total}`, splitText(r), '已達 1/3');
     if (v.cls === 'near') return btn('near', `! 缺課 ${r.numerator}／${r.total}`, splitText(r), '預警');
     if (r.numerator) return btn('plain', `缺課 ${r.numerator}／${r.total}`, splitText(r));
-    return html`<td><a class="c none" href="${subjHref(st, s.subject)}" aria-label="${who} 沒有缺課">—</a></td>`;
+    return html`<td><span class="c none" title="沒有缺課"><span aria-hidden="true">—</span><span class="sr-only">${who} 沒有缺課</span></span></td>`;
   };
-  return html`<p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅字</b> 曠課達 ${app.data.settings.absentAlert} 節</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
+  return html`<p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課累計達 ${app.data.settings.absentAlert} 節</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
+    <div class="mx-switch no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovTable" aria-pressed="${Boolean(app.ui.ovTable)}">${app.ui.ovTable ? '改看學生清單' : '改看表格'}</button></div>
+    <div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.map((st) => studentCard(st, subjects, { variant, mode, cross }))}</div>
+    <div class="mx-wrap ${app.ui.ovTable ? '' : 'off'}">
     ${rows.length ? html`<div class="scroll"><table class="mx compact">
-      <thead><tr>${cross ? html`<th scope="col">班級</th>` : ''}<th scope="col">座號</th><th scope="col" class="name-col" style="text-align:left">姓名</th><th scope="col" style="white-space:nowrap">曠課累計</th>${subjects.map(head)}</tr></thead>
+      <thead><tr>${cross ? html`<th scope="col">班級</th>` : ''}<th scope="col">座號</th><th scope="col" class="name-col" style="text-align:left">姓名</th><th scope="col" style="white-space:nowrap">曠課累計<div class="h2">紅底＝達 ${app.data.settings.absentAlert} 節</div></th>${subjects.map(head)}</tr></thead>
       <tbody>${rows.map((st) => html`<tr>
         ${cross ? html`<td style="white-space:nowrap">${st.className}</td>` : ''}
         <td class="seat">${st.student.seat ?? ''}</td>
@@ -251,6 +281,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
         <td class="${st.absentAlert ? 'absent-alert' : ''}" style="white-space:nowrap">${st.absentTotal} 節</td>
         ${subjects.map((s) => cell(st, s))}
       </tr>`)}</tbody></table></div>` : html`<p class="muted">沒有需要警示的學生。</p>`}
+    </div>
     <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovOnly" aria-pressed="${onlyFlagged}">${onlyFlagged ? `顯示全班 ${students.length} 人` : '只看有警示的'}</button></div>
     ${result.nonCreditSubjects?.length ? html`<p class="small muted">不列入檢核：${result.nonCreditSubjects.map((s) => s.subject ?? s).join('、')}（可在「計算設定」修改）。</p>` : ''}`;
 }
@@ -263,7 +294,8 @@ export function pendingItems(result, students) {
   for (const a of all) {
     if (a.acked) continue;
     if (a.code !== 'no_timetable_version' || !a.run) { out.push(a); continue; }
-    const pre = a.message.slice(0, Math.max(0, a.message.indexOf(a.date)));   // 跨班時前面有班名
+    const at = a.message.indexOf(fmtDate(a.date));
+    const pre = a.message.slice(0, Math.max(0, at >= 0 ? at : a.message.indexOf(a.date)));   // 跨班時前面有班名
     const key = `${a.who}|${pre}|${a.run}`;
     const hit = gaps.get(key);
     if (!hit) { const item = { ...a }; gaps.set(key, { item, n: 1, pre }); out.push(item); continue; }
@@ -284,6 +316,17 @@ export function openItems(app, cls, result, students) {
   const out = [];
   for (const a of pendingItems(result, students).map((x) => ({ ...x, classId: x.classId ?? cls.id }))) {
     if (isAcked(app.data, a) || (isMoveProblem(a) && done.has(noticeKey(a)))) continue;
+    // 同一學生同一天同一事件（考試、假日、活動）併成一列，一次確認或刪除（第三批回饋第 24 項）
+    const event = a.code !== 'absence_on_conflict' && a.studentId && String(a.message).match(/是「(.*?)」，卻登記(.*)$/);
+    if (event && a.code?.startsWith('absence_on_')) {
+      const key = `event|${a.classId}|${a.studentId}|${a.date}|${a.code}|${event[1]}|${event[2]}`;
+      const hit = merged.get(key);
+      if (!hit) { const item = { ...a, members: [a] }; merged.set(key, item); out.push(item); continue; }
+      hit.members.push(a);
+      const pre = String(a.message).slice(0, Math.max(0, String(a.message).indexOf(fmtDate(a.date))));
+      hit.message = `${pre}${fmtDate(a.date)} 是「${event[1]}」，卻登記${event[2]} ${hit.members.length} 節（第 ${hit.members.map((x) => x.period).join('、')} 節）`;
+      continue;
+    }
     if (a.code !== 'absence_on_conflict') { out.push(a); continue; }
     if (okSlots.has(`${a.date}|${a.period}`)) continue;
     const key = `${a.date}|${a.period}|${a.message}`;
@@ -329,6 +372,7 @@ export function pendRow(app, a) {
       ${src ? html`<button class="btn sm row-del ${armedKey ? 'confirm' : ''}" data-action="pend-del" data-key="${key}">${icon('trash', 16)}${armedKey ? '再按一次刪除' : '刪除'}</button>` : ''}
     </span>
     ${open ? pendDetail(a, src) : ''}
+    ${a.severity === 'error' && !isMoveProblem(a) ? '' : html`<span class="small muted pend-help no-print">確認＝紀錄保留，只收起提醒${src ? `；刪除＝拿掉${a.members?.length > 1 ? `這 ${a.members.length} 節` : '這筆'}來源資料` : ''}</span>`}
   </li>`;
 }
 

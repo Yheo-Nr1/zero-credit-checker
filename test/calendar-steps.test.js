@@ -6,7 +6,7 @@ import { importDialog } from '../app/views/importview.js';
 import { calendarView } from '../app/views/calendar.js';
 import { pickFromDownloads, canStartInDownloads } from '../app/pickfile.js';
 import { classView } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { freshUi } from '../app/ui.js';
 
 const event = (uid, day, summary) => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${summary}\r\nDTSTART;VALUE=DATE:${day}\r\nEND:VEVENT\r\n`;

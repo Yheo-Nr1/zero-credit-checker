@@ -1,7 +1,7 @@
 // 重算的效能（#62）：缺曠結果共用、快取依班級分開（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, engineInput } from '../app/model.js';
 
 test('compute 只取一次缺曠匯入結果（引擎輸入與缺曠狀態共用）', () => {

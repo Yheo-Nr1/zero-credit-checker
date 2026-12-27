@@ -1,7 +1,7 @@
 // 效能最佳化（#175～#180）：變快但結果不變。全部虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { attendanceOf, attendanceState, compute, engineInput } from '../app/model.js';
 import { applyAttendanceImport, importSummary, matchStudents, mergedAttendance, noOf, readAttendanceFile } from '../app/attendance.js';
 import { classifyFile, prepareAttendance, applyAttendanceBatch, readMoves, readTimetable, readRoster } from '../app/importbatch.js';

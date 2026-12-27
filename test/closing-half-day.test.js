@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass } from '../src/engine.js';
 import { crossCheck } from '../src/crosscheck.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, normalizeData, emptyData, engineInput, DATA_VERSION } from '../app/model.js';
 import { settingsView } from '../app/views/settings.js';
 import { schoolDeductions } from '../app/views/deductions.js';

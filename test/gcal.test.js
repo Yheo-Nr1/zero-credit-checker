@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendarLinks } from '../app/gcal.js';
 import { calendarView } from '../app/views/calendar.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { classView } from '../app/model.js';
 import { freshUi } from '../app/ui.js';
 

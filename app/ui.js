@@ -1,6 +1,6 @@
 // 介面小工具
 import { MODES, MODE_LABELS, officialModeOf } from '../src/index.js';
-import { weekdayOf } from './model.js';
+import { weekdayOf, readableDates } from './model.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -30,12 +30,11 @@ export function fmtDate(iso, withWeekday = true) {
   const [, m, d] = iso.split('-').map(Number);
   return withWeekday ? `${m}/${d}（${WD[weekdayOf(iso)]}）` : `${m}/${d}`;
 }
-/** 引擎訊息裡的 ISO 日期換成畫面寫法（DESIGN.md §6） */
-export const readableDates = (text) => String(text ?? '').replace(/\d{4}-\d{2}-\d{2}/g, (iso) => fmtDate(iso));
+export { readableDates };
 export const wdName = (wd) => `週${WD[wd]}`;
 export function periodLabel(p) {
-  if (p === 8 || p === '8') return '8(輔導課)';
-  if (p === 9 || p === '9') return '9(課後營隊)';
+  if (p === 8 || p === '8') return '第 8 節（輔導課）';
+  if (p === 9 || p === '9') return '第 9 節（課後營隊）';
   if (typeof p === 'string' && !/^\d+$/.test(p)) return p;
   return `第 ${p} 節`;
 }
@@ -82,7 +81,8 @@ export function reportGate(app, confirmed) {
     const note = html`<div class="note info">● <span class="pill info">參考試算</span> 這一頁依「${modeLabel(reportModeOf(app))}」算，不能當正式結果，也不能下載證據報告。</div>`;
     return { reason: '參考試算不能下載證據報告', note };
   }
-  if (!confirmed) return { reason: '還沒確認調課單都已匯入', note: html`<div class="note warn">! 還沒確認調課單都已匯入，證據報告暫時不能下載。<button type="button" class="btn sm no-print" data-action="moves-confirm">確認都匯入了</button></div>` };
+  // 沒確認不停用下載鈕：按下去會開確認框（第三批回饋第 28 項）
+  if (!confirmed) return { reason: '', note: html`<div class="note warn">! 還差一步：還沒確認調課單都已匯入。按下載會先跳出確認框。<button type="button" class="btn sm no-print" data-action="moves-confirm">現在確認…</button></div>` };
   return { reason: '', note: '' };
 }
 

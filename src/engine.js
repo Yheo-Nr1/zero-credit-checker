@@ -3,7 +3,7 @@ import { eachDay, isValidDate, weekIndex, addDays, weekdayOf } from './date.js';
 import {
   LEAVE_TYPES, COUNTED_LEAVE_TYPES, normalizeLeaveType, DEFAULT_COUNTED_PERIODS,
   DEFAULT_NON_CREDIT_KEYWORDS, MODES, MODE_LABELS, DEFAULT_MODE_RULES, DEFAULT_NEAR, ABSENT_ALERT_THRESHOLD, MARK_TYPES as BUILTIN_MARK_TYPES,
-  DEFAULT_OPENING_PERIODS, DEFAULT_OFFICIAL_MODE, DEFAULT_REMIND, electiveKind,
+  DEFAULT_OPENING_PERIODS, DEFAULT_OFFICIAL_MODE, remindFor, electiveKind,
   halfDayPeriods, CLOSING_PM_LABEL, CLOSING_PM_SOURCE,
 } from './constants.js';
 import { hasEnrollment, enrollmentError, isEnrolled, removedByWeek } from './enrollment.js';
@@ -17,7 +17,7 @@ export const ENGINE_VERSION = VERSION;
 /** 曠課累計（42 節提示）算哪些假別：曠課＋缺（使用者 2026-12-11：「缺就是曠」）。與計入 1/3 的假別無關 */
 export const ABSENT_TALLY_TYPES = Object.freeze(['absent', 'missing']);
 /** 曠課累計不算的節次：第 8、9 節輔導課（使用者 2026-12-15 定案；第 0 節仍算） */
-export const ABSENT_TALLY_EXCLUDED_PERIODS = Object.freeze(['8', '9']);
+export const ABSENT_TALLY_EXCLUDED_PERIODS = Object.freeze(['0', '8', '9']);
 
 /** 科目是否計入（有學分）。subjectSettings[科目].credited 優先，否則依預設關鍵字。 */
 export function isCredited(subject, subjectSettings = {}) {
@@ -32,7 +32,7 @@ export function isCredited(subject, subjectSettings = {}) {
  * remaining：還能再缺幾節仍不達標 = floor((total-1)/3) - numerator
  * level：reached（×3 ≥ 總節數）＞ near「預警」（×4）＞ remind「提醒」（×5）＞ safe
  */
-export function judge(numerator, total, near = DEFAULT_NEAR, remind = DEFAULT_REMIND) {
+export function judge(numerator, total, near = DEFAULT_NEAR, remind = remindFor(near)) {
   if (!Number.isInteger(numerator) || !Number.isInteger(total)) throw new Error('judge 只接受整數');
   if (total <= 0) return { reached: false, remaining: null, level: 'no_sessions' };
   const reached = numerator * 3 >= total;
@@ -219,7 +219,8 @@ export function computeClass(input) {
   }
   const modeRules = { ...DEFAULT_MODE_RULES, ...(input.modeRules ?? {}) };
   const near = input.near ?? DEFAULT_NEAR;
-  const remind = input.remind ?? DEFAULT_REMIND;
+  // 提醒一定要比預警低一級；傳進來的值不低於預警就改用預設的下一級
+  const remind = input.remind && input.remind.numerator * near.denominator < near.numerator * input.remind.denominator ? input.remind : remindFor(near);
   const officialMode = input.officialMode ?? DEFAULT_OFFICIAL_MODE;
   if (!MODES.includes(officialMode)) throw new Error(`officialMode 只能是 ${MODES.join('、')}：${officialMode}`);
   const countedPeriods = new Set((input.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(periodKey));
@@ -365,6 +366,7 @@ export function computeClass(input) {
       let weekAllotment = null;
       let creditFormula = null;
       let basisNote = null;
+      let totalDoubt = null;   // 學分算的節數和課表差超過一成：判定要加註「總節數待確認」，不暫停
       if (cr.credits != null) {
         creditTotals = {};
         weekAllotment = [];
@@ -396,6 +398,8 @@ export function computeClass(input) {
           basisNote = explainBasis({ subject: s.subject, credits: cr.credits, weekPlan, weekAllotment, baseCount, versions: input.timetableVersions ?? [], countedPeriods, schedule, formula: checkBase + makeupCount, makeupCount, actual: slotTotals.loose, what });
           // 調課、單雙週、換課表版本能解釋的只寫在科目明細；解釋不了的差額才列待確認
           if (basisNote.unexplained.length) {
+            const gap = Math.abs(checkBase + makeupCount - slotTotals.loose);
+            if (gap * 10 > slotTotals.loose) totalDoubt = `照學分算 ${checkBase + makeupCount} 節、課表逐節 ${slotTotals.loose} 節，差超過一成`;
             anomalies.push({
               code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,
               message: `${s.subject}：${what} 節，但實際課表逐節計數為 ${slotTotals.loose} 節；${basisNote.unexplained.map((u) => `第${u.week}週${u.why}`).join('、')}，請核對學分、週數或課表`,
@@ -417,7 +421,7 @@ export function computeClass(input) {
       return {
         subject: s.subject, teachers: [...s.teachers].sort(),
         credits: cr.credits, creditsSource: cr.source, weeks, basis: usedBasis, creditFormula, weekAllotment,
-        basisNote, totals, slotTotals, creditTotals, deducted, added: creditTotals ? added : Object.fromEntries(MODES.map((m) => [m, 0])), makeupCount, deductedByType, sessions: s.sessions,
+        basisNote, totalDoubt, totals, slotTotals, creditTotals, deducted, added: creditTotals ? added : Object.fromEntries(MODES.map((m) => [m, 0])), makeupCount, deductedByType, sessions: s.sessions,
         elective: electiveKind(s.subject),   // 跨班選修／分組上課：結果要提醒人工對照修課名單
       };
     })
@@ -562,7 +566,7 @@ function computeStudent(student, rawAbsences, ctx) {
     }
     if (rec.deductions.some((d) => d.noClass)) { rec.status = 'after_term'; continue; }
     const slot = schedule.days.get(a.date)?.get(period);
-    // 不計入 1/3 的節次（第 0、8、9 節）沒課是常態：只記錄（曠課累計照算），不列「沒課」異常
+    // 不計入 1/3 的節次（第 0、8、9 節）沒課是常態：只記錄，不列「沒課」異常
     if (!slot && !countedPeriods.has(period)) {
       if (!/^\d+$/.test(period) && !knownPeriods.has(period)) {
         rec.status = 'unknown_period';
@@ -590,8 +594,8 @@ function computeStudent(student, rawAbsences, ctx) {
     for (const mode of MODES) rec.counted[mode] = session.inMode[mode];
   }
 
-  // 曠課累計（曠課＋缺：使用者 2026-12-11「缺就是曠」；第 0～7 節、全部科目含沒對到科目的節次，去重後、學期內。
-  // 第 8、9 節輔導課不算（使用者 2026-12-15 定案）
+  // 曠課累計（曠課＋缺：使用者 2026-12-11「缺就是曠」；第 1～7 節、全部科目含沒對到科目的節次，去重後、學期內。
+  // 第 0、8、9 節不算（使用者 2026-12-27；第 0 節不排課）
   const absentTotal = mapped.filter((r) => ABSENT_TALLY_TYPES.includes(r.type) && !ABSENT_TALLY_EXCLUDED_PERIODS.includes(String(r.period))
     && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled', 'activity_skipped'].includes(r.status)
     && !r.deductions.some((d) => d.noClass)).length;

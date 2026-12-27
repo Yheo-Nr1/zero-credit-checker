@@ -1,10 +1,13 @@
 // 缺曠儀表板與「目前計算基準」的計算（DESIGN.md §5〈缺曠儀表板〉）。純函式，畫面與測試共用。
 // 學生的缺課數字一律取自預警單的 buildWarningSlip，不另外算，所以和預警單一致。
+import { isStatPeriod, statTotal } from '../src/attendance/index.js';
+import { buildActualSchedule } from '../src/schedule.js';
+import { UNAPPLIED_MOVES } from '../src/move-notices.js';
 import { buildWarningSlip } from '../src/report/warning.js';
 import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
 import { monthDay as md } from '../src/date.js';
-import { compute, canCompute, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
+import { compute, canCompute, readableDates, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
 import { effectiveAttendance, overlayOf, rollAbsences } from './roll.js';
 import { mergedAttendance } from './attendance.js';
 import { listEntries, gradeOfName, isImported } from './calendar-list.js';
@@ -128,8 +131,8 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
     if (!st) { row.problem = result?.error ? `計算發生錯誤：${result.error.message}` : '還不能計算'; return row; }
     const arow = result.attendance?.students.find((x) => x.student.id === s.id);
     // 全部缺曠＝缺曠檔（疊上週課表補登）＋另外手動登記的；補登蓋掉的格子、沒計入的重複與被取代紀錄不重算
-    const total = effectiveAttendance(arow, s, c)?.att.total ?? arow?.att?.total ?? 0;
-    row.all = total + st.absences.filter((a) => !['缺曠匯入', '週課表補登'].includes(a.source) && !['duplicate', 'superseded'].includes(a.status)).length;
+    const total = statTotal(effectiveAttendance(arow, s, c)?.att ?? arow?.att);   // 第 8、9 節不列入缺曠統計
+    row.all = total + st.absences.filter((a) => !['缺曠匯入', '週課表補登'].includes(a.source) && !['duplicate', 'superseded'].includes(a.status) && isStatPeriod(a.period)).length;
     if (st.pendingVerify) { row.pending = true; row.problem = st.pendingVerify; return row; }
     try {
       row.model = buildWarningSlip(result, {
@@ -143,6 +146,10 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
     row.top = row.model.subjects[0] ?? null;
     row.level = row.top?.level ?? (row.held.length ? 'held' : 'none');
     row.counted = [...row.model.subjects, ...row.held].reduce((n, x) => n + x.counted, 0);
+    // 沒計入的紀錄各是什麼原因：讓「登記幾節」和「計入幾節」對得起來（第三批回饋第 23 項）
+    const used = new Set(st.subjects.flatMap((sr) => sr.modes[mode][variant].absenceIds));
+    row.excluded = st.absences.filter((a) => !used.has(a.id) && !['duplicate', 'superseded'].includes(a.status))
+      .map((a) => ({ date: a.date, period: a.period, subject: a.subject ?? '', reason: a.status !== 'counted' ? a.status : a.counted?.[mode] ? 'major' : 'deducted' }));
     row.types = Object.fromEntries(['absent', 'personal', 'missing'].map((t) => [t, [...row.model.subjects, ...row.held].reduce((n, x) => n + (x[t] ?? 0), 0)]));
     return row;
   }).sort((a, b) => (a.student.seat ?? 999) - (b.student.seat ?? 999));
@@ -221,6 +228,18 @@ export function calendarBasis(data) {
   };
 }
 
+function unappliedMoveIds(data) {
+  const out = new Set();
+  for (const sc of Object.values(data.school?.classes ?? {})) {
+    if (!sc.moves?.length) continue;
+    try {
+      const s = buildActualSchedule({ semester: data.semester, timetableVersions: sc.timetableVersions, moves: sc.moves.filter((m) => !m.pending), dayMarks: data.school.calendar?.dayMarks ?? [] });
+      for (const x of s.moveLog) if (UNAPPLIED_MOVES.has(x.status)) out.add(x.id);
+    } catch { /* 沒有學期起訖：分不出套不套得上 */ }
+  }
+  return out;
+}
+
 export function movesBasis(data) {
   const sources = latestSources(data, 'moves');
   const files = new Map();
@@ -235,6 +254,7 @@ export function movesBasis(data) {
     if (Array.isArray(s.unapplied)) { f.unapplied = s.unapplied.length; f.items = s.unapplied; f.unreadable = s.unreadable ?? 0; }
   }
   const dates = new Map();   // 有調課的日期 → 是否有待確認
+  const unapplied = unappliedMoveIds(data);   // 套不上去的調課不進時間軸（第三批回饋規則 17）
   for (const sc of Object.values(data.school?.classes ?? {})) {
     for (const m of sc.moves ?? []) {
       const f = fileOf(m.source ?? '人工登記');
@@ -245,7 +265,7 @@ export function movesBasis(data) {
         if (!d) continue;
         if (!f.from || d < f.from) f.from = d;
         if (d > f.to) f.to = d;
-        if (!m.cancelled) dates.set(d, dates.get(d) || !!m.pending);
+        if (!m.cancelled && !unapplied.has(m.id)) dates.set(d, dates.get(d) || !!m.pending);
       }
     }
   }
@@ -302,13 +322,14 @@ export function findGaps(data, classes, today = todayLocal()) {
     for (const s of c.students) for (const h of s.held) for (const r of h.reasons) {
       const [action, label] = holdAction(r.code);
       const g = holds.get(action) ?? { label, subjects: new Set(), students: new Set(), messages: new Set() };
-      g.subjects.add(h.subject); g.students.add(s.student.id); g.messages.add(r.message);
+      g.subjects.add(h.subject); g.students.add(s.student.id); g.messages.add(readableDates(r.message, data.semester));
       holds.set(action, g);
     }
     for (const [action, g] of holds) {
       const names = [...g.subjects];
       const more = g.messages.size > 1 ? `（共 ${g.messages.size} 個原因）` : '';
       add('danger', `${c.name}：${names.length > 4 ? `${names.slice(0, 4).join('、')}等 ${names.length} 科` : names.join('、')}暫停判定，影響 ${g.students.size} 位學生。${[...g.messages][0]}${more}`, action, g.label, c);
+      out.at(-1).subjects = names;   // 畫面用來連到待處理的那一項
     }
   }
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dataDates, dataDatesText } from '../app/datadates.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { stepMenu } from '../app/views/shell.js';
 import { flowStatus } from '../app/flow.js';
 import { checkImportFile } from '../src/import/filecheck.js';
@@ -19,7 +19,7 @@ test('沒匯入寫「未匯入」、有資料但沒有匯入時間寫「日期�
   assert.equal(dataDatesText(dataDates(empty()), day), '課表 未匯入・調課單 未匯入・缺曠 未匯入');
   const d = demoData();
   d.school.sources = [];
-  assert.equal(dataDatesText(dataDates(d), day), '課表 日期未知・調課單 日期未知・缺曠 未匯入');
+  assert.match(dataDatesText(dataDates(d), day), /^課表 日期未知・調課單 \d\d-\d\d 發出・缺曠 手動登記到 \d\d-\d\d$/);
   d.attendance = { imports: [{ rows: [] }] };
   assert.equal(dataDates(d).attendance.state, 'unknown');
 });
@@ -31,7 +31,7 @@ test('各取最後一次匯入；手動登記的調課不算匯入', () => {
     { kind: 'moves', importedAt: '2026-10-05T12:00:00' }, { kind: 'calendar', importedAt: '2026-12-01T12:00:00' },
   ];
   d.attendance = { imports: [{ importedAt: '2026-12-10T12:00:00' }, { importedAt: '2026-11-02T12:00:00' }] };
-  assert.equal(dataDatesText(dataDates(d), day), '課表 09-20・調課單 10-05・缺曠 12-10');
+  assert.equal(dataDatesText(dataDates(d), day), '課表 09-20 匯入・調課單 10-05 匯入・缺曠 12-10 匯入');
   const manual = empty();
   manual.school.classes = { 甲: { moves: [{ sheetId: '人工' }] } };
   assert.equal(dataDates(manual).moves.state, 'none');
@@ -44,10 +44,10 @@ test('單科報告與預警單的 Word、Excel 都寫出資料更新日期', () 
   for (const bytes of [report.docx.bytes, report.xlsx.bytes, renderWarningDocx(slip), renderWarningXlsx(slip)]) assert.ok(xmlOf(bytes).includes(dataDatesLine));
 });
 
-test('手機的 0 學分檢核對象在工作流程選單裡', () => {
+test('手機的檢核對象與收起來的頂端控制項在工作流程選單裡', () => {
   const flow = flowStatus(demoData());
-  assert.match(String(stepMenu(flow, 'leave', '甲班＋2 人（14）')), /data-action="scope-open"[\s\S]*甲班＋2 人（14）/);
-  assert.doesNotMatch(String(stepMenu(flow, 'leave')), /scope-open/);
+  assert.match(String(stepMenu(flow, 'leave', '檢核對象 14 人')), /sheet-scope">檢核對象 14 人/);
+  assert.doesNotMatch(String(stepMenu(flow, 'leave')), /sheet-scope/);
 });
 
 test('Excel 不露出課表的內部代碼，兩張續頁表有重複標題列', () => {

@@ -76,3 +76,32 @@ export function creditsInput(current, value) {
   else delete cur.credits;
   return cur;
 }
+
+/** 這一列的學分要不要請人確認：每週節數不固定，或填的學分和每週節數對不起來（不四捨五入、不打 ✓） */
+export function creditDoubt(row) {
+  if (!row.credited) return '';
+  const { odd, even } = row.weekly;
+  if (row.credits == null) return row.reason ?? '課表推不出學分';
+  if (!(odd || even) || odd + even === row.credits * 2) return '';
+  return `每週實際 ${odd === even ? `${odd} 節` : `單 ${odd}／雙 ${even} 節（平均 ${(odd + even) / 2} 節）`}，和 ${row.credits} 學分不同`;
+}
+
+/** 一個班裡「總節數待確認」的科目 → 原因。班級學分合計不符時，節數和學分對不起來的科目也列入 */
+export function totalDoubts(data, cls, result) {
+  const out = new Map((result?.subjects ?? []).filter((s) => s.totalDoubt).map((s) => [s.subject, s.totalDoubt]));
+  const stats = creditStats(data, cls);
+  if (['over', 'under', 'unfilled'].includes(creditCheck(stats).state)) {
+    for (const row of stats.rows) {
+      const why = creditDoubt(row);
+      if (why && !out.has(row.subject)) out.set(row.subject, `班級學分合計不符；${why}`);
+    }
+  }
+  return out;
+}
+
+/** 畫面用：(學生, 科目) → 原因或 ''。跨班檢視逐班算 */
+export function doubtLookup(data, view, result) {
+  const parts = result.classes ? result.classes.map((x) => [x.cls, x.result]) : [[view, result]];
+  const maps = new Map(parts.map(([c, r]) => [c.id, totalDoubts(data, c, r)]));
+  return (st, subject) => (parts.length === 1 ? maps.get(parts[0][0].id) : maps.get(st?.classId))?.get(subject) ?? '';
+}

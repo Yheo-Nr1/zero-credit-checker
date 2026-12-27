@@ -12,7 +12,7 @@ test('html``：屬性值裡的布林值寫成 true／false，其他地方的 fal
 });
 
 test('舊頁面不再雙重跳脫：名稱有 & 與引號時，畫面上只跳脫一次', async () => {
-  const { demoData } = await import('../app/demo.js');
+  const { demoData } = await import('./helpers/demo-fixture.js');
   const { compute, classView } = await import('../app/model.js');
   const { studentView } = await import('../app/views/student.js');
   const { subjectView } = await import('../app/views/subject.js');
@@ -38,21 +38,16 @@ test('舊頁面不再雙重跳脫：名稱有 & 與引號時，畫面上只跳�
   assert.match(pages[2], /A&amp;B 高中/);
 });
 
-test('頂部 0 學分檢核對象：按鈕先開摘要浮層（逐班整班／挑學生與人數），浮層再進挑選對話框', async () => {
-  const { demoData } = await import('../app/demo.js');
-  const { scopeButton } = await import('../app/views/shell.js');
-  const d = demoData();
-  const closed = String(scopeButton(d));
-  assert.match(closed, /data-action="scope-pop"[^>]*aria-expanded="false"/);
-  assert.ok(!closed.includes('scope-open'), '按鈕本身不直接開挑選對話框');
-  const open = String(scopeButton(d, true)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.match(open, /整班 高一甲班 12 人/);
-  assert.match(open, /挑學生 高一乙班 2 人/);
-  assert.ok(String(scopeButton(d, true)).includes('data-action="scope-open"'));
+test('頂部 0 學分檢核對象只用文字寫人數，連到第 1 步設定', async () => {
+  const { demoData } = await import('./helpers/demo-fixture.js');
+  const { scopeText } = await import('../app/views/shell.js');
+  const out = String(scopeText(demoData()));
+  assert.match(out, /href="#\/classes"[^>]*>檢核對象 14 人<\/a>/);
+  assert.doesNotMatch(out, /<button|data-action="scope-pop"/);
 });
 
 test('目前班級選單在頂部第一列，各步驟頁不再放第二個', async () => {
-  const { demoData } = await import('../app/demo.js');
+  const { demoData } = await import('./helpers/demo-fixture.js');
   const { compute, classView } = await import('../app/model.js');
   const { classSelect } = await import('../app/views/shell.js');
   const { overviewView } = await import('../app/views/overview.js');

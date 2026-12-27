@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRoster, fillSeats } from '../app/views/classes.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, engineInput, normalizeData, emptyData, DATA_VERSION } from '../app/model.js';
 
 test('貼上名單：欄位順序不拘、缺欄位留空、略過標題列', () => {

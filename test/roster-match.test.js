@@ -1,7 +1,7 @@
 // 缺曠檔與名單的配對：學號不同不可用座號配對、名單重複、轉班後舊班名單還在、貼上名單多了班級欄（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, newClass, duplicateMessages } from '../app/model.js';
 import { readAttendanceFile, importSummary, applyAttendanceImport } from '../app/attendance.js';
 import { parseRoster, skipExisting } from '../app/views/classes.js';

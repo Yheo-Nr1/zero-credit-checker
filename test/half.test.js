@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { halfAbsences, halfStudentNote, halfListNote } from '../app/half.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 
 /** 示範資料清掉缺曠，重新指定某位學生缺哪些節 */

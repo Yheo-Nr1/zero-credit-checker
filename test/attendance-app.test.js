@@ -1,7 +1,7 @@
 // 介面包 C：缺曠 .xls 接到網頁（app/attendance.js、model.js 的請假合併、報告拒出）。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, attendanceState, engineInput } from '../app/model.js';
 import { subjectReport } from '../app/report.js';
 import { buildSubjectReport, buildWarningSlip } from '../src/report/index.js';
@@ -145,7 +145,7 @@ test('日期欄是數字（#42）：民國 1150907 讀對並計入；學期外�
   assert.ok(s2.anomalies.some((a) => a.code === 'absence_outside_semester'));
 });
 
-test('曠課累計（#44）：曠課＋缺，第 0～7 節算、第 8、9 節輔導課不算（2026-12-15 定案）；計入 1/3 不變', () => {
+test('曠課累計（#44）：曠課＋缺，第 1～7 節算、第 0、8、9 節不算（2026-12-27 定案）；計入 1/3 不變', () => {
   const { d, cls, imp, analysis } = setup([
     attendanceRow({ ...A, seat: 1, no: '915001', name: '林一帆', date: '2026-09-07', cells: { 0: '曠', 3: '缺', 4: '曠', 8: '曠', 9: '曠' } }),
   ]);
@@ -156,7 +156,7 @@ test('曠課累計（#44）：曠課＋缺，第 0～7 節算、第 8、9 節輔
   applyAttendanceImport(d, imp, analysis, { id: 'att44' });
   const st = compute(d, cls, 441).students.find((s) => s.student.id === 's1');
   assert.ok(!st.pendingVerify, st.pendingVerify);
-  assert.equal(st.absentTotal, 3);   // 第 0、4 節曠＋第 3 節缺；第 8、9 節不算
+  assert.equal(st.absentTotal, 2);   // 第 4 節曠＋第 3 節缺；第 0、8、9 節不算
   // 計入 1/3 只有第 3、4 節
   assert.equal(st.subjects.reduce((n, s) => n + s.countedAbsenceIds.length, 0) - countedBefore, 2);
   assert.deepEqual(st.absences.filter((a) => a.source === '缺曠匯入' && a.status !== 'counted').map((a) => [a.period, a.status]),

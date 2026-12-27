@@ -225,6 +225,7 @@ export function buildSubjectReport(result, opts) {
     const pending = sr.modes[mode][variant].provisionalMissing;
     if (pending) verdict.explain += sr.modes[mode][variant].awaitingLeave
       ? `（含待補假的缺 ${pending} 節，結果暫定，請生輔組確認）` : `（含暫定的缺 ${pending} 節，返校後一個月內仍可補請假）`;
+    if (subj.totalDoubt) verdict.explain += `（總節數待確認：${subj.totalDoubt}）`;
     if (sr.notices?.length) verdict.explain += `（${noticeSummary(sr.notices)}）`;
     if (sr.uncertain?.length) verdict.explain += `（有 ${sr.uncertain.length} 筆待確認，不影響結果：${rangeText(sr.range?.[mode]?.[variant]) || '這個算法的數字不受影響'}）`;
     return { variant, label: VARIANT_LABELS[variant], rows, verdict };

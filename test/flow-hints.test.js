@@ -1,7 +1,7 @@
 // 畫面提示與操作流程：沒資料／暫停判定不能看起來像「沒事」（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { emptyData, newClass, compute, classView } from '../app/model.js';
 import { freshUi } from '../app/ui.js';
 import { flowStatus } from '../app/flow.js';
@@ -115,14 +115,17 @@ test('法規差距 16、19：預警單寫「還能再缺」，說明列出補考
   assert.ok(!m.headline.includes('就達三分之一') || m.headline.includes('還能再缺') || m.headline.includes('不能再缺課'));
 });
 
-test('F7：準備完成但還沒有缺曠資料時，下一步列還在；有缺曠資料後收起', () => {
+test('F7：第 1～5 步頁底一直有下一步列；第 6 步只在第一次準備期間留上一步', () => {
   const before = flowStatus(noAbsences());
   assert.equal(before.prepDone, true);
   assert.equal(before.guide, true);
-  assert.match(String(prevNextBar(before, 'calendar')), /下一步：調課單/);
+  assert.match(String(prevNextBar(before, 'calendar')), /下一步：第 4 步 調課單/);
   const after = flowStatus(demoData());
   assert.equal(after.guide, false);
-  assert.equal(String(prevNextBar(after, 'calendar')), '');
+  assert.match(String(prevNextBar(after, 'calendar')), /下一步：第 4 步 調課單/);
+  assert.equal(String(prevNextBar(after, 'overview')), '');
+  const stuck = { ...after, steps: after.steps.map((s) => (s.key === 'moves' ? { ...s, state: 'attn', summary: '1 件待處理' } : s)) };
+  assert.match(String(prevNextBar(stuck, 'moves')), /href="#\/todo"[^>]*>還差：1 件調課待處理/);
 });
 
 test('F15：手機補登頁有收起的操作說明，工具列分成兩列', () => {

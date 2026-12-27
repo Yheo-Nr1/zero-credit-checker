@@ -1,6 +1,8 @@
 // 第 4 步 調課單：匯入調課單（預覽對話框）、調課紀錄、待確認的調課、手動新增、「本學期沒有調課」
-import { html, raw, fmtDate, periodLabel, icon, todayIso } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates } from '../ui.js';
 import { moveNote } from './movenote.js';
+import { movesStatus } from './movesconfirm.js';
+import { manualCheck, sideNote, goBlock } from './movecheck.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { trackedKeys, leftoverMovesOf } from '../school.js';
 import { schoolClassOf } from '../model.js';
@@ -30,12 +32,12 @@ export function movesView(app, cls, result) {
           ? { title: '取消「沒有調課」標記', desc: '這一步會回到未完成。', action: html`<button class="btn" data-action="no-moves" data-value="0">取消標記</button>` }
           : { title: '本學期沒有調課', desc: '按了會把這一步標為完成；之後有調課單隨時可以再匯入。', action: html`<button class="btn" data-action="no-moves" data-value="1">本學期沒有調課</button>` },
       )}
-      <details class="card"><summary class="strong" style="cursor:pointer;min-height:40px">手動新增一筆調課</summary>${manualForm(app)}</details>
+      <details class="card"><summary class="strong" style="cursor:pointer;min-height:40px">手動新增一筆調課</summary>${manualForm(app, cls)}</details>
     </div>`;
   }
   const schoolN = Object.values(app.data.school?.classes ?? {}).reduce((n, sc) => n + (sc.moves?.length ?? 0), 0);
   const toggle = html`<div class="seg" role="group" aria-label="顯示範圍"><button aria-pressed="${!all}" data-action="ui" data-key="movesAll" data-value="">${cls.name}（${cls.moves.length} 筆）</button><button aria-pressed="${!!all}" data-action="ui" data-key="movesAll" data-value="1">全校（${schoolN} 筆）</button></div>`;
-  return html`<div class="page">${head()}<div class="toolbar no-print"><span class="small muted">顯示</span>${toggle}</div>${leftoverNotes(app, all ? Object.keys(app.data.school?.classes ?? {}) : [cls.classKey])}${all ? schoolMoves(app) : html`${elsewhere}${moveNote(app, cls)}${movesTab(app, cls, result)}`}</div>`;
+  return html`<div class="page">${head()}<div class="toolbar no-print"><span class="small muted">顯示</span>${toggle}</div>${movesStatus(app.data)}${leftoverNotes(app, all ? Object.keys(app.data.school?.classes ?? {}) : [cls.classKey])}${all ? schoolMoves(app) : html`${elsewhere}${moveNote(app)}${movesTab(app, cls, result)}`}</div>`;
 }
 
 /** 導覽列的「N 筆待確認」算的是所有檢核班；不在目前班級的要指出是哪一班 */
@@ -112,26 +114,42 @@ export const weekdayNote = (ym, day) => {
 
 const PERIOD_SHORT = { 8: '8 輔', 9: '9 課' };
 
-function manualForm(app) {
+/** 表單目前的選擇（重畫不清掉）：{ from, to, subject } */
+export function manualValue(app) {
   const months = semesterMonths(app.data.semester);
   const saved = app.ui.mv ?? {};
   const today = todayIso().slice(0, 7);
+  const side = (key) => {
+    const period = Number(saved[`${key}-p`] ?? 1);
+    if (!months.length) return { date: saved[`${key}-d`] ?? '', period };
+    const ym = months.includes(saved[`${key}-m`]) ? saved[`${key}-m`] : months.includes(today) ? today : months[0];
+    const day = saved[`${key}-day`] ?? '';
+    return { date: pickedDate(ym, day), period, typed: !!day };
+  };
+  return { from: side('from'), to: side('to'), subject: (saved.subj ?? '').trim() };
+}
+
+function manualForm(app, cls) {
+  const months = semesterMonths(app.data.semester);
+  const saved = app.ui.mv ?? {};
+  const today = todayIso().slice(0, 7);
+  const check = manualCheck(app, cls, manualValue(app));
   const side = (key, label) => {
     const p = Number(saved[`${key}-p`] ?? 1);
     const periods = html`<fieldset class="pick-radios"><legend>${label}節次</legend>${PERIODS.map((x) => html`<label><input type="radio" name="mv-${key}-p" value="${x}" data-action="mv-field" data-key="${key}-p" ${x === p ? raw('checked') : ''} aria-label="${periodLabel(x)}"><span>${PERIOD_SHORT[x] ?? x}</span></label>`)}</fieldset>`;
-    if (!months.length) return html`<div class="mv-side"><label class="field">${label}日期<input type="date" id="mv-${key}-d"></label>${periods}</div>`;
+    if (!months.length) return html`<div class="mv-side"><label class="field">${label}日期<input type="date" id="mv-${key}-d" value="${saved[`${key}-d`] ?? ''}" data-action="mv-field" data-key="${key}-d"></label>${periods}${sideNote(label, check[key])}</div>`;
     const ym = months.includes(saved[`${key}-m`]) ? saved[`${key}-m`] : months.includes(today) ? today : months[0];
     const day = saved[`${key}-day`] ?? '';
     return html`<div class="mv-side" id="mv-${key}-d">
       <fieldset class="pick-radios"><legend>${label}月份</legend>${months.map((x) => html`<label><input type="radio" name="mv-${key}-m" value="${x}" data-action="mv-field" data-key="${key}-m" ${x === ym ? raw('checked') : ''} aria-label="${x.slice(0, 4)} 年 ${Number(x.slice(5))} 月"><span>${Number(x.slice(5))}月</span></label>`)}</fieldset>
       <label class="mv-day">${label}日<input type="number" id="mv-${key}-day" min="1" max="31" inputmode="numeric" value="${day}" data-action="mv-field" data-key="${key}-day"><span class="small" id="mv-${key}-wd" role="status">${weekdayNote(ym, day)}</span></label>
-      ${periods}</div>`;
+      ${periods}${sideNote(label, check[key])}</div>`;
   };
   return html`<p class="small muted">兩節互換請新增兩筆。系統依原訂日期＋節次在課表上找科目${months.length ? '；年份依學期自動帶入' : ''}。</p>
       ${side('from', '原訂')}
       ${side('to', '改訂')}
-      <label class="field">單據科目（可空白）<input type="text" id="mv-subj" placeholder="例如：數"></label>
-      <div class="actions"><button class="btn primary" data-action="move-add">新增調課</button></div>`;
+      <label class="field">單據科目（可空白）<input type="text" id="mv-subj" placeholder="例如：數" value="${saved.subj ?? ''}" data-action="mv-field" data-key="subj"></label>
+      ${goBlock(check, app.ui.mv?.ask)}`;
 }
 
 // ---- 調課 ----
@@ -149,7 +167,7 @@ function movesTab(app, cls, result) {
         <tbody>${moves.map((m, i) => { const l = log.get(m.id); const odd = !m.pending && l?.mismatch; const [c, t] = m.pending ? ['warn', '! 待確認'] : odd ? ['danger', '✕ 科目與課表不符'] : ST[l?.status] ?? ['info', l?.status ?? '—'];
           const at = isAt(app, m);
           const messages = [
-            ...(m.pending && m.pendingReason ? [m.pendingReason] : []),
+            ...(m.pending && m.pendingReason ? [readableDates(m.pendingReason)] : []),
             ...(l?.replacedBy ? [replacedNote(l.replacedBy, l.status)] : []),
           ...(m.pending ? [] : problemNotes(app, cls, result, m)),
           ];
@@ -161,7 +179,7 @@ function movesTab(app, cls, result) {
     </section>
     <aside class="card side">
       <h2 class="title-bar">手動新增調課</h2>
-      ${manualForm(app)}
+      ${manualForm(app, cls)}
     </aside>
   </div>`;
 }
@@ -214,7 +232,7 @@ function schoolMoves(app) {
     ${pendingN ? html`<div class="note warn">! 全校有 ${pendingN} 筆調課簡稱與課表不符（或原始檔有刪除線），存成「待確認」，確認前不套用。</div>` : ''}
     ${rows.length ? html`${filterBar(app, rows, shown)}<div class="scroll"><table class="t stack moves-t">
       <thead><tr><th>序</th><th>班級</th><th>單號</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>狀態</th><th>操作</th></tr></thead>
-      <tbody>${shown.map(({ k, name, m, t }, i) => { const by = replaced.get(m); const messages = m.pending ? (m.pendingReason ? [m.pendingReason] : []) : by ? [replacedNote({ ...by.by, issuedDate: issuedDateOf(by.by) }, by.status)] : []; return html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''} ${messages.length ? 'has-msg' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
+      <tbody>${shown.map(({ k, name, m, t }, i) => { const by = replaced.get(m); const messages = m.pending ? (m.pendingReason ? [readableDates(m.pendingReason)] : []) : by ? [replacedNote({ ...by.by, issuedDate: issuedDateOf(by.by) }, by.status)] : []; return html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''} ${messages.length ? 'has-msg' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
         <td class="td-full nw">${isAt(app, m) ? AT_PILL : ''}${m.pending ? html`<span class="pill warn">! 待確認</span>` : by ? html`<span class="pill info">${by.status === 'superseded' ? '● 被後發單取代' : by.status === 'corrected' ? '● 已被更正' : by.status === 'withdrawn' ? '● 已被取消單取消' : by.status === 'notice' ? '● 取消單' : '● 重複，只算一次'}</span>` : m.cancelled ? html`<span class="pill info">● 已取消</span>` : html`<span class="pill ok">✓ 已存入</span>`}</td>
         <td class="td-full"><div class="actions">${m.pending ? html`<button class="btn sm primary" data-action="move-confirm" data-ck="${k}" data-id="${m.id}">確認套用</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${k}" data-id="${m.id}">${m.cancelled ? '恢復' : '取消調課'}</button></div></td></tr>${msgRow(m.pending ? 'warn' : 'info', 8, messages)}`; })}</tbody>
     </table></div>${shown.length ? '' : html`<div class="empty-state">沒有符合篩選的調課。</div>`}` : html`<div class="empty-state">全校都沒有調課紀錄。</div>`}

@@ -1,7 +1,7 @@
 // 待處理專區：同一個問題只列一次、按確認後所有學生的提醒一起消失。用範例資料（虛構）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { dismissMoveNotice } from '../app/pending.js';
 import { openItems } from '../app/views/overview.js';
