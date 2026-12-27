@@ -333,9 +333,22 @@ export async function classifyFile(file) {
   let blocks;
   try { blocks = await importers.readDocx(bytes); } catch (err) { return { kind: null, reason: err.message }; }
   const kind = importers.docxKindOf(blocks);
-  if (kind) return { kind, blocks };   // 整個資料夾匯入接著用 blocks，大檔不讀第二次
+  if (kind) { parsedBlocks.set(file, blocks); return { kind, blocks }; }   // 接著預覽時沿用，大檔不解析第二次（#180）
   return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: '看不出是課表、調課單還是名單' };
 }
+
+/**
+ * 分辨種類時解析好的 Word／PDF 內容：以檔案物件對應（同名不同檔不會拿錯），取用一次就放掉。
+ * 沒有分辨過的檔（按鈕選檔）照常解析。
+ */
+const parsedBlocks = new WeakMap();
+async function blocksOf(file) {
+  const blocks = parsedBlocks.get(file);
+  parsedBlocks.delete(file);
+  return blocks ?? importers.readDocx(await file.arrayBuffer());
+}
+export const readTimetable = async (file, options) => importers.parseTimetableBlocks(await blocksOf(file), options);
+export const readMoves = async (file, options) => importers.parseMovesBlocks(await blocksOf(file), options);
 
 /** 拖進來的檔案是哪一種。看不出來回傳 null */
 export const kindOfFile = async (file) => (await classifyFile(file)).kind;

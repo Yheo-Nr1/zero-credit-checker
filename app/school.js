@@ -442,10 +442,6 @@ export function cancelMoves(data, ck, ids) {
   return n;
 }
 
-/**
- * 套用行事曆：學期起訖＋全校一份標記（保留 grades／classes 適用範圍，計算時依各班年級、班級過濾）。
- * 之前從行事曆匯入的標記整份取代；各班的手動標記不動。
- */
 /** 行事曆檔常含多年舊事件；涵蓋日期只看學期內的部分（完全不在學期內就照原樣，讓缺口提醒照實說） */
 export function coverageInSemester(cov, sem) {
   if (!cov) return null;
@@ -500,6 +496,10 @@ export function calendarForSemester(cal, startDate, endDate) {
   return importers.reclassifyCalendar(cal, { ...cal.semester, startDate, endDate });
 }
 
+/**
+ * 套用行事曆：學期起訖＋全校一份標記（保留 grades／classes 適用範圍，計算時依各班年級、班級過濾）。
+ * 之前從行事曆匯入的標記整份取代；各班的手動標記不動。
+ */
 export function applyCalendarImport(data, parsed, { acceptedSources = [], startDate, endDate, fileName = '', dropMovedActual = [] } = {}) {
   const cal = calendarForSemester(parsed, startDate, endDate);
   if (startDate && endDate) data.semester = { ...data.semester, startDate, endDate, label: data.semester.label || cal.semester?.label || '' };

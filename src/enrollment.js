@@ -2,7 +2,7 @@
 // 學生資料上的欄位：enrolledFrom（轉入日）、suspendFrom／suspendTo（休學起訖日，含當天）。都沒填＝全學期。
 // 只填 suspendTo＝開學起休學到那一天；只填 suspendFrom＝休學到學期末。
 // 第二套算法（crosscheck.js）刻意不引用本檔，自己另外寫一份同樣的規則。
-import { isValidDate, addDays } from './date.js';
+import { isValidDate, addDays, monthDay as md } from './date.js';
 
 export const hasEnrollment = (st) => !!(st?.enrolledFrom || st?.suspendFrom || st?.suspendTo);
 
@@ -64,7 +64,6 @@ export function removedByWeek(s, student, mode, { weekOneMonday, semester }) {
 /** 「9/1 轉入」「10/1～11/15 休學」：畫面與報表上的在校期間說明；全學期在校回傳空字串 */
 export function enrollmentText(student) {
   if (!hasEnrollment(student) || enrollmentError(student)) return '';
-  const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
   const parts = [];
   if (student.enrolledFrom) parts.push(`${md(student.enrolledFrom)} 轉入`);
   const { suspendFrom: a, suspendTo: b } = student;

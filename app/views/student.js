@@ -3,7 +3,7 @@ import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABEL
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
 import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportModeSelect } from '../ui.js';
-import { subjectOrder, attendanceState } from '../model.js';
+import { subjectOrder, attendanceOf } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
 import { coverageNote } from './movenote.js';
@@ -57,7 +57,7 @@ export function studentView(app, cls, result, studentId) {
   const slots = result.schedule ? daySlots(result.schedule, date) : [];
   const idx = result.students.findIndex((s) => s.student.id === studentId);
   const prev = result.students[idx - 1], next = result.students[idx + 1];
-  const att = attendanceState(app.data, cls);
+  const att = attendanceOf(app.data, cls, result);
   const row = att.students.find((r) => r.student.id === studentId);
   const arow = effectiveAttendance(row, st.student, cls)?.att ?? row?.att;   // 含週課表補登
   const pend = st.pendingVerify;
