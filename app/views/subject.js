@@ -3,6 +3,7 @@ import { weeklyBreakdown, LEAVE_TYPES, MODES, dates, isDeducted, deductionText }
 import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeSelect, provisionalText } from '../ui.js';
 import { ELECTIVE_NAMES, ELECTIVE_NOTE } from '../../src/constants.js';
 import { enrollmentText } from '../../src/enrollment.js';
+import { rangeText, uncertainNote } from '../../src/uncertainty.js';
 import { allMarkTypes, classView } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { coverageNote, moveAlerts } from './movenote.js';
@@ -98,6 +99,8 @@ export function subjectView(app, cls, result, studentId, subject) {
 
     ${coverageNote(app, [cls])}
     ${moveAlerts(sr.notices, { showSubjects: false })}
+    ${sr.uncertain?.length && !held ? html`<div class="note info">▲ ${uncertainNote(sr, official, variant)}。${rangeText(sr.range?.[official]?.[variant])}
+      <ul style="margin:4px 0 0;padding-left:20px">${sr.uncertain.map((i) => html`<li>${i.title} <a class="fix-link" href="${i.href}">去確認</a></li>`)}</ul></div>` : ''}
     ${enrollmentText(st.student) ? html`<div class="note info">● 在校期間：${enrollmentText(st.student)}；總節數與缺課只算在校期間。</div>` : ''}
     ${s.elective ? html`<div class="note warn">! ${ELECTIVE_NAMES[s.elective]}：${ELECTIVE_NOTE}。</div>` : ''}
     ${!held && v.text && officialResult(sr, variant).provisionalMissing ? html`<div class="note warn">! ${provisionalText(officialResult(sr, variant))}。「缺」自返校日起超過一個月仍未請假才轉曠課。</div>` : ''}

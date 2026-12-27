@@ -2,6 +2,7 @@
 import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABELS, MODE_SHORT } from '../../src/index.js';
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
+import { uncertainNote } from '../../src/uncertainty.js';
 import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportModeSelect } from '../ui.js';
 import { subjectOrder, attendanceOf } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
@@ -97,7 +98,7 @@ export function studentView(app, cls, result, studentId) {
           if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺（正式）">—</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
-          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
+          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
             ${MODES.map((k) => html`<td class="num td-num" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}</td>`)}
             <td class="num td-rest" data-label="還能再缺（正式）">${officialResult(sr, variant).reached ? '已達' : officialResult(sr, variant).remaining === 0 ? '不能再缺課' : officialResult(sr, variant).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>

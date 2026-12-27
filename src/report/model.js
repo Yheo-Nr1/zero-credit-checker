@@ -2,6 +2,7 @@
 // 這裡不做任何新的判定計算，所有數字都直接取自引擎結果；只做彙整、排版用的文字與核對。
 
 import { noticeSummary } from '../move-notices.js';
+import { rangeText } from '../uncertainty.js';
 import { weeklyBreakdown, ENGINE_VERSION } from '../engine.js';
 import { MODES, MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE, CLOSING_PM_LABEL, CLOSING_PM_SOURCE } from '../constants.js';
 import { enrollmentText } from '../enrollment.js';
@@ -224,6 +225,7 @@ export function buildSubjectReport(result, opts) {
     if (pending) verdict.explain += sr.modes[mode][variant].awaitingLeave
       ? `（含待補假的缺 ${pending} 節，結果暫定，請生輔組確認）` : `（含暫定的缺 ${pending} 節，返校後一個月內仍可補請假）`;
     if (sr.notices?.length) verdict.explain += `（${noticeSummary(sr.notices)}）`;
+    if (sr.uncertain?.length) verdict.explain += `（有 ${sr.uncertain.length} 筆待確認，不影響結果：${rangeText(sr.range?.[mode]?.[variant]) || '這個算法的數字不受影響'}）`;
     return { variant, label: VARIANT_LABELS[variant], rows, verdict };
   });
   const majorCount = absences.filter((a) => a.majorEvent && a.type === 'personal' && a.status === 'counted').length;
@@ -451,6 +453,8 @@ export function buildSubjectReport(result, opts) {
     weekRule: meta.weekRule,
     weekRuleText: { partialActual: '完整週以學分計；開學週、休業式週等不滿一週的週按實際上課日的課表節數；休業式中午以後學期結束，不列入', whole: '學分 × 學期涵蓋週數，開學週、休業式週等零星週也算整週', fixed: `依行事曆週數 ${meta.weeks} 週` }[meta.weekRule] ?? meta.weekRule,
     conclusion, majorCount,
+    // 待確認但不影響結論的事項（附錄列出兩種算法的數字）
+    ...(sr.uncertain?.length ? { uncertain: sr.uncertain.map((i) => ({ title: i.title, detail: i.detail })), uncertainRange: rangeText(sr.range?.[mode]?.[VARIANTS[0]]) } : {}),
     hasMajor: majorCount > 0,
     totalsDetail, sessions, deductedSessions, calendar,
     weeks, weekTotals,

@@ -124,7 +124,8 @@ export function buildWarningSlip(result, opts) {
     const level = m.total <= 0 ? 'no_sessions' : m.level;
     subjects.push({
       subject: s.subject, credits: s.credits ?? null, total: m.total, threshold, counted: m.numerator,
-      left: threshold == null ? null : Math.max(0, threshold - m.numerator),
+      // 有待確認事項時「還能再缺」取最壞的情況（m.remaining 已是最壞值）
+      left: threshold == null ? null : m.reached ? 0 : (m.remaining ?? threshold - m.numerator - 1) + 1,
       ratio: m.total > 0 ? `${((m.numerator / m.total) * 100).toFixed(1)}%` : '—',
       level, status: STATUS_TEXT[level],
     });

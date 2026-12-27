@@ -3,7 +3,8 @@
 //
 // 範圍（寧可多擋，不可漏擋）：
 // - 班級層級的錯誤：有指名科目的（學分無法確定、同節多課衝突）只擋那些科；請假記錄的學生不在名單中不影響任何被檢核的學生；
-//   其餘（課表缺漏、行事曆類別錯誤等）對不到單一科目，擋整班。調課的問題不擋（見 src/move-notices.js）。
+//   其餘（課表缺漏、行事曆類別錯誤等）對不到單一科目，擋整班。
+// - 待確認事項（同節多課、調課、行事曆待確認）不直接擋：只有最好與最壞的結論不同才擋（見 src/uncertainty.js）。
 // - 學生層級的錯誤：能對到當天實際課表的節次，只擋那一科（同節多課衝突擋所有相關科目）；對不到的擋該生全部科目。
 // - 第二套算法不一致：總節數不同擋該科全班；學生數字不同擋該生該科；科目清單不同擋整班。
 // - 判定前檢查（app 端傳入 classIssues）沒過：有列出 subjects 的只擋那些科，否則擋整班。
@@ -68,7 +69,7 @@ export function applyHolds(result, { crosscheck = null, classIssues = [] } = {})
   for (const st of result.students ?? []) {
     let n = 0;
     for (const sr of st.subjects) {
-      const reasons = [...everyone, ...(bySubject.get(sr.subject) ?? []), ...(byStudent.get(st.student.id) ?? []), ...(byCell.get(`${st.student.id}|${sr.subject}`) ?? [])];
+      const reasons = [...everyone, ...(bySubject.get(sr.subject) ?? []), ...(byStudent.get(st.student.id) ?? []), ...(byCell.get(`${st.student.id}|${sr.subject}`) ?? []), ...(sr.openRange ? [sr.openRange] : [])];
       const seen = new Set();
       sr.hold = reasons.filter((r) => (seen.has(r.message) ? false : seen.add(r.message)));
       if (sr.hold.length) n++;

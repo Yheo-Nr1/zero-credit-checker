@@ -280,6 +280,9 @@ export function buildActualSchedule(input) {
   }
   // 寫回課表；一節有兩科以上＝同節多課（暫以最後調入的計算）
   for (const [k, list] of occ) {
+    // 影響區間判定要試「這一節算另一科」（src/uncertainty.js）
+    const want = input.slotPrefer?.[k];
+    if (want && list.length > 1) { const i = list.findIndex((x) => x.subject === want); if (i >= 0) list.push(...list.splice(i, 1)); }
     const [date, p] = [k.slice(0, k.indexOf('#')), k.slice(k.indexOf('#') + 1)];
     const day = days.get(date);
     if (!list.length) { day.delete(p); continue; }

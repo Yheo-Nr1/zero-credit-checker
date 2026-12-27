@@ -248,6 +248,11 @@ export function renderDocx(model) {
 
   // ---------- 規定依據與資料版本 ----------
   if (S.regulations) {
+    if (model.uncertain) {
+      body.push(heading('附錄：待確認事項', num()));
+      body.push(note(`下列事項尚未確認，但不論結果如何都不影響本報告的判定。目前算法之外的兩種極端情況：${model.uncertainRange || '本算法的數字不受影響'}。`));
+      body.push(table([[th('事項'), th('說明')], ...model.uncertain.map((i) => [td(i.title), td(i.detail)])], [3600, 6266], { headerRows: 1 }));
+    }
     body.push(heading('規定依據與資料版本', num()));
     for (const r of model.regulations) {
       body.push(para([{ text: r.title, b: true, color: C.navy }], { after: 20, keepNext: true }));

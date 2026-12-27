@@ -2,6 +2,7 @@
 import { moveAlerts } from './movenote.js';
 import { isMoveProblem } from '../../src/move-notices.js';
 import { overviewRange } from './rangecard.js';
+import { uncertainNote } from '../../src/uncertainty.js';
 import { html, raw, modeLabel, verdictView, fmtDate, periodLabel, icon, officialOf, officialResult, remainingText, reportModeOf, reportModeSelect } from '../ui.js';
 import { ELECTIVE_NOTE, MODES, MODE_SHORT } from '../../src/index.js';
 import { reportItems } from '../report.js';
@@ -303,7 +304,8 @@ function matrix(app, subjects, rows, variant, cross = false, cls = null) {
         if (st.pendingVerify) return html`<td><a class="c pend" href="${stuHref(st)}" aria-label="${st.student.name} ${s.subject} 缺曠待驗算"><b>待驗算</b><span></span></a></td>`;
         if (sr.hold?.length) return html`<td><a class="c pend" href="${subjHref(st, s.subject)}" aria-label="${st.student.name} ${s.subject} 暫停判定" title="${sr.hold[0].message}"><b>暫停判定</b><span></span></a></td>`;
         const c = cellFor(sr, mode, variant);
-        return html`<td><a class="c ${c.cls}" href="${subjHref(st, s.subject)}" aria-label="${st.student.name} ${s.subject} ${c.main} ${c.sub}" title="${c.sub}"><b>${c.main}</b><span>${c.sub}</span></a></td>`;
+        const wait = uncertainNote(sr, officialOf(app.data), variant);
+        return html`<td><a class="c ${c.cls}${wait ? ' has-pend' : ''}" href="${subjHref(st, s.subject)}" aria-label="${seatName(st.student)} ${s.subject} ${c.main} ${c.sub}${wait ? `，${wait}` : ''}" title="${wait || c.sub}"><b>${c.main}</b><span>${c.sub}</span></a></td>`;
       })}
     </tr>`)}</tbody></table></div>
     <div class="small" style="display:flex;gap:16px;flex-wrap:wrap;color:var(--ink-2)">
