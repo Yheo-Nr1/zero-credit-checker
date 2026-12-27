@@ -79,3 +79,37 @@ test('範例資料：清單和待處理頁讀得出來', () => {
   assert.ok(issues.groups.length >= 1);
   assert.ok(issues.open.every((x) => x.title && x.id));
 });
+
+test('活動上的事假不算曠課：不列進合併項目，「全部改為不計」也不影響事假', () => {
+  const data = demoData();
+  const cls = data.classes[0];
+  data.school.calendar.periodMarks = [{ id: 'p1', date: '2026-11-04', periods: ['1', '2'], type: 'activity', label: '虛構講座' }];
+  const types = ['absent', 'personal'];
+  const anomalies = types.map((t, i) => ({ code: 'absence_on_activity', severity: 'warning', date: '2026-11-04', period: String(i + 1), message: `虛構 ${t}`, studentId: 'x', absenceId: t }));
+  const result = stub({ students: [student('x', '甲生', { anomalies, absences: types.map((t) => ({ id: t, type: t })) })] });
+  const item = issuesFor(appOf(data), cls, result).open.find((x) => x.id.includes('activity|'));
+  assert.match(item.title, /上有曠課登記（1 筆）/);
+  assert.equal(issuesFor(appOf(data), cls, result).open.filter((x) => /虛構 personal/.test(`${x.title}${x.detail}`)).length, 0);
+
+  cls.activityDecisions = { [activityKey('2026-11-04', '虛構講座')]: 'skip' };
+  const id = data.classes[0].students[0].id;
+  cls.absences = types.map((t, i) => ({ id: `z-${t}`, studentId: id, date: '2026-11-04', period: String(i + 1), type: t }));
+  const marked = compute(data, cls, 9100).students.find((s) => s.student.id === id).absences.filter((a) => a.date === '2026-11-04');
+  assert.equal(marked.find((a) => a.type === 'absent').status, 'activity_skipped');
+  assert.notEqual(marked.find((a) => a.type === 'personal').status, 'activity_skipped');
+});
+
+test('活動合併項目列出的筆數＝按下去會影響的曠課筆數（含已經解除提示的）', () => {
+  const data = demoData();
+  const cls = data.classes[0];
+  data.school.calendar.periodMarks = [{ id: 'p1', date: '2026-11-04', periods: ['1', '2'], type: 'activity', label: '虛構講座' }];
+  const rec = (id, type, period) => ({ id, type, date: '2026-11-04', period, status: 'counted' });
+  const open = [{ code: 'absence_on_activity', severity: 'warning', date: '2026-11-04', period: '1', message: '虛構', studentId: 'x', absenceId: 'a' }];
+  const result = stub({ students: [
+    student('x', '甲生', { anomalies: open, absences: [rec('a', 'absent', '1'), rec('p', 'personal', '2')] }),
+    student('y', '乙生', { absences: [rec('b', 'absent', '2'), rec('c', 'missing', '1'), rec('d', 'absent', '5')] }),
+  ] });
+  const item = issuesFor(appOf(data), cls, result).open.find((x) => x.id.includes('activity|'));
+  assert.match(item.title, /（3 筆）/);
+  assert.equal(item.lines.some((l) => l.includes('事假')), false);
+});

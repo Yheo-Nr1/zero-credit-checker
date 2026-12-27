@@ -42,6 +42,12 @@ export function periodLabel(p) {
 export const modeLabel = (m) => MODE_LABELS[m];
 /** 0 節寫「不能再缺課」（使用者 2026-12-27）：「還能再缺 0 節」讓人以為和缺課比例矛盾 */
 export const remainingText = (n) => (n === 0 ? '不能再缺課' : `還能再缺 ${n} 節`);
+
+/** 缺課合計＝曠課＋事假＋缺；顯示合計時一定分列，事假不可混稱曠課。只寫有數字的假別 */
+export const splitText = (r, full = false) => [['曠', '曠課', r?.absent], ['事', '事假', r?.personal], ['缺', '缺', r?.missing]]
+  .filter(([, , n]) => n).map(([short, long, n]) => `${full ? long : short} ${n}`).join('・');
+/** 一串缺席紀錄的假別分項 */
+export const countTypes = (list) => Object.fromEntries(['absent', 'personal', 'missing'].map((t) => [t, list.filter((a) => a.type === t).length]));
 /** 資料目前設定的正式判定算法 */
 export const officialOf = (data) => officialModeOf(data?.settings?.officialMode);
 /** 這一科這位學生，正式判定那一種算法的數字 */
@@ -195,7 +201,7 @@ export function freshUi() {
   return {
     mode: 'combined', variant: 'noExclusion', overviewView: 'matrix', onlyAlerts: false, showAnomalies: false,
     ttTab: 'actual', ttDate: '', ttTool: '', ttLabel: '', ttSel: '', ttVersion: '', ttVCell: '',
-    absDate: '', selAbs: '', imp: {}, impTtFrom: '',
+    absDate: '', selAbs: '', imp: {}, impTtFrom: '', ovMatrix: true,
     pick: null, pickMode: 'full', pickWord: true, pickExcel: true,
   };
 }

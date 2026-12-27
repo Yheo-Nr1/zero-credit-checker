@@ -445,14 +445,17 @@ function absencesOf(data, cls, ids) {
 /** 一個行事曆活動的識別：同一天、同名稱 */
 export const activityKey = (date, label) => `${date}|${label}`;
 
-/** 使用者把某個活動上的曠課登記設為「不計」（cls.activityDecisions）：那些節次不進分子 */
+/** 活動上可以設為「不計」的假別：曠課與缺。事假等請過的假不受影響 */
+export const SKIPPABLE_TYPES = Object.freeze(['absent', 'missing']);
+
+/** 使用者把某個活動上的曠課登記設為「不計」（cls.activityDecisions）：那些曠課（含缺）不進分子 */
 function skipActivity(cls, marks, absences) {
   const skip = Object.entries(cls.activityDecisions ?? {}).filter(([, v]) => v === 'skip').map(([k]) => k);
   if (!skip.length) return absences;
   const all = [...marks.dayMarks, ...marks.periodMarks];
   const hit = (a) => all.some((m) => m.date <= a.date && a.date <= (m.endDate ?? m.date) && skip.includes(activityKey(m.date, m.label ?? ''))
     && (!m.periods?.length || m.periods.map(String).includes(String(a.period))));
-  return absences.map((a) => (hit(a) ? { ...a, activitySkipped: true } : a));
+  return absences.map((a) => (SKIPPABLE_TYPES.includes(normalizeLeaveType(a.type)) && hit(a) ? { ...a, activitySkipped: true } : a));
 }
 
 /** 缺曠檔事假的重大變故標記：[{ studentId, date, period }]（period 存字串） */

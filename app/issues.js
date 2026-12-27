@@ -3,9 +3,9 @@
 // 待處理頁是唯一的處理畫面。兩頁都從這裡讀，不各自判斷。
 import { noticeKey, isMoveProblem } from '../src/move-notices.js';
 import { sheetLabel } from '../src/schedule.js';
-import { ELECTIVE_NOTE } from '../src/index.js';
+import { ELECTIVE_NOTE, LEAVE_TYPES } from '../src/index.js';
 import { MARK_TYPES } from '../src/constants.js';
-import { movesOf, dismissedNotices, activityKey, marksOf } from './model.js';
+import { movesOf, dismissedNotices, activityKey, marksOf, SKIPPABLE_TYPES } from './model.js';
 import { openItems, seatName } from './views/overview.js';
 import { fmtDate, periodLabel } from './ui.js';
 import { calendarBasis } from './dashboard.js';
@@ -18,7 +18,7 @@ const short = (date, period) => `${fmtDate(date)} ${periodLabel(period)}`;
 // 原因清單的標題要短：整段訊息放到說明行
 const HEADLINES = { total_basis_mismatch: (a) => `${a.subject}：學分公式和實際課表節數對不起來` };
 const clip = (s) => { const head = String(s).split(/[；。]/)[0]; return head.length > 44 ? `${head.slice(0, 43)}…` : head; };
-/** 行事曆上的事件（假日、考試、始業式…）卻登記曠課 */
+/** 行事曆上的事件（假日、考試、始業式…）卻有缺曠登記 */
 const onEvent = (a) => Object.keys(MARK_TYPES).some((t) => a.code === `absence_on_${t}`);
 
 /** 跨班時逐班算再合併 */
@@ -131,7 +131,9 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
   const acts = new Map();
   const labels = marksOf(app.data, real);
   const marksAt = (date, period) => [...labels.dayMarks, ...labels.periodMarks].filter((m) => m.date <= date && date <= (m.endDate ?? m.date) && (!m.periods?.length || m.periods.map(String).includes(String(period))));
-  for (const a of rest.filter(onEvent)) {
+  // 只有曠課（含缺）要導師決定算不算；事假、病假、公假是請過的假，照原假別計算，不列進這一項
+  const typeOf = (a) => students.find((x) => x.student.id === a.studentId)?.absences?.find((x) => x.id === a.absenceId)?.type;
+  for (const a of rest.filter((x) => onEvent(x) && SKIPPABLE_TYPES.includes(typeOf(x) ?? 'absent'))) {
     const here = marksAt(a.date, a.period);
     const m = here.find((x) => String(a.message).includes(`「${x.label}」`)) ?? here[0];
     const key = activityKey(m?.date ?? a.date, m?.label ?? '');
@@ -139,12 +141,20 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     acts.get(key).list.push(a);
   }
   const decided = real.activityDecisions ?? {};
+  // 列出的筆數＝按「全部改為不計」會影響的筆數（含之前按過解除的），和 model.js 的套用範圍一致
+  const allMarks = [...labels.dayMarks, ...labels.periodMarks];
+  const onActivity = (key) => students.flatMap((st) => (st.absences ?? [])
+    .filter((a) => SKIPPABLE_TYPES.includes(a.type) && !['duplicate', 'invalid', 'outside_semester'].includes(a.status)
+      && allMarks.some((m) => activityKey(m.date, m.label ?? '') === key && m.date <= a.date && a.date <= (m.endDate ?? m.date) && (!m.periods?.length || m.periods.map(String).includes(String(a.period)))))
+    .map((a) => ({ who: who(st), date: a.date, period: a.period, type: a.type })));
   for (const [key, g] of acts) {
     if (decided[key]) continue;
+    const found = onActivity(key);
+    const list = found.length ? found : g.list.map((a) => ({ ...a, type: typeOf(a) ?? 'absent' }));
     const item = make('roster', `activity|${key}`, {
-      title: `${fmtDate(g.date)}「${g.label}」上有曠課登記（${g.list.length} 筆）`,
-      detail: g.list.map((a) => `${a.who} ${periodLabel(a.period)}`).join('、'),
-      lines: g.list.map((a) => `${a.who}：${periodLabel(a.period)}`),
+      title: `${fmtDate(g.date)}「${g.label}」上有曠課登記（${list.length} 筆）`,
+      detail: list.map((a) => `${a.who} ${periodLabel(a.period)}`).join('、'),
+      lines: list.map((a) => `${a.who}：${periodLabel(a.period)}（${LEAVE_TYPES[a.type] ?? '曠課'}）`),
     });
     item.actions.push({ label: '全部改為不計', action: 'activity-decide', data: { class: cls.id, key, value: 'skip' } }, { label: '全部照登記', action: 'activity-decide', data: { class: cls.id, key, value: 'count' } });
   }

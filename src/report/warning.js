@@ -125,6 +125,7 @@ export function buildWarningSlip(result, opts) {
     const level = m.total <= 0 ? 'no_sessions' : m.level;
     subjects.push({
       subject: s.subject, credits: creditsOf.get(s.subject) ?? null, total: m.total, threshold, counted: m.numerator,
+      absent: m.absent, personal: m.personal, missing: m.missing,
       // 有待確認事項時「還能再缺」取最壞的情況（m.remaining 已是最壞值）
       left: threshold == null ? null : m.reached ? 0 : (m.remaining ?? threshold - m.numerator - 1) + 1,
       ratio: m.total > 0 ? `${((m.numerator / m.total) * 100).toFixed(1)}%` : '—',
@@ -169,7 +170,7 @@ export function buildWarningSlip(result, opts) {
     dataDates: opts.dataDates ?? '',
     mode, modeLabel: trial ? `${MODE_LABELS[mode]}（參考試算）` : MODE_LABELS[mode], trial,
     nearText, periodText,
-    held: held.map((s) => ({ subject: s.subject, counted: s.modes[mode][variant].numerator, reasons: s.hold })),
+    held: held.map((s) => { const r = s.modes[mode][variant]; return { subject: s.subject, counted: r.numerator, absent: r.absent, personal: r.personal, missing: r.missing, reasons: s.hold }; }),
     moveNotices,
     headline: trial ? `【參考試算，非正式判定】${headline}` : headline, subjects, detail: detail.map((d) => ({ ...d, dates: monthLines(d.items).map(([mm, t]) => `${mm} ${t}`).join('\n') })),
     other: [...other].map(([type, n]) => `${type} ${n} 節`).join('、'),
