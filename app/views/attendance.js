@@ -3,7 +3,7 @@
 // - 學生缺曠清單（#/leave 主畫面）：全部缺曠、計入 1/3、驗算；欄頭可排序；不一致的學生列 danger、計入欄「✕ 不一致」。
 // - 學生頁「缺曠檢核」分頁：假別 × 節次檢核表、點格看明細、驗算結果、計入的缺席交給各科。
 import { html, fmtDate, verdictView, readableDates, officialResult } from '../ui.js';
-import { ATTENDANCE_TYPE_LABELS, attendanceDetails } from '../../src/attendance/index.js';
+import { ATTENDANCE_TYPE_LABELS, attendanceDetails, isStatPeriod, statRecords, statTotal } from '../../src/attendance/index.js';
 import { subjectOrder } from '../model.js';
 import { fileButton } from './shell.js';
 import { effectiveAttendance } from '../roll.js';
@@ -12,7 +12,13 @@ import { fixedName, nameKey } from '../attendance.js';
 
 const SEV = { error: 'danger', warning: 'warn', info: 'info' };
 const SEV_MARK = { error: '✕', warning: '!', info: '●' };
-const PERIODS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+// 第 8、9 節不列入缺曠統計（使用者 2026-12-27）
+const PERIODS = [0, 1, 2, 3, 4, 5, 6, 7];
+const NO_STAT_NOTE = '第 8、9 節（輔導課、課後營隊）不列入缺曠統計。';
+/** 假別分布（不含第 8、9 節）；只出現在第 8、9 節的假別不列 */
+const statByType = (att) => att.totals.byType
+  .map((t) => ({ ...t, total: att.students.reduce((n, s) => n + statRecords(s).filter((r) => (r.type ?? `?${r.code}`) === t.key).length, 0) }))
+  .filter((t) => t.total);
 const dot = (n) => (n ? n : '·');
 const md = (iso) => (iso ? fmtDate(iso, false) : '');
 const WEEKDAY = '日一二三四五六';
@@ -178,8 +184,8 @@ function attOne(app, p, batch = false, roster = null) {
         ${tile('日期範圍', pv.dateRange ? `${md(pv.dateRange.from)}～${md(pv.dateRange.to)}` : '—')}
       </section>
       <div><h3>假別分布</h3>
-        <div class="chips">${att.totals.byType.map((t) => html`<span class="chip ${t.key === 'absent' || t.key === 'missing' ? 'absent' : t.key === 'personal' ? 'personal' : ''} ${t.countedType || !String(t.key).startsWith('?') ? '' : 'other'}" style="cursor:default">${t.label} ${t.total}${t.countedType ? `（計入 ${t.countedTotal}）` : ''}</span>`)}</div>
-        <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節；其他假別與第 0、8、9 節完整記錄、不計入。</p></div>
+        <div class="chips">${statByType(att).map((t) => html`<span class="chip ${t.key === 'absent' || t.key === 'missing' ? 'absent' : t.key === 'personal' ? 'personal' : ''} ${t.countedType || !String(t.key).startsWith('?') ? '' : 'other'}" style="cursor:default">${t.label} ${t.total}${t.countedType ? `（計入 ${t.countedTotal}）` : ''}</span>`)}</div>
+        <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節；其他假別與第 0 節完整記錄、不計入。${NO_STAT_NOTE}</p></div>
       ${!ok ? html`<div class="note danger">✕ 匯入＋彙總與原始格子逐格重算兩條路徑不一致。可以匯入，但不一致的學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
       ${!mergedOk ? html`<div class="note danger">✕ 和之前匯入的合併後，兩條路徑不一致。可以匯入，但相關學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
       ${conflicts.length ? html`<div class="note danger">✕ 同一學生同一天同一節有兩筆不同假別，共 ${conflicts.length} 格。${batch ? '' : '先在學校系統修正後重新匯出較好；要現在匯入，請勾選下面的處理方式。'}</div>
@@ -218,7 +224,7 @@ export function attendanceList(app, cls, att, tracked) {
   const okN = list.length - bad.length;
   const sort = app.ui.attSort ?? 'seat';
   const dir = app.ui.attDir ?? 1;
-  const key = (r) => (sort === 'total' ? r.att?.total ?? 0 : sort === 'counted' ? (att.pending.has(r.student.id) ? -1 : r.att?.counted ?? 0) : r.student.seat ?? 999);
+  const key = (r) => (sort === 'total' ? statTotal(r.att) : sort === 'counted' ? (att.pending.has(r.student.id) ? -1 : r.att?.counted ?? 0) : r.student.seat ?? 999);
   list.sort((a, b) => (key(a) - key(b)) * dir || (a.student.seat ?? 999) - (b.student.seat ?? 999));
   const showAll = app.ui.attAll || list.length <= 40;
   const last = att.imports.at(-1);
@@ -236,7 +242,7 @@ export function attendanceList(app, cls, att, tracked) {
           const pend = att.pending.has(r.student.id);
           const href = `#/student/${encodeURIComponent(r.student.id)}?tab=att`;
           return html`<tr class="${pend ? 'row-danger' : ''}${!showAll && i >= 30 ? ' att-more' : ''}"><td>${r.student.seat ?? ''}</td><td class="td-name"><a class="strong" href="${href}">${r.student.name}</a></td>
-            <td class="num td-total" data-label="全部缺曠">${r.att?.total ?? 0}</td>
+            <td class="num td-total" data-label="全部缺曠">${statTotal(r.att)}</td>
             <td class="num td-counted" data-label="計入 1/3">${pend ? html`<span class="strong" style="color:var(--danger-text)">✕ 不一致</span>` : r.att?.counted ?? 0}</td>
             <td class="td-ok">${pend ? html`<span class="pill danger" title="${att.pending.get(r.student.id)}">✕ 不一致</span>` : html`<span class="pill ok">✓ 通過</span>`}</td>
             <td class="td-go"><a class="small" href="${href}">看檢核 ›</a></td></tr>`;
@@ -293,8 +299,11 @@ export function attendanceTab(app, cls, st, att) {
         <p class="small muted">修正來源檔後重新匯入。修好前，本生各科判定標「待驗算」，不出報告。</p>
       </section>` : '';
 
-  const details = sel ? attendanceDetails({ students: [a] }, a.student.key, sel.type, { period: sel.period }) : [];
-  const selType = sel ? a.types.find((t) => t.key === sel.type) : null;
+  const details = sel ? attendanceDetails({ students: [a] }, a.student.key, sel.type, { period: sel.period }).filter((r) => isStatPeriod(r.period)) : [];
+  // 各假別的合計不含第 8、9 節；只出現在那兩節的假別不列
+  const types = a.types.map((t) => ({ ...t, total: statRecords(a).filter((r) => (r.type ?? `?${r.code}`) === t.key).length })).filter((t) => t.total);
+  
+  const selType = sel ? types.find((t) => t.key === sel.type) : null;
   const order = subjectOrder(cls);
   const subs = [...(st.subjects ?? [])].sort((x, y) => order(x.subject) - order(y.subject));
 
@@ -304,15 +313,15 @@ export function attendanceTab(app, cls, st, att) {
       <div class="card-head"><h2>假別與節次檢核${pend ? '（計入欄暫停顯示）' : ''}</h2>
         ${pend || !row ? '' : html`<span class="actions"><span class="pill ok" title="匯入＋彙總與原始格子逐格重算兩條路徑一致">✓ 驗算通過</span><span class="small muted">${eff ? `學務處底稿的兩條路徑都是 ${row.countedB} 節；補登後計入 ${a.counted} 節` : `兩條路徑都是 ${row.countedB} 節`}</span></span>`}</div>
       ${eff ? html`<div class="note info">● 這位學生有週課表補登：${eff.rolled} 節補登的缺曠已併入下表${eff.cleared ? `，並取代了學務處底稿的 ${eff.cleared} 節` : ''}；明細裡標「補登」的就是。計入 1/3 的數字已含補登，和各科判定一致。<a href="#/roll">到週課表補登</a></div>` : ''}
-      <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節。第 0、8、9 節與其他假別完整列出，灰底標「不計入」；「自」只記錄。點假別或任一格看明細。</p>
+      <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節。第 0 節與其他假別完整列出，灰底標「不計入」。${NO_STAT_NOTE}點假別或任一格看明細。</p>
       <div class="scroll"><table class="t att-stat stack">
         <thead><tr><th>假別</th>${PERIODS.map((p) => html`<th class="num ${countedPeriods.has(p) ? '' : 'nc'}">${Number(p) === 0 ? '晨讀' : `第 ${p} 節`}${countedPeriods.has(p) ? '' : html`<br><small>不計入</small>`}</th>`)}<th class="num">全部合計</th><th class="num cnt">計入 1/3</th></tr></thead>
-        <tbody>${a.types.map((t) => { const tag = typeTag(t); return html`<tr class="${t.type ? '' : 'row-warn'}">
+        <tbody>${types.map((t) => { const tag = typeTag(t); return html`<tr class="${t.type ? '' : 'row-warn'}">
           <td class="td-full ${cellOn(t.key, 'all') ? 'on' : ''}"><button class="cellbtn ${t.countedType ? 'strong' : 'muted'}" data-action="att-sel" data-type="${t.key}" data-period="">${typeName(t)}</button>${tag ? html` <span class="tag">${tag}</span>` : ''}</td>
           ${PERIODS.map((p) => cell(t, p, t.periods[p] ?? 0))}
           <td class="num" data-label="全部合計">${t.total}</td>
           <td class="num cnt td-end" data-label="計入 1/3">${!t.countedType ? '—' : pend ? '✕' : t.countedTotal}</td></tr>`; })}
-          <tr class="sub"><td class="td-full">合計</td>${PERIODS.map((p) => html`<td class="num ${countedPeriods.has(p) ? '' : 'nc'} ${totalByPeriod[p] ? '' : 'zero'}" data-label="第 ${p} 節">${dot(totalByPeriod[p])}</td>`)}<td class="num" data-label="全部合計">${a.total}</td><td class="num cnt td-end" data-label="計入 1/3">${pend ? '✕' : a.counted}</td></tr>
+          <tr class="sub"><td class="td-full">合計</td>${PERIODS.map((p) => html`<td class="num ${countedPeriods.has(p) ? '' : 'nc'} ${totalByPeriod[p] ? '' : 'zero'}" data-label="第 ${p} 節">${dot(totalByPeriod[p])}</td>`)}<td class="num" data-label="全部合計">${statTotal(a)}</td><td class="num cnt td-end" data-label="計入 1/3">${pend ? '✕' : a.counted}</td></tr>
         </tbody></table></div>
     </section>
     ${sel && selType ? html`<section class="card">

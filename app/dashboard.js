@@ -1,5 +1,6 @@
 // 缺曠儀表板與「目前計算基準」的計算（DESIGN.md §5〈缺曠儀表板〉）。純函式，畫面與測試共用。
 // 學生的缺課數字一律取自預警單的 buildWarningSlip，不另外算，所以和預警單一致。
+import { isStatPeriod, statTotal } from '../src/attendance/index.js';
 import { buildWarningSlip } from '../src/report/warning.js';
 import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
@@ -128,8 +129,8 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
     if (!st) { row.problem = result?.error ? `計算發生錯誤：${result.error.message}` : '還不能計算'; return row; }
     const arow = result.attendance?.students.find((x) => x.student.id === s.id);
     // 全部缺曠＝缺曠檔（疊上週課表補登）＋另外手動登記的；補登蓋掉的格子、沒計入的重複與被取代紀錄不重算
-    const total = effectiveAttendance(arow, s, c)?.att.total ?? arow?.att?.total ?? 0;
-    row.all = total + st.absences.filter((a) => !['缺曠匯入', '週課表補登'].includes(a.source) && !['duplicate', 'superseded'].includes(a.status)).length;
+    const total = statTotal(effectiveAttendance(arow, s, c)?.att ?? arow?.att);   // 第 8、9 節不列入缺曠統計
+    row.all = total + st.absences.filter((a) => !['缺曠匯入', '週課表補登'].includes(a.source) && !['duplicate', 'superseded'].includes(a.status) && isStatPeriod(a.period)).length;
     if (st.pendingVerify) { row.pending = true; row.problem = st.pendingVerify; return row; }
     try {
       row.model = buildWarningSlip(result, {

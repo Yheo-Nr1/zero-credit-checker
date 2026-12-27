@@ -17,7 +17,7 @@ export const ENGINE_VERSION = VERSION;
 /** 曠課累計（42 節提示）算哪些假別：曠課＋缺（使用者 2026-12-11：「缺就是曠」）。與計入 1/3 的假別無關 */
 export const ABSENT_TALLY_TYPES = Object.freeze(['absent', 'missing']);
 /** 曠課累計不算的節次：第 8、9 節輔導課（使用者 2026-12-15 定案；第 0 節仍算） */
-export const ABSENT_TALLY_EXCLUDED_PERIODS = Object.freeze(['8', '9']);
+export const ABSENT_TALLY_EXCLUDED_PERIODS = Object.freeze(['0', '8', '9']);
 
 /** 科目是否計入（有學分）。subjectSettings[科目].credited 優先，否則依預設關鍵字。 */
 export function isCredited(subject, subjectSettings = {}) {
@@ -562,7 +562,7 @@ function computeStudent(student, rawAbsences, ctx) {
     }
     if (rec.deductions.some((d) => d.noClass)) { rec.status = 'after_term'; continue; }
     const slot = schedule.days.get(a.date)?.get(period);
-    // 不計入 1/3 的節次（第 0、8、9 節）沒課是常態：只記錄（曠課累計照算），不列「沒課」異常
+    // 不計入 1/3 的節次（第 0、8、9 節）沒課是常態：只記錄，不列「沒課」異常
     if (!slot && !countedPeriods.has(period)) {
       if (!/^\d+$/.test(period) && !knownPeriods.has(period)) {
         rec.status = 'unknown_period';
@@ -590,8 +590,8 @@ function computeStudent(student, rawAbsences, ctx) {
     for (const mode of MODES) rec.counted[mode] = session.inMode[mode];
   }
 
-  // 曠課累計（曠課＋缺：使用者 2026-12-11「缺就是曠」；第 0～7 節、全部科目含沒對到科目的節次，去重後、學期內。
-  // 第 8、9 節輔導課不算（使用者 2026-12-15 定案）
+  // 曠課累計（曠課＋缺：使用者 2026-12-11「缺就是曠」；第 1～7 節、全部科目含沒對到科目的節次，去重後、學期內。
+  // 第 0、8、9 節不算（使用者 2026-12-27；第 0 節不排課）
   const absentTotal = mapped.filter((r) => ABSENT_TALLY_TYPES.includes(r.type) && !ABSENT_TALLY_EXCLUDED_PERIODS.includes(String(r.period))
     && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled', 'activity_skipped'].includes(r.status)
     && !r.deductions.some((d) => d.noClass)).length;

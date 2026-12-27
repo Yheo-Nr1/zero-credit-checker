@@ -1,4 +1,5 @@
 // 單一學生（DESIGN.md §5「學生」、mockups/學生.html）：三個分頁——各科判定、缺曠檢核、請假紀錄
+import { statTotal } from '../../src/attendance/index.js';
 import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABELS, MODE_SHORT } from '../../src/index.js';
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
@@ -87,7 +88,7 @@ export function studentView(app, cls, result, studentId) {
       <dl>
         <div><dt>學號</dt><dd>${st.student.studentNo || '—'}</dd></div>
         <div><dt>曠課累計</dt><dd>${st.absentTotal} 節${st.absentAlert ? html` <span class="pill danger">已達 ${app.data.settings.absentAlert} 節</span>` : ''}</dd></div>
-        ${arow ? html`<div><dt>全部缺曠</dt><dd>${arow.total} 節</dd></div>
+        ${arow ? html`<div><dt>全部缺曠</dt><dd>${statTotal(arow)} 節</dd></div>
         <div><dt>第 1～7 節曠事缺</dt><dd>${pend ? html`<b class="st-danger">✕ 無法確定</b>` : html`${arow.counted} 節${arow.counted ? html`<span class="small">（${splitText(countTypes((arow.records ?? []).filter((x) => x.counted)), true)}）</span>` : ''}${row ? html` <span class="pill ok">✓ 驗算通過</span>` : ''}`}</dd></div>
         ${pend ? '' : html`<div class="sub-row"><dt>列入各科</dt><dd>${listed} 節</dd></div>
         <div class="sub-row"><dt>未列入</dt><dd>${Math.max(0, arow.counted - listed)} 節${listed < arow.counted ? html`<span class="small muted">（無學分科目、停課或該節沒課）</span>` : ''}</dd></div>`}` : ''}

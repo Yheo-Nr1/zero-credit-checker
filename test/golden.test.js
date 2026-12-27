@@ -164,12 +164,12 @@ test('標準案例 13：調過的節再調一次（2026-12-15 修正）。9/7 �
   assert.equal(r.moveLog.find((m) => m.id === 'w3').resolvedSubject, '數學');
 });
 
-test('標準案例 14：曠課累計 42 節提示不算第 8、9 節（2026-12-15 定案），第 0 節照算', () => {
+test('標準案例 14：曠課累計 42 節提示只算第 1～7 節（2026-12-27 定案：第 0、8、9 節不算）', () => {
   const absences = [
     { id: 'p0', studentId: 's1', date: '2026-09-07', period: 0, type: '曠課' },
     { id: 'p1', studentId: 's1', date: '2026-09-07', period: 1, type: '缺' },
     { id: 'p8', studentId: 's1', date: '2026-09-07', period: 8, type: '曠課' },
     { id: 'p9', studentId: 's1', date: '2026-09-07', period: 9, type: '缺' },
   ];
-  assert.equal(computeClass(input({ absences })).students[0].absentTotal, 2);
+  assert.equal(computeClass(input({ absences })).students[0].absentTotal, 1);
 });
