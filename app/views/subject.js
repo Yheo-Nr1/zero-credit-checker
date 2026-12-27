@@ -1,4 +1,6 @@
 // 單科證據明細：判定、三模式算式、逐週表（含小計與總計）、每筆缺席追溯、調課紀錄、依據與資料版本
+import { totalDoubts } from '../credits.js';
+import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
 import { weeklyBreakdown, LEAVE_TYPES, MODES, dates, isDeducted, deductionText } from '../../src/index.js';
 import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeSelect, reportModeOf, reportGate, provisionalText } from '../ui.js';
@@ -118,6 +120,7 @@ export function subjectView(app, cls, result, studentId, subject) {
     <section class="card">
       <div class="toolbar">
         ${held ? html`<span class="pill danger" style="font-size:16px;line-height:24px;padding:6px 14px">✕ ${basis}：暫停判定</span>` : html`<span class="badge v-${v.cls}" style="font-size:16px;line-height:24px;padding:6px 14px">${v.cls === 'all' ? `✕ ${basis}：已達 1/3（依「${modeLabel(shown)}」）` : v.cls === 'near' ? `! ${basis}：未達，已達預警門檻（依「${modeLabel(shown)}」）` : v.cls === 'remind' ? `△ ${basis}：未達，提醒（達 ${remindFor(app.data.settings.near).numerator}/${remindFor(app.data.settings.near).denominator}，依「${modeLabel(shown)}」）` : v.cls === 'none' ? `${basis}：「${modeLabel(shown)}」的節數為 0，無法判定` : `${basis}：未達 1/3（依「${modeLabel(shown)}」）`}</span>`}
+        ${doubtMark(totalDoubts(app.data, cls, result).get(subject))}
         <span class="no-print">${variantSeg(app.ui)}</span>
         ${majorCount && !held ? html`<span class="small">本科重大變故事假 ${majorCount} 節；${variant === 'noExclusion' ? '排除' : '不排除'}時：${vo.cls === 'all' ? '已達 1/3' : '未達 1/3'}</span>` : ''}
       </div>

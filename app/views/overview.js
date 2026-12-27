@@ -1,4 +1,6 @@
 // 檢核結果（清單 27）：結論、三張名單卡、原因清單（讀 app/issues.js，和待處理頁同一份）、預設收起的全班矩陣、明細抽屜。
+import { doubtLookup } from '../credits.js';
+import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
 import { movesStatus } from './movesconfirm.js';
 import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
@@ -50,6 +52,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const near = app.data.settings.near;
   const absentAlert = app.data.settings.absentAlert;
 
+  const doubt = doubtLookup(app.data, cls, result);
   const reached = [], warn = [], held = [], remindIds = new Set();
   for (const st of students) {
     if (st.pendingVerify) continue;   // 缺曠待驗算：數字不可靠，不列入名單
@@ -106,7 +109,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
     <div class="card-head"><h2>✕ 已達 1/3，這科 0 分</h2><span class="small muted">${reached.length} 人・${reached.reduce((n, x) => n + x.reached.length, 0)} 科次</span></div>
     ${reached.map(({ st, reached: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}${own(st)}</div>
-      ${list.map((sr) => { const r = numbers(sr); const over = r.numerator - Math.ceil(r.total / 3); return html`<a class="ov-line danger" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・${over > 0 ? `超過 1/3 共 ${over} 節` : '剛好達 1/3'}</span></a>`; })}
+      ${list.map((sr) => { const r = numbers(sr); const over = r.numerator - Math.ceil(r.total / 3); return html`<a class="ov-line danger" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・${over > 0 ? `超過 1/3 共 ${over} 節` : '剛好達 1/3'}</span>${doubtMark(doubt(st, sr.subject))}</a>`; })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button>
         ${cross ? '' : html`<button type="button" class="btn sm" data-action="report-bundle" data-scope="student-flagged" data-student="${st.student.id}" ${blockReason ? 'disabled' : ''}>下載證據報告</button>`}</div>
     </div>`)}
@@ -119,7 +122,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
     <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${warn.length} 人・${warnCount} 科次${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
     ${warn.map(({ st, near: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}</div>
-      ${list.map((sr) => { const r = numbers(sr); return html`<a class="ov-line warn" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・再缺 ${r.remaining + 1} 節達 1/3</span></a>`; })}
+      ${list.map((sr) => { const r = numbers(sr); return html`<a class="ov-line warn" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・再缺 ${r.remaining + 1} 節達 1/3</span>${doubtMark(doubt(st, sr.subject))}</a>`; })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button>
         <button type="button" class="btn sm" data-action="slip-dl" data-student="${st.student.id}" data-kind="docx" data-mode="${mode}" data-cls="${st.classId ?? cls.id}">下載預警單</button></div>
     </div>`)}
@@ -222,12 +225,14 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
   const onlyFlagged = Boolean(app.ui.ovOnly);
   const rows = onlyFlagged ? flagged : students;
   const subjects = all;
+  const doubt = doubtLookup(app.data, cls, result);
   const head = (s) => {
     // 扣除清單是全班同一份：點標頭用第一位有這一科的學生進單科明細
     const has = (st) => st.subjects.some((x) => x.subject === s.subject);
     const st = students.find((x) => !x.pendingVerify && has(x)) ?? students.find(has);
     const marked = students.some((x) => x.subjects.some((y) => y.subject === s.subject && y.notices?.length));
-    const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待再確認">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2">${s.totals[mode]}</div>`;
+    const why = students.map((x) => doubt(x, s.subject)).find(Boolean);
+    const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待再確認">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2">${s.totals[mode]}</div>${why ? html`<div class="h2 st-warn" title="${why}">! 待確認</div>` : ''}`;
     return html`<th scope="col">${st ? html`<a class="mx-head" href="${dedHref(st, s.subject)}" title="看${s.subject}的扣除清單">${body}</a>` : body}</th>`;
   };
   const cell = (st, s) => {

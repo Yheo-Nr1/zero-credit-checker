@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowStatus, stepOfRoute, canGoNext } from '../app/flow.js';
 import { emptyData, normalizeData, newClass } from '../app/model.js';
-import { demoData } from './helpers/demo-fixture.js';
+import { demoData } from '../app/demo.js';
 
 const by = (f) => Object.fromEntries(f.steps.map((s) => [s.key, s]));
 

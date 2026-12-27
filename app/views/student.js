@@ -1,4 +1,6 @@
 // 單一學生（DESIGN.md §5「學生」、mockups/學生.html）：三個分頁——各科判定、缺曠檢核、請假紀錄
+import { totalDoubts } from '../credits.js';
+import { doubtMark } from './doubt.js';
 import { statTotal } from '../../src/attendance/index.js';
 import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, LEAVE_TYPES, MODES, MODE_LABELS, MODE_SHORT } from '../../src/index.js';
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
@@ -54,6 +56,7 @@ export function studentView(app, cls, result, studentId) {
   if (!st) return html`<div class="page"><div class="card empty-state">找不到這位學生。<a class="btn" href="#/overview">回檢核結果</a></div></div>`;
   const variant = app.ui.variant;
   const order = subjectOrder(cls);
+  const doubts = totalDoubts(app.data, cls, result);
   const subs = [...st.subjects].sort((a, b) => order(a.subject) - order(b.subject));
   const date = app.ui.absDate || todayIso();
   const slots = result.schedule ? daySlots(result.schedule, date) : [];
@@ -113,7 +116,7 @@ export function studentView(app, cls, result, studentId) {
           if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺">—</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
-          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}</td>
+          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}${doubtMark(doubts.get(sr.subject))}</td>
             ${MODES.map((k) => html`<td class="num td-num${on(k)}" data-label="${MODE_SHORT[k]}" style="${m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
             <td class="num td-rest" data-label="還能再缺">${officialResult(sr, variant, mode).reached ? '已達' : officialResult(sr, variant, mode).remaining === 0 ? '不能再缺課' : officialResult(sr, variant, mode).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>

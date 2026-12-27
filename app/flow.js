@@ -1,6 +1,7 @@
 // 工作流程導覽（DESIGN.md §1 第 6 條、§3、§4）：六個步驟的完成狀態與一行摘要。純函式，不碰畫面。
 import { monthDay as md } from '../src/date.js';
 import { overlayOf, rollAbsences } from './roll.js';
+import { creditStats, creditCheck } from './credits.js';
 import { trackedStudents, schoolClassOf } from './model.js';
 import { mergedAttendance } from './attendance.js';
 import { localDate, attendanceCoverage, calendarBasis } from './dashboard.js';
@@ -61,6 +62,8 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
   const lastAbs = absences.reduce((m, a) => (a.date > m ? a.date : m), '');
   const rolled = active.reduce((n, c) => n + rollAbsences(overlayOf(c), trackedIds(c)).length, 0);
 
+  const creditMismatch = active.some((c) => schoolClassOf(data, c)?.timetableVersions?.length && ['over', 'under', 'unfilled'].includes(creditCheck(creditStats(data, c)).state));
+
   const st = {};
   const noRoster = active.filter((c) => (c.scope ?? 'class') === 'class' && !(c.students ?? []).length);
   const noRosterText = noRoster.length === 1 ? `${noRoster[0].name}名單是空的` : `${noRoster.length} 班名單是空的`;
@@ -69,6 +72,7 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     : { state: 'todo', summary: noRoster.length ? noRosterText : classes.length ? '還沒選要檢核的班' : '尚未開始' };
   st.timetable = !schoolN ? { state: 'todo', summary: '尚未開始' }
     : noTimetable ? { state: 'attn', summary: `${noTimetable} 班沒有課表` }
+    : creditMismatch ? { state: 'attn', summary: '學分合計不符' }   // ✓ 只代表完成而且沒有會擋判定的問題
     : { state: 'done', summary: `全校 ${schoolN} 班` };
   const calPending = semOk ? calendarBasis(data).pending : 0;
   st.calendar = !semOk ? { state: 'todo', summary: '尚未開始' }

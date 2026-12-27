@@ -1,4 +1,6 @@
 // 檢核結果頁的明細抽屜（清單 27-5）：一位學生、一科的逐週缺課、每次缺席與扣掉的節次。
+import { totalDoubts } from '../credits.js';
+import { doubtMark } from './doubt.js';
 import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes } from '../ui.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
 import { DEFAULT_NEAR } from '../../src/constants.js';
@@ -6,7 +8,7 @@ import { DEFAULT_NEAR } from '../../src/constants.js';
 const nearOf = (result) => result.meta?.near ?? DEFAULT_NEAR;
 const frac = (f) => `${f.numerator}/${f.denominator}`;
 
-const lines = (result, st, subject, mode, variant) => {
+const lines = (result, st, subject, mode, variant, doubt) => {
   const sr = st.subjects.find((x) => x.subject === subject);
   const r = sr.modes[mode][variant];
   const near = nearOf(result);
@@ -21,6 +23,7 @@ const lines = (result, st, subject, mode, variant) => {
   return html`
     <p class="dr-big"><b>缺課 ${r.numerator} 節</b>／應上 ${r.total} 節</p>
     ${r.numerator ? html`<p class="dr-split">${splitText(r, true)}</p>` : ''}
+    ${doubtMark(doubt)}
     <p class="small">達預警 ${frac(near)} 是 ${warnAt} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `再缺 ${r.remaining + 1} 節就達 1/3。`}</p>
     <h3>每週缺課</h3>
     ${weeks.length ? html`<ul class="dr-weeks">${weeks.map((w) => { const c = crossed(w, third) ? 'third' : crossed(w, warnAt) ? 'quarter' : ''; return html`<li class="${c}">
@@ -48,7 +51,7 @@ export function drawerView(app, result, { variant, mode, seatName, actions }) {
     <div class="row"><h2 id="dr-title" tabindex="-1">${seatName(st.student)}</h2><button type="button" class="btn ghost sm" data-action="drawer-close" aria-label="關閉明細">✕</button></div>
     <p class="small">曠課累計 ${st.absentTotal} 節${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
     ${tabs.length > 1 ? html`<div class="seg" role="group" aria-label="科目">${tabs.map((s) => html`<button type="button" aria-pressed="${s === subject}" data-action="drawer" data-student="${st.student.id}" data-subject="${s}">${s}</button>`)}</div>` : subject ? html`<h3>${subject}</h3>` : ''}
-    ${!sr ? html`<p>沒有科目缺課達 ${frac(nearOf(one))}。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant)}
+    ${!sr ? html`<p>沒有科目缺課達 ${frac(nearOf(one))}。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant, totalDoubts(app.data, app.data.classes.find((c) => c.id === (st.classId ?? app.data.currentClassId)) ?? {}, one).get(subject))}
     <div class="actions">${actions(st, sr)}<a class="btn sm" href="#/student/${encodeURIComponent(st.student.id)}${st.classId ? `?class=${encodeURIComponent(st.classId)}` : ''}">到學生頁</a></div>
   </section>`;
 }

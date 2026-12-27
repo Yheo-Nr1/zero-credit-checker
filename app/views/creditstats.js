@@ -1,7 +1,7 @@
 // 每週節數與學分表（課表頁、計算設定共用；DESIGN.md §5 第 25 輪頁面規則）
 import { html, fmtDate } from '../ui.js';
 import { subjectOrder } from '../model.js';
-import { creditStats, creditCheck, weeklyText, versionNo } from '../credits.js';
+import { creditStats, creditCheck, creditDoubt, weeklyText, versionNo } from '../credits.js';
 
 const PILL = { ok: 'ok', over: 'danger', under: 'danger', unfilled: 'warn', nograde: 'info' };
 
@@ -36,7 +36,7 @@ export function creditStatsCard(app, cls, version) {
       <thead><tr><th>科目</th><th>每週節數</th><th>學分</th><th>納入檢核</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : ''}">
         <td class="td-head nw">${r.subject}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
-        <td data-label="學分">${creditInput(r, cls)}</td><td class="nw">${creditedBox(r)}</td></tr>`)}
+        <td data-label="學分">${creditInput(r, cls)}${creditDoubt(r) ? html`<div class="small st-warn">! 需確認學分：${creditDoubt(r)}</div>` : ''}</td><td class="nw">${creditedBox(r)}</td></tr>`)}
         <tr class="tot"><td class="td-head">合計</td><td data-label="每週節數">${weeklyText(rows.reduce((n, r) => ({ odd: n.odd + r.weekly.odd, even: n.even + r.weekly.even }), { odd: 0, even: 0 }))}</td><td data-label="學分">${stats.total}</td><td></td></tr>
       </tbody></table></div>
   </section>`;

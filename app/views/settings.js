@@ -5,7 +5,7 @@ import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
 import { allMarkTypes } from '../model.js';
 import { stepHead, fileButton } from './shell.js';
 import { pinnedCount } from './deductions.js';
-import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS } from '../credits.js';
+import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts } from '../credits.js';
 import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats.js';
 
 const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
@@ -49,10 +49,14 @@ function subjectCard(app, cls, result) {
   const anomalies = result?.anomalies ?? [];
   const unknown = new Set(anomalies.filter((a) => a.code === 'credits_unknown').map((a) => a.subject));
   const mismatch = new Map(anomalies.filter((a) => a.code === 'total_basis_mismatch').map((a) => [a.subject, a.message]));
-  const status = (r) => (!r.credited ? html`<span class="pill info">● 無學分</span>`
-    : r.credits == null || unknown.has(r.subject) ? html`<span class="pill danger">✕ 無法推算學分，請填寫</span>`
-      : mismatch.has(r.subject) ? html`<span class="pill warn" title="${mismatch.get(r.subject)}">! 照學分算與課表節數不同</span>`
-        : r.source === 'settings' ? html`<span class="pill ok">✓ 手動設定</span>` : html`<span class="pill ok">✓ 由課表推算</span>`);
+  const doubts = totalDoubts(app.data, cls, result);
+  const line = (tone, text, why) => html`<span class="pill ${tone}">${text}</span>${why ? html`<div class="small st-warn">${why}</div>` : ''}`;
+  // 原因直接寫在格子裡，手機也看得到（第三批回饋第 07 項）
+  const status = (r) => (!r.credited ? line('info', '● 無學分')
+    : creditDoubt(r) || unknown.has(r.subject) ? line('warn', '! 需確認學分', creditDoubt(r))
+      : doubts.has(r.subject) ? line('warn', '! 總節數待確認', doubts.get(r.subject))
+        : mismatch.has(r.subject) ? line('warn', '! 照學分算與課表節數不同', mismatch.get(r.subject))
+          : line('ok', r.source === 'settings' ? '✓ 手動設定' : '✓ 由課表推算'));
   const v = stats.version;
   return html`<section class="card" id="credit-stats">
     <div class="card-head"><h2>科目與學分（${cls.name}）</h2>${creditBadge(stats)}</div>

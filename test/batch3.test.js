@@ -10,7 +10,8 @@ import { movesSignature } from '../app/model.js';
 import { demoData } from './helpers/demo-fixture.js';
 import { demoData as sample, DEMO_NOTE } from '../app/demo.js';
 import { compute, classView } from '../app/model.js';
-import { creditStats, creditCheck } from '../app/credits.js';
+import { creditStats, creditCheck, creditDoubt, totalDoubts } from '../app/credits.js';
+import { flowStatus } from '../app/flow.js';
 import { issuesFor } from '../app/issues.js';
 import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
@@ -131,4 +132,25 @@ test('預警改 1/5 時提醒跟著變 1/6；畫面文字照設定', () => {
   const view = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), compute(d, c, 7100)));
   assert.match(view, /要預警（缺課達 1\/5）/);
   assert.doesNotMatch(view, /達 1\/5 提醒|提醒（1\/5）|達 1\/4/);
+});
+
+// ───────── 學分不四捨五入、合計不符擋步驟（第 07 項、規則 19） ─────────
+test('每週節數不固定或和學分對不起來：需確認學分，不四捨五入', () => {
+  const row = (odd, even, credits, reason = null) => ({ credited: true, credits, weekly: { odd, even }, reason });
+  assert.match(creditDoubt(row(0, 1, null, '單週 0 節、雙週 1 節不同')), /不同/);   // 0/1 不推成 1
+  assert.match(creditDoubt(row(0, 1, 1)), /平均 0\.5 節/);
+  assert.match(creditDoubt(row(2, 1, 2)), /平均 1\.5 節/);
+  assert.equal(creditDoubt(row(2, 2, 2)), '');
+});
+
+test('班級合計不符：相關科目總節數待確認，差超過一成的科目在報告與畫面加註', () => {
+  const d = sample();
+  const c = d.classes[0];
+  c.subjectSettings = { ...c.subjectSettings, 數學: { credits: 6 } };
+  assert.equal(creditCheck(creditStats(d, c)).state, 'over');
+  const r = compute(d, c, 7200);
+  assert.match(r.subjects.find((x) => x.subject === '數學').totalDoubt, /差超過一成/);
+  assert.ok(totalDoubts(d, c, r).has('數學'));
+  const view = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), r));
+  assert.match(view, /總節數待確認/);
 });

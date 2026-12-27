@@ -366,6 +366,7 @@ export function computeClass(input) {
       let weekAllotment = null;
       let creditFormula = null;
       let basisNote = null;
+      let totalDoubt = null;   // 學分算的節數和課表差超過一成：判定要加註「總節數待確認」，不暫停
       if (cr.credits != null) {
         creditTotals = {};
         weekAllotment = [];
@@ -397,6 +398,8 @@ export function computeClass(input) {
           basisNote = explainBasis({ subject: s.subject, credits: cr.credits, weekPlan, weekAllotment, baseCount, versions: input.timetableVersions ?? [], countedPeriods, schedule, formula: checkBase + makeupCount, makeupCount, actual: slotTotals.loose, what });
           // 調課、單雙週、換課表版本能解釋的只寫在科目明細；解釋不了的差額才列待確認
           if (basisNote.unexplained.length) {
+            const gap = Math.abs(checkBase + makeupCount - slotTotals.loose);
+            if (gap * 10 > slotTotals.loose) totalDoubt = `照學分算 ${checkBase + makeupCount} 節、課表逐節 ${slotTotals.loose} 節，差超過一成`;
             anomalies.push({
               code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,
               message: `${s.subject}：${what} 節，但實際課表逐節計數為 ${slotTotals.loose} 節；${basisNote.unexplained.map((u) => `第${u.week}週${u.why}`).join('、')}，請核對學分、週數或課表`,
@@ -418,7 +421,7 @@ export function computeClass(input) {
       return {
         subject: s.subject, teachers: [...s.teachers].sort(),
         credits: cr.credits, creditsSource: cr.source, weeks, basis: usedBasis, creditFormula, weekAllotment,
-        basisNote, totals, slotTotals, creditTotals, deducted, added: creditTotals ? added : Object.fromEntries(MODES.map((m) => [m, 0])), makeupCount, deductedByType, sessions: s.sessions,
+        basisNote, totalDoubt, totals, slotTotals, creditTotals, deducted, added: creditTotals ? added : Object.fromEntries(MODES.map((m) => [m, 0])), makeupCount, deductedByType, sessions: s.sessions,
         elective: electiveKind(s.subject),   // 跨班選修／分組上課：結果要提醒人工對照修課名單
       };
     })
