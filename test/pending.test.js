@@ -1,7 +1,7 @@
 // 第二輪第 12 條：待人工確認清單可以確認、刪除、取回。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, classView, ensureSchoolClass, movesOf } from '../app/model.js';
 import { pendKey, pendSource, isAcked, ackPending, deletePending, restorePending } from '../app/pending.js';
 import { openItems } from '../app/views/overview.js';

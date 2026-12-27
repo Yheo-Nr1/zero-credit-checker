@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dataDates, dataDatesText } from '../app/datadates.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { stepMenu } from '../app/views/shell.js';
 import { flowStatus } from '../app/flow.js';
 import { checkImportFile } from '../src/import/filecheck.js';

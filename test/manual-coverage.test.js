@@ -1,7 +1,7 @@
 // 手動登記與缺曠檔的取捨：以班級涵蓋範圍為準（使用者 2026-12-25 裁示，報告 B8；虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { readAttendanceFile, applyAttendanceImport } from '../app/attendance.js';
 import { buildXls, ATTENDANCE_HEADER, attendanceRow } from './helpers/xls-builder.js';

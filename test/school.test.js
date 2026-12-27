@@ -12,7 +12,7 @@ import {
   applyTimetableImport, applyMovesImport, applyCalendarImport, confirmPendingMove, defaultTimetableChoice,
   versionsByClass, ensureClassRecord, setScope, setTracked, fillVersionDates,
 } from '../app/school.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { scopeSummary } from '../app/views/classes.js';
 
 const SEM = { startDate: '2026-08-31', endDate: '2027-01-20' };

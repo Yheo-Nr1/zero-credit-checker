@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { computeClass } from '../src/index.js';
 import { buildSubjectReport, exportSubjectReport, buildSummary, exportSummary, readZip, TRIAL_TEXT } from '../src/report/index.js';
 import { demoInput as rawDemo, demoOptions } from '../examples/demo-input.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { bundleReports, reportItems, summaryReport } from '../app/report.js';
 import { overviewView } from '../app/views/overview.js';

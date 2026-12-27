@@ -1,7 +1,7 @@
 // 匯入的邊界情況：更正檔順序、多張工作表、補課日與連鎖調課、同檔名的不同單、更正單少了幾列（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { attendanceState, emptyData, newSchoolClass } from '../app/model.js';
 import { readAttendanceFile } from '../app/attendance.js';
 import { applyMovesImport } from '../app/school.js';

@@ -9,7 +9,7 @@ import { addMonths, returnDate, missingNote } from '../src/pending-leave.js';
 import { enrollmentError, enrollmentText, isEnrolled } from '../src/enrollment.js';
 import { emptyData, normalizeData, newClass, newSchoolClass, compute, movesConfirmed, movesSignature, DATA_VERSION } from '../app/model.js';
 import { saveEntry, checkValues, gradeGroups, entriesForClass, listEntries } from '../app/calendar-list.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { overviewView } from '../app/views/overview.js';
 import { freshUi } from '../app/ui.js';
 import { baseInput, subjectOf, studentSubject, codes, T } from './fixtures.js';

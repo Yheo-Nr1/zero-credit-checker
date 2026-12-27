@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, attendanceState, engineInput, normalizeData, toggleImportedMajor, readinessChecks } from '../app/model.js';
 import { readAttendanceFile, applyAttendanceImport } from '../app/attendance.js';
 import { applyMovesImport, applyCalendarImport, confirmPendingMove } from '../app/school.js';

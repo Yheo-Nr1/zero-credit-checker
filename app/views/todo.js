@@ -11,7 +11,7 @@ function row(app, item, focus, names) {
   const tone = item.status === 'done' ? 'info' : item.students.size ? 'danger' : 'warn';
   const link = item.href ? html`<a class="btn sm" href="${item.href}">${item.group === 'slip' ? '看調課單（修改、刪除）' : '前往處理'}</a>` : item.check ? fixLink(item.check, { classId: item.classId }) : '';
   return html`<li class="note ${tone} issue ${item.status === 'done' ? 'issue-done' : ''} ${open ? 'row-focus' : ''}" id="iss-${item.id}" tabindex="-1">
-    <div class="issue-head"><b>${item.status === 'done' ? '✓ ' : item.students.size ? '✕ ' : '! '}${item.title}</b><span class="small">${issueState(item)}</span></div>
+    <div class="issue-head"><b>${item.status === 'done' ? '✓ ' : item.students.size ? '✕ ' : '! '}${item.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small">${issueState(item)}</span></div>
     ${item.detail ? html`<div class="small">${item.detail}</div>` : ''}
     ${item.anomalies && item.status === 'open' ? html`<details class="small" ${open || item.anomalies.length <= 3 ? 'open' : ''}><summary>逐筆修改、確認、刪除（${item.anomalies.length}）</summary><ul class="issue-sub">${item.anomalies.map((a) => pendRow(app, a))}</ul></details>` : ''}
     ${item.lines.length > 1 ? html`<details class="small" ${open ? 'open' : ''}><summary>連帶影響 ${item.lines.length} 筆</summary><ul class="issue-sub">${item.lines.map((l) => html`<li>${l}</li>`)}</ul></details>` : ''}

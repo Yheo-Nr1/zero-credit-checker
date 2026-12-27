@@ -1,7 +1,7 @@
 // 畫面提示與操作流程：沒資料／暫停判定不能看起來像「沒事」（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { emptyData, newClass, compute, classView } from '../app/model.js';
 import { freshUi } from '../app/ui.js';
 import { flowStatus } from '../app/flow.js';

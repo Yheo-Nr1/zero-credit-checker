@@ -1,7 +1,7 @@
 // 一次匯入多個檔案、拖放匯入：結果要和一個一個依序匯入完全相同。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { attendanceState } from '../app/model.js';
 import { readAttendanceFile, importSummary, applyAttendanceImport } from '../app/attendance.js';
 import { applyMovesImport } from '../app/school.js';

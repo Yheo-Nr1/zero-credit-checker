@@ -6,7 +6,7 @@ import { dataSummary, readFolder, applyFolderChoice } from '../app/folder.js';
 import { folderDialog, folderPopover, savedText } from '../app/views/folderview.js';
 import { setupView } from '../app/views/setup.js';
 import { emptyData, normalizeData } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 
 class Dir {
   constructor(name) { this.name = name; this.files = new Map(); this.dirs = new Map(); this.failWrites = false; }

@@ -1,7 +1,7 @@
 // 檢核結果頁（表格優先）：資料狀態、摘要、手機學生清單（範例虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, classView } from '../app/model.js';
 import { freshUi, officialOf } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';

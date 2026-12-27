@@ -7,7 +7,7 @@ import { readAttendanceFile, matchStudents } from '../app/attendance.js';
 import { emptyData, newClass } from '../app/model.js';
 import { importDialog } from '../app/views/importview.js';
 import { freshUi } from '../app/ui.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { buildXls, ATTENDANCE_HEADER, attendanceRow } from './helpers/xls-builder.js';
 
 const row = (clsName, seat, no, name, date) => attendanceRow({ cls: '101', clsName, seat, no, name, date, cells: { 1: '曠' } });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { computeClass, deductionText, MARK_TYPES, DEFAULT_MODE_RULES, MODES, MODE_LABELS } from '../src/index.js';
 import { buildWarningSlip } from '../src/report/warning.js';
 import { buildSubjectReport } from '../src/report/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, engineInput, normalizeData, emptyData } from '../app/model.js';
 import { dashboardData } from '../app/dashboard.js';
 import { subjectView } from '../app/views/subject.js';

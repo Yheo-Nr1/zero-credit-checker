@@ -1,7 +1,7 @@
 // Issue 137：行事曆待確認可勾選多筆一起採用或刪除。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { classView } from '../app/model.js';
 import { listEntries, batchPending, pickKey } from '../app/calendar-list.js';
 import { calendarView } from '../app/views/calendar.js';

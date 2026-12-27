@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { focusKeyOf, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from '../app/ui.js';
 import { flowNav, stepMenu } from '../app/views/shell.js';
 import { flowStatus } from '../app/flow.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 
 function el(tagName, { id = '', data = {}, attrs = {}, focusable = true } = {}) {
   const a = { ...attrs };

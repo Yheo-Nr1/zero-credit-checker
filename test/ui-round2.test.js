@@ -1,7 +1,7 @@
 // 第二輪介面修正：範圍卡、課表版本清單、人次用語（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { computeAll, compute, classView, trackedClasses, ensureSchoolClass } from '../app/model.js';
 import { overviewRange, rangeClasses, rangeName } from '../app/views/rangecard.js';
 import { overviewView } from '../app/views/overview.js';

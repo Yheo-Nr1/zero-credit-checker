@@ -1,7 +1,7 @@
 // 介面包 C：缺曠 .xls 接到網頁（app/attendance.js、model.js 的請假合併、報告拒出）。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, attendanceState, engineInput } from '../app/model.js';
 import { subjectReport } from '../app/report.js';
 import { buildSubjectReport, buildWarningSlip } from '../src/report/index.js';

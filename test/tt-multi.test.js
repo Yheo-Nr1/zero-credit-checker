@@ -1,7 +1,7 @@
 // 課表一次匯入多份：依生效日由早到晚套用，和分開匯入結果相同。全部用虛構資料。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { applyTimetableFiles, orderTimetableFiles, planTimetableFiles } from '../app/school.js';
 import { folderQueue } from '../app/folderimport.js';
 

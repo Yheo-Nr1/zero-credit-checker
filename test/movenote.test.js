@@ -5,7 +5,7 @@ import { docx, movesTable } from './helpers/docx-builder.js';
 import { parseMovesDocx, checkMovesAgainstTimetable } from '../src/import/index.js';
 import { normalizeData, moveSummary, issuedDateOf, trackedClasses } from '../app/model.js';
 import { applyMovesImport, versionsByClass } from '../app/school.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { moveNote, moveNoteText } from '../app/views/movenote.js';
 
 let rev = 0;

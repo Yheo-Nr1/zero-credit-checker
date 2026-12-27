@@ -1,7 +1,7 @@
 // 週課表出缺補登（app/roll.js、model.js 的疊加、app/views/roll.js）。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, attendanceState, engineInput, normalizeData, addDays, newClass } from '../app/model.js';
 import { readAttendanceFile, applyAttendanceImport } from '../app/attendance.js';
 import { buildXls, ATTENDANCE_HEADER, attendanceRow } from './helpers/xls-builder.js';

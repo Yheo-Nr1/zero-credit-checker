@@ -1,7 +1,7 @@
 // 介面：證據報告下載與請假紀錄批次貼上（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { subjectReport, bundleReports } from '../app/report.js';
 import { parseLeavePaste, toAbsences, parseDate, parsePeriods, findStudent, splitRows } from '../app/leavepaste.js';

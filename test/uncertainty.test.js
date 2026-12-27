@@ -6,7 +6,7 @@ import { applyHolds } from '../src/gate.js';
 import { moveNotices } from '../src/move-notices.js';
 import { applyRanges, moveItems, rangeText, uncertainNote } from '../src/uncertainty.js';
 import { compute } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 
 const SEM = { startDate: '2026-08-31', endDate: '2026-10-30' };   // 週一、週二各 9 次
 const V = { id: 'v', startDate: SEM.startDate, endDate: SEM.endDate, cells: { 1: { 1: { subject: '國文' } }, 2: { 1: { subject: '數學' } } } };

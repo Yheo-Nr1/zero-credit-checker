@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wipe, wipeCounts } from '../app/wipe.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { wipeDialog, wipeZone } from '../app/views/wipe.js';
 
 const data = () => ({

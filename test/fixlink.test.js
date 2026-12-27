@@ -1,7 +1,7 @@
 // 前往處理連結與缺曠檢核截止日（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { fixTarget } from '../app/views/fixlink.js';
 import { coverageNote, coverageThrough } from '../app/views/movenote.js';
 

@@ -141,7 +141,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const label = (x) => (x.group === 'crosscheck' ? BUTTON.crosscheck(x) : x.id.includes(':elective|') ? BUTTON.elective() : x.id.includes(':activity|') ? BUTTON.activity() : x.group === 'slip' ? BUTTON.slip() : '去處理');
   const reason = (x) => html`<li class="reason ${x.status}">
     <span class="dot ${x.status === 'done' ? 'ok' : x.students.size ? 'danger' : 'warn'}" aria-hidden="true">${x.status === 'done' ? '✓' : '●'}</span>
-    <span class="what"><b>${x.title}</b><span class="small muted one-line" title="${x.detail}">${x.status === 'done' ? '已處理' : x.check?.code === 'moves_imported' ? issueState(x) : x.id.includes(':elective|') || x.check ? x.detail : x.students.size || x.affected?.size || !x.detail ? issueState(x) : x.detail}</span></span>
+    <span class="what"><b>${x.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small muted one-line" title="${x.detail}">${x.status === 'done' ? '已處理' : x.check?.code === 'moves_imported' ? issueState(x) : x.id.includes(':elective|') || x.check ? x.detail : x.students.size || x.affected?.size || !x.detail ? issueState(x) : x.detail}</span></span>
     ${x.status === 'done' ? '' : x.id.endsWith(':ready|moves_imported') ? html`<button type="button" class="btn sm no-print" data-action="moves-confirm">確認都匯入了</button>`
       : html`<a class="btn sm no-print" href="#/todo?item=${encodeURIComponent(x.id)}">${label(x)}</a>`}
   </li>`;

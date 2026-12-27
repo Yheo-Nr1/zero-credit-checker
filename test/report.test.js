@@ -341,7 +341,7 @@ test('某種算法總修習節數為 0：Excel 判定公式與引擎一致（無
 
 test('檔名日期與壓縮檔內檔案時間一律用台灣時間（UTC+8），台灣早上 8 點前不會差一天', async () => {
   const { bundleReports } = await import('../app/report.js');
-  const { demoData } = await import('../app/demo.js');
+  const { demoData } = await import('./helpers/demo-fixture.js');
   const { compute } = await import('../app/model.js');
   const { taiwanDate, buildWarningSlip } = await import('../src/report/index.js');
   const at = '2026-12-21T23:30:00Z'; // 台灣 2026-12-22 07:30
@@ -420,7 +420,7 @@ test('報表檔強化：特殊字元、_xHHHH_ 轉義、工作表名稱、檔名
 
 test('整批打包：同名報告不互相覆蓋', async () => {
   const { bundleReports } = await import('../app/report.js');
-  const { demoData } = await import('../app/demo.js');
+  const { demoData } = await import('./helpers/demo-fixture.js');
   const { compute } = await import('../app/model.js');
   const d = demoData();
   const cls = d.classes[0];
@@ -448,7 +448,7 @@ test('整批報告共用一次資料指紋：傳入 fingerprint 就不重算，�
 
   // 整批打包：每份報告頁尾的指紋都等於整批共用的那一個
   const { bundleReports } = await import('../app/report.js');
-  const { demoData } = await import('../app/demo.js');
+  const { demoData } = await import('./helpers/demo-fixture.js');
   const { compute, engineInput } = await import('../app/model.js');
   const d = demoData();
   const cls = d.classes[0];

@@ -1,7 +1,7 @@
 // 缺曠再匯入：依日期範圍合併（使用者 2026-12-14 裁示）。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, attendanceState, normalizeData } from '../app/model.js';
 import { readAttendanceFile, importSummary, applyAttendanceImport, mergedAttendance } from '../app/attendance.js';
 import { flowStatus } from '../app/flow.js';

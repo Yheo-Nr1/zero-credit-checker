@@ -2,7 +2,7 @@ import { monthLines } from '../src/report/warning.js';
 // 缺曠儀表板的計算：彙總、缺口、匯入區間、多存的兩項資料。只用虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, normalizeData } from '../app/model.js';
 import { applyAttendanceImport, readAttendanceFile } from '../app/attendance.js';
 import { applyMovesImport, applyCalendarImport } from '../app/school.js';

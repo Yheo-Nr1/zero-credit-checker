@@ -1,7 +1,7 @@
 // 判定前檢查（驗算機制 D）、暫停判定（A）、第二套算法（B）接到畫面計算後的行為（虛構資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute } from '../app/model.js';
 import { dismissMoveNotice, restorePending } from '../app/pending.js';
 import { subjectReport } from '../app/report.js';

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, classView, ensureSchoolClass } from '../app/model.js';
 import { ttSnapshot, ttEntry, ttRevert } from '../app/tt-undo.js';
 import { timetableView } from '../app/views/timetable.js';

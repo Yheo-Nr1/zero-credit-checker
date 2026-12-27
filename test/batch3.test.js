@@ -7,7 +7,11 @@ import { applyLeaveRecords } from '../app/model.js';
 import { leavePreviewView } from '../app/views/importview.js';
 import { movesFacts, movesAskDialog, movesStatus } from '../app/views/movesconfirm.js';
 import { movesSignature } from '../app/model.js';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
+import { demoData as sample, DEMO_NOTE } from '../app/demo.js';
+import { compute, classView } from '../app/model.js';
+import { creditStats, creditCheck } from '../app/credits.js';
+import { issuesFor } from '../app/issues.js';
 import { readFileSync } from 'node:fs';
 
 test('缺曠統計不含第 8、9 節（使用者 2026-12-27）', () => {
@@ -94,4 +98,18 @@ test('確認框列出依據；沒確認前不再有「再按一次」；下載�
   const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
   assert.doesNotMatch(main, /再按一次下載/);
   assert.match(main, /e\.detail > 1 \|\| Date\.now\(\) - ask\.at < 600/);   // 連按兩下不會完成確認
+});
+
+// ───────── 範例資料要乾淨（第 27 項、規則 29） ─────────
+test('範例：學分合計相符、沒有單雙週；只留刻意放的問題並寫明', () => {
+  const d = sample();
+  assert.equal(d.demo, true);
+  assert.doesNotMatch(JSON.stringify(d.school.classes), /"odd":|"even":/);
+  for (const c of d.classes) {
+    assert.equal(creditCheck(creditStats(d, c)).state, 'ok', c.name);
+    const issues = issuesFor({ data: d, rev: 1, ui: {} }, classView(d, c), compute(d, c, 7000 + d.classes.indexOf(c)));
+    assert.equal(issues.open.length, 1, `${c.name}：${issues.open.map((x) => x.title).join('／')}`);
+  }
+  assert.ok(d.classes[0].absences.some((a) => a.note === DEMO_NOTE));
+  assert.ok(d.school.classes.高一乙.moves.some((m) => m.pendingReason?.includes(DEMO_NOTE)));
 });

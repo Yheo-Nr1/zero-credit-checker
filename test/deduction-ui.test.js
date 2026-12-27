@@ -1,7 +1,7 @@
 // 扣除日期清單的畫面與報告（虛構範例資料）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoData } from '../app/demo.js';
+import { demoData } from './helpers/demo-fixture.js';
 import { compute, engineInput } from '../app/model.js';
 import { subjectView } from '../app/views/subject.js';
 import { overviewView } from '../app/views/overview.js';
