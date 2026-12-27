@@ -37,7 +37,7 @@ import { draftFromData, draftSetScope, draftToggleStudent, applyDraft, scopeShor
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver } from './leavepaste.js';
 import { readAttendanceFile, rememberName, rememberNameEdit } from './attendance.js';
-import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindOfFile, readTimetable, readMoves, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
+import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindOfFile, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
@@ -1619,7 +1619,7 @@ async function parseImport(kind, file) {
   }
   if (kind === 'att') return { ...readAttendanceFile(await file.arrayBuffer(), file.name), modified: file.lastModified };
   if (kind === 'roster') {
-    const roster = await importers.parseRosterFile(await file.arrayBuffer());
+    const roster = await readRoster(file);
     if (!roster.classes.length && !roster.problems.length) throw new Error(roster.notes[0] ?? '檔案裡找不到學生名單');
     return { ...roster, fileName: file.name };
   }

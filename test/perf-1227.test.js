@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { demoData } from '../app/demo.js';
 import { attendanceOf, attendanceState, compute, engineInput } from '../app/model.js';
 import { applyAttendanceImport, importSummary, matchStudents, mergedAttendance, noOf, readAttendanceFile } from '../app/attendance.js';
-import { classifyFile, prepareAttendance, applyAttendanceBatch, readMoves, readTimetable } from '../app/importbatch.js';
+import { classifyFile, prepareAttendance, applyAttendanceBatch, readMoves, readTimetable, readRoster } from '../app/importbatch.js';
 import { scanFolder, folderQueue } from '../app/folderimport.js';
 import { halfAbsences } from '../app/half.js';
 import { computeClass } from '../src/index.js';
 import { parseMovesDocx } from '../src/import/moves.js';
 import { parseTimetableDocx } from '../src/import/timetable.js';
+import { parseRosterFile } from '../src/import/roster.js';
 import { buildXls, ATTENDANCE_HEADER, attendanceRow } from './helpers/xls-builder.js';
 import { docx, p, timetableTable, movesTable } from './helpers/docx-builder.js';
 
@@ -133,6 +134,24 @@ test('#180 分辨過的檔預覽時不再解析第二次，內容和直接選檔
   const [file] = folderQueue(items).files;
   assert.deepEqual(await readTimetable(file, { semester, fileName: file.name }), await parseTimetableDocx(ttBytes, { semester, fileName: file.name }));
   assert.equal(tt.reads, 1);
+});
+
+const rosterBytes = () => docx(`<w:tbl>${[['班級', '座號', '姓名'], ['高一甲', '1', '王小明']].map((r) => `<w:tr>${r.map((c) => `<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`);
+
+test('#180 Word 名單：資料夾匯入與拖放都只讀一次，內容和直接選檔相同', async () => {
+  const bytes = rosterBytes();
+  const inFolder = counted('名單.docx', bytes);
+  const { items } = await scanFolder([{ file: inFolder, path: 'x/名單.docx' }], { semester });
+  assert.equal(items[0].kind, 'roster');
+  assert.match(items[0].detail, /名單 1 班 1 人/);
+  assert.deepEqual(await readRoster(folderQueue(items).files[0]), await parseRosterFile(bytes));
+  assert.equal(inFolder.reads, 1, '資料夾匯入');
+  const dropped = counted('名單.docx', bytes);
+  assert.equal((await classifyFile(dropped)).kind, 'roster');
+  assert.deepEqual(await readRoster(dropped), await parseRosterFile(bytes));
+  assert.equal(dropped.reads, 1, '拖放');
+  await readRoster(dropped);
+  assert.equal(dropped.reads, 2, '取用一次就放掉');
 });
 
 test('#180 同名不同檔不會拿錯內容；沒有分辨過的檔照常解析', async () => {
