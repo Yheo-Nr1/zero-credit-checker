@@ -120,10 +120,10 @@ test('範例：學分合計相符、沒有單雙週；只留刻意放的問題�
 
 // ───────── 提醒一定低於預警（第 25 項、規則 18） ─────────
 test('預警改 1/5 時提醒跟著變 1/6；畫面文字照設定', () => {
-  assert.equal(judge(10, 60, { numerator: 1, denominator: 5 }).level, 'safe');   // 10/60＝1/6，未達 1/5
-  assert.equal(judge(10, 60, { numerator: 1, denominator: 6 }).level, 'near');
-  assert.equal(judge(10, 60, { numerator: 1, denominator: 5 }, undefined).level, 'safe');
-  assert.equal(judge(11, 60, { numerator: 1, denominator: 5 }).level, 'remind');
+  const near = { numerator: 1, denominator: 5 };
+  assert.equal(judge(9, 60, near).level, 'safe');
+  assert.equal(judge(10, 60, near).level, 'remind');   // 1/6＝提醒
+  assert.equal(judge(12, 60, near).level, 'near');     // 1/5＝預警
   assert.deepEqual(remindFor({ numerator: 1, denominator: 5 }), { numerator: 1, denominator: 6 });
   const d = sample();
   d.settings.near = { numerator: 1, denominator: 5 };
