@@ -9,6 +9,8 @@ const SEM = { startDate: '2026-08-31', endDate: '2027-01-20' };
 const OPT = { semester: SEM, classNames: ['高一甲班', '高一乙班'] };
 const brief = (sheet) => sheet.moves.map((m) => `${m.subject}|${m.from?.date}#${m.from?.period}>${m.to?.date}#${m.to?.period}`);
 const range = [115, 9, 7, 9, 11];
+// 本檔的樣本多半只寫單向調課（另有「對不上」提示，不是這裡要驗的）
+const others = (r) => r.warnings.filter((w) => w.code !== 'moves_not_closed');
 const issued = [9, 3];
 
 test('#78 最後一筆和「此致」同一列：照樣讀到，不漏', async () => {
@@ -17,7 +19,7 @@ test('#78 最後一筆和「此致」同一列：照樣讀到，不漏', async (
   assert.deepEqual(brief(r.sheets[0]), ['數|2026-09-07#1>2026-09-08#1', '英|2026-09-08#1>2026-09-07#1', '音|2026-09-09#1>2026-09-10#2']);
   assert.equal(r.sheets[0].className, '高一甲班');
   assert.equal(r.sheets[0].issuedDate, '2026-09-03');
-  assert.equal(r.warnings.length, 0);
+  assert.equal(others(r).length, 0);
 });
 
 test('#78 「此致」列讀不懂的內容要報錯，不默默略過；空的「此致」列不產生資料', async () => {
@@ -26,7 +28,7 @@ test('#78 「此致」列讀不懂的內容要報錯，不默默略過；空的�
   assert.ok(bad.warnings.some((w) => w.code === 'move_row_incomplete' && w.severity === 'error'));
   const ok = await parseMovesDocx(docx(movesTable({ className: '高一甲', rows: [['數', [9, 7, 1, 1], [9, 8, 2, 1]]], range, issued })), OPT);
   assert.equal(ok.sheets[0].moves.length, 1);
-  assert.equal(ok.warnings.length, 0);
+  assert.equal(others(ok).length, 0);
 });
 
 test('沒寫科目、日期寫國字的列：讀不懂也要報錯；只有備註的列提醒', async () => {
@@ -59,7 +61,7 @@ test('#79 教師聯：他班的列不記到別班，和班級通知單重複的�
     ['高一乙班', ['美|2026-09-09#3>2026-09-10#4']],
   ]);
   assert.equal(r.stats.teacherDuplicates, 2);
-  assert.equal(r.warnings.length, 0);
+  assert.equal(others(r).length, 0);
 });
 
 test('#79 只在教師聯出現的：歸到那一列的班級並提醒；國中部的列略過；此致佔掉班級欄時對班級通知單', async () => {
@@ -68,7 +70,7 @@ test('#79 只在教師聯出現的：歸到那一列的班級並提醒；國中�
     + movesTable({ teacher: '王小明', full: true, rows: [['美', [9, 9, 3, 3], [9, 10, 4, 4], '', '高一乙'], ['體', [9, 9, 3, 1], [9, 10, 4, 1], '', '國二甲'], ['音', [9, 7, 1, 1], [9, 8, 2, 2], '', '']], range, issued }),
   ), OPT);
   assert.deepEqual(r.sheets.map((s) => [s.classKey, s.moves.length, s.teacherCopy]), [['高一甲', 1, false], ['高一乙', 1, true]]);
-  assert.deepEqual(r.warnings.map((w) => w.code), ['move_teacher_only']);
+  assert.deepEqual(others(r).map((w) => w.code), ['move_teacher_only']);
   assert.deepEqual(r.skipped.map((s) => s.reason), ['國中部班級']);
 });
 

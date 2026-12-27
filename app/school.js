@@ -316,10 +316,11 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
         restored.add(deletedKey({ ...mv, issuedDate: sheet.issuedDate, source: fileName }));
       }
       const base = { id: mv.id, sheetId: sheet.id, subject: mv.subject, from: { date: mv.from.date, period: mv.from.period }, to: { date: mv.to.date, period: mv.to.period }, ...(mv.note ? { note: mv.note } : {}), ...(sheet.issuedDate ? { issuedDate: sheet.issuedDate } : {}), source: fileName };
-      if (mv.cancelled) { add.push(unique({ ...base, cancelled: true, slipCancel: true })); n.cancelled++; }
+      // 備註寫取消的列預設只記成取消；使用者勾了「仍要套用」才當一般調課
+      if (mv.cancelled && !ok.has(mv.id)) { add.push(unique({ ...base, cancelled: true, slipCancel: true })); n.cancelled++; }
       else if (ok.has(mv.id)) {
         // 簡稱不符、使用者在預覽勾了「依日期節次套用」：記下確認，重新匯入不必再勾，計算也不再當成錯誤
-        const confirmed = byId.get(mv.id)?.status === 'mismatch';
+        const confirmed = byId.get(mv.id)?.status === 'mismatch' || mv.cancelled;
         add.push(unique({ ...base, ...(confirmed ? { confirmed: true } : {}) })); n.applied++;
       }
       else if (byId.get(mv.id)?.status === 'mismatch') {
@@ -333,7 +334,13 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
     // 同一個檔、同一天發的單：單號可能因解析修正而不同（Issue #79），仍是同一筆
     const sameSlip = (a, b) => a.source === b.source && !!a.issuedDate && a.issuedDate === b.issuedDate;
     const keepChoice = (m) => {
-      if (m.cancelled) return m;
+      if (m.cancelled) {
+        // 之前勾過「仍要套用」的同一筆，重新匯入不蓋回取消
+        if (!sc.moves.some((x) => x.confirmed && !x.cancelled && (x.id === m.id || sameSlip(x, m)) && same(x, m))) return m;
+        const { cancelled, slipCancel, ...rest } = m;
+        n.cancelled--; n.applied++;
+        return { ...rest, confirmed: true };
+      }
       if (sc.moves.some((x) => x.cancelled && !x.slipCancel && (x.id === m.id || sameSlip(x, m)) && same(x, m))) return { ...m, cancelled: true };
       if (!sc.moves.some((x) => x.confirmed && same(x, m))) return m;
       const { pending, pendingReason, ...rest } = m;
@@ -346,7 +353,7 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
     if (back.size) sc.deletedMoves = sc.deletedMoves.filter((d) => !back.has(d.key));
   }
   n.cleaned = cleanMisread(data, preview, fileName);
-  const unreadable = (preview.skipped ?? []).filter((s) => s.reason !== '國中部班級').length;
+  const unreadable = (preview.skipped ?? []).filter((s) => s.reason !== '國中部班級' && s.reason !== '非調課單格式，已略過').length;
   data.school.sources = [...(data.school.sources ?? []), { kind: 'moves', fileName, importedAt: new Date().toISOString(), unapplied, unreadable }];
   return n;
 }

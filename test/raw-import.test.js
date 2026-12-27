@@ -52,7 +52,7 @@ test('課表格子的刪除線：不讀刪掉的字，並列出來請確認', as
 
 test('調課單有刪除線的列：就算對得上也要使用者確認，訊息指出哪一列', async () => {
   const tt = await read(TITLE('高一甲班') + timetableTable(grid()));
-  const slip = (note) => movesTable({ className: '高一甲', range: [115, 9, 7, 9, 11], rows: [['數', [9, 7, 1, 1], [9, 8, 2, 2], note]] });
+  const slip = (note) => movesTable({ className: '高一甲', range: [115, 9, 7, 9, 11], rows: [['數', [9, 7, 1, 1], [9, 8, 2, 2], note], ['英', [9, 8, 2, 2], [9, 7, 1, 1]]] });
   const run = async (note) => {
     const mv = await parseMovesDocx(docx(slip(note)), { semester: SEM, classNames: ['高一甲班'] });
     const check = checkMovesAgainstTimetable(mv, { 高一甲: [tt.classes[0].version] }, SEM);
@@ -69,7 +69,7 @@ test('調課單有刪除線的列：就算對得上也要使用者確認，訊�
 });
 
 test('調課單讀不懂的日期：錯誤訊息指出原始檔哪一列', async () => {
-  const mv = await parseMovesDocx(docx(movesTable({ className: '高一甲', range: [115, 9, 7, 9, 11], rows: [['數', [9, 7, 1, 1], ['', '', '', '']]] })), { semester: SEM, classNames: ['高一甲班'] });
+  const mv = await parseMovesDocx(docx(movesTable({ className: '高一甲', range: [115, 9, 7, 9, 11], rows: [['數', [9, 7, 1, 1], [9, '', '', '']]] })), { semester: SEM, classNames: ['高一甲班'] });
   const errors = mv.warnings.filter((w) => w.severity === 'error');
   assert.ok(errors.length);
   assert.ok(errors.every((w) => /原始檔第 1 張表第 \d+ 列/.test(w.message)), errors.map((w) => w.message).join());
