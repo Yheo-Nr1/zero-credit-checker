@@ -267,3 +267,13 @@ test('現在該做什麼只顯示一件事；步驟頁寫完成條件', () => {
   assert.match(card, /這一步要做到：每班都有課表，學分合計符合規定/);
   assert.match(card, /現在該做什麼/);
 });
+
+// ───────── 畫面組合：下一步列、對話框、步驟選單都要在同一次 innerHTML 裡 ─────────
+test('render 把頁面、下一步列與所有對話框組在同一個式子', () => {
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8').replace(/\r/g, '');
+  const at = main.indexOf('root.innerHTML = slotSpacing(');
+  const stmt = main.slice(at, main.indexOf('window.scrollTo', at)).split(/;\n/)[0];
+  for (const part of ['prevNextBar(', 'reportPickView(', 'movesAskDialog(', 'importDialog(', 'folderDialog(', 'stepMenu(']) {
+    assert.ok(stmt.includes(part), `${part} 沒有放進畫面`);
+  }
+});

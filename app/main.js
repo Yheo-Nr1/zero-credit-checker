@@ -453,10 +453,10 @@ function render() {
   const focus = captureFocus();
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
-  root.innerHTML = slotSpacing(String(nav(r.name, flow)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot()));
+  root.innerHTML = slotSpacing(String(nav(r.name, flow)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
-    + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : '');
+    + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : ''));
   // 現在該做什麼：放在頁首底下，沒有頁首的頁面放最上面
   const card = String(nowCard(flow, r.name, { open: issues?.open.length ?? 0, final }));
   const head = root.querySelector('.page .page-head');
