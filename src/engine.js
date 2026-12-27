@@ -3,7 +3,7 @@ import { eachDay, isValidDate, weekIndex, addDays, weekdayOf } from './date.js';
 import {
   LEAVE_TYPES, COUNTED_LEAVE_TYPES, normalizeLeaveType, DEFAULT_COUNTED_PERIODS,
   DEFAULT_NON_CREDIT_KEYWORDS, MODES, MODE_LABELS, DEFAULT_MODE_RULES, DEFAULT_NEAR, ABSENT_ALERT_THRESHOLD, MARK_TYPES as BUILTIN_MARK_TYPES,
-  DEFAULT_OPENING_PERIODS, DEFAULT_OFFICIAL_MODE, DEFAULT_REMIND, electiveKind,
+  DEFAULT_OPENING_PERIODS, DEFAULT_OFFICIAL_MODE, remindFor, electiveKind,
   halfDayPeriods, CLOSING_PM_LABEL, CLOSING_PM_SOURCE,
 } from './constants.js';
 import { hasEnrollment, enrollmentError, isEnrolled, removedByWeek } from './enrollment.js';
@@ -32,7 +32,7 @@ export function isCredited(subject, subjectSettings = {}) {
  * remaining：還能再缺幾節仍不達標 = floor((total-1)/3) - numerator
  * level：reached（×3 ≥ 總節數）＞ near「預警」（×4）＞ remind「提醒」（×5）＞ safe
  */
-export function judge(numerator, total, near = DEFAULT_NEAR, remind = DEFAULT_REMIND) {
+export function judge(numerator, total, near = DEFAULT_NEAR, remind = remindFor(near)) {
   if (!Number.isInteger(numerator) || !Number.isInteger(total)) throw new Error('judge 只接受整數');
   if (total <= 0) return { reached: false, remaining: null, level: 'no_sessions' };
   const reached = numerator * 3 >= total;
@@ -219,7 +219,8 @@ export function computeClass(input) {
   }
   const modeRules = { ...DEFAULT_MODE_RULES, ...(input.modeRules ?? {}) };
   const near = input.near ?? DEFAULT_NEAR;
-  const remind = input.remind ?? DEFAULT_REMIND;
+  // 提醒一定要比預警低一級；傳進來的值不低於預警就改用預設的下一級
+  const remind = input.remind && input.remind.numerator * near.denominator < near.numerator * input.remind.denominator ? input.remind : remindFor(near);
   const officialMode = input.officialMode ?? DEFAULT_OFFICIAL_MODE;
   if (!MODES.includes(officialMode)) throw new Error(`officialMode 只能是 ${MODES.join('、')}：${officialMode}`);
   const countedPeriods = new Set((input.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(periodKey));

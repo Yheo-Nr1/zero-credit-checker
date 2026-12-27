@@ -1,4 +1,5 @@
 // 計算設定與備份（四個分頁籤，DESIGN.md §5 第 25 輪頁面規則）：扣除節次、週數與學分、警示與報告、備份與還原
+import { remindFor } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
 import { allMarkTypes } from '../model.js';
@@ -89,7 +90,7 @@ function reportTab(app) {
   return html`<section class="card">
       <h2>警示</h2>
       <label class="field">「預警」門檻<select data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
-      <p class="small muted">缺課（曠課＋事假＋缺）達總節數 1/5 為「提醒」、達上面的門檻（預設 1/4）為「預警」、達 1/3 為零分。</p>
+      <p class="small muted">缺課（曠課＋事假＋缺）達總節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級，改預警門檻時跟著調整。</p>
       <label class="field">停課半天與休業式的「上午」到第幾節<select data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>第 1～${n} 節（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
       <label class="field">曠課累計提示（節）<input type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert" style="width:100px"></label>
       <p class="small muted">計入的節次：第 1～7 節（第 0 節、輔導課、課後營隊不計）。</p>

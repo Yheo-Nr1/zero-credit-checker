@@ -1717,7 +1717,7 @@ root.addEventListener('change', async (e) => {
       case 'set-check': change((data) => { data.settings[d.key] = t.checked; }); break;
       case 'set-num': change((data) => { const n = parseInt(t.value, 10); data.settings[d.key] = Number.isFinite(n) && n > 0 ? n : null; }); break;
       case 'am-last': change((data) => { data.settings.amLast = Number(t.value); }); break;
-      case 'near': { const [n, den] = t.value.split('/').map(Number); change((data) => { data.settings.near = { numerator: n, denominator: den }; }); break; }
+      case 'near': { const [n, den] = t.value.split('/').map(Number); change((data) => { data.settings.near = { numerator: n, denominator: den }; }); toast(`「預警」改成 ${n}/${den}，「提醒」跟著調成 ${n}/${den + 1}`); break; }
       case 'subj-credits': ttChange('學分', () => { c.subjectSettings = { ...c.subjectSettings, [d.subject]: creditsInput(c.subjectSettings[d.subject], t.value) }; }); break;
       case 'subj-credited': ttChange('是否計學分', () => { c.subjectSettings = { ...c.subjectSettings, [d.subject]: { ...(c.subjectSettings[d.subject] ?? {}), credited: t.checked } }; }); break;
       case 'enroll-field': change(() => {

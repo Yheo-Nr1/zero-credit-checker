@@ -1,11 +1,16 @@
 // 檢核結果頁的明細抽屜（清單 27-5）：一位學生、一科的逐週缺課、每次缺席與扣掉的節次。
 import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes } from '../ui.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
+import { DEFAULT_NEAR } from '../../src/constants.js';
+
+const nearOf = (result) => result.meta?.near ?? DEFAULT_NEAR;
+const frac = (f) => `${f.numerator}/${f.denominator}`;
 
 const lines = (result, st, subject, mode, variant) => {
   const sr = st.subjects.find((x) => x.subject === subject);
   const r = sr.modes[mode][variant];
-  const quarter = Math.ceil(r.total / 4), third = Math.ceil(r.total / 3);
+  const near = nearOf(result);
+  const warnAt = Math.ceil(r.total * near.numerator / near.denominator), third = Math.ceil(r.total / 3);
   const bd = weeklyBreakdown(result, st.student.id, subject, mode, variant);
   const weeks = (bd?.rows ?? []).filter((w) => w.counted || w.absences.length);
   const max = Math.max(1, ...weeks.map((w) => w.counted));
@@ -16,10 +21,10 @@ const lines = (result, st, subject, mode, variant) => {
   return html`
     <p class="dr-big"><b>缺課 ${r.numerator} 節</b>／應上 ${r.total} 節</p>
     ${r.numerator ? html`<p class="dr-split">${splitText(r, true)}</p>` : ''}
-    <p class="small">達 1/4 是 ${quarter} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `再缺 ${r.remaining + 1} 節就達 1/3。`}</p>
+    <p class="small">達預警 ${frac(near)} 是 ${warnAt} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `再缺 ${r.remaining + 1} 節就達 1/3。`}</p>
     <h3>每週缺課</h3>
-    ${weeks.length ? html`<ul class="dr-weeks">${weeks.map((w) => { const c = crossed(w, third) ? 'third' : crossed(w, quarter) ? 'quarter' : ''; return html`<li class="${c}">
-      <span>第 ${w.week} 週</span><span class="dr-bar"><i style="width:${(w.counted / max * 100).toFixed(0)}%"></i></span><span>${w.counted} 節${w.counted ? `（${splitText(countTypes(w.absences.filter((a) => a.countsTowardThird)))}）` : ''}${c === 'third' ? '　✕ 這週達 1/3' : c === 'quarter' ? '　! 這週達 1/4' : ''}</span></li>`; })}</ul>` : html`<p class="small muted">沒有缺課。</p>`}
+    ${weeks.length ? html`<ul class="dr-weeks">${weeks.map((w) => { const c = crossed(w, third) ? 'third' : crossed(w, warnAt) ? 'quarter' : ''; return html`<li class="${c}">
+      <span>第 ${w.week} 週</span><span class="dr-bar"><i style="width:${(w.counted / max * 100).toFixed(0)}%"></i></span><span>${w.counted} 節${w.counted ? `（${splitText(countTypes(w.absences.filter((a) => a.countsTowardThird)))}）` : ''}${c === 'third' ? '　✕ 這週達 1/3' : c === 'quarter' ? `　! 這週達 ${frac(near)}` : ''}</span></li>`; })}</ul>` : html`<p class="small muted">沒有缺課。</p>`}
     <h3>每次缺席</h3>
     ${absences.length ? html`<div class="scroll"><table class="t"><thead><tr><th scope="col">日期</th><th scope="col">節次</th><th scope="col">假別</th><th scope="col">算不算</th></tr></thead>
       <tbody>${absences.map((a) => html`<tr><td class="nw">${fmtDate(a.date)}</td><td class="nw">${periodLabel(a.period)}</td><td>${LEAVE_TYPES[a.type] ?? a.typeLabel ?? a.type}</td><td>${a.countsTowardThird ? '算' : '不算'}</td></tr>`)}</tbody></table></div>` : html`<p class="small muted">沒有缺席紀錄。</p>`}
@@ -43,7 +48,7 @@ export function drawerView(app, result, { variant, mode, seatName, actions }) {
     <div class="row"><h2 id="dr-title" tabindex="-1">${seatName(st.student)}</h2><button type="button" class="btn ghost sm" data-action="drawer-close" aria-label="關閉明細">✕</button></div>
     <p class="small">曠課累計 ${st.absentTotal} 節${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
     ${tabs.length > 1 ? html`<div class="seg" role="group" aria-label="科目">${tabs.map((s) => html`<button type="button" aria-pressed="${s === subject}" data-action="drawer" data-student="${st.student.id}" data-subject="${s}">${s}</button>`)}</div>` : subject ? html`<h3>${subject}</h3>` : ''}
-    ${!sr ? html`<p>沒有科目缺課達 1/4。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant)}
+    ${!sr ? html`<p>沒有科目缺課達 ${frac(nearOf(one))}。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant)}
     <div class="actions">${actions(st, sr)}<a class="btn sm" href="#/student/${encodeURIComponent(st.student.id)}${st.classId ? `?class=${encodeURIComponent(st.classId)}` : ''}">到學生頁</a></div>
   </section>`;
 }

@@ -1,4 +1,5 @@
 // 檢核結果（清單 27）：結論、三張名單卡、原因清單（讀 app/issues.js，和待處理頁同一份）、預設收起的全班矩陣、明細抽屜。
+import { remindFor } from '../../src/constants.js';
 import { movesStatus } from './movesconfirm.js';
 import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
 import { overviewRange } from './rangecard.js';
@@ -115,7 +116,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const warnCount = warn.reduce((n, x) => n + x.near.length, 0);
   const onlyRemind = [...remindIds].filter((id) => !warn.some((x) => x.st.student.id === id) && !reached.some((x) => x.st.student.id === id)).length;
   const warnCard = html`<section class="card ov-card ov-near" aria-label="要預警">
-    <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${warn.length} 人・${warnCount} 科次${onlyRemind ? `・另有 ${onlyRemind} 人達 1/5 提醒` : ''}</span></div>
+    <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${warn.length} 人・${warnCount} 科次${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
     ${warn.map(({ st, near: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}</div>
       ${list.map((sr) => { const r = numbers(sr); return html`<a class="ov-line warn" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺課 ${r.numerator}（${splitText(r, true)}）／應上 ${r.total}・再缺 ${r.remaining + 1} 節達 1/3</span></a>`; })}

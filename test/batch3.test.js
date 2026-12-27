@@ -12,6 +12,10 @@ import { demoData as sample, DEMO_NOTE } from '../app/demo.js';
 import { compute, classView } from '../app/model.js';
 import { creditStats, creditCheck } from '../app/credits.js';
 import { issuesFor } from '../app/issues.js';
+import { judge } from '../src/engine.js';
+import { remindFor } from '../src/constants.js';
+import { freshUi } from '../app/ui.js';
+import { overviewView } from '../app/views/overview.js';
 import { readFileSync } from 'node:fs';
 
 test('缺曠統計不含第 8、9 節（使用者 2026-12-27）', () => {
@@ -112,4 +116,19 @@ test('範例：學分合計相符、沒有單雙週；只留刻意放的問題�
   }
   assert.ok(d.classes[0].absences.some((a) => a.note === DEMO_NOTE));
   assert.ok(d.school.classes.高一乙.moves.some((m) => m.pendingReason?.includes(DEMO_NOTE)));
+});
+
+// ───────── 提醒一定低於預警（第 25 項、規則 18） ─────────
+test('預警改 1/5 時提醒跟著變 1/6；畫面文字照設定', () => {
+  assert.equal(judge(10, 60, { numerator: 1, denominator: 5 }).level, 'safe');   // 10/60＝1/6，未達 1/5
+  assert.equal(judge(10, 60, { numerator: 1, denominator: 6 }).level, 'near');
+  assert.equal(judge(10, 60, { numerator: 1, denominator: 5 }, undefined).level, 'safe');
+  assert.equal(judge(11, 60, { numerator: 1, denominator: 5 }).level, 'remind');
+  assert.deepEqual(remindFor({ numerator: 1, denominator: 5 }), { numerator: 1, denominator: 6 });
+  const d = sample();
+  d.settings.near = { numerator: 1, denominator: 5 };
+  const c = d.classes[0];
+  const view = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), compute(d, c, 7100)));
+  assert.match(view, /要預警（缺課達 1\/5）/);
+  assert.doesNotMatch(view, /達 1\/5 提醒|提醒（1\/5）|達 1\/4/);
 });

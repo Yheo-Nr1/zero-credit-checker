@@ -330,7 +330,7 @@ export function renderXlsx(model) {
     [`「${name}」扣除項目`, model.settings.modeRules[mode].join('、') || '不扣除'],
     ['總節數算法', model.basisText],
     ['週數規則', model.weekRuleText],
-    ['預警門檻', `≥ ${model.settings.near.numerator}/${model.settings.near.denominator}（提醒 ≥ 1/5）`],
+    ['預警門檻', `≥ ${model.settings.near.numerator}/${model.settings.near.denominator}（提醒 ≥ ${model.settings.near.numerator}/${model.settings.near.denominator + 1}）`],
   ];
   section('計算設定', settingRows.length);
   kv(settingRows);

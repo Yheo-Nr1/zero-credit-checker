@@ -1,5 +1,6 @@
 // 缺曠儀表板（DESIGN.md §5〈缺曠儀表板〉、mockups/缺曠儀表板.html）：全校 → 年級 → 班級 → 學生。
 // 路由：#/dashboard、#/dashboard/grade/1、#/dashboard/class/班級、#/dashboard/student/班級/學生
+import { remindFor } from '../../src/constants.js';
 import { moveAlerts } from './movenote.js';
 import { MODE_LABELS } from '../../src/index.js';
 import { rangeCard } from './rangecard.js';
@@ -43,7 +44,7 @@ const attButton = (primary = false) => fileButton('att', '匯入缺曠 .xls…',
 function tiles(x, through, near = { numerator: 1, denominator: 4 }) {
   return html`<section class="dash-tiles" aria-label="摘要">
     <div class="tile all"><span class="t">✕ 有科目已達 1/3</span><span class="n">${x.reached} 人</span><span class="d">${x.held ? `✕ 另 ${x.held} 人有科目暫停判定` : '該科缺課節數到門檻'}</span></div>
-    <div class="tile near"><span class="t">! 預警（≥ ${near.numerator}/${near.denominator}）</span><span class="n">${x.near} 人</span><span class="d">${x.remind ? `另有 ${x.remind} 人達提醒（1/5）` : '尚無已達科目者'}</span></div>
+    <div class="tile near"><span class="t">! 預警（≥ ${near.numerator}/${near.denominator}）</span><span class="n">${x.near} 人</span><span class="d">${x.remind ? `另有 ${x.remind} 人達提醒（${remindFor(near).numerator}/${remindFor(near).denominator}）` : '尚無已達科目者'}</span></div>
     <div class="tile plain"><span class="t">有計入缺曠</span><span class="n">${x.any} 人</span><span class="d">共 ${x.sum} 節</span></div>
     <div class="tile plain"><span class="t">檢核學生</span><span class="n">${x.n} 人</span><span class="d">${x.noData ? `! ${x.noData} 人沒有缺曠資料` : through ? `缺曠紀錄到 ${md(through)}` : '還沒有缺曠紀錄'}${x.pending ? `・✕ ${x.pending} 人待驗算` : ''}</span></div>
   </section>`;
