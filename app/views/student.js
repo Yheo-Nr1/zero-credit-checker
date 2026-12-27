@@ -75,6 +75,7 @@ export function studentView(app, cls, result, studentId) {
   const trial = mode !== official;
   const gate = reportGate(app, movesConfirmed(app.data));
   const on = (k) => (k === mode ? ' on' : '');
+  const ref = (k) => (k === official || k === mode ? '' : ' ref-col');   // 參考算法預設收起
   const TABS = [['subjects', '各科判定'], ['att', '缺曠檢核'], ['leave', `請假紀錄（${st.absences.length}）`]];
   const absences = [...st.absences].sort((a, b) => (b.date + String(b.period).padStart(2, '0')).localeCompare(a.date + String(a.period).padStart(2, '0')));
 
@@ -109,18 +110,19 @@ export function studentView(app, cls, result, studentId) {
     ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}
     <section class="card">
       <div class="card-head"><h2>各科判定</h2><span class="no-print actions">${variantSeg(app.ui)}${reportModeSelect(app)}<button class="btn sm" data-action="pick-open" data-scope="student" data-student="${studentId}" ${pend || gate.reason ? 'disabled' : ''} title="${gate.reason}">選擇項目…</button>${['docx', 'xlsx'].map((k) => html`<button class="btn sm" data-action="report-summary" data-scope="student" data-student="${studentId}" data-kind="${k}" ${pend || !subs.some((sr) => !sr.hold?.length && sr.modes[reportModeOf(app)].noExclusion.reached) ? 'disabled title="依所選算法沒有達 1/3 的科目"' : ''}>總表 ${k === 'docx' ? 'Word' : 'Excel'}</button>`)}<button class="btn sm" data-action="report-bundle" data-scope="student" data-student="${studentId}" ${pend || gate.reason ? 'disabled' : ''} title="${gate.reason}">下載本生各科證據報告</button></span></div>
-      <div class="scroll"><table class="t stack stu-subj">
-        <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th>${MODES.map((k) => html`<th class="num${on(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">還能再缺（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
+      <div class="scroll ${app.ui.allModes ? '' : 'ref-hidden'}"><table class="t stack stu-subj">
+        <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">還能再缺（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
         <tbody>${subs.map((sr) => { const v = verdictView(sr, variant, mode); const m = (k) => sr.modes[k][variant];
-          if (pend) return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 待驗算</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺">—</td><td></td></tr>`;
-          if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺">—</td>
+          if (pend) return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 待驗算</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺">—</td><td></td></tr>`;
+          if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="還能再缺">—</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
-          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待再確認</div>` : ''}${doubtMark(doubts.get(sr.subject))}</td>
-            ${MODES.map((k) => html`<td class="num td-num${on(k)}" data-label="${MODE_SHORT[k]}" style="${k !== official ? 'color:var(--muted)' : m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
+          return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待處理</div>` : ''}${doubtMark(doubts.get(sr.subject))}</td>
+            ${MODES.map((k) => html`<td class="num td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}" style="${k !== official ? 'color:var(--muted)' : m(k).reached ? 'color:var(--danger-text);font-weight:700' : ''}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
             <td class="num td-rest" data-label="還能再缺">${officialResult(sr, variant, mode).reached ? 0 : officialResult(sr, variant, mode).remaining}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>
       </table></div>
+      <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button></div>
     </section>` : ''}
 
     ${tab === 'leave' ? html`<section class="cols">

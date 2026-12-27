@@ -80,7 +80,7 @@ export function subjectView(app, cls, result, studentId, subject) {
     const dedText = Object.entries(ded).map(([k, n]) => `${markNames[k] ?? k} ${n}`).join('、');
     const base = s.creditFormula ? s.creditFormula.replace(/＝\d+$/, '') : `課表逐節計數`;
     const cross = r.crossing ? `${fmtDate(r.crossing.date)} ${periodLabel(r.crossing.period)}，累計第 ${r.crossing.cumulative} 節` : '尚未達標';
-    return html`<div class="mode-card">
+    return html`<div class="mode-card${m === official || m === shown ? '' : ' ref-mode'}">
       <div class="card-head"><h3>${modeLabel(m)}（${deductionText(rules, markNames, m)}）${m === official ? html` <span class="pill info">正式</span>` : ''}</h3>
         ${held ? html`<span class="pill danger">✕ 暫停判定</span>` : html`<span class="badge ${r.reached ? 'v-all' : r.level === 'near' ? 'v-near' : r.level === 'remind' ? 'v-remind' : 'v-safe'}">${r.reached ? '✕ 已達' : r.level === 'near' ? '! 預警' : r.level === 'remind' ? '△ 提醒' : '未達'}</span>`}</div>
       <div class="big">${r.numerator} <span class="muted" style="font-size:15px;font-weight:400">／ ${r.total} 節</span></div>
@@ -159,7 +159,8 @@ export function subjectView(app, cls, result, studentId, subject) {
         <span class="no-print">${variantSeg(app.ui)}</span>
         ${majorCount && !held ? html`<span class="small">本科重大變故事假 ${majorCount} 節；${variant === 'noExclusion' ? '排除' : '不排除'}時：${vo.cls === 'all' ? '已達 1/3' : '未達 1/3'}</span>` : ''}
       </div>
-      <div class="mode-cards">${cards}</div>
+      <div class="mode-cards ${app.ui.allModes ? '' : 'ref-hidden'}">${cards}</div>
+      <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button></div>
       ${s.basisNote ? html`<details class="small"${s.basisNote.unexplained.length ? ' open' : ''}><summary>${s.basisNote.unexplained.length ? '! 學分公式和逐節計數有解釋不了的差額' : '● 學分公式和逐節計數為什麼不同'}</summary>
         <ul style="margin:4px 0 0;padding-left:20px">${s.basisNote.lines.map((l) => html`<li>${l}</li>`)}${s.basisNote.unexplained.map((u) => html`<li>第${u.week}週：${u.why}</li>`)}</ul></details>` : ''}
     </section>
