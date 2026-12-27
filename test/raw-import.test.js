@@ -52,7 +52,7 @@ test('課表格子的刪除線：不讀刪掉的字，並列出來請確認', as
 
 test('調課單有刪除線的列：就算對得上也要使用者確認，訊息指出哪一列', async () => {
   const tt = await read(TITLE('高一甲班') + timetableTable(grid()));
-  const slip = (note) => movesTable({ className: '高一甲', range: [115, 9, 7, 9, 11], rows: [['數', [9, 7, 1, 1], [9, 8, 2, 2], note], ['英', [9, 8, 2, 2], [9, 7, 1, 1]]] });
+  const slip = (note) => movesTable({ className: '高一甲', range: [115, 9, 7, 9, 11], rows: [['數', [9, 7, 1, 1], [9, 8, 2, 1], note], ['物', [9, 8, 2, 1], [9, 7, 1, 1]]] });
   const run = async (note) => {
     const mv = await parseMovesDocx(docx(slip(note)), { semester: SEM, classNames: ['高一甲班'] });
     const check = checkMovesAgainstTimetable(mv, { 高一甲: [tt.classes[0].version] }, SEM);

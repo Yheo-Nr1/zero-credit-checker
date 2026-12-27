@@ -13,7 +13,7 @@ import { buildWarningSlip } from '../src/report/warning.js';
 import { renderDocx } from '../src/report/docx.js';
 import { renderXlsx } from '../src/report/xlsx.js';
 
-// 本檔驗的是扣除清單（「不列上課／列為上課」只影響「模式一：只算授課」），所以把它當正式判定算法
+// 本檔驗的是扣除清單（「不列上課／列為上課」只影響「只算授課」），所以把它當正式判定算法
 const setup = () => {
   const data = demoData();
   data.settings.officialMode = 'narrow';
@@ -32,8 +32,8 @@ test('單科明細：算式、清單、開關；總節數和引擎一致', () =>
   const s = setup();
   const out = subjectPage(s);
   const r = narrowOf(s.result, s.st, '數學');
-  assert.match(out, /「模式一：只算授課」的總節數怎麼算/);
-  assert.match(out, new RegExp(`＝ <b>${r.total}</b> <span class="muted">模式一：只算授課總節數`));
+  assert.match(out, /「只算授課」的總節數怎麼算/);
+  assert.match(out, new RegExp(`＝ <b>${r.total}</b> <span class="muted">只算授課總節數`));
   assert.match(out, new RegExp(`${r.numerator} × 3 ＝ ${r.numerator * 3}`));
   assert.match(out, /扣除的日期與事項/);
   assert.match(out, /data-action="ded-set" data-v="off" aria-pressed="true"/);
@@ -60,19 +60,19 @@ test('單筆改成不扣：標「單筆指定」、算式多一段前後對照�
   assert.equal(pinnedCount(s.data), 1);
 });
 
-test('正式判定是模式二：到校都算時：開關、算式卡、整類勾選都看模式二：到校都算，切了正式節數跟著變', () => {
+test('正式判定是到校都算時：開關、算式卡、整類勾選都看到校都算，切了正式節數跟著變', () => {
   const s = setup();
   s.data.settings.officialMode = 'broad';
   recompute(s);
   const broad = () => s.result.students[0].subjects.find((x) => x.subject === '數學').modes.broad.noExclusion.total;
   const before = broad();
   const out = subjectPage(s);
-  assert.match(out, /「模式二：到校都算」的總節數怎麼算/);
+  assert.match(out, /「到校都算」的總節數怎麼算/);
   assert.match(out, /data-action="rule" data-mode="broad"/);
   const exam = find(s.data, '第一次期中考');
   assert.equal(setActual(s.data, exam.ref, false), true);
   recompute(s);
-  assert.ok(broad() > before, '考試改成列為上課，模式二：到校都算的總節數跟著變多');
+  assert.ok(broad() > before, '考試改成列為上課，到校都算的總節數跟著變多');
   assert.match(subjectPage(s), /單筆指定<\/span>/);
   assert.doesNotMatch(String(calendarView(s.app, s.cls)), /ded-restore-all/);
 });
@@ -109,7 +109,7 @@ test('對話框試算：新增一天會寫出各科總節數的變化；不動�
   const values = { date: '2026-10-20', endDate: '', type: 'activity', followWeekday: null, label: '虛構校外教學', periods: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], grades: [], classes: [], allSchool: true, actual: null };
   const snapshot = JSON.stringify(engineInput(s.data, s.cls));
   const out = String(formPreview(s.app, s.cls, values, null, s.st.student));
-  assert.match(out, /存檔後 高一甲班 各科「模式一：只算授課」總節數：.*\d+→\d+/);
+  assert.match(out, /存檔後 高一甲班 各科「只算授課」總節數：.*\d+→\d+/);
   assert.match(out, /「跟類別」目前是不列上課/);
   assert.equal(JSON.stringify(engineInput(s.data, s.cls)), snapshot);
   assert.match(String(formPreview(s.app, s.cls, { ...values, actual: false }, null)), /總節數不變/);
@@ -156,7 +156,7 @@ test('報告與預警單：逐筆寫出實際上課扣不扣，使用者指定�
 
 test('檢核結果矩陣：科目標頭連到單科的扣除清單', () => {
   const s = setup();
-  Object.assign(s.app.ui, { mode: 'combined', overviewView: 'matrix', mobileView: 'list', onlyAlerts: false });
+  Object.assign(s.app.ui, { ovMatrix: true, ovAll: true });
   const out = String(overviewView(s.app, s.cls, s.result));
   const head = out.slice(out.indexOf('<thead>'), out.indexOf('</thead>'));
   const links = [...head.matchAll(/<a class="mx-head" href="#\/subject\/([^\/]+)\/([^"?]+)\?at=ded"/g)];

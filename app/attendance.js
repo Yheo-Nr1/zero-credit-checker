@@ -77,6 +77,19 @@ export function rememberName(data, key, from, to) {
   data.nameFixes = fixes;
 }
 
+/**
+ * 匯入缺曠時確認「是同一人」：記住缺曠檔的寫法；導師輸入了別的正確姓名時，名單一併改名。
+ * @param {{ fixKey, file, roster, classId, studentId }} diff importSummary().nameDiffers 的一列
+ * @param {string} [typed] 導師輸入的正確姓名
+ */
+export function confirmSameName(data, diff, typed = '') {
+  const name = typed.trim() || diff.roster;
+  rememberName(data, diff.fixKey, diff.file, name);
+  if (name === diff.roster) return;
+  const student = data.classes.find((c) => c.id === diff.classId)?.students.find((s) => s.id === diff.studentId);
+  if (student) student.name = name;
+}
+
 /** 在名單上改姓名時呼叫：舊姓名來自缺曠檔（或之前改正過）就一併記住 */
 export function rememberNameEdit(data, student, newName) {
   const no = noOf(student.studentNo);
@@ -204,7 +217,7 @@ export function importSummary(data, analysis, imp) {
   const unmatched = analysis.attendance.students.filter((s) => !m.has(s.student.key)).map((s) => s.student);
   const nameDiffers = [...m.entries()].filter(([, v]) => v.nameDiffers).map(([k, v]) => {
     const st = analysis.attendance.students.find((s) => s.student.key === k)?.student;
-    return { key: k, roster: v.student.name, file: st?.name, fixKey: st ? nameKey(st) : null };
+    return { key: k, roster: v.student.name, file: st?.name, fixKey: st ? nameKey(st) : null, seat: v.student.seat ?? st?.seat ?? null, classId: v.cls.id, studentId: v.student.id, className: v.cls.name };
   });
   const ids = new Set([...m.values()].map((v) => v.cls.id));
 

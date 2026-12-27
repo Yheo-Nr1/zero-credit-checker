@@ -22,7 +22,7 @@ test('互換後重發成三節循環：從原課表算，不搬錯科目；第�
   const moves = [...FIRST, ...again];
   assert.deepEqual(week(moves), { '07': '數學', '08': '英文', '09': '國文', 10: '物理' });
   const r = resolveMoves(moves);
-  assert.deepEqual(moves.map((m) => r.get(m)?.status ?? 'live'), ['superseded', 'duplicate', 'live', 'live', 'live']);
+  assert.deepEqual(moves.map((m) => r.get(m)?.status ?? 'live'), ['corrected', 'corrected', 'live', 'live', 'live'], '更改單找到原單，原單整條鏈停用');
   const inp = input(moves, { absences: [MON, TUE, WED].map((date, i) => ({ id: `x${i}`, studentId: 's', date, period: '1', type: '曠課' })) });
   const res = computeClass(inp);
   assert.deepEqual(res.students[0].absences.map((a) => a.subject), ['數學', '英文', '國文']);

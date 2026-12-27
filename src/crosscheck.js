@@ -24,7 +24,9 @@ const RULES = {
   broad: ['holiday', 'typhoon', 'exam'],
   loose: [],
 };
+import { MODE_LABELS } from './constants.js';
 const MODES = ['narrow', 'broad', 'loose'];
+
 const VARIANTS = ['noExclusion', 'majorExcluded'];
 
 // ---- 日期：用 UTC 毫秒換算天數 ----
@@ -112,17 +114,64 @@ export function recompute(input) {
   const actual = new Map();
   for (let n = s0; n <= s1; n++) actual.set(isoOf(n), plain(n));
 
-  // 調課：待確認不套用；手動取消不套用；同一原訂節次多筆時，改訂內容相同只算一次、內容不同由發單日較晚者覆蓋。
+  // 調課：待確認不套用；手動取消不套用。這一段刻意不引用 slips.js／schedule.js，獨立照同一套規則做一次。
+  const live = (input.moves ?? []).filter((m) => !m.pending);
+  const dropped = new Set();
+  const spot = (x) => `${x.date}|${pk(x.period)}`;
+  const dayOf = (m) => issuedOf(m) ?? m.orderDate ?? '￿';
+  const nth = (m) => m.order ?? Number(/#師?(\d+)/.exec(m.sheetId ?? '')?.[1] ?? 0);
+  const whole = (m) => m.from?.date && m.to?.date && m.from.period != null && m.to.period != null;
+  // 依單分組，照「發單日 → 張次」排
+  const bundles = new Map();
+  live.forEach((m, i) => {
+    const k = m.sheetId && m.sheetId !== '人工' ? [m.source ?? '', m.sheetId, m.className ?? ''].join('|') : `day ${dayOf(m)}`;
+    (bundles.get(k) ?? bundles.set(k, { day: dayOf(m), no: nth(m), at: i, list: [] }).get(k)).list.push(m);
+  });
+  const sheets = [...bundles.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.no - b.no || a.at - b.at));
+  // 更改／取消單：找重疊最多的較早單，停掉重疊列所在的整條換課鏈
+  const earlier = [];
+  const twins = new Set();
+  for (const sh of sheets) {
+    const rows = sh.list.filter((m) => whole(m) && !(m.cancelled && !cancelledBySlip(m)));
+    if (!rows.length) continue;
+    const void_ = rows.some((m) => m.slip === 'cancel');
+    const fix = !void_ && rows.some((m) => m.slip === 'correct' || /更改|更正/.test(m.note ?? ''));
+    const print = [sh.day, void_, fix, ...rows.map((m) => `${spot(m.from)}>${spot(m.to)}`).sort()].join();
+    if (sh.day !== '￿' && twins.has(print)) { for (const m of rows) dropped.add(m); continue; }
+    twins.add(print);
+    if (void_ || fix) {
+      const noted = rows.filter((m) => /更改|更正/.test(m.note ?? ''));
+      const probe = fix && noted.length ? noted : rows;
+      const overlap = (o) => !dropped.has(o) && probe.some((m) => spot(m.from) === spot(o.from) || spot(m.to) === spot(o.to));
+      let target = null, most = 0;
+      for (const old of earlier) {
+        const n = old.filter(overlap).length;
+        if (n && n >= most) { target = old; most = n; }
+      }
+      if (target) {
+        const pool = target.filter((m) => !dropped.has(m));
+        const gone = new Set(pool.filter(overlap));
+        const touches = (m) => [...gone].some((g) => [spot(g.from), spot(g.to)].some((s) => s === spot(m.from) || s === spot(m.to)));
+        for (let more = true; more;) {
+          more = false;
+          for (const m of pool) if (!gone.has(m) && touches(m)) { gone.add(m); more = true; }
+        }
+        for (const m of gone) dropped.add(m);
+        const echo = (m) => [...gone].some((g) => [`${spot(g.from)}>${spot(g.to)}`, `${spot(g.to)}>${spot(g.from)}`].includes(`${spot(m.from)}>${spot(m.to)}`));
+        if (void_ && rows.every(echo)) for (const m of rows) dropped.add(m);
+      }
+    }
+    earlier.push(rows);
+  }
+  // 同一原訂節次多筆時，改訂內容相同只算一次、內容不同由發單日較晚者覆蓋。
   // 但中間若有別的單把課調進這一節（發單日較早），之後的單調的是「調進來的那一科」，不算覆蓋（分開比較）；
   // 除非單據科目就是之前從這一節調走的那一科：那是學校從原課表重發的單，要和之前那筆放在同一輪比較。
-  const live = (input.moves ?? []).filter((m) => !m.pending);
   const arrivals = new Map();   // 'date|p' -> 調入這一節的單的發單日
   for (const m of live) {
-    if (m.cancelled || !issuedOf(m) || !okDate(m.to?.date) || m.to.period == null) continue;
-    const k = `${m.to.date}|${pk(m.to.period)}`;
+    if (dropped.has(m) || m.cancelled || !issuedOf(m) || !okDate(m.to?.date) || m.to.period == null) continue;
+    const k = spot(m.to);
     arrivals.set(k, [...(arrivals.get(k) ?? []), { day: issuedOf(m), subject: m.subject }]);
   }
-  const dropped = new Set();
   const looksLike = (hint, name) => {
     const h = String(hint).replace(/\s/g, '');
     if (h === name) return true;
@@ -130,13 +179,16 @@ export function recompute(input) {
     for (const ch of name) if (ch === h[i]) i++;
     return i === h.length;
   };
+  const glyph = (s) => String(s ?? '').replace(/\s/g, '').replace(/曆/g, '歷');
+  const known2 = [['靈', '靈智教育'], ['數彈', '數學'], ['英作', '英文作文']];
+  const sameCourse = (hint, name) => looksLike(glyph(hint), glyph(name)) || known2.some(([a, b]) => glyph(a) === glyph(hint) && glyph(b) === glyph(name));
   const groups = new Map();
   const departed = new Map();   // 'date|p' -> 已看過、從這一節調走的單 [{ day, subject, era }]（依發單日）
   const inOrder = live.map((m, i) => ({ m, i })).sort((a, b) => { const x = issuedOf(a.m) ?? '', y = issuedOf(b.m) ?? ''; return x < y ? -1 : x > y ? 1 : a.i - b.i; });
   for (const { m } of inOrder) {
-    if (m.cancelled && !cancelledBySlip(m)) continue;
+    if (dropped.has(m) || (m.cancelled && !cancelledBySlip(m))) continue;
     if (!okDate(m.from?.date) || !okDate(m.to?.date) || m.from.period == null || m.to.period == null) continue;
-    const slot = `${m.from.date}|${pk(m.from.period)}`;
+    const slot = spot(m.from);
     const d = issuedOf(m);
     const came = d ? (arrivals.get(slot) ?? []).filter((x) => x.day < d) : [];
     let era = came.length;
@@ -155,7 +207,7 @@ export function recompute(input) {
     if (g.length < 2) continue;
     const bySig = new Map();
     for (const m of g) {
-      const sig = m.cancelled ? 'cancel' : `${m.to.date}|${pk(m.to.period)}`;
+      const sig = m.cancelled ? 'cancel' : spot(m.to);
       const had = bySig.get(sig);
       if (!had) { bySig.set(sig, m); continue; }
       const mNewer = (issuedOf(m) ?? '') > (issuedOf(had) ?? '');
@@ -168,39 +220,55 @@ export function recompute(input) {
     for (const m of left) if (issuedOf(m) > issuedOf(top)) top = m;
     for (const m of left) if (issuedOf(top) > issuedOf(m)) dropped.add(m);
   }
-  // 依發單日一批一批套用（沒有發單日的最後）；同一批先全部移出再全部移入。
+  // 一張一張套用；同一張先全部移出再全部移入（同張裡調進來又調走的最後取）。
   // 每節記下「在這一節的科目」清單（通常一科），每一科帶著它原本排課的日期（追週末補課用）
   const here = new Map();   // 'date|p' -> [{subject, root}]
+  // 早於最早版本的日期：調課的科目用最早那一版推定
+  let first = null;
+  for (const v of versions) if (!first || v.startDate < first.startDate) first = v;
+  const guess = (iso, p) => {
+    const n = dayNo(iso);
+    const wd = makeupOf.has(iso) ? makeupOf.get(iso) : isoWeekday(n);
+    if (!first || iso >= first.startDate || versionAt(iso) || !(wd >= 1 && wd <= 5)) return null;
+    const row = first.cells?.[wd] ?? first.cells?.[String(wd)] ?? {};
+    const hit = Object.entries(row).find(([key]) => pk(key) === p);
+    return hit ? entryOf(hit[1], weekOf(n) % 2 !== 0) : null;
+  };
   const at = (iso, p) => {
     const k = `${iso}|${p}`;
     if (!here.has(k)) {
-      const s = actual.get(iso).get(p);
+      const s = actual.get(iso).get(p) ?? guess(iso, p);
       here.set(k, s ? [{ subject: s, root: iso }] : []);
     }
     return here.get(k);
   };
-  const queue = [];
-  for (const m of live) {
-    if (dropped.has(m) || m.cancelled) continue;
-    if (!okDate(m.from?.date) || !okDate(m.to?.date) || m.from?.period == null || m.to?.period == null) continue;
+  const usable = (m) => {
+    if (dropped.has(m) || m.cancelled || !okDate(m.from?.date) || !okDate(m.to?.date) || m.from?.period == null || m.to?.period == null) return false;
     const fd = dayNo(m.from.date), td = dayNo(m.to.date);
-    if (fd < s0 || fd > s1 || td < s0 || td > s1) continue;
-    queue.push(m);
-  }
-  const batchKey = (m) => issuedOf(m) ?? '￿';
-  for (const b of [...new Set(queue.map(batchKey))].sort()) {
+    return fd >= s0 && fd <= s1 && td >= s0 && td <= s1;
+  };
+  for (const sh of sheets) {
+    const rows = sh.list.filter(usable);
     const moving = [];
-    for (const m of queue.filter((x) => batchKey(x) === b)) {
+    const take = (m) => {
       const list = at(m.from.date, pk(m.from.period));
-      if (!list.length) continue;
+      if (!list.length) return;
       let i = list.length - 1;
       if (list.length > 1 && m.subject) {
-        const j = list.findIndex((x) => looksLike(m.subject, x.subject));
+        let j = list.findIndex((x) => x.subject === m.subject);
+        if (j < 0) j = list.findIndex((x) => sameCourse(m.subject, x.subject));
         if (j >= 0) i = j;
       }
       moving.push({ m, item: list.splice(i, 1)[0] });
+    };
+    const put = () => { for (const { m, item } of moving.splice(0)) at(m.to.date, pk(m.to.period)).push(item); };
+    const wait = [];
+    for (const m of rows) {
+      if (at(m.from.date, pk(m.from.period)).length || !rows.some((o) => o !== m && spot(o.to) === spot(m.from))) take(m);
+      else wait.push(m);
     }
-    for (const { m, item } of moving) at(m.to.date, pk(m.to.period)).push(item);
+    put();
+    for (const m of wait) { take(m); put(); }
   }
   /** 週末補課：這一節的課原本排在週六、週日 */
   const makeupAt = new Set();
@@ -390,6 +458,7 @@ export function recompute(input) {
       const key = `${a.date}|${p}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      if (a.activitySkipped) continue;   // 活動上的曠課登記設為不計
       const d = dayNo(a.date);
       if (d < s0 || d > s1) continue;
       if (here && !here(a.date)) continue;
@@ -418,7 +487,7 @@ export function recompute(input) {
     }
     students.set(st.id, out);
   }
-  return { skipped: null, totals, students };
+  return { skipped: null, totals, students, sessions, moved: new Set(here.keys()) };
 }
 
 /**
@@ -443,7 +512,7 @@ export function crossCheck(input, result) {
     for (const mode of MODES) {
       checked++;
       if (mine[mode] !== theirs.totals[mode]) {
-        mismatches.push({ kind: 'total', subject, mode, expected: mine[mode], actual: theirs.totals[mode], message: `${subject} ${mode} 總節數：第二套算法 ${mine[mode]}，計算引擎 ${theirs.totals[mode]}` });
+        mismatches.push({ kind: 'total', subject, mode, expected: mine[mode], actual: theirs.totals[mode], message: `${subject}（${MODE_LABELS[mode]}）總節數：第二套算法 ${mine[mode]}，計算引擎 ${theirs.totals[mode]}` });
       }
     }
   }
@@ -461,11 +530,32 @@ export function crossCheck(input, result) {
           mismatches.push({
             kind: 'student', studentId: st.student.id, subject: sr.subject, mode, variant: v,
             expected: a, actual: { total: b.total, numerator: b.numerator, reached: b.reached },
-            message: `${st.student.name ?? st.student.id} ${sr.subject}（${mode}、${v}）：第二套算法 ${a.numerator}／${a.total}，計算引擎 ${b.numerator}／${b.total}`,
+            message: `${st.student.name ?? st.student.id} ${sr.subject}（${MODE_LABELS[mode]}${v === 'majorExcluded' ? '、重大事假除外' : ''}）：第二套算法 ${a.numerator}／${a.total}，計算引擎 ${b.numerator}／${b.total}`,
           });
         }
       }
     }
   }
+  // 追查用：差在哪一步、哪一天哪一節（課表／調課／行事曆扣除／缺曠對應）
+  for (const m of mismatches) {
+    if (m.kind === 'subjects') { m.step = '課表'; m.where = []; continue; }
+    m.where = slotDiffs(me, engineSubjects.get(m.subject), m.subject, m.mode);
+    m.step = m.where[0]?.step ?? (m.kind === 'student' && m.expected.total === m.actual.total ? '缺曠對應' : '週數與學分換算');
+  }
   return { skipped: null, ok: mismatches.length === 0, checked, mismatches };
+}
+
+/** 兩套算法在某科的逐節清單哪裡不同 */
+function slotDiffs(me, theirs, subject, mode) {
+  const mine = me.sessions.get(subject) ?? new Map();
+  const eng = new Map((theirs?.sessions ?? []).map((x) => [`${x.date}|${pk(x.period)}`, x]));
+  const out = [];
+  for (const key of new Set([...mine.keys(), ...eng.keys()])) {
+    const a = mine.get(key);
+    const b = eng.get(key);
+    if (a && b && !!a[mode] === !!b.inMode[mode]) continue;
+    const [date, period] = key.split('|');
+    out.push({ date, period, second: !!a?.[mode], engine: !!b?.inMode[mode], step: a && b ? '行事曆扣除' : me.moved.has(key) || b?.move ? '調課' : '課表' });
+  }
+  return out.sort((x, y) => x.date.localeCompare(y.date) || Number(x.period) - Number(y.period));
 }

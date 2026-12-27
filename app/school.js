@@ -216,6 +216,36 @@ export function applyTimetableImport(data, tt, chosenKeys, { semester = null, la
 }
 
 /**
+ * 一次匯入多份課表：依生效日由早到晚一份一份套（和分開匯入的結果相同）。
+ * @param {Array<{ tt: object, from: string }>} files from＝使用者改過的生效日，沒改給空字串
+ */
+export function orderTimetableFiles(files, semester = null) {
+  const at = (f) => f.from || timetablePublishDate(f.tt, semester) || '';
+  return files.map((f, i) => ({ ...f, i })).sort((a, b) => at(a).localeCompare(at(b)) || a.i - b.i);
+}
+
+export function applyTimetableFiles(data, files, chosenKeys, options = {}) {
+  const sum = {};
+  for (const f of orderTimetableFiles(files, options.semester ?? null)) {
+    const out = applyTimetableImport(data, f.tt, chosenKeys, { ...options, from: f.from });
+    for (const [k, v] of Object.entries(out)) sum[k] = k === 'stored' ? Math.max(sum[k] ?? 0, v) : (sum[k] ?? 0) + v;
+  }
+  return sum;
+}
+
+/** 多份課表的預覽：在資料副本上依序試套，回傳每份（照原順序）各班會怎麼處理 */
+export function planTimetableFiles(data, files, chosenKeys, options = {}) {
+  const semester = options.semester ?? null;
+  const copy = structuredClone(data);
+  const plans = [];
+  for (const f of orderTimetableFiles(files, semester)) {
+    plans[f.i] = planTimetableImport(copy, f.tt, semester, f.from);
+    applyTimetableImport(copy, f.tt, chosenKeys, { ...options, from: f.from });
+  }
+  return plans;
+}
+
+/**
  * 先匯入課表、後設定學期時，課表版本還沒有起訖（第 2 步在第 3 步之前）。
  * 學期日期設定後補上：沒有日期的版本照 assembleVersions 的規則排好，已有的日期不動。
  * @returns {number} 補了幾班
@@ -320,11 +350,14 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
       if (mv.cancelled && !ok.has(mv.id)) { add.push(unique({ ...base, cancelled: true, slipCancel: true })); n.cancelled++; }
       else if (ok.has(mv.id)) {
         // 簡稱不符、使用者在預覽勾了「依日期節次套用」：記下確認，重新匯入不必再勾，計算也不再當成錯誤
-        const confirmed = byId.get(mv.id)?.status === 'mismatch' || mv.cancelled;
+        const r = byId.get(mv.id);
+        const confirmed = r?.status === 'mismatch' || mv.cancelled || !!r?.previousVersion;
+        if (isAliasCase(r)) learnAlias(data, sheet.classKey, mv.subject, r.timetableSubject);
         add.push(unique({ ...base, ...(confirmed ? { confirmed: true } : {}) })); n.applied++;
       }
       else if (byId.get(mv.id)?.status === 'mismatch') {
-        add.push(unique({ ...base, pending: true, pendingReason: byId.get(mv.id).message })); n.pending++;
+        const r = byId.get(mv.id);
+        add.push(unique({ ...base, pending: true, pendingReason: r.message, ...(isAliasCase(r) ? { seen: r.timetableSubject } : {}) })); n.pending++;
       } else skip(sheet, mv, byId.get(mv.id)?.message || '無法和課表核對');
     }
     if (!add.length) continue;
@@ -343,7 +376,7 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
       }
       if (sc.moves.some((x) => x.cancelled && !x.slipCancel && (x.id === m.id || sameSlip(x, m)) && same(x, m))) return { ...m, cancelled: true };
       if (!sc.moves.some((x) => x.confirmed && same(x, m))) return m;
-      const { pending, pendingReason, ...rest } = m;
+      const { pending, pendingReason, seen, ...rest } = m;
       if (pending) { n.pending--; n.applied++; }
       return { ...rest, confirmed: true };
     };
@@ -356,6 +389,20 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
   const unreadable = (preview.skipped ?? []).filter((s) => s.reason !== '國中部班級' && s.reason !== '非調課單格式，已略過').length;
   data.school.sources = [...(data.school.sources ?? []), { kind: 'moves', fileName, importedAt: new Date().toISOString(), unapplied, unreadable }];
   return n;
+}
+
+/** 使用者確認「依日期節次套用」且原因是科目寫法不同：這種對應可以記下來 */
+const isAliasCase = (r) => r?.status === 'mismatch' && r.cause === 'subject' && !r.hold && !r.previousVersion && !!r.subject && !!r.timetableSubject;
+
+/** 記住（班、單據寫法、課表科目）；之後匯入遇到同一組只帶入建議，仍要使用者確認 */
+export function learnAlias(data, classKey, hint, subject) {
+  const list = data.school.learnedAliases ?? [];
+  if (list.some((a) => a.classKey === classKey && a.hint === hint && a.subject === subject)) return;
+  data.school.learnedAliases = [...list, { classKey, hint, subject }];
+}
+
+export function forgetAlias(data, index) {
+  data.school.learnedAliases = (data.school.learnedAliases ?? []).filter((_, i) => i !== index);
 }
 
 /**
@@ -413,10 +460,14 @@ export function confirmPendingMove(data, ck, moveId) {
   const sc = data.school?.classes?.[ck];
   if (!sc) return false;
   let hit = false;
+  const target = sc.moves.find((m) => m.id === moveId);
+  // 一張單是一個整體：確認其中一筆待確認的，同一張其他待確認的一起套用
+  const together = (m) => m.id === moveId || (!!target?.pending && !!m.pending && m.sheetId === target.sheetId && m.source === target.source);
   sc.moves = sc.moves.map((m) => {
-    if (m.id !== moveId || m.confirmed) return m;
+    if (!together(m) || m.confirmed) return m;
     hit = true;
-    const { pending, pendingReason, ...rest } = m;
+    const { pending, pendingReason, seen, ...rest } = m;
+    if (seen && m.subject) learnAlias(data, ck, m.subject, seen);
     return { ...rest, confirmed: true };
   });
   return hit;
@@ -433,6 +484,21 @@ export function leftoverMovesOf(data, ck) {
   const cls = data.classes.find((c) => c.classKey === ck) ?? { classKey: ck, name: sc.className, grade: null };
   const { dayMarks } = marksOf(data, cls);
   return leftoverMoves({ semester: { startDate, endDate }, timetableVersions: sc.timetableVersions, moves: sc.moves.filter((m) => !m.pending), dayMarks });
+}
+
+/** 「整張不套用」：待確認的幾筆記成取消（之後可在調課紀錄按「恢復」） */
+export function rejectPendingMoves(data, ck, ids) {
+  const sc = data.school?.classes?.[ck];
+  if (!sc) return 0;
+  const set = new Set(ids);
+  let n = 0;
+  sc.moves = sc.moves.map((m) => {
+    if (!set.has(m.id) || !m.pending) return m;
+    n++;
+    const { pending, pendingReason, seen, ...rest } = m;
+    return { ...rest, cancelled: true };
+  });
+  return n;
 }
 
 /** 取消指定的幾筆調課（和畫面上按「取消調課」相同，可按「恢復」改回來） */

@@ -87,7 +87,9 @@ test('連鎖調課：調進空堂的課再調走一次，核對得到；科目�
   const d = data();
   imp(d, slip('a.docx', '2026-09-01', [['數', '2026-09-07#1', '2026-09-08#5']]));
   const r = imp(d, slip('b.docx', '2026-09-04', [['數', '2026-09-08#5', '2026-09-10#6'], ['化', '2026-09-08#5', '2026-09-10#7']]));
-  assert.deepEqual(r.map((x) => [x.status, x.timetableSubject]), [['ok', '數學'], ['from_empty', null]]);
+  // 一張單是一個整體：第二列沒課，第一列也一起暫緩
+  assert.deepEqual(r.map((x) => [x.status, x.timetableSubject, !!x.sheetHeld]), [['mismatch', '數學', true], ['from_empty', null, true]]);
+  assert.match(r[0].message, /整張待確認/);
   assert.deepEqual(saved(d), ['數 2026-09-07#1>2026-09-08#5', '數 2026-09-08#5>2026-09-10#6']);
 });
 

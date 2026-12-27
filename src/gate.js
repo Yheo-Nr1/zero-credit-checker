@@ -6,7 +6,8 @@
 //   其餘（課表缺漏、行事曆類別錯誤等）對不到單一科目，擋整班。
 // - 待確認事項（同節多課、調課、行事曆待確認）不直接擋：只有最好與最壞的結論不同才擋（見 src/uncertainty.js）。
 // - 學生層級的錯誤：能對到當天實際課表的節次，只擋那一科（同節多課衝突擋所有相關科目）；對不到的擋該生全部科目。
-// - 第二套算法不一致：總節數不同擋該科全班；學生數字不同擋該生該科；科目清單不同擋整班。
+// - 第二套算法不一致（規則 7）：只擋「正式判定的結論兩套不一樣」的學生×科目；結論一樣照常判定、加註。
+//   只有總節數記錄、沒有逐生數字可比時擋該科全班；科目清單不同擋整班。
 // - 判定前檢查（app 端傳入 classIssues）沒過：有列出 subjects 的只擋那些科，否則擋整班。
 
 import { isMoveProblem } from './move-notices.js';
@@ -51,12 +52,19 @@ export function applyHolds(result, { crosscheck = null, classIssues = [] } = {})
       else for (const s of subjects) push(byCell, `${id}|${s}`, r);
     }
   }
+  const agreed = new Map();   // `學生|科目` → 兩套數字不同但結論相同的第一筆
   if (crosscheck && !crosscheck.ok) {
+    const official = result.meta?.officialMode;
+    const perStudent = new Set(crosscheck.mismatches.filter((m) => m.kind === 'student').map((m) => m.subject));
     for (const m of crosscheck.mismatches) {
       const r = { kind: 'crosscheck', message: `第二套算法驗算不一致：${m.message}` };
-      if (m.kind === 'total') push(bySubject, m.subject, r);
-      else if (m.kind === 'student') push(byCell, `${m.studentId}|${m.subject}`, r);
-      else everyone.push(r);
+      if (m.kind === 'total') { if (!perStudent.has(m.subject)) push(bySubject, m.subject, r); }
+      else if (m.kind === 'student') {
+        const key = `${m.studentId}|${m.subject}`;
+        const conclusionDiffers = !m.expected || !m.actual || (m.mode === official && m.expected.reached !== m.actual.reached);
+        if (conclusionDiffers) push(byCell, key, r);
+        else if (!agreed.has(key)) agreed.set(key, m);
+      } else everyone.push(r);
     }
   }
   for (const i of classIssues) {
@@ -73,6 +81,11 @@ export function applyHolds(result, { crosscheck = null, classIssues = [] } = {})
       const seen = new Set();
       sr.hold = reasons.filter((r) => (seen.has(r.message) ? false : seen.add(r.message)));
       if (sr.hold.length) n++;
+      const same = !sr.hold.length && agreed.get(`${st.student.id}|${sr.subject}`);
+      if (same) {
+        const key = `crosscheck|${sr.subject}`;
+        sr.uncertain = [...(sr.uncertain ?? []).filter((i) => i.key !== key), { key, title: `${sr.subject} 兩套算法的節數不同（結論相同）`, detail: same.message, href: '#/todo' }];
+      }
     }
     st.heldSubjects = n;
     held += n;

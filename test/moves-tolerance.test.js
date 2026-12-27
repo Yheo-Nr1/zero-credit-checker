@@ -262,25 +262,32 @@ test('整個資料夾：只有代課的單照樣列為調課單', async () => {
 
 // ───────────── 10. 取消 ─────────────
 
-for (const [label, fileName, title] of [['檔名', '調課單(取消).docx', undefined], ['標題', '調課單.docx', '取消　調　課　通　知　單'], ['標題「已取消」', '調課單.docx', '更改　調　課　通　知　單已取消']]) {
-  test(`${label}含「取消」：待確認、預設不套用，勾選後才套用`, async () => {
+for (const [label, fileName, title, why] of [['檔名', '調課單(取消).docx', undefined, /待確認：可能已取消/], ['標題', '調課單.docx', '取消　調　課　通　知　單', /待確認：取消單找不到要取消的原單/]]) {
+  test(`${label}含「取消」又找不到原單：待確認、預設不套用，勾選後才套用`, async () => {
     const { data, versions } = await school();
     const r = await parse(slip({ rows: SWAP, ...(title ? { title } : {}) }), { fileName });
-    assert.ok(bad(r).some((w) => w.code === 'moves_maybe_cancelled' && /待確認：可能已取消/.test(w.message)));
     const check = checkMovesAgainstTimetable(r, versions, SEM);
     assert.deepEqual(check.results.map((x) => [x.status, x.accepted, x.hold]), [['mismatch', false, true], ['mismatch', false, true]]);
     assert.deepEqual(toEngineMoves(r, check), []);
 
     const mv = previewMoves(data, [{ preview: r, fileName }], [], SEM);
     const page = view(data, mv);
-    assert.match(page, /待確認：可能已取消/);
+    assert.match(page, why);
     assert.match(page, /data-action="mv-confirm"/);
     assert.match(page, /套用 0 筆調課/);
-    const n = applyMovesBatch(data, mv, [mv.rows[0].key]);
-    assert.deepEqual([n.applied, n.pending], [1, 1]);
-    assert.deepEqual(data.school.classes.高一甲.moves.map((m) => [!!m.pending, !!m.confirmed]), [[false, true], [true, false]]);
+    const n = applyMovesBatch(data, mv, mv.rows.map((x) => x.key));
+    assert.deepEqual([n.applied, n.pending], [2, 0]);
+    assert.deepEqual(data.school.classes.高一甲.moves.map((m) => [!!m.pending, !!m.confirmed]), [[false, true], [false, true]]);
   });
 }
+
+test('標題同時寫更改與已取消：照新單套用，但提示看一眼', async () => {
+  const { versions } = await school();
+  const r = await parse(slip({ rows: SWAP, title: '更改　調　課　通　知　單已取消' }));
+  assert.ok(r.warnings.concat(r.sheets.flatMap((s) => s.warnings)).some((w) => w.code === 'moves_title_ambiguous'));
+  const check = checkMovesAgainstTimetable(r, versions, SEM);
+  assert.deepEqual(check.results.map((x) => x.status), ['ok', 'ok']);
+});
 
 test('備註寫取消：預設記成取消；勾「仍要套用」才套用，重新匯入不蓋回', async () => {
   const { data } = await school();
@@ -322,7 +329,7 @@ test('各列日期落在單據期間外：照常套用、不列警告，只給�
   assert.equal(applyMovesBatch(data, mv).applied, 2);
 });
 
-test('三節循環接得回起點不提示；接不回的那一串列待確認，同張其他互換不受影響', async () => {
+test('三節循環接得回起點不提示；接不回的那一串列待確認，整張一起暫緩', async () => {
   const cycle = [row('國', [9, 7, '一', 1], [9, 7, '一', 2]), row('英', [9, 7, '一', 2], [9, 8, '二', 1]), row('數', [9, 8, '二', 1], [9, 7, '一', 1])];
   assert.deepEqual(bad(await parse(slip({ rows: cycle }))), []);
 
@@ -330,10 +337,10 @@ test('三節循環接得回起點不提示；接不回的那一串列待確認�
   assert.deepEqual(movesOf(r).map((m) => !!m.unclosed), [false, false, true]);
   assert.match(bad(r)[0].message, /第 4 列的換課和同一張單其他列對不上.*待確認/);
   const { data, versions } = await school();
-  assert.deepEqual(checkMovesAgainstTimetable(r, versions, SEM).results.map((x) => [x.status, !!x.hold]), [['ok', false], ['ok', false], ['mismatch', true]]);
+  assert.deepEqual(checkMovesAgainstTimetable(r, versions, SEM).results.map((x) => [x.status, !!x.hold, !!x.sheetHeld]), [['mismatch', true, true], ['mismatch', true, true], ['mismatch', true, true]]);
   const mv = previewMoves(data, [{ preview: r, fileName: 'a.docx' }], [], SEM);
   assert.match(view(data, mv), /待確認：和同一張單其他列的換課對不上/);
-  assert.equal(applyMovesBatch(data, mv, [mv.rows[2].key]).applied, 3);
+  assert.equal(applyMovesBatch(data, mv, mv.rows.map((x) => x.key)).applied, 3);
 });
 
 test('原樣打兩次的列只算一次，不因此標待確認', async () => {

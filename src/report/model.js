@@ -65,6 +65,7 @@ const LEVEL_LABELS = { reached: '已達 1/3', near: '預警', remind: '提醒', 
 const STATUS_LABELS = {
   counted: '計入',
   not_counted_type: '不計入（假別）',
+  activity_skipped: '活動上的曠課，導師設為不計',
   no_class: '該節無課',
   non_counted_period: '非計算節次',
   non_credit: '無學分科目',
@@ -75,7 +76,7 @@ const STATUS_LABELS = {
   unknown_type: '假別無法辨識',
   invalid: '資料錯誤',
 };
-const MOVE_STATUS = { applied: '已套用', cancelled: '已取消', superseded: '未套用（被後發單取代）', duplicate: '重複（只算一次）', corrected: '未套用（已被更正單取代）', from_empty: '未套用（原節次無課）', outside_semester: '未套用（學期外）', invalid: '未套用（資料不完整）' };
+const MOVE_STATUS = { applied: '已套用', cancelled: '已取消', superseded: '未套用（被後發單取代）', duplicate: '重複（只算一次）', corrected: '未套用（已被更正單取代）', withdrawn: '未套用（已被取消單取消）', notice: '取消單（只用來指認原單）', from_empty: '未套用（原節次無課）', outside_semester: '未套用（學期外）', invalid: '未套用（資料不完整）' };
 
 /** 日期文字：roc → 115/09/14（一）；iso → 2026-09-14（一） */
 export function formatDate(iso, style = 'roc', withWeekday = true) {

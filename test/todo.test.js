@@ -5,13 +5,19 @@ import { demoData } from '../app/demo.js';
 import { compute } from '../app/model.js';
 import { dismissMoveNotice } from '../app/pending.js';
 import { openItems } from '../app/views/overview.js';
-import { holdGroups, todoView } from '../app/views/todo.js';
+import { todoView } from '../app/views/todo.js';
+import { issuesFor } from '../app/issues.js';
 
-test('暫停判定依原因合併成一組，列出所有受影響的學生', () => {
-  const who = (id, name) => ({ student: { id, seat: 1, name }, subjects: [{ subject: '國文', hold: [{ kind: 'error', code: 'x', message: '虛構原因' }] }] });
-  const groups = holdGroups([who('a', '甲生'), who('b', '乙生')]);
-  assert.equal(groups.length, 1);
-  assert.deepEqual(groups[0].who.map((w) => w.name), ['1 號 甲生', '1 號 乙生']);
+test('同一個原因的暫停判定合併成一項，列出受影響的學生；頁面和清單是同一份', () => {
+  const data = demoData();
+  const cls = data.classes[0];
+  const app = { data, rev: 1, ui: { variant: 'noExclusion' }, pendingList: [] };
+  const who = (id, name) => ({ student: { id, seat: 1, name }, anomalies: [], subjects: [{ subject: '國文', hold: [{ kind: 'error', code: 'x', message: '虛構原因' }] }] });
+  const result = { students: [who('a', '甲生'), who('b', '乙生')], anomalies: [], moveLog: [], subjects: [], readiness: [], crosscheck: { mismatches: [] } };
+  const issues = issuesFor(app, cls, result);
+  assert.equal(issues.open.length, 1);
+  assert.deepEqual([issues.open[0].students.size, issues.open[0].detail], [2, '1 號 甲生・國文、1 號 乙生・國文']);
+  assert.match(String(todoView(app, cls, result)), /2 位學生、1 科暫停判定/);
 });
 
 test('範例資料的待處理頁可產生；按過確認的調課提示不再列在待人工確認', () => {

@@ -397,7 +397,7 @@ function buildInput(data, clsOrView) {
     subjectSettings: cls.subjectSettings ?? {},
     near: s.near,
     students,
-    absences: [...manual, ...att.absences],
+    absences: skipActivity(cls, marks, [...manual, ...att.absences]),
   };
   // 有「缺」才需要判斷返校日（其他假別的缺席與缺曠資料涵蓋日期）；沒有就不帶，報告指紋不變
   if (input.absences.some((a) => ids.has(a.studentId) && normalizeLeaveType(a.type) === 'missing')) {
@@ -440,6 +440,19 @@ function absencesOf(data, cls, ids) {
   att.others = att.others.filter((a) => !overlay.has(key(a)));
   att.rollAbsences = rollAbsences(overlay, ids).map(markMajor);
   return { att, manual: [...manual, ...att.rollAbsences] };
+}
+
+/** 一個行事曆活動的識別：同一天、同名稱 */
+export const activityKey = (date, label) => `${date}|${label}`;
+
+/** 使用者把某個活動上的曠課登記設為「不計」（cls.activityDecisions）：那些節次不進分子 */
+function skipActivity(cls, marks, absences) {
+  const skip = Object.entries(cls.activityDecisions ?? {}).filter(([, v]) => v === 'skip').map(([k]) => k);
+  if (!skip.length) return absences;
+  const all = [...marks.dayMarks, ...marks.periodMarks];
+  const hit = (a) => all.some((m) => m.date <= a.date && a.date <= (m.endDate ?? m.date) && skip.includes(activityKey(m.date, m.label ?? ''))
+    && (!m.periods?.length || m.periods.map(String).includes(String(a.period))));
+  return absences.map((a) => (hit(a) ? { ...a, activitySkipped: true } : a));
 }
 
 /** 缺曠檔事假的重大變故標記：[{ studentId, date, period }]（period 存字串） */

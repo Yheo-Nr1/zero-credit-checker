@@ -251,15 +251,15 @@ test('調課：用全校課表核對；不在檢核的班簡稱不符存成待�
     + movesTable({ className: '高一丙', range: [115, 9, 1, 9, 2], rows: [['國', [9, 1, 2, 1], [9, 2, 3, 1]], ['物', [9, 2, 3, 1], [9, 1, 2, 1]]] }),
   ));
   const check = checkMovesAgainstTimetable(mv, versionsByClass(d), SEM);
-  assert.deepEqual(check.results.map((r) => r.status), ['ok', 'ok', 'mismatch', 'ok'], '其他班也能核對（不是 no_timetable）');
+  assert.deepEqual(check.results.map((r) => r.status), ['ok', 'ok', 'mismatch', 'mismatch'], '其他班也能核對（不是 no_timetable）；有一列不符整張暫緩');
   const n = applyMovesImport(d, mv, check, { fileName: '調課單.docx' });
-  assert.deepEqual(n, { applied: 3, pending: 1, cancelled: 0, cleaned: 0 });
+  assert.deepEqual(n, { applied: 2, pending: 2, cancelled: 0, cleaned: 0 });
   const bing = ensureClassRecord(d, '高一丙');
   assert.equal(bing.scope, 'none');
-  assert.equal(movesOf(d, bing).length, 1, '待確認的不給引擎');
+  assert.equal(movesOf(d, bing).length, 0, '待確認的不給引擎');
   assert.equal(movesOf(d, bing, { withPending: true }).length, 2);
-  assert.equal(engineInput(d, bing).moves.length, 1);
-  // 改成檢核並確認後才套用
+  assert.equal(engineInput(d, bing).moves.length, 0);
+  // 改成檢核並確認後才套用；確認一筆，同一張的另一筆一起套用
   setScope(d, '高一丙', 'class');
   const pendingId = movesOf(d, bing, { withPending: true }).find((m) => m.pending).id;
   assert.ok(confirmPendingMove(d, '高一丙', pendingId));
