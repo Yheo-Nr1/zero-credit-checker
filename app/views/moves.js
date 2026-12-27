@@ -1,5 +1,5 @@
 // 第 4 步 調課單：匯入調課單（預覽對話框）、調課紀錄、待確認的調課、手動新增、「本學期沒有調課」
-import { html, raw, fmtDate, periodLabel, icon, todayIso } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates } from '../ui.js';
 import { moveNote } from './movenote.js';
 import { movesStatus } from './movesconfirm.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
@@ -150,7 +150,7 @@ function movesTab(app, cls, result) {
         <tbody>${moves.map((m, i) => { const l = log.get(m.id); const odd = !m.pending && l?.mismatch; const [c, t] = m.pending ? ['warn', '! 待確認'] : odd ? ['danger', '✕ 科目與課表不符'] : ST[l?.status] ?? ['info', l?.status ?? '—'];
           const at = isAt(app, m);
           const messages = [
-            ...(m.pending && m.pendingReason ? [m.pendingReason] : []),
+            ...(m.pending && m.pendingReason ? [readableDates(m.pendingReason)] : []),
             ...(l?.replacedBy ? [replacedNote(l.replacedBy, l.status)] : []),
           ...(m.pending ? [] : problemNotes(app, cls, result, m)),
           ];
@@ -215,7 +215,7 @@ function schoolMoves(app) {
     ${pendingN ? html`<div class="note warn">! 全校有 ${pendingN} 筆調課簡稱與課表不符（或原始檔有刪除線），存成「待確認」，確認前不套用。</div>` : ''}
     ${rows.length ? html`${filterBar(app, rows, shown)}<div class="scroll"><table class="t stack moves-t">
       <thead><tr><th>序</th><th>班級</th><th>單號</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>狀態</th><th>操作</th></tr></thead>
-      <tbody>${shown.map(({ k, name, m, t }, i) => { const by = replaced.get(m); const messages = m.pending ? (m.pendingReason ? [m.pendingReason] : []) : by ? [replacedNote({ ...by.by, issuedDate: issuedDateOf(by.by) }, by.status)] : []; return html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''} ${messages.length ? 'has-msg' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
+      <tbody>${shown.map(({ k, name, m, t }, i) => { const by = replaced.get(m); const messages = m.pending ? (m.pendingReason ? [readableDates(m.pendingReason)] : []) : by ? [replacedNote({ ...by.by, issuedDate: issuedDateOf(by.by) }, by.status)] : []; return html`<tr class="${m.pending ? 'row-warn' : ''} ${isAt(app, m) ? 'row-focus' : ''} ${messages.length ? 'has-msg' : ''}" tabindex="-1"><td class="muted" data-label="序">${i + 1}</td><td class="td-head nw">${name}${t ? '' : html` <span class="small muted">（不檢核）</span>`}</td><td class="nw" data-label="單號">${sheetLabel(m)}</td><td class="nw" data-label="單據">${m.subject ?? ''}</td><td class="td-full nw" data-label="原訂">${fmtDate(m.from?.date)} ${periodLabel(m.from?.period)}</td><td class="td-full nw" data-label="改訂">${fmtDate(m.to?.date)} ${periodLabel(m.to?.period)}</td>
         <td class="td-full nw">${isAt(app, m) ? AT_PILL : ''}${m.pending ? html`<span class="pill warn">! 待確認</span>` : by ? html`<span class="pill info">${by.status === 'superseded' ? '● 被後發單取代' : by.status === 'corrected' ? '● 已被更正' : by.status === 'withdrawn' ? '● 已被取消單取消' : by.status === 'notice' ? '● 取消單' : '● 重複，只算一次'}</span>` : m.cancelled ? html`<span class="pill info">● 已取消</span>` : html`<span class="pill ok">✓ 已存入</span>`}</td>
         <td class="td-full"><div class="actions">${m.pending ? html`<button class="btn sm primary" data-action="move-confirm" data-ck="${k}" data-id="${m.id}">確認套用</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${k}" data-id="${m.id}">${m.cancelled ? '恢復' : '取消調課'}</button></div></td></tr>${msgRow(m.pending ? 'warn' : 'info', 8, messages)}`; })}</tbody>
     </table></div>${shown.length ? '' : html`<div class="empty-state">沒有符合篩選的調課。</div>`}` : html`<div class="empty-state">全校都沒有調課紀錄。</div>`}

@@ -631,9 +631,36 @@ export function compute(data, cls, rev) {
     applyHolds(result, { crosscheck: result.crosscheck, classIssues: result.readiness.filter((c) => c.blocking && !c.ok) });
     // 調課問題：不擋判定，只在受影響的科目附提示
     applyMoveNotices(result, { classId: cls.id, pending: pendingMovesOf(data, data.classes.find((c) => c.id === cls.id) ?? cls), dismissed: dismissedNotices(data) });
+    readableResult(result, data.semester);
   } catch (e) { result = { error: e }; }
   cache.set(cls.id, { rev, sig, result });
   return result;
+}
+
+/**
+ * 訊息裡的日期一律寫成畫面格式「M/D（週）第 N 節」（第三批回饋規則 21）；學期外的日期加年份。
+ * ISO 只留在資料欄位與檔名。
+ */
+export function readableDates(text, semester) {
+  return String(text ?? '')
+    .replace(/(\d{4})-(\d{2})-(\d{2})( (?=第))?/g, (all, y, m, d) => {
+      const iso = `${y}-${m}-${d}`;
+      if (!dates.isValidDate(iso)) return all;   // 打錯的日期照原文顯示，看得出哪裡錯
+      const outside = semester?.startDate && semester?.endDate && (iso < semester.startDate || iso > semester.endDate);
+      const wd = '日一二三四五六日'[weekdayOf(iso)] ?? '';
+      return `${outside ? `${y}/` : ''}${Number(m)}/${Number(d)}${wd ? `（${wd}）` : ''}`;
+    })
+    .replace(/第(\d+)節/g, '第 $1 節');
+}
+
+/** 引擎訊息換成畫面寫法（只改給人看的文字欄位） */
+function readableResult(result, semester) {
+  const fix = (x) => { if (x) for (const k of ['message', 'detail', 'title']) if (typeof x[k] === 'string') x[k] = readableDates(x[k], semester); };
+  for (const list of [result.anomalies, result.moveNotices, result.readiness, result.crosscheck?.mismatches]) for (const x of list ?? []) fix(x);
+  for (const st of result.students ?? []) {
+    for (const a of st.anomalies ?? []) fix(a);
+    for (const sr of st.subjects) for (const list of [sr.hold, sr.notices, sr.uncertain]) for (const x of list ?? []) { fix(x); for (const i of x.items ?? []) fix(i); }
+  }
 }
 
 /**

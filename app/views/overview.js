@@ -271,7 +271,8 @@ export function pendingItems(result, students) {
   for (const a of all) {
     if (a.acked) continue;
     if (a.code !== 'no_timetable_version' || !a.run) { out.push(a); continue; }
-    const pre = a.message.slice(0, Math.max(0, a.message.indexOf(a.date)));   // 跨班時前面有班名
+    const at = a.message.indexOf(fmtDate(a.date));
+    const pre = a.message.slice(0, Math.max(0, at >= 0 ? at : a.message.indexOf(a.date)));   // 跨班時前面有班名
     const key = `${a.who}|${pre}|${a.run}`;
     const hit = gaps.get(key);
     if (!hit) { const item = { ...a }; gaps.set(key, { item, n: 1, pre }); out.push(item); continue; }

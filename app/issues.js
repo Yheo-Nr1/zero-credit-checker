@@ -7,7 +7,7 @@ import { ELECTIVE_NOTE, LEAVE_TYPES } from '../src/index.js';
 import { MARK_TYPES } from '../src/constants.js';
 import { movesOf, dismissedNotices, activityKey, marksOf, SKIPPABLE_TYPES } from './model.js';
 import { openItems, seatName } from './views/overview.js';
-import { fmtDate, periodLabel } from './ui.js';
+import { fmtDate, periodLabel, readableDates } from './ui.js';
 import { calendarBasis } from './dashboard.js';
 
 export const GROUPS = [['slip', '調課單'], ['crosscheck', '驗算不一致'], ['roster', '缺曠與修課名單']];
@@ -58,7 +58,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
   const sheetsOf = (ids) => [...new Set(ids.map((i) => byId.get(i)).filter(Boolean).map(sheetOf))];
   const push = (ids, fact) => { const sheets = sheetsOf(ids); if (!sheets.length) return false; union(sheets); facts.push({ sheets, moveIds: ids.filter((i) => byId.has(i)), ...fact }); return true; };
 
-  for (const m of moves.filter((x) => x.pending)) push([m.id], { text: m.pendingReason ?? `${short(m.from?.date, m.from?.period)} → ${short(m.to?.date, m.to?.period)} 待確認`, pending: m, noticeKey: noticeKey({ classId: cls.id, code: 'move_pending', moveId: m.id, date: m.from?.date, period: m.from?.period }) });
+  for (const m of moves.filter((x) => x.pending)) push([m.id], { text: m.pendingReason ? readableDates(m.pendingReason) : `${short(m.from?.date, m.from?.period)} → ${short(m.to?.date, m.to?.period)} 待確認`, pending: m, noticeKey: noticeKey({ classId: cls.id, code: 'move_pending', moveId: m.id, date: m.from?.date, period: m.from?.period }) });
   const touched = new Set();   // 調課動到的節次 → 缺曠登記對不上時併到那張單
   const slotMoves = new Map();
   for (const m of result.moveLog ?? []) for (const x of [m.from, m.to]) if (x?.date && byId.has(m.id)) { const k = slotKey(x.date, x.period); slotMoves.set(k, [...(slotMoves.get(k) ?? []), m.id]); }

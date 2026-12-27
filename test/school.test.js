@@ -1,4 +1,5 @@
 // Issue #9：全校每日正式課表＋彈性 0 學分檢核對象（虛構資料）
+import { readableDates } from '../app/model.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { docx, p, timetableTable, movesTable } from './helpers/docx-builder.js';
@@ -56,7 +57,7 @@ function v2Input(d, c) {
 const essence = (r) => JSON.stringify({
   subjects: r.subjects.map((s) => [s.subject, s.totals, s.credits]),
   students: r.students.map((s) => [s.student.id, s.absentTotal, s.subjects.map((x) => [x.subject, x.verdict, x.modes])]),
-  anomalies: r.anomalies.map((a) => a.message).sort(),
+  anomalies: r.anomalies.map((a) => readableDates(a.message)).sort(),   // 網頁把訊息日期換成畫面寫法
 });
 
 test('遷移 v2→v3：課表、調課、行事曆標記搬到全校；手動標記留班級；舊班級設為整班', () => {
