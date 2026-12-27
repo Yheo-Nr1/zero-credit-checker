@@ -17,6 +17,9 @@ import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';
+import { todoView } from '../app/views/todo.js';
+import { sheetRows } from '../app/views/sheetview.js';
+import { readableDates } from '../app/model.js';
 import { manualCheck, goBlock } from '../app/views/movecheck.js';
 import { readFileSync } from 'node:fs';
 
@@ -170,4 +173,20 @@ test('原訂週六沒有課：送出停用；改訂空白標紅；有疑慮先�
   assert.equal(good.ok, true);
   assert.ok(good.warnings.some((w) => w.includes('第二次期中考')));
   assert.match(String(goBlock(good, true)), /data-confirmed="1">仍要新增/);
+});
+
+// ───────── 提示能追到根因（第 01、31 項、規則 10～13） ─────────
+test('內部代號不出現；調課問題卡帶整張單與原始／現在課表；抽屜分頁標 ✕', () => {
+  assert.equal(readableDates('數學 narrow/noExclusion'), '數學 只算授課/不排除重大事假');
+  const d = sample();
+  const b = d.classes[1];
+  const rows = sheetRows({ data: d, rev: 7400 }, b, ['m8']);
+  assert.ok(rows.some((r) => r.m.id === 'm9' && r.tag === '同一張單'));
+  assert.ok(rows.find((r) => r.m.id === 'm8').from.base);
+  const todo = String(todoView({ data: d, rev: 7401, ui: { issueAt: 'nope' } }, classView(d, b), compute(d, b, 7401)));
+  assert.match(todo, /找不到剛才那一項[\s\S]*整張調課單與前後課表/);
+  const c = d.classes[0];
+  const drawer = String(overviewView({ data: d, rev: 7402, ui: { ...freshUi(), drawer: { student: 's1', subject: '數學' } } }, classView(d, c), compute(d, c, 7402)));
+  assert.match(drawer, /class="tab-danger">✕ 數學/);
+  assert.match(drawer, /pill danger">✕ 已達 1\/3<\/span>/);
 });

@@ -335,7 +335,7 @@ function mvPreview(app, mv) {
   const pill = (key, cls, label, n) => html`<button type="button" class="pill ${cls} filter-pill" aria-pressed="${filter === key ? 'true' : 'false'}" data-action="ui" data-key="mvFilter" data-value="${key}">${label} ${n}</button>`;
   return {
     title: '匯入調課單：先確認再套用',
-    sub: `${mv.fileName ?? ''}・${moveN} 筆調課${subN ? `、${subN} 筆代課` : ''}${filter !== 'all' ? `（篩選中，列出 ${rows.length} 筆）` : ''}`,
+    sub: `${mv.fileName ?? ''}・下面的筆數是這次匯入的檔案（全校各班），步驟列的待處理只算檢核班級・${moveN} 筆調課${subN ? `、${subN} 筆代課` : ''}${filter !== 'all' ? `（篩選中，列出 ${rows.length} 筆）` : ''}`,
     pills: html`${pill('all', 'info', '全部調課', moveN)}${pill('ok', 'ok', '✓ 可套用', okN)}${misN ? pill('mismatch', 'warn', `! ${live.some((r) => r.struck || r.hold) ? '要確認' : '簡稱不符'}`, misN) : ''}${cancelN ? pill('cancel', 'warn', '! 可能已取消', cancelN) : ''}${subN ? pill('sub', 'info', '● 代課', subN) : ''}${badN ? pill('bad', 'danger', '✕ 無法套用', badN) : ''}${deletedN ? pill('deleted', 'info', '● 先前刪除過', deletedN) : ''}${haveN ? pill('have', 'info', '● 已匯入過', haveN) : ''}`,
     body: html`
       <p class="small muted">依日期＋節次對照全校課表。簡稱不符、原始檔有刪除線、單據寫取消或換課對不上的可勾「依日期節次套用」；沒勾的存成「待確認」，之後在「調課單」確認。備註寫取消的列預設記成取消，要套用勾「仍要套用」。</p>

@@ -1,5 +1,5 @@
 // 資料模型：存檔的資料結構、預設值、組成計算引擎的輸入。
-import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES, computeClass, dates, importers, officialModeOf } from '../src/index.js';
+import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES, computeClass, dates, importers, officialModeOf, MODE_LABELS } from '../src/index.js';
 import { attachOtherRecords, attendanceFor, attendanceSignature, importStamps, reconcileAttendance } from './attendance.js';
 import { inRange } from '../src/attendance/merge.js';
 import { normalizeLeaveType } from '../src/constants.js';
@@ -619,7 +619,7 @@ export function compute(data, cls, rev) {
     attachOtherRecords(att, result);
     // 驗算機制 B：第二套算法獨立重算總節數與分子，逐項比對
     try { result.crosscheck = crossCheck(input, result); }
-    catch (e) { result.crosscheck = { skipped: null, ok: false, checked: 0, mismatches: [{ kind: 'failed', message: `第二套算法執行失敗（${e.message}）` }] }; }
+    catch (e) { result.crosscheck = { skipped: null, ok: false, checked: 0, mismatches: [{ kind: 'failed', message: '第二套算法沒有跑完，這次無法驗算；請重新整理，仍然出現請回報開發者', detail: e.message }] }; }
     // 驗算機制 D：判定前檢查資料是否齊全
     result.readiness = readinessChecks(data, data.classes.find((c) => c.id === cls.id) ?? cls, result);
     // 待確認事項（調課、同節多課、行事曆待確認）算出最好與最壞的情況；結論不同才暫停判定
@@ -644,6 +644,9 @@ export function compute(data, cls, rev) {
  */
 export function readableDates(text, semester) {
   return String(text ?? '')
+    // 程式內部代號不可以出現在畫面上（第三批回饋第 01 項）
+    .replace(/\bnoExclusion\b/g, '不排除重大事假').replace(/\bmajorExcluded\b/g, '重大事假除外')
+    .replace(/\b(narrow|broad|loose)\b/g, (m) => MODE_LABELS[m])
     .replace(/(\d{4})-(\d{2})-(\d{2})( (?=第))?/g, (all, y, m, d) => {
       const iso = `${y}-${m}-${d}`;
       if (!dates.isValidDate(iso)) return all;   // 打錯的日期照原文顯示，看得出哪裡錯

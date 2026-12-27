@@ -21,7 +21,7 @@ test('第一屏：結論句、狀態標籤、進度與資料範圍；下面是�
 
 test('名單卡：座號姓名、各科缺課與應上節數；「調課單都已匯入」沒確認時下載鈕照常可按，按下去出確認框', () => {
   const s = render();
-  assert.match(s, /1 號 林一帆[\s\S]*數學[\s\S]*缺課 37（曠課 \d+・事假 \d+）／應上 93・超過 1\/3 共 6 節/);
+  assert.match(s, /1 號 林一帆[\s\S]*數學[\s\S]*缺 37（曠課 \d+・事假 \d+）／總節數 93（門檻 31）・超過 6 節/);
   assert.doesNotMatch(s, /data-scope="student-flagged"[^>]*disabled/);
   const other = demoData();
   delete other.settings.movesConfirmed;
@@ -53,7 +53,7 @@ test('事假和曠課分開寫：合計旁列出各假別，不把事假算成�
   const r = result.students[0].subjects.find((x) => x.subject === '數學').modes[officialOf(d)].noExclusion;
   assert.ok(r.personal > 0 && r.absent > 0);
   assert.equal(r.absent + r.personal + r.missing, r.numerator);
-  assert.ok(render().includes(`缺課 ${r.numerator}（曠課 ${r.absent}・事假 ${r.personal}）`));
+  assert.ok(render().includes(`缺 ${r.numerator}（曠課 ${r.absent}・事假 ${r.personal}）`));
   const drawer = render({ drawer: { student: result.students[0].student.id, subject: '數學' } });
   assert.ok(drawer.includes(`曠課 ${r.absent}・事假 ${r.personal}`));
 });
@@ -61,5 +61,5 @@ test('事假和曠課分開寫：合計旁列出各假別，不把事假算成�
 test('明細抽屜：點姓名打開，寫缺／應上、門檻與每次缺席', () => {
   const id = result.students[0].student.id;
   const s = render({ drawer: { student: id, subject: '數學' } });
-  assert.match(s, /role="dialog"[\s\S]*缺課 37 節<\/b>／應上 93 節[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
+  assert.match(s, /role="dialog"[\s\S]*缺 37 節<\/b>／總節數 93（門檻 31）[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
 });

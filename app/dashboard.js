@@ -7,7 +7,7 @@ import { buildWarningSlip } from '../src/report/warning.js';
 import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
 import { monthDay as md } from '../src/date.js';
-import { compute, canCompute, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
+import { compute, canCompute, readableDates, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
 import { effectiveAttendance, overlayOf, rollAbsences } from './roll.js';
 import { mergedAttendance } from './attendance.js';
 import { listEntries, gradeOfName, isImported } from './calendar-list.js';
@@ -318,13 +318,14 @@ export function findGaps(data, classes, today = todayLocal()) {
     for (const s of c.students) for (const h of s.held) for (const r of h.reasons) {
       const [action, label] = holdAction(r.code);
       const g = holds.get(action) ?? { label, subjects: new Set(), students: new Set(), messages: new Set() };
-      g.subjects.add(h.subject); g.students.add(s.student.id); g.messages.add(r.message);
+      g.subjects.add(h.subject); g.students.add(s.student.id); g.messages.add(readableDates(r.message, data.semester));
       holds.set(action, g);
     }
     for (const [action, g] of holds) {
       const names = [...g.subjects];
       const more = g.messages.size > 1 ? `（共 ${g.messages.size} 個原因）` : '';
       add('danger', `${c.name}：${names.length > 4 ? `${names.slice(0, 4).join('、')}等 ${names.length} 科` : names.join('、')}暫停判定，影響 ${g.students.size} 位學生。${[...g.messages][0]}${more}`, action, g.label, c);
+      out.at(-1).subjects = names;   // 畫面用來連到待處理的那一項
     }
   }
 

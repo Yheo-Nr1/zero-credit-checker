@@ -21,7 +21,8 @@ const lines = (result, st, subject, mode, variant, doubt) => {
   const sessions = result.subjects.find((x) => x.subject === subject)?.sessions ?? [];
   const off = sessions.filter((x) => !x.inMode[mode]);
   return html`
-    <p class="dr-big"><b>缺課 ${r.numerator} 節</b>／應上 ${r.total} 節</p>
+    ${r.reached ? html`<p><span class="pill danger">✕ 已達 1/3</span></p>` : ''}
+    <p class="dr-big"><b>缺 ${r.numerator} 節</b>／總節數 ${r.total}（門檻 ${third}）</p>
     ${r.numerator ? html`<p class="dr-split">${splitText(r, true)}</p>` : ''}
     ${doubtMark(doubt)}
     <p class="small">達預警 ${frac(near)} 是 ${warnAt} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `再缺 ${r.remaining + 1} 節就達 1/3。`}</p>
@@ -44,13 +45,14 @@ export function drawerView(app, result, { variant, mode, seatName, actions }) {
   const warned = st.subjects.filter((sr) => !sr.hold?.length && ['reached', 'near'].includes(sr.modes[mode][variant].level));
   const subject = st.subjects.some((x) => x.subject === d.subject) ? d.subject : warned[0]?.subject;
   const sr = st.subjects.find((x) => x.subject === subject);
+  const levelOf = (name) => { const x = st.subjects.find((y) => y.subject === name); return x && !x.hold?.length ? x.modes[mode][variant].level : ''; };
   const tabs = [...new Set([...warned.map((x) => x.subject), ...(subject ? [subject] : [])])];
   const one = st.classId ? result.classes?.find((c) => c.cls.id === st.classId)?.result ?? result : result;
   return html`<div class="drawer-back no-print" data-action="drawer-close"></div>
   <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="dr-title">
     <div class="row"><h2 id="dr-title" tabindex="-1">${seatName(st.student)}</h2><button type="button" class="btn ghost sm" data-action="drawer-close" aria-label="關閉明細">✕</button></div>
     <p class="small">曠課累計 ${st.absentTotal} 節${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
-    ${tabs.length > 1 ? html`<div class="seg" role="group" aria-label="科目">${tabs.map((s) => html`<button type="button" aria-pressed="${s === subject}" data-action="drawer" data-student="${st.student.id}" data-subject="${s}">${s}</button>`)}</div>` : subject ? html`<h3>${subject}</h3>` : ''}
+    ${tabs.length > 1 ? html`<div class="seg" role="group" aria-label="科目">${tabs.map((s) => html`<button type="button" aria-pressed="${s === subject}" data-action="drawer" data-student="${st.student.id}" data-subject="${s}" class="${levelOf(s) === 'reached' ? 'tab-danger' : ''}">${levelOf(s) === 'reached' ? '✕ ' : levelOf(s) === 'near' ? '! ' : ''}${s}</button>`)}</div>` : subject ? html`<h3>${subject}</h3>` : ''}
     ${!sr ? html`<p>沒有科目缺課達 ${frac(nearOf(one))}。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant, totalDoubts(app.data, app.data.classes.find((c) => c.id === (st.classId ?? app.data.currentClassId)) ?? {}, one).get(subject))}
     <div class="actions">${actions(st, sr)}<a class="btn sm" href="#/student/${encodeURIComponent(st.student.id)}${st.classId ? `?class=${encodeURIComponent(st.classId)}` : ''}">到學生頁</a></div>
   </section>`;
