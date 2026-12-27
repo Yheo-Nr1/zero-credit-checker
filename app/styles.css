@@ -1283,12 +1283,9 @@ table.mx td .c.none { color: var(--muted); }
 .slot-choice { flex-wrap: wrap; column-gap: 8px; }
 .stu-main > .card.main { flex: 3 1 520px; }
 .stu-main > .export-card { flex: 1 1 300px; }
-/* 窄於 1200：匯出放在表格上方，三種文件並排 */
-@media screen and (max-width: 1199px) {
-  .stu-main > .export-card { order: -1; flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; }
-  .stu-main > .export-card > :is(h2, p, a) { grid-column: 1 / -1; }
-  .stu-main > .card.main { flex-basis: 100%; }
-}
+/* 寬畫面：匯出在表格旁邊；窄於 1200 排在表格下方，頁首「匯出資料」直接跳過去 */
+@media screen and (min-width: 1200px) { .btn.export-jump { display: none; } }
+@media screen and (max-width: 1199px) { .stu-main > .card.main, .stu-main > .export-card { flex-basis: 100%; } }
 .export-row { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .export-row p { margin: 2px 0 0; }
 .export-row .actions { display: flex; flex-wrap: wrap; gap: 8px; }

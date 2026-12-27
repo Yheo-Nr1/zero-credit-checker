@@ -101,6 +101,7 @@ export function studentView(app, cls, result, studentId) {
     <div class="page-head">
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${tabName}</h1></div>
       <div class="actions no-print">
+        ${tab === 'subjects' ? html`<button type="button" class="btn export-jump" data-action="export-jump">${icon('download', 18)}匯出資料</button>` : ''}
         ${prev ? html`<a class="btn" href="#/student/${encodeURIComponent(prev.student.id)}" aria-label="上一位：${seatName(prev.student)}">${icon('left', 18)}${seatName(prev.student)}</a>` : ''}
         ${next ? html`<a class="btn" href="#/student/${encodeURIComponent(next.student.id)}" aria-label="下一位：${seatName(next.student)}">${seatName(next.student)}${icon('right', 18)}</a>` : ''}
       </div>

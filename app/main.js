@@ -299,7 +299,7 @@ function setTheme(v) {
 /** 頂部（DESIGN.md §3）：第一列品牌、目前班級、0 學分檢核對象、儲存狀態、配色、計算設定；第二列流程導覽列（手機改成步驟選單按鈕） */
 function nav(route, flow) {
   // 學生頁、單科頁的步驟標在進來的那一步（第 5 步點進來就還在第 5 步）
-  const cur = (['student', 'subject'].includes(route) && stepOfRoute(app.ui.from?.name)) || stepOfRoute(route);
+  const cur = ['student', 'subject'].includes(route) && stepOfRoute(app.ui.from?.name) === 'leave' ? 'leave' : stepOfRoute(route);
   const here = route === 'dashboard' ? '缺曠儀表板' : '';
   const viewing = app.ui.cross && route === 'overview' ? '跨班' : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
   const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : here);
@@ -998,6 +998,7 @@ root.addEventListener('click', async (e) => {
           .label = `已新增調課：${fmtDate(value.from.date)} ${periodLabel(value.from.period)} → ${fmtDate(value.to.date)} ${periodLabel(value.to.period)}`;
         render(); break;
       }
+      case 'export-jump': document.querySelector('.export-card')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); document.querySelector('.export-card button:not([disabled])')?.focus({ preventScroll: true }); break;
       case 'mv-open': app.ui.mvOpen = true; render(); break;
       case 'mv-close': app.ui.mvOpen = false; render(); break;
       case 'mv-backdrop': if (e.target === t) { app.ui.mvOpen = false; render(); } break;
