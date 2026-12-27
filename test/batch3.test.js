@@ -17,6 +17,8 @@ import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
 import { overviewView } from '../app/views/overview.js';
+import { calendarView } from '../app/views/calendar.js';
+import { wholeDayExams, examsToPeriods } from '../app/calendar-list.js';
 import { todoView } from '../app/views/todo.js';
 import { sheetRows } from '../app/views/sheetview.js';
 import { readableDates } from '../app/model.js';
@@ -189,4 +191,20 @@ test('內部代號不出現；調課問題卡帶整張單與原始／現在課�
   const drawer = String(overviewView({ data: d, rev: 7402, ui: { ...freshUi(), drawer: { student: 's1', subject: '數學' } } }, classView(d, c), compute(d, c, 7402)));
   assert.match(drawer, /class="tab-danger">✕ 數學/);
   assert.match(drawer, /pill danger">✕ 已達 1\/3<\/span>/);
+});
+
+// ───────── 考試只扣節次：按了才改（第 10 項） ─────────
+test('整天考試可一次改成勾選節次；沒按之前判定不變；事件列寫兩種算法各扣什麼', () => {
+  const d = sample();
+  const n = wholeDayExams(d).length;
+  assert.ok(n > 0, '範例要有整天考試');
+  const c = d.classes[0];
+  const page = String(calendarView({ data: d, rev: 7500, ui: { ...freshUi() } }, c));
+  assert.match(page, /整天扣除[\s\S]*把這 \d+ 筆考試改成只扣勾選的節次/);
+  assert.match(page, /到校都算（正式）：扣整天/);
+  const before = compute(d, c, 7501).subjects.map((s) => s.totals.broad);
+  assert.equal(examsToPeriods(d, [1, 2, 3, 4]), n);
+  assert.equal(wholeDayExams(d).length, 0);
+  const after = compute(d, c, 7502).subjects.map((s) => s.totals.broad);
+  assert.ok(after.some((x, i) => x > before[i]));
 });

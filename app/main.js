@@ -30,7 +30,7 @@ import { classesView, parseRoster, fillSeats, skipExisting } from './views/class
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
 import { refKey, schoolEntries, formPreview } from './views/deductions.js';
-import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
+import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending, examsToPeriods } from './calendar-list.js';
 import { movesView, manualValue, weekdayNote } from './views/moves.js';
 import { manualCheck, sideNote, goBlock } from './views/movecheck.js';
 import { leaveView } from './views/leave.js';
@@ -930,7 +930,7 @@ root.addEventListener('click', async (e) => {
         // 可疑但允許：先列出來，按「仍要新增」才送出
         if (check.warnings.length && d.confirmed !== '1') { app.ui.mv = { ...app.ui.mv, ask: true }; refreshMoveCheck(); break; }
         for (const key of ['from-day', 'to-day', 'from-d', 'to-d', 'subj', 'ask']) if (app.ui.mv) delete app.ui.mv[key];   // 月份、節次留著，下一筆填日期就好
-        applyUndoable(() => change(() => { const s = sch(c); s.moves = [...s.moves, { id: uid('m'), sheetId: '人工', subject: value.subject || undefined, from: { date: value.from.date, period: value.from.period }, to: { date: value.to.date, period: value.to.period }, source: '人工登記' }]; }))
+        applyUndoable(() => { const s = sch(c); s.moves = [...s.moves, { id: uid('m'), sheetId: '人工', subject: value.subject || undefined, from: { date: value.from.date, period: value.from.period }, to: { date: value.to.date, period: value.to.period }, source: '人工登記' }]; })
           .label = `已新增調課：${fmtDate(value.from.date)} ${periodLabel(value.from.period)} → ${fmtDate(value.to.date)} ${periodLabel(value.to.period)}`;
         render(); break;
       }
@@ -1023,6 +1023,14 @@ root.addEventListener('click', async (e) => {
       case 'ded-set':   // 按目前已選的那一邊不動作（不必因此變成「單筆指定」）
         if (t.getAttribute('aria-pressed') !== 'true') change((data) => { setActual(data, calRef(d), d.v === 'off'); });
         break;
+      case 'ded-check': document.getElementById('ded-school')?.scrollIntoView({ behavior: 'smooth' }); break;
+      case 'exam-apply': {
+        if (!armed('exam-periods')) break;
+        let n = 0;
+        const undo = applyUndoable((data) => { n = examsToPeriods(data, app.ui.examPeriods ?? [1, 2, 3, 4]); });
+        undo.label = n ? `已把 ${n} 筆考試改成只扣勾選的節次` : '沒有可以改的考試';
+        render(); break;
+      }
       case 'ded-follow': change((data) => { setActual(data, calRef(d), null); }); break;
       case 'ded-zero': app.ui.dedZero = !app.ui.dedZero; render(); break;
       case 'ded-trash': app.ui.dedTrash = !app.ui.dedTrash; break;
@@ -1679,6 +1687,7 @@ root.addEventListener('change', async (e) => {
           s.timetableVersions = s.timetableVersions.map((x) => (x.id === v.id ? { ...x, cells } : x));
         }); break;
       }
+      case 'exam-period': { const s = new Set(app.ui.examPeriods ?? [1, 2, 3, 4]); if (t.checked) s.add(Number(t.value)); else s.delete(Number(t.value)); app.ui.examPeriods = [...s].sort((a, b) => a - b); app.ui.armed = ''; render(); break; }
       case 'rule': change((data) => {
         const list = new Set(data.settings.modeRules[d.mode]);
         if (t.checked) list.add(d.type); else list.delete(d.type);

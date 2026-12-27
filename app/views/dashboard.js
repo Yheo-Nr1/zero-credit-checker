@@ -223,7 +223,7 @@ function timeline(app, classes, cal, mv) {
   for (let d = `${startDate.slice(0, 7)}-01`; d <= endDate; d = `${addDays(d, 32).slice(0, 7)}-01`) if (d >= startDate) months.push(d);
 
   const calBars = !cal.imported ? bar('gap', startDate, endDate, '✕ 沒有匯入行事曆')
-    : !cal.covers ? bar('unknown', startDate, endDate, '涵蓋日期：重新匯入後才有')
+    : !cal.covers ? bar('unknown', startDate, endDate, app.data.demo ? '範例資料沒有匯入紀錄' : '涵蓋日期：重新匯入後才有')
       : bar('ok', cal.covers.from, cal.covers.to, `${mdRange(cal.covers.from, cal.covers.to)}${cal.pending ? `・待確認 ${cal.pending}` : ''}`);
 
   return html`<div class="dash-tl" role="group" aria-label="各類資料涵蓋的日期">
@@ -282,9 +282,9 @@ function basis(app, classes, gaps) {
     </section>
     <div class="dash-basis">
       <section class="card"><h3>行事曆</h3>
-        <p class="small muted">${cal.fileName ? `${cal.fileName}・${md(cal.importedAt)} 匯入` : cal.imported ? '已匯入（沒有匯入紀錄）' : '還沒有匯入行事曆檔'}</p>
+        <p class="small muted">${cal.fileName ? `${cal.fileName}・${md(cal.importedAt)} 匯入` : cal.imported ? (app.data.demo ? '範例資料沒有匯入紀錄' : '已匯入（沒有匯入紀錄）') : '還沒有匯入行事曆檔'}</p>
         <table class="t"><tbody>
-          <tr><td>檔案涵蓋日期</td><td class="num">${cal.covers ? mdRange(cal.covers.from, cal.covers.to) : cal.imported ? later : '—'}</td></tr>
+          <tr><td>檔案涵蓋日期</td><td class="num">${cal.covers ? mdRange(cal.covers.from, cal.covers.to) : cal.imported ? (app.data.demo ? html`<span class="small muted">範例資料沒有匯入紀錄</span>` : later) : '—'}</td></tr>
           <tr><td>已採用的匯入項目</td><td class="num">${cal.adopted}</td></tr>
           <tr><td>手動新增或改過</td><td class="num">${cal.manual}</td></tr>
           <tr><td>待確認（未計入）</td><td class="num">${cal.pending ? html`<span class="pill warn">! ${cal.pending}</span>` : '0'}</td></tr>

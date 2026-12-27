@@ -476,3 +476,21 @@ export function mergeImport(prev = {}, accepted, pending, { dropMoved = [] } = {
     trash: [...(prev.trash ?? [])],
   };
 }
+
+/** 目前整天扣除的考試（第三批回饋第 10 項）：考完當天照常上課的話，應該只扣考試節次 */
+export const wholeDayExams = (data) => listEntries(data).filter((e) => e.type === 'exam' && !e.pending && !e.periods?.length && deductsActual(data, e));
+
+/**
+ * 把所有整天扣除的考試改成只扣指定節次（使用者 2026-12-27：預設不變，要按了才改）。回傳改了幾筆。
+ * 改一筆會重排清單，所以每次重新找；只落在週末、沒辦法指定節次的那幾筆跳過。
+ */
+export function examsToPeriods(data, periods) {
+  const skip = new Set();
+  const id = (e) => `${e.date}|${e.endDate ?? ''}|${e.label}|${(e.grades ?? []).join()}|${(e.classes ?? []).join()}`;
+  let n = 0;
+  for (let e = wholeDayExams(data).find((x) => !skip.has(id(x))); e && n < 200; e = wholeDayExams(data).find((x) => !skip.has(id(x)))) {
+    const v = { date: e.date, endDate: e.endDate ?? '', type: 'exam', followWeekday: null, label: e.label ?? '', periods: [...periods], grades: e.grades ?? [], classes: e.classes ?? [], allSchool: !e.grades?.length && !e.classes?.length };
+    if (saveEntry(data, e.ref, v, { typeName: '考試' })) skip.add(id(e)); else n++;
+  }
+  return n;
+}

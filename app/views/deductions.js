@@ -7,7 +7,7 @@ import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, modeLabel, o
 import { allMarkTypes, canCompute, compute, engineInput } from '../model.js';
 import { ALL_PERIODS, formEntry, quickPressed,
   listEntries, ceremonyEntries, entriesForClass, listTrash, appliesToGrade, byDate, checkValues, saveEntry,
-  deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey,
+  deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey, wholeDayExams,
 } from '../calendar-list.js';
 
 const WD = ['一', '二', '三', '四', '五'];
@@ -46,6 +46,28 @@ function actions(e) {
     ${e.pending ? html`<button class="btn sm" data-action="cal-adopt" ${refAttrs(e.ref)}>採用</button>` : ''}
     <button class="btn sm" data-action="cal-edit" ${refAttrs(e.ref)}>${icon('edit', 16)}修改</button>
     <button class="btn sm row-del" data-action="cal-del" ${refAttrs(e.ref)}>${icon('trash', 16)}${e.auto ? '停用' : '刪除'}</button>
+  </div>`;
+}
+
+/** 這一筆在兩種扣日子的算法各扣什麼（第三批回饋第 10 項）；「照學分算」一律不扣 */
+export function modeEffect(data, e) {
+  if (!switchable(e)) return '';
+  const deducts = (m) => e.noClass || (typeof e.actual === 'boolean' ? e.actual : data.settings.modeRules[m].includes(e.type));
+  const official = officialOf(data);
+  return html`<div class="small muted mode-effect">${['broad', 'narrow'].map((m) => html`<span>${modeLabel(m)}${m === official ? '（正式）' : ''}：${deducts(m) ? `扣${periodText(e.periods)}` : '不扣'}</span>`)}</div>`;
+}
+
+/** 整天的考試：可以一次改成只扣考試節次（預設不改，按了才改） */
+function examBanner(app) {
+  const n = wholeDayExams(app.data).length;
+  if (!n) return '';
+  const armedNow = app.ui.armed === 'exam-periods';
+  const picked = app.ui.examPeriods ?? [1, 2, 3, 4];
+  return html`<div class="note warn exam-banner" role="status">
+    <p>! 有 ${n} 筆考試目前<b>整天扣除</b>。考完當天照常上課的話，應該只扣考試的節次，總節數才正確。</p>
+    <div class="actions no-print"><span class="small">考試節次：</span>${ALL_PERIODS.filter((p) => p <= 7).map((p) => html`<label class="check"><input type="checkbox" data-action="exam-period" value="${p}" ${picked.includes(p) ? raw('checked') : ''}>第 ${p} 節</label>`)}
+      <button type="button" class="btn sm primary" data-action="exam-apply" ${picked.length ? '' : raw('disabled')}>${armedNow ? `再按一次，把 ${n} 筆考試改成只扣這些節次` : `把這 ${n} 筆考試改成只扣勾選的節次`}</button></div>
+    <p class="small">整天考完就放學的話不用改。改完可用清單上的「修改」逐筆調回。</p>
   </div>`;
 }
 
@@ -130,7 +152,7 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
           <td class="td-head nw">${dateText(e)}</td>
           <td class="td-full l">${e.label}${scopeText(e) !== '全校' ? html` <span class="tag">${scopeText(e)}</span>` : ''} <span class="small muted">${sourceText(e)}</span>${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}</td>
-          <td class="nw" data-label="節次">${periodText(e.periods)}</td>
+          <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
           <td class="td-full l" data-label="本科扣"><b>${p.deducted.length} 節</b> <span class="small muted">${p.sessions.length ? `${which}${p.sessions.length > 6 ? ` 等 ${p.sessions.length} 節` : ''}` : '本科沒課'}</span>
             ${on && p.covered.length ? html`<div class="small">${p.covered.length} 節已由另一筆扣除</div>` : ''}
             ${!on && p.covered.length ? html`<div class="small">另一筆仍扣 ${p.covered.length} 節</div>` : ''}
@@ -190,7 +212,7 @@ export function schoolDeductions(app, cls) {
         <button class="btn sm ghost" data-action="cal-pick-none">取消勾選</button>` : ''}
     </div>` : '';
   const pickBox = (e) => (e.pending ? html`<label class="check no-print"><input type="checkbox" data-action="cal-pick" data-key="${pickKey(e)}" aria-label="勾選 ${e.label}" ${picked.has(pickKey(e)) ? 'checked' : ''}></label> ` : '');
-  return html`<section class="card">
+  return html`${examBanner(app)}<section class="card" id="ded-school">
     <div class="card-head"><h2>扣除清單（行事曆）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
     <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `共扣節數看的是：${real.name}。` : ''}</p>
     ${waiting ? html`<div class="note warn">! ${waiting} 筆待確認，按「採用」前不會計入。</div>` : ''}
@@ -206,7 +228,7 @@ export function schoolDeductions(app, cls) {
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
           <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="small" style="color:var(--warn-text)">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
-          <td class="nw" data-label="節次">${periodText(e.periods)}</td>
+          <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
           <td class="col-scope" data-label="適用">${scopeText(e)}</td>
           <td class="nw" data-label="共扣">${classCell(e)}</td>
           <td data-label="這事件列入上課節數嗎">${switchButton(data, e)}</td>
