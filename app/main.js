@@ -817,7 +817,7 @@ root.addEventListener('click', async (e) => {
         if (!a || !armed(`pend:${d.key}`)) break;
         const src = pendSource(app.data, a);
         if (src?.kind === 'mark') { change((data) => { deleteEntry(data, src.entry.ref); }); toast('已刪除，可在「學期與行事曆」的「已刪除」復原'); break; }
-        change((data) => { deletePending(data, a); }); toast('已刪除，可在清單下方復原'); break;
+        change((data) => { for (const x of src?.kind === 'absence' ? a.members ?? [a] : [a]) deletePending(data, x); }); toast('已刪除，可在清單下方復原'); break;
       }
       case 'movenote-ok': {
         const result = app.ui.cross ? computeAll(app.data, app.rev) : compute(app.data, c, app.rev);

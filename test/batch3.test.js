@@ -16,7 +16,7 @@ import { issuesFor } from '../app/issues.js';
 import { judge } from '../src/engine.js';
 import { remindFor } from '../src/constants.js';
 import { freshUi } from '../app/ui.js';
-import { overviewView } from '../app/views/overview.js';
+import { overviewView, openItems } from '../app/views/overview.js';
 import { dashboardView } from '../app/views/dashboard.js';
 import { splitByMonth } from '../app/views/subject.js';
 import { calendarView } from '../app/views/calendar.js';
@@ -229,4 +229,17 @@ test('儀表板：登記與計入的節數差額列原因；時間軸第一個�
   const page = String(dashboardView({ data: d, rev: 7600, ui: freshUi() }));
   assert.match(page, /缺曠紀錄共 \d+ 節：計入 \d+ 節，另外 \d+ 節不計入/);
   assert.match(page, /\d+\/\d+ 開學/);
+});
+
+// ───────── 同一天同一事件合併成一列（第 24 項） ─────────
+test('考試日的多節事假併成一列，可一次確認', () => {
+  const d = sample();
+  const c = d.classes[0];
+  const exam = d.school.calendar.dayMarks.find((m) => m.type === 'exam');
+  for (const period of ['1', '2', '3']) c.absences.push({ id: `ex${period}`, studentId: 's3', date: exam.date, period, type: 'personal' });
+  const result = compute(d, c, 7700);
+  const rows = openItems({ data: d, rev: 7700 }, classView(d, c), result, result.students).filter((a) => a.code === 'absence_on_exam' && a.studentId === 's3' && a.date === exam.date);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].members.length, 3);
+  assert.match(rows[0].message, /登記事假 3 節（第 1、2、3 節）/);
 });

@@ -316,6 +316,17 @@ export function openItems(app, cls, result, students) {
   const out = [];
   for (const a of pendingItems(result, students).map((x) => ({ ...x, classId: x.classId ?? cls.id }))) {
     if (isAcked(app.data, a) || (isMoveProblem(a) && done.has(noticeKey(a)))) continue;
+    // 同一學生同一天同一事件（考試、假日、活動）併成一列，一次確認或刪除（第三批回饋第 24 項）
+    const event = a.code !== 'absence_on_conflict' && a.studentId && String(a.message).match(/是「(.*?)」，卻登記(.*)$/);
+    if (event && a.code?.startsWith('absence_on_')) {
+      const key = `event|${a.classId}|${a.studentId}|${a.date}|${a.code}|${event[1]}|${event[2]}`;
+      const hit = merged.get(key);
+      if (!hit) { const item = { ...a, members: [a] }; merged.set(key, item); out.push(item); continue; }
+      hit.members.push(a);
+      const pre = String(a.message).slice(0, Math.max(0, String(a.message).indexOf(fmtDate(a.date))));
+      hit.message = `${pre}${fmtDate(a.date)} 是「${event[1]}」，卻登記${event[2]} ${hit.members.length} 節（第 ${hit.members.map((x) => x.period).join('、')} 節）`;
+      continue;
+    }
     if (a.code !== 'absence_on_conflict') { out.push(a); continue; }
     if (okSlots.has(`${a.date}|${a.period}`)) continue;
     const key = `${a.date}|${a.period}|${a.message}`;
@@ -361,6 +372,7 @@ export function pendRow(app, a) {
       ${src ? html`<button class="btn sm row-del ${armedKey ? 'confirm' : ''}" data-action="pend-del" data-key="${key}">${icon('trash', 16)}${armedKey ? '再按一次刪除' : '刪除'}</button>` : ''}
     </span>
     ${open ? pendDetail(a, src) : ''}
+    ${a.severity === 'error' && !isMoveProblem(a) ? '' : html`<span class="small muted pend-help no-print">確認＝紀錄保留，只收起提醒${src ? `；刪除＝拿掉${a.members?.length > 1 ? `這 ${a.members.length} 節` : '這筆'}來源資料` : ''}</span>`}
   </li>`;
 }
 

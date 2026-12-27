@@ -1265,3 +1265,4 @@ table.mx td .c.none { color: var(--muted); }
 .enroll summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .dash-excluded summary { cursor: pointer; min-height: 32px; }
 .dash-excluded details { padding-left: 12px; }
+.pend-help { flex-basis: 100%; }

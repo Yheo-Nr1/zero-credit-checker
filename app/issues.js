@@ -19,6 +19,16 @@ const short = (date, period) => `${fmtDate(date)} ${periodLabel(period)}`;
 const HEADLINES = { total_basis_mismatch: (a) => `${a.subject}：學分公式和實際課表節數對不起來` };
 const clip = (s) => { const head = String(s).split(/[；。]/)[0]; return head.length > 44 ? `${head.slice(0, 43)}…` : head; };
 /** 行事曆上的事件（假日、考試、始業式…）卻有缺曠登記 */
+/** 一位學生一列：「1 號 林一帆 第 1、2、3 節（曠課 3 節）」 */
+const byPerson = (list) => {
+  const groups = new Map();
+  for (const a of list) {
+    const key = `${a.who}|${a.type}`;
+    if (!groups.has(key)) groups.set(key, { who: a.who, type: a.type, periods: [] });
+    groups.get(key).periods.push(a.period);
+  }
+  return [...groups.values()].map((g) => `${g.who}：第 ${g.periods.sort((x, y) => Number(x) - Number(y)).join('、')} 節（${LEAVE_TYPES[g.type] ?? '曠課'} ${g.periods.length} 節）`);
+};
 const onEvent = (a) => Object.keys(MARK_TYPES).some((t) => a.code === `absence_on_${t}`);
 
 /** 跨班時逐班算再合併 */
@@ -153,8 +163,8 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const list = found.length ? found : g.list.map((a) => ({ ...a, type: typeOf(a) ?? 'absent' }));
     const item = make('roster', `activity|${key}`, {
       title: `${fmtDate(g.date)}「${g.label}」上有曠課登記（${list.length} 筆）`,
-      detail: list.map((a) => `${a.who} ${periodLabel(a.period)}`).join('、'),
-      lines: list.map((a) => `${a.who}：${periodLabel(a.period)}（${LEAVE_TYPES[a.type] ?? '曠課'}）`),
+      detail: byPerson(list).join('、'),
+      lines: byPerson(list),
     });
     item.actions.push({ label: '全部改為不計', action: 'activity-decide', data: { class: cls.id, key, value: 'skip' } }, { label: '全部照登記', action: 'activity-decide', data: { class: cls.id, key, value: 'count' } });
   }
