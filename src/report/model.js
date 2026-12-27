@@ -474,7 +474,7 @@ export function buildSubjectReport(result, opts) {
       modeRules: { [mode]: (meta.modeRules[mode] ?? []).map(typeLabel) },
       near: meta.near, countedPeriods: meta.countedPeriods,
     },
-    signers: opts.signers ?? ['製表人', '導師', '教務處', '學務處', '家長簽收'],
+    signers: opts.signers ?? ['製表人', '導師', '教務處', '學務處'],
     checks, checksOk: checks.every((c) => c.ok),
     modes: [{ mode, label: MODE_LABELS[mode] }],
     leaveTypes: LEAVE_TYPES,

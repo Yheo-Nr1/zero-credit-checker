@@ -15,7 +15,7 @@ const out = exportSubjectReport(result, {
   schoolName: '…', termLabel: '115 學年度第 1 學期', className: '…',
   disputes: [{ absenceId, raisedOn, claim, handling, result: '維持'|'更正', decidedOn }], // 選填：家長異議
   dateStyle: 'roc',            // 預設民國日期；'iso' 為西元
-  signers: ['製表人', '導師', '教務處', '學務處', '家長簽收'], // 預設值
+  signers: ['製表人', '導師', '教務處', '學務處'], // 預設值
   sections: ['conclusion', 'weekly'], // 選填：只輸出這些區塊（選擇版）；省略＝完整版
 });
 downloadFile(out.docx);       // 瀏覽器下載

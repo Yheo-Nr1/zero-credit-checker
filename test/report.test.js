@@ -203,14 +203,15 @@ test('壓縮後 Word／Excel 明顯變小，且可讀回', () => {
   const xlsx = renderXlsx(model);
   assert.ok(docx.length < 60000, `docx ${docx.length}`);
   assert.ok(xlsx.length < 60000, `xlsx ${xlsx.length}`);
-  assert.ok(dec.decode(readZip(docx).get('word/document.xml')).includes('家長簽收'));
+  assert.ok(dec.decode(readZip(docx).get('word/document.xml')).includes('學務處'));
   const stored = createZip([{ name: 'a.xml', data: 'x'.repeat(5000) }], undefined, { compress: false });
   assert.ok(stored.length > 5000);
 });
 
-test('簽核欄預設含家長簽收；第5條第2項全文引用並附推算說明', () => {
+test('簽核欄預設不含家長簽收（匯出檔不給家長簽回）；第5條第2項全文引用並附推算說明', () => {
   const { model } = demo();
-  assert.deepEqual(model.signers, ['製表人', '導師', '教務處', '學務處', '家長簽收']);
+  assert.deepEqual(model.signers, ['製表人', '導師', '教務處', '學務處']);
+  assert.ok(!dec.decode(readZip(renderDocx(model)).get('word/document.xml')).includes('家長簽收'));
   assert.ok(model.regulations[0].text.includes('或總修習節數達十八節'));
   const doc = dec.decode(readZip(renderDocx(model)).get('word/document.xml'));
   assert.ok(doc.includes('以「學分 × 週數」推算基準節數'));

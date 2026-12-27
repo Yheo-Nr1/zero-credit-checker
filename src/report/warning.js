@@ -8,7 +8,7 @@ import { enrollmentText } from '../enrollment.js';
 import { REGULATIONS, formatShortDate, taiwanDate } from './model.js';
 
 const COUNTED_TEXT = COUNTED_LEAVE_TYPES.map((t) => LEAVE_TYPES[t]).join('、');
-const STATUS_TEXT = { reached: '✕ 已達', near: '! 預警', remind: '△ 提醒', safe: '注意', no_sessions: '無上課節數' };
+const STATUS_TEXT = { reached: '✕ 已達', near: '! 預警', remind: '△ 提醒', safe: '未達', no_sessions: '無上課節數' };
 const RANK = { reached: 0, near: 1, remind: 2, safe: 3, no_sessions: 4 };
 /** Word 第一頁放得下的表格列數（各科累計＋日期明細，日期換行算多列）；超過就把日期明細整段移到附頁 */
 const WORD_FRONT_ROWS = 34;
@@ -190,17 +190,10 @@ export function buildWarningSlip(result, opts) {
 export const canMiss = (s) => (s.left == null ? '—' : s.left === 0 ? '已達' : s.left === 1 ? '不能再缺課' : s.left - 1);
 
 const dateText = (iso) => (iso ? formatShortDate(iso) : '—');
-const metaLine = (m) => [m.termLabel, `${m.className}　${m.student.seat} 號　${m.student.name}`, `缺曠紀錄到 ${dateText(m.through)}`, `製表 ${dateText(m.generatedAt)}`].filter(Boolean).join('　｜　');
+const metaLine = (m) => [m.termLabel, `${m.className}　${m.student.seat} 號　${m.student.name}`, m.homeroom ? `導師 ${m.homeroom}` : '', `缺曠紀錄到 ${dateText(m.through)}`, `製表 ${dateText(m.generatedAt)}`].filter(Boolean).join('　｜　');
 const SUMMARY_HEAD = ['科目', '學分', '學期總節數', '1/3 門檻', '已累計', '還能再缺', '缺課比例', '狀態'];
 const summaryRow = (s) => [s.subject, s.credits ?? '—', s.total, s.threshold ?? '—', s.counted, canMiss(s), s.ratio, s.status];
 const FILL = { reached: 'F9E5E2', near: 'FBF1DC', remind: 'FDF8EC' };
-const slipLines = (m) => [
-  '家長回條（請於　　月　　日前交回導師）',
-  `${m.className}　${m.student.seat} 號　${m.student.name}　本人已知悉上述缺曠情形。`,
-  '家長簽名：______________　聯絡電話：______________　日期：______________',
-  '意見：______________________________________________________',
-  `導師：${m.homeroom || '______________'}　聯絡方式：______________`,
-];
 
 /**
  * Word 版面密度：第一頁表格列數多時（日期換行算多列）縮字級與行距，維持第一頁 A4 放得下。
@@ -241,9 +234,6 @@ export function renderWarningDocx(m) {
   }
   if (m.other) body.push(para(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。`, { sz: 17, before: sp(60), after: sp(120), shade: 'F5F5F5' }));
   body.push(para('三、說明', { b: true, sz: 20, before: sp(120), after: sp(40) }), ...m.notes.map((n) => para(n, { sz: d.small, after: sp(10), line: d.gap < 1 ? 220 : 240 })));
-  const [title, ...rest] = slipLines(m);
-  body.push(para(`－－－－－－－－－－－－－－－－－－－－－－－－－－－－－－`, { sz: 16, before: sp(120), after: sp(40), align: 'center' }),
-    para(title, { b: true, sz: 20, after: sp(40) }), ...rest.map((t) => para(t, { sz: 18, after: sp(20), ...(d.gap < 1 ? { line: 260 } : {}) })));
   if (appendix) {
     body.push(
       para(APPENDIX_TITLE, { align: 'center', b: true, sz: 28, after: 60, pageBreakBefore: true }),
@@ -296,8 +286,6 @@ function warningSheet(m, appendix) {
   if (m.other) r++;
   full('三、說明', 'lead');
   for (const n of m.notes) full(n);
-  r++;
-  for (const t of slipLines(m)) full(t, 'note', 24);
   let breakAt = 0;
   if (appendix) {
     breakAt = r;

@@ -109,7 +109,7 @@ export function studentView(app, cls, result, studentId) {
     <div class="tabs no-print" role="tablist" aria-label="學生資料">${TABS.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="stuTab" data-value="${k}">${l}</button>`)}</div>
     ${tab === 'att' ? attendanceTab(app, cls, st, att) : ''}
     ${tab === 'subjects' ? html`
-    ${warned.length ? html`<div class="note warn">! ${warned.length} 科缺課達預警門檻（${warned.map((s) => `${s.subject}${s.modes[app.ui.slipMode ?? mode][variant].level === 'reached' ? '已達 1/3' : '預警'}`).join('、')}）。</div>` : ''}
+    ${warned.length ? html`<div class="note warn">! ${warned.length} 科缺課達預警門檻以上（${warned.map((s) => `${s.subject}${s.modes[app.ui.slipMode ?? mode][variant].level === 'reached' ? '已達 1/3' : '達預警門檻'}`).join('、')}）。</div>` : ''}
     ${gate.note}
     ${pend ? html`<div class="note danger">✕ 這位學生的缺曠驗算不一致（${pend}），各科判定先標「待驗算」，不出報告。<button class="btn ghost sm" data-action="ui" data-key="stuTab" data-value="att">看缺曠檢核</button></div>` : ''}
     ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}
