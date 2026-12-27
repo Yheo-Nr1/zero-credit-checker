@@ -251,7 +251,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
     const st = students.find((x) => !x.pendingVerify && has(x)) ?? students.find(has);
     const marked = students.some((x) => x.subjects.some((y) => y.subject === s.subject && y.notices?.length));
     const why = students.map((x) => doubt(x, s.subject)).find(Boolean);
-    const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待再確認">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2" title="${MODES.map((m) => `${modeLabel(m)} ${s.totals[m]} 節`).join('、')}">總 ${s.totals[mode]} 節</div>${why ? html`<div class="h2 st-warn" title="${why}">! 待確認</div>` : ''}`;
+    const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待處理">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2" title="${MODES.map((m) => `${modeLabel(m)} ${s.totals[m]} 節`).join('、')}">總 ${s.totals[mode]} 節</div>${why ? html`<div class="h2 st-warn" title="${why}">! 待確認</div>` : ''}`;
     return html`<th scope="col">${st ? html`<a class="mx-head" href="${dedHref(st, s.subject)}" title="看${s.subject}的扣除清單">${body}</a>` : body}</th>`;
   };
   const cell = (st, s) => {

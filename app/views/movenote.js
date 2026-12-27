@@ -57,8 +57,8 @@ export function moveAlerts(notices, { showSubjects = true } = {}) {
     <button type="button" class="btn sm no-print" data-action="movenote-ok" data-key="${n.key}">確認，解除提示</button>
   </li>`;
   const head = notices.slice(0, 3), rest = notices.slice(3);
-  return html`<section class="card move-alerts" aria-label="調課待再確認">
-    <div class="card-head"><h2>調課待再確認（${notices.length}）</h2><span class="small muted no-print">判定照常顯示；核對過就按「確認」，不會改動任何節數。</span></div>
+  return html`<section class="card move-alerts" aria-label="調課待處理">
+    <div class="card-head"><h2>調課待處理（${notices.length}）</h2><span class="small muted no-print">判定照常顯示；核對過就按「確認」，不會改動任何節數。</span></div>
     <ul>${head.map(item)}</ul>
     ${rest.length ? html`<details><summary class="strong">其餘 ${rest.length} 則</summary><ul>${rest.map(item)}</ul></details>` : ''}
   </section>`;

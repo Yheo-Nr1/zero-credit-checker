@@ -9,8 +9,8 @@ const numOf = (s, current) => {
   const cls = s.key === current ? ' now' : s.state === 'done' ? ' done' : s.state === 'attn' ? ' attn' : s.state === 'blocked' ? ' blocked' : '';
   return html`<span class="num${cls}" aria-hidden="true">${s.num}</span>`;   // 一律寫 1～6，看得出共幾步
 };
-const STATE_WORD = { info: '有資料', done: '已完成', attn: '待確認', todo: '未開始', blocked: '資料不足' };
-/** 目前步驟沒完成時摘要寫「進行中」（模擬頁 第一次準備.html）；完成加 ✓、待確認加 ! */
+const STATE_WORD = { info: '有資料', done: '已完成', attn: '待處理', todo: '未開始', blocked: '資料不足' };
+/** 目前步驟沒完成時摘要寫「進行中」（模擬頁 第一次準備.html）；完成加 ✓、待處理加 ! */
 const summaryOf = (s, current) => (s.key === current && s.state === 'todo' ? '進行中' : s.state === 'done' ? `✓ ${s.summary}` : s.state === 'attn' ? `! ${s.summary}` : s.summary);
 
 function stepLink(s, current) {
@@ -114,6 +114,45 @@ export function prevNextBar(flow, current) {
     <span class="actions">${!next ? '' : complete ? html`<a href="${next.route}" class="btn primary">${nextText} ${icon('right', 18)}</a>`
       : html`${canGoNext(cur) ? html`<a href="${next.route}" class="btn ghost stepbar-skip">先到${nextText.slice(4)}</a>` : ''}<a href="${href}" class="btn primary" ${href === cur.route ? raw('data-action="page-top"') : ''}>還差：${need} ${icon('right', 18)}</a>`}</span>
   </footer>`;
+}
+
+/** 每一步要做到什麼（免學習方案第 2 點） */
+const DONE_WHEN = {
+  classes: '選好要檢核的班級或學生，名單裡有人', timetable: '每班都有課表，學分合計符合規定', calendar: '設定好學期日期，行事曆沒有還沒決定的項目',
+  moves: '調課單都匯入，沒有待處理的調課', leave: '缺曠紀錄已匯入，而且驗算一致', overview: '沒有待處理事項，結果才能定案',
+};
+/** 還沒開始時，「現在該做什麼」寫的那一句 */
+const NOT_YET = {
+  classes: ['還沒選要檢核的班級或學生', '選班級或學生'], timetable: ['還沒有課表', '匯入全校課表'], calendar: ['還沒設定學期日期', '設定學期與行事曆'],
+  moves: ['還沒匯入調課單', '匯入調課單，或確認沒有調課'], leave: ['還沒有缺曠紀錄', '匯入缺曠紀錄'],
+};
+const complete = (s) => s.state === 'done' || s.state === 'info';
+
+/** 依資料狀態只挑一件事（免學習方案第 1 點）。回傳 { text, label, href } */
+export function nextTask(flow, open = 0, final = null) {
+  const step = flow.steps.slice(0, 5).find((s) => !complete(s));
+  if (step?.state === 'todo') return { text: NOT_YET[step.key][0], label: NOT_YET[step.key][1], href: step.route };
+  if (step) {
+    const href = fixRoute(step);
+    return { text: `第 ${step.num} 步${step.label}：${step.summary}`, label: href === '#/todo' ? '去處理' : href === '#/settings' ? '到計算設定修正' : `到第 ${step.num} 步`, href };
+  }
+  if (open) return { text: `有 ${open} 件待處理`, label: '去處理', href: '#/todo' };
+  if (final?.ok) return { text: '可以定案了', label: '下載證據報告', href: '#/overview' };
+  return { text: '資料都到齊了', label: '看檢核結果', href: '#/overview' };
+}
+
+/** 頁首底下的提示卡：這一步要做到什麼（只有步驟頁）＋現在該做什麼。已經在目的地就不重複放按鈕 */
+export function nowCard(flow, route, { open = 0, final = null } = {}) {
+  const cur = flow.steps.find((s) => s.key === route);
+  const task = nextTask(flow, open, final);
+  const ok = cur && (cur.key === 'overview' ? Boolean(final?.ok) : cur.state === 'done');
+  const lack = !cur ? '' : cur.key === 'overview' ? (open ? `${open} 件待處理` : cur.summary) : cur.state === 'todo' ? TODO_NEED[cur.key] : cur.summary;
+  const state = !cur ? '' : ok ? html`<b class="st-ok">✓ 已達成</b>` : cur.state === 'info' && cur.key !== 'overview' ? html`<span class="muted">● ${lack}</span>` : html`<b class="st-warn">! 還差：${lack}</b>`;
+  const here = task.href === `#/${route}`;
+  return html`<aside class="now-card no-print" aria-label="現在該做什麼">
+    ${cur ? html`<p class="small">這一步要做到：${DONE_WHEN[cur.key]}　${state}</p>` : ''}
+    <p class="now-task"><span><span class="small muted">現在該做什麼</span> <b>${task.text}</b></span>${here ? '' : html`<a class="btn sm" href="${task.href}">${task.label} ›</a>`}</p>
+  </aside>`;
 }
 
 /** 頂部只用文字寫檢核對象人數；設定在第 1 步（第三批回饋第 03 項） */

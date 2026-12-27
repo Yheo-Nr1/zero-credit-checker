@@ -74,4 +74,4 @@ export function applyMoveNotices(result, { classId = '', pending = [], dismissed
 }
 
 /** 報告、總表、預警單上的一句話；沒有就是空字串 */
-export const noticeSummary = (notices) => (notices?.length ? `調課待再確認：${[...new Set(notices.map((n) => n.title.replace(/^請再確認 | 的調課$/g, '')))].join('、')}` : '');
+export const noticeSummary = (notices) => (notices?.length ? `調課待處理：${[...new Set(notices.map((n) => n.title.replace(/^請再確認 | 的調課$/g, '')))].join('、')}` : '');

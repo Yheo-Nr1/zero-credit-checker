@@ -160,7 +160,7 @@ export function buildWarningSlip(result, opts) {
     : held.length ? `${subjects.length ? `其餘科目缺課都未達${nearText}；` : ''}${held.length} 科暫停判定，處理後才知道是否達到。`
       : subjects.length ? `貴子弟目前各科缺課都未達${nearText}，請留意出席。` : '目前沒有計入缺課的紀錄。';
 
-  // 有缺課列在表上的科目若有調課待再確認，預警單上寫明（不擋下載）
+  // 有缺課列在表上的科目若有調課待處理，預警單上寫明（不擋下載）
   const moveNotices = [...new Map(st.subjects.flatMap((s) => s.notices ?? []).map((n) => [n.key, n])).values()];
 
   return {

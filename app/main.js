@@ -1,4 +1,5 @@
 // 0 學分檢核小幫手：網頁介面入口（純前端，資料只存在使用者電腦）
+import { remindFor } from '../src/constants.js';
 import { importers, ENGINE_VERSION, DEFAULT_MODE_RULES, halfDayPeriods, normalizeLeaveType } from '../src/index.js';
 import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolder, recallFolder, forgetFolder, downloadData, readDataFile, unwrap, unsavedCount, needsSwitchConfirm } from './storage.js';
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
@@ -36,7 +37,7 @@ import { manualCheck, sideNote, goBlock } from './views/movecheck.js';
 import { leaveView } from './views/leave.js';
 import { rollView, weekModel, fullDiff } from './views/roll.js';
 import { PRESENT, RESET, BRUSHES, overlayOf, baseCodes, cellKey, effectiveCode, sameCode, planBrush, strokeMode, toEvents, undoLast, diffCsv, parseSeats, planCopyWeek, planCopyUntil, rectCells } from './roll.js';
-import { flowNav, flowMobileButton, stepMenu, prevNextBar, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
+import { flowNav, flowMobileButton, stepMenu, prevNextBar, nowCard, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
@@ -445,7 +446,8 @@ function render() {
   }
   if (!verdicts && ready && !app.ui.cross) verdicts = countVerdicts(result);
   const issues = ready && !app.ui.cross ? issuesFor(app, view, result) : null;
-  const flow = flowStatus(app.data, verdicts, issues, issues ? finalStatus(result, issues) : null);
+  const final = issues ? finalStatus(result, issues) : null;
+  const flow = flowStatus(app.data, verdicts, issues, final);
   const cur = stepOfRoute(r.name);
   const y = window.scrollY;
   const focus = captureFocus();
@@ -455,6 +457,10 @@ function render() {
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : '');
+  // 現在該做什麼：放在頁首底下，沒有頁首的頁面放最上面
+  const card = String(nowCard(flow, r.name, { open: issues?.open.length ?? 0, final }));
+  const head = root.querySelector('.page .page-head');
+  if (head) head.insertAdjacentHTML('afterend', card); else root.querySelector('.page')?.insertAdjacentHTML('afterbegin', card);
   window.scrollTo(0, y);
   const dlg = document.querySelector('.dialog > .body');
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
@@ -466,7 +472,11 @@ function render() {
 }
 
 /** 每一頁固定位置的版號（含開始頁） */
-function appFoot() { return html`<footer class="app-foot small muted no-print">0 學分檢核小幫手　版本 ${ENGINE_VERSION}</footer>`; }
+function legendLine() {
+  const near = app.data?.settings.near;
+  return near ? html`<p class="legend">符號：✓ 完成沒問題　! 要注意或待處理　✕ 已達 1/3（要 0 分）。缺課層級：提醒 ${remindFor(near).numerator}/${remindFor(near).denominator}＜預警 ${near.numerator}/${near.denominator}＜已達 1/3。顏色只跟正式判定走。</p>` : '';
+}
+function appFoot() { return html`<footer class="app-foot small muted no-print">${legendLine()}0 學分檢核小幫手　版本 ${ENGINE_VERSION}</footer>`; }
 
 /** 週課表補登的學生清單：重畫後停在原捲動位置；換到清單外的學生（↑↓）時捲到看得到 */
 function keepRollList(top) {
@@ -1069,6 +1079,7 @@ root.addEventListener('click', async (e) => {
       }
 
       // 設定
+      case 'default-restore': change((data) => { data.settings[d.key] = structuredClone(emptyData().settings[d.key]); }); toast('已還原預設'); break;
       case 'settings-reset': if (!armed('settings-reset')) break; change((data) => { data.settings.modeRules = { narrow: [...DEFAULT_MODE_RULES.narrow], broad: [...DEFAULT_MODE_RULES.broad], loose: [] }; }); break;
       case 'marktype-add': {
         const name = val('new-marktype').trim();

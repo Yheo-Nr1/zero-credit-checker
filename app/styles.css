@@ -1117,7 +1117,7 @@ table.t tr.row-msg > td.info { color: var(--info-text); }
   table.t:not(.stack) tr.row-msg > td > div { position: sticky; left: 8px; max-width: calc(100vw - 72px); }
 }
 
-/* 調課待再確認提示 */
+/* 調課待處理提示 */
 .move-alerts ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .move-alerts li.move-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .move-alert-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
@@ -1268,3 +1268,8 @@ table.mx td .c.none { color: var(--muted); }
 .pend-help { flex-basis: 100%; }
 .field select.short { width: auto; align-self: flex-start; }
 .problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; flex-basis: 100%; }
+.now-card { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: 8px 16px; }
+.now-card p { margin: 0; }
+.now-task { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.app-foot .legend { margin: 0 0 4px; }
+.changed { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; }

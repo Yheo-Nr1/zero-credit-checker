@@ -2,7 +2,7 @@
 import { remindFor } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
-import { allMarkTypes } from '../model.js';
+import { allMarkTypes, emptyData } from '../model.js';
 import { stepHead, fileButton } from './shell.js';
 import { pinnedCount } from './deductions.js';
 import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts } from '../credits.js';
@@ -36,12 +36,17 @@ function rulesTab(app) {
   </section>`;
 }
 
+/** 預設值就是學校規定；改過的寫「已改過」並可單獨還原（免學習方案第 5 點） */
+const DEFAULTS = emptyData().settings;
+const changed = (s, key) => (JSON.stringify(s[key]) === JSON.stringify(DEFAULTS[key]) ? ''
+  : html`<span class="changed"><span class="pill info">● 已改過</span> <button type="button" class="btn sm" data-action="default-restore" data-key="${key}">還原預設</button></span>`);
+
 /** 正式判定算法：影響全部頁面，放在分頁上面最顯眼的地方（第三批回饋第 26 項） */
 function officialCard(app) {
   const rules = app.data.settings.modeRules;
   const official = officialOf(app.data);
   return html`<section class="card">
-      <h2>正式判定依哪一種算法</h2>
+      <h2>正式判定依哪一種算法 ${changed(app.data.settings, 'officialMode')}</h2>
       <p class="small">總覽、各頁、預警單、證據報告與缺課二分之一提示都依這一項。下面寫的扣除內容是目前的勾選，改勾選會跟著變。</p>
       <div class="rule-summary" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(rules, allMarkTypes(app.data)).map((x) => html`<label class="check" style="align-items:flex-start"><input type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${x.key}" ${x.key === official ? 'checked' : ''} style="margin-top:3px"><span><b>${x.mode}</b><br><span class="small muted">${x.text}</span></span></label>`)}</div>
     </section>`;
@@ -89,7 +94,7 @@ function creditsTab(app, cls, result) {
     </section>
     ${subjectCard(app, cls, result)}
     <section class="card">
-      <h2>零星週與週數</h2>
+      <h2>零星週與週數 ${changed(s, 'weekRule')}</h2>
       ${[['partialActual', '零星週按實際上課日算（預設）', '開學週、休業式週不滿一週時，只算實際有上課那幾天的節數；休業式中午以後不算'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="check" style="align-items:flex-start"><input type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'partialActual') === k ? 'checked' : ''} style="margin-top:3px"><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
       ${s.weekRule === 'count' ? html`<label class="check">週數<input type="number" min="1" max="30" value="${s.weekCount ?? ''}" data-action="set-num" data-key="weekCount" style="width:80px"></label>` : ''}
     </section>`;
@@ -100,9 +105,12 @@ function reportTab(app) {
   return html`<section class="card">
       <h2>警示</h2>
       <label class="field">「預警」門檻<select class="short" data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
+      ${changed(s, 'near')}
       <p class="small muted">缺課（曠課＋事假＋缺）達總節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級，改預警門檻時跟著調整。</p>
       <label class="field">停課半天與休業式的「上午」到第幾節<select class="short" data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>${n === 1 ? '只有第 1 節' : `第 1～${n} 節`}（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
+      ${changed(s, 'amLast')}
       <label class="field">曠課累計提示（節）<input type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert" style="width:100px"></label>
+      ${changed(s, 'absentAlert')}
       <p class="small muted">計入的節次：第 1～7 節（第 0 節、輔導課、課後營隊不計）。</p>
     </section>
     <section class="card">

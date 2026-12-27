@@ -1,4 +1,5 @@
 // 第三批回饋（docs/交接-2026-12-27-第三批回饋清單.md）的測試案例。資料全部虛構。
+import { nowCard, nextTask } from '../app/views/shell.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statTotal, statRecords, isStatPeriod } from '../src/attendance/index.js';
@@ -9,7 +10,7 @@ import { movesFacts, movesAskDialog, movesStatus } from '../app/views/movesconfi
 import { movesSignature } from '../app/model.js';
 import { demoData } from './helpers/demo-fixture.js';
 import { demoData as sample, DEMO_NOTE } from '../app/demo.js';
-import { compute, classView } from '../app/model.js';
+import { compute, classView, emptyData } from '../app/model.js';
 import { creditStats, creditCheck, creditDoubt, totalDoubts } from '../app/credits.js';
 import { flowStatus } from '../app/flow.js';
 import { issuesFor } from '../app/issues.js';
@@ -253,4 +254,16 @@ test('提示不蓋住底部按鈕；錯誤訊息持續顯示在操作位置', ()
   assert.match(main, /function problem\(msg\)/);
   assert.match(main, /problem\(`發生錯誤：\$\{err\.message\}`\)/);
   assert.doesNotMatch(main, /[^.\w]toast\(`發生錯誤/);
+});
+
+// ───────── 免學習：現在該做什麼、完成條件 ─────────
+test('現在該做什麼只顯示一件事；步驟頁寫完成條件', () => {
+  const d = sample();
+  const flow = flowStatus(d);
+  assert.equal(nextTask(flowStatus(emptyData())).href, '#/classes');
+  assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 3).text, /有 3 件待處理/);
+  assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 0, { ok: true }).text, /可以定案/);
+  const card = String(nowCard(flow, 'timetable'));
+  assert.match(card, /這一步要做到：每班都有課表，學分合計符合規定/);
+  assert.match(card, /現在該做什麼/);
 });
