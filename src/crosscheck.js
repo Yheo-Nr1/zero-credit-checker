@@ -17,9 +17,8 @@ const LEAVE_CODE = {
 const CODES = ['absent', 'personal', 'sick', 'official', 'bereavement', 'menstrual', 'wellbeing', 'maternity', 'disaster', 'missing', 'late', 'early', 'self', 'other'];
 /** 計入 1/3：曠課、事假、缺 */
 const COUNTED = ['absent', 'personal', 'missing'];
-// 有學分的課（另外實作，不引用 credit-rules.js）：課名含這些字不算；只排在這些時段（星期#節次）的課不算
+// 有學分的課（另外實作，不引用 credit-rules.js）：課名含這些字不算；不看時段
 const NON_CREDIT_WORDS = ['彈性', '充實', '自主學習', '社團', '自治', '(輔)', '（輔）', '課後'];
-const NON_CREDIT_SLOTS = [[3, ['6', '7']]];
 const BUILTIN_MARKS = ['holiday', 'typhoon', 'exam', 'mock', 'activity', 'opening', 'closing'];
 const RULES = {
   narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'activity'],
@@ -53,29 +52,13 @@ function leaveCode(t) {
   const s = String(t).trim();
   return CODES.includes(s) ? s : (Object.prototype.hasOwnProperty.call(LEAVE_CODE, s) ? LEAVE_CODE[s] : null);
 }
-/** 課名 → 有沒有學分。rules＝input.creditRules（沒給用預設） */
+/** 課名 → 有沒有學分（只看課名，不看時段）。rules＝input.creditRules（沒給用預設） */
 function creditOf(settings, versions, counted, rules) {
   const words = Array.isArray(rules?.keywords) ? rules.keywords.map(String) : NON_CREDIT_WORDS;
-  const slots = Array.isArray(rules?.slots) ? rules.slots.map((x) => [Number(x.weekday), (x.periods ?? []).map(pk)]) : NON_CREDIT_SLOTS;
-  const badSlot = (wd, p) => slots.some(([w, ps]) => w === Number(wd) && ps.includes(pk(p)));
-  const where = new Map();   // 課名 → { bad, good }
-  for (const v of versions) for (const [wd, row] of Object.entries(v?.cells ?? {})) for (const [p, cell] of Object.entries(row ?? {})) {
-    if (!counted.has(pk(p))) continue;
-    const names = cell && (cell.odd !== undefined || cell.even !== undefined) ? [cell.odd?.subject, cell.even?.subject] : [cell?.subject];
-    for (const raw of names) {
-      const n = String(raw ?? '').trim();
-      if (!n) continue;
-      const w = where.get(n) ?? { bad: false, good: false };
-      if (badSlot(wd, p)) w.bad = true; else w.good = true;
-      where.set(n, w);
-    }
-  }
   return (subject) => {
     const v = settings?.[subject]?.credited;
     if (typeof v === 'boolean') return v;
-    if (words.some((w) => subject.includes(w))) return false;
-    const w = where.get(String(subject).trim());
-    return !(w && w.bad && !w.good);
+    return !words.some((w) => subject.includes(w));
   };
 }
 const issuedOf = (m) => m.issuedDate ?? /@(\d{4}-\d{2}-\d{2})(~\d+)?$/.exec(m.sheetId ?? '')?.[1] ?? null;
