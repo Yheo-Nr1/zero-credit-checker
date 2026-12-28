@@ -313,7 +313,7 @@ table.grid thead th { background: var(--surface-sunk); font-size: var(--fs-base)
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); padding: var(--sp-md); background: var(--surface-sunk); border-radius: var(--radius-md); }
 .tools .btn[aria-pressed="true"] { background: var(--select); color: var(--on-select); border-color: var(--select); }
 .tabs { display: flex; gap: var(--sp-xs); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.tabs button { font: inherit; font-weight: 400; min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px 8px 0 0; background: var(--tab-back); color: var(--ink); cursor: pointer; }
+.tabs button { font: inherit; font-weight: 400; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--tab-back); color: var(--ink); cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--surface); border: 1px solid var(--line); border-bottom: 0; margin-bottom: -1px; color: var(--ink); }
 /* 頁面主要分頁（計算設定）：大、明顯 */
 .tabs.big { gap: var(--sp-1h); border-bottom: 3px solid var(--select); }
