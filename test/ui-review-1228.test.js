@@ -259,3 +259,14 @@ test('調課單預覽：拿掉的教師聯重複寫在副標題', () => {
   const file = (fileName, n) => ({ fileName, preview: { warnings: [], stats: { teacherDuplicates: n } }, rows: [], unmatched: [], check: {}, ignored: [], temp: [] });
   assert.equal(combineMoves([file('a.docx', 3), file('b.pdf', 2), file('c.pdf')]).duplicates, 5);
 });
+
+test('#204 頁首「目前查看」選高三：第 3 步行事曆只列高三，不再有第二個年級選單', () => {
+  const d = demoData();
+  const page = calPage(d, { calView: 'grade', cross: true, range: { grade: 3 } });
+  assert.match(page, /・高三<\/h2>/);
+  assert.match(page, /年級：高三（跟著頁首「目前查看」）/);
+  assert.doesNotMatch(page, /data-key="calGrade"/);
+  assert.doesNotMatch(gridHead(page), /高一|高二/);
+  // 頁首是全校：照舊可以在頁面裡選年級
+  assert.match(calPage(d, { calView: 'grade', cross: true, range: null }), /data-key="calGrade"/);
+});

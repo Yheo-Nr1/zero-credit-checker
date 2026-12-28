@@ -319,7 +319,9 @@ export function schoolDeductions(app, cls, scoped = {}) {
   const regular = (e) => switchable(e) && !e.noClass && !deductsActual(data, e);
   const all = everything.filter((e) => !regular(e));
   const normalAll = everything.filter(regular);
-  const g = Number(app.ui.calGrade) || 0;
+  // 頁首「目前查看」選了某年級：年級就跟著頁首（範圍只在頁首選；Issue #204），頁面裡的年級選單不出現
+  const headGrade = app.ui.cross && app.ui.range?.grade != null && [1, 2, 3].includes(Number(app.ui.range.grade)) ? Number(app.ui.range.grade) : 0;
+  const g = headGrade || Number(app.ui.calGrade) || 0;
   const t = app.ui.calType || '';
   // 第 2 項：頁首選一班時只列適用這班的項目（可以展開看其他）
   const real0 = realClass(app, cls);
@@ -380,7 +382,7 @@ export function schoolDeductions(app, cls, scoped = {}) {
     <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `「扣掉幾節」欄是${real.name}那天扣掉的有學分課節數；要看別班，在頁首「目前查看」換班。` : crossCells ? '「各班扣掉幾節」依年級列出各班那天扣掉幾節有學分的課（第 8、9 節與沒有學分的課不算）；同年級各班不同時寫出範圍。整天的項目＝那班當天全部有學分的課。' : ''}</p>
     ${waiting ? html`<div class="note warn">! ${waiting} 筆待確認，按「採用」前不會計入。</div>` : ''}
     <div class="toolbar">
-      <label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>
+      ${headGrade ? html`<span class="small">年級：${GRADE[headGrade]}（跟著頁首「目前查看」）</span>` : html`<label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>`}
       <label class="field">類別<select data-action="cal-filter" data-key="calType">${opt('', '全部', t)}${opt('pending', '只看待確認', t)}${usedTypes.map((k) => opt(k, typeName(types, k), t))}</select></label>
       <span class="seg" role="group" aria-label="呈現方式"><button type="button" class="btn sm" data-action="cal-view" data-value="grade" aria-pressed="${view === 'grade'}">年級並排</button><button type="button" class="btn sm" data-action="cal-view" data-value="list" aria-pressed="${view === 'list'}">逐筆清單</button></span>
       <span class="small muted">${g ? `${GRADE[g]}適用 ${rows.length} 筆（全校共 ${all.length} 筆）` : `顯示 ${rows.length}／${all.length} 筆`}</span>
