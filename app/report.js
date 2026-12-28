@@ -54,7 +54,8 @@ export function reportItems(result, { mode, variant = 'noExclusion', scope = 'fl
  * mode 省略＝正式算法；summaries=true 時，清單裡每位有達標科目的學生另附一份總表。
  * 回傳 { file: {bytes, fileName, mime}, count, summaryCount, failed: [{studentId, subject, message}] }
  */
-export function bundleReports(data, cls, result, items, kinds = ['docx', 'xlsx'], label = '證據報告', sections, now = new Date(), { mode, summaries = false } = {}) {
+/** 一班要打包的檔案：各科證據報告＋每位學生總表 */
+function collectFiles(data, cls, result, items, kinds, sections, now, { mode, summaries }) {
   const files = [];
   const failed = [];
   // 同一批共用：輸入資料與資料指紋只算一次（每份都重算 SHA-256 在整班打包時很慢）、同一個產生時間
@@ -65,7 +66,7 @@ export function bundleReports(data, cls, result, items, kinds = ['docx', 'xlsx']
       const out = subjectReport(data, cls, result, it.studentId, it.subject, sections, shared);
       for (const k of kinds) files.push({ name: out[k].fileName, data: out[k].bytes });
     } catch (err) {
-      failed.push({ ...it, message: err.message });
+      failed.push({ ...it, className: cls.name, message: err.message });
     }
   }
   let summaryCount = 0;
@@ -76,17 +77,46 @@ export function bundleReports(data, cls, result, items, kinds = ['docx', 'xlsx']
       for (const k of kinds) files.push({ name: out[k].fileName, data: out[k].bytes });
       summaryCount++;
     } catch (err) {
-      failed.push({ studentId, subject: '總表', message: err.message });
+      failed.push({ studentId, subject: '總表', className: cls.name, message: err.message });
     }
   }
-  const day = taiwanDate(now).replace(/-/g, ''); // 台灣日期（UTC+8），與報告內文一致
   const names = uniqueFileNames(files.map((f) => f.name)); // 同名檔案（例如兩位同名同座號）不互相覆蓋
   files.forEach((f, i) => { f.name = names[i]; });
+  return { files, failed, summaryCount, count: items.length - failed.filter((f) => f.subject !== '總表').length };
+}
+
+export function bundleReports(data, cls, result, items, kinds = ['docx', 'xlsx'], label = '證據報告', sections, now = new Date(), { mode, summaries = false } = {}) {
+  const got = collectFiles(data, cls, result, items, kinds, sections, now, { mode, summaries });
+  const day = taiwanDate(now).replace(/-/g, ''); // 台灣日期（UTC+8），與報告內文一致
   return {
-    file: { bytes: createZip(files, now), fileName: `${fileNamePart(label)}_${fileNamePart(cls.name)}_${day}.zip`, mime: 'application/zip' },
-    count: items.length - failed.filter((f) => f.subject !== '總表').length,
-    summaryCount,
-    failed,
+    file: { bytes: createZip(got.files, now), fileName: `${fileNamePart(label)}_${fileNamePart(cls.name)}_${day}.zip`, mime: 'application/zip' },
+    count: got.count,
+    summaryCount: got.summaryCount,
+    failed: got.failed,
+  };
+}
+
+/** 第 1 項：全校（或一個年級）一次打包，每班一個資料夾 */
+export function bundleSchool(data, parts, kinds = ['docx', 'xlsx'], label = '證據報告', scopeName = '全校', sections, now = new Date(), { mode, summaries = false } = {}) {
+  const files = [];
+  const failed = [];
+  let count = 0;
+  let summaryCount = 0;
+  let classCount = 0;
+  const folders = uniqueFileNames(parts.map((p) => fileNamePart(p.cls.name)));
+  parts.forEach((p, i) => {
+    if (!p.items.length) return;
+    const got = collectFiles(data, p.cls, p.result, p.items, kinds, sections, now, { mode, summaries });
+    for (const f of got.files) files.push({ name: `${folders[i]}/${f.name}`, data: f.data });
+    failed.push(...got.failed);
+    count += got.count;
+    summaryCount += got.summaryCount;
+    if (got.files.length) classCount++;
+  });
+  const day = taiwanDate(now).replace(/-/g, '');
+  return {
+    file: { bytes: createZip(files, now), fileName: `${fileNamePart(label)}_${fileNamePart(scopeName)}_${day}.zip`, mime: 'application/zip' },
+    count, summaryCount, classCount, failed,
   };
 }
 

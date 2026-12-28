@@ -47,7 +47,7 @@ import { undoBar } from './views/undo.js';
 import { movesAskDialog } from './views/movesconfirm.js';
 import { readAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
 import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
-import { subjectReport, bundleReports, summaryReport, reportItems } from './report.js';
+import { subjectReport, bundleReports, bundleSchool, summaryReport, reportItems } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
 import { formatShortDate } from '../src/report/model.js';
@@ -890,6 +890,19 @@ function downloadBundle(c, result, scope, studentId, kinds, sections) {
   return out.count > 0;
 }
 
+/** 第 1 項：全校（或年級）整批證據報告，每班一個資料夾 */
+function downloadSchoolBundle() {
+  const mode = reportModeOf(app);
+  const members = rangeClasses(app.data, app.ui.range).filter((x) => canCompute(app.data, x));
+  const parts = members.map((cls) => { const result = compute(app.data, cls, app.rev); return { cls, result, items: result.error ? [] : reportItems(result, { mode, variant: app.ui.variant, scope: 'flagged' }) }; });
+  if (!parts.some((p) => p.items.length)) { problem('沒有需要產生報告的科目'); return; }
+  const label = `證據報告_已達${mode === officialOf(app.data) ? '' : '_參考試算'}`;
+  const out = bundleSchool(app.data, parts, ['docx', 'xlsx'], label, rangeName(app.data, app.ui), undefined, new Date(), { mode, summaries: true });
+  if (out.count) downloadFile(out.file);
+  const extra = out.summaryCount ? `，另附總表 ${out.summaryCount} 人` : '';
+  (out.failed.length ? problem : toast)(out.failed.length ? `已打包 ${out.classCount} 班 ${out.count} 份${extra}；${out.failed.length} 份自我核對不一致未輸出` : `已打包 ${out.classCount} 班 ${out.count} 份${extra}，每班一個資料夾`);
+}
+
 root.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-action]');
   lastClicked = e.target.closest('button, a[href], input, select, textarea, [tabindex]') ?? t;
@@ -1337,6 +1350,7 @@ root.addEventListener('click', async (e) => {
       }
       case 'report-bundle': {
         if (!officialOnly() || !confirmMoves(t) || !confirmOpen(t)) break;
+        if (d.scope === 'school') { downloadSchoolBundle(); break; }
         const result = compute(app.data, c, app.rev);
         downloadBundle(c, result, d.scope, d.student, ['docx', 'xlsx'], undefined);
         break;

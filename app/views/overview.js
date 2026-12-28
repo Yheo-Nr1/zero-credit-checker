@@ -109,7 +109,8 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const reportCount = reportItems(result, { mode, variant }).length;
   // 整批下載（設計稿第 14 項）：個人檔案在學生頁的匯出卡，這裡只放整批
   const downloads = html`<details class="more"><summary class="btn primary">${icon('download', 18)} 整批下載 ▾</summary><div class="pop more-menu">
-    ${cross ? html`<p class="small muted">整批檔案以班為單位：在頂端「目前查看」選一班再下載。</p>`
+    ${cross ? html`<button type="button" class="btn sm ghost" data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾，打包成一個 zip'}">${rangeName(app.data, ui)}證據報告（每班一個資料夾）</button>
+      <p class="small muted">預警單、全班總表以班為單位：在頂端「目前查看」選一班再下載。</p>`
       : html`<button type="button" class="btn sm ghost" data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表，打包成 zip'}">全部證據報告（${reportCount} 份）</button>
       <button type="button" class="btn sm ghost" data-action="slip-all" data-mode="${mode}" data-students="${warn.map((x) => x.st.student.id).join(',')}" ${warn.length ? '' : 'disabled'}>全部預警單（${warn.length} 人）</button>
       <button type="button" class="btn sm ghost" data-action="report-summary" data-scope="class" data-kind="docx">全班總表 Word</button>
