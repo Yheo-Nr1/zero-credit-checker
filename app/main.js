@@ -1741,18 +1741,6 @@ root.addEventListener('click', async (e) => {
 
       // 設定
       case 'default-restore': change((data) => { data.settings[d.key] = structuredClone(emptyData().settings[d.key]); if (['calRules', 'amLast'].includes(d.key)) syncCalendar(data); }); toast('已還原預設'); break;
-      case 'cal-rule': {   // 行事曆判讀規則逐條開關（預設全開，只存關掉的）
-        const on = t.checked;
-        change((data) => {
-          const next = { ...(data.settings.calRules ?? {}) };
-          if (on) delete next[d.key]; else next[d.key] = false;
-          data.settings.calRules = next;
-          syncCalendar(data);
-        });
-        const name = CAL_RULES.find((r) => r.key === d.key)?.label ?? '規則';
-        toast(on ? `已開啟「${name}」，行事曆照規則重新判讀` : `已關閉「${name}」，那些項目回到逐筆待確認`);
-        break;
-      }
       case 'section-reset': {
         // 第 15 項：整區還原預設（按兩次確認）
         if (!armed(`section-reset:${d.value}`)) break;
@@ -2400,6 +2388,18 @@ root.addEventListener('change', async (e) => {
   const c = cls();
   try {
     switch (a) {
+      case 'cal-rule': {   // 行事曆判讀規則逐條開關（預設全開，只存關掉的）。方塊只會送 change（click 對 input 直接略過）
+        const on = t.checked;
+        change((data) => {
+          const next = { ...(data.settings.calRules ?? {}) };
+          if (on) delete next[d.key]; else next[d.key] = false;
+          data.settings.calRules = next;
+          syncCalendar(data);
+        });
+        const name = CAL_RULES.find((r) => r.key === d.key)?.label ?? '規則';
+        toast(on ? `已開啟「${name}」，行事曆照規則重新判讀` : `已關閉「${name}」，那些項目回到逐筆待確認`);
+        break;
+      }
       case 'ui-check': app.ui[d.key] = t.checked; render(); break;
       case 'tw-year': app.ui.termWiz.year = t.value.trim(); app.ui.termWiz.roster = null; render(); break;
       case 'tw-term': app.ui.termWiz.term = t.value; app.ui.termWiz.roster = null; render(); break;
