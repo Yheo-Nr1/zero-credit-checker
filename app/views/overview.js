@@ -110,23 +110,24 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const reportCount = reportItems(result, { mode, variant }).length;
   // 整批下載（設計稿第 14 項）：個人檔案在學生頁的匯出卡，這裡只放整批
   // 下載（設計稿 P02）：按鈕全部攤開，不收在下拉選單；主要按鈕只有一顆（證據報告）
-  const dl = (attrs, label, primary = false) => html`<button type="button" class="btn${primary ? ' primary' : ''}" ${raw(attrs)}>${primary ? icon('download', 18) : ''}${label}</button>`;
-  const downloads = html`<section class="dl-bar no-print" aria-label="下載"><span class="dl-label">下載</span>
-    ${cross ? html`${dl(`data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾'}"`, `${rangeName(app.data, ui)}證據報告（每班一個資料夾）`, true)}
+  const dl = (attrs, label, primary = false) => html`<button type="button" class="btn${primary ? ' primary' : ' sm'}" ${raw(attrs)}>${primary ? icon('download', 18) : ''}${label}</button>`;
+  // 下載（設計稿 P02）：放在結論卡右側，按鈕全部攤開，不收在下拉選單；主要按鈕只有一顆（證據報告）
+  const downloads = html`<section class="ov-dl no-print" aria-labelledby="ov-dl-h"><h2 id="ov-dl-h">${cross ? `下載${rangeName(app.data, ui)}報表` : '下載報表'}</h2>
+    ${cross ? html`${dl(`data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾'}"`, '證據報告（每班一個資料夾）', true)}
+      <div class="ov-dl-row">${dl('data-action="print"', '列印這頁')}</div>
       <span class="small muted">預警單、全班總表以班為單位：在頁首「目前查看」選一班再下載。</span>`
       : html`${dl(`data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表'}"`, `證據報告（${reportCount} 份）`, true)}
-      ${dl(`data-action="slip-all" data-mode="${mode}" data-students="${warn.map((x) => x.st.student.id).join(',')}" ${warn.length ? '' : 'disabled'}`, `預警單（${warn.length} 人）`)}
+      <div class="ov-dl-row">${dl(`data-action="slip-all" data-mode="${mode}" data-students="${warn.map((x) => x.st.student.id).join(',')}" ${warn.length ? '' : 'disabled'}`, `預警單（${warn.length} 人）`)}
       ${dl('data-action="report-summary" data-scope="class" data-kind="docx"', '全班總表 Word')}
-      ${dl('data-action="report-summary" data-scope="class" data-kind="xlsx"', '全班總表 Excel')}
-      ${dl(`data-action="pick-open" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'}`, '挑選證據報告項目…')}`}
-    ${dl('data-action="print"', '列印這頁')}
+      ${dl('data-action="report-summary" data-scope="class" data-kind="xlsx"', '全班總表 Excel')}</div>
+      <div class="ov-dl-row">${dl(`data-action="pick-open" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'}`, '挑選證據報告項目…')}${dl('data-action="print"', '列印這頁')}</div>`}
   </section>`;
   const open = (st, subject) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${subject ?? ''}"`;
   const nameBtn = (st, subject) => html`<button type="button" class="ov-name" ${open(st, subject)}>${cross ? `${st.className} ` : ''}${seatName(st.student)}</button>`;
   const numbers = (sr) => officialResult(sr, variant, mode);
   const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
 
-  const reachedCard = html`<section class="card ov-card ov-reached" aria-label="已達 1/3">
+  const reachedCard = html`<section class="card ov-card ov-reached" id="ov-reached" aria-label="已達 1/3">
     <div class="card-head"><h2>✕ 已達 1/3，這科 0 分</h2><span class="small muted">${headCount(reached.length, reached.reduce((n, x) => n + x.reached.length, 0))}</span></div>
     ${reached.map(({ st, reached: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}${own(st)}</div>
@@ -138,7 +139,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
 
   const warnCount = warn.reduce((n, x) => n + x.near.length, 0);
   const onlyRemind = [...remindIds].filter((id) => !warn.some((x) => x.st.student.id === id) && !reached.some((x) => x.st.student.id === id)).length;
-  const warnCard = html`<section class="card ov-card ov-near" aria-label="要預警">
+  const warnCard = html`<section class="card ov-card ov-near" id="ov-near" aria-label="要預警">
     <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${headCount(warnOnly.length, warnCount)}${warn.length > warnOnly.length ? '（已達的人列在左邊）' : ''}${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
     ${warn.map(({ st, near: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}</div>
@@ -172,16 +173,23 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   return html`
   <div class="page ov">
     ${stepHead('overview', `檢核結果・${cross ? rangeName(app.data, ui) : cls.name}`, html`${!cross && cls.scope === 'students' ? '只檢核挑選的學生・' : ''}${sem.label || ''}・${fmtDate(sem.startDate, false)}～${fmtDate(sem.endDate, false)}・${students.length} 位學生${modeTag(app)}`)}
-    ${downloads}
+    <section class="card ov-verdict" aria-labelledby="ov-verdict-h">
+      <div class="ov-verdict-main">
+        <h2 id="ov-verdict-h" class="sr-only">${sentence}</h2>
+        <div class="row">${pill}<span class="small muted">${lastDate ? `資料截至 ${fmtDate(lastDate, false)}・` : ''}${next}</span></div>
+        ${unknown ? html`<p class="ov-unknown">${sentence}</p>` : html`<div class="ov-tiles">
+          <button type="button" class="ov-tile danger" data-action="goto-reasons" data-v="ov-reached"><span>✕ 已達 1/3</span><b>${reached.length} 人</b></button>
+          <button type="button" class="ov-tile warn" data-action="goto-reasons" data-v="ov-near"><span>! 預警 ${near.numerator}/${near.denominator}</span><b>${warnOnly.length} 人</b></button>
+          <button type="button" class="ov-tile info" data-action="goto-reasons" data-v="ov-near"><span>提醒 ${remindFor(near).numerator}/${remindFor(near).denominator}</span><b>${onlyRemind} 人</b></button>
+        </div>`}
+        ${heldNames.length ? html`<p class="small st-warn">! ${heldNames.length} 科暫停判定：${heldNames.join('、')}</p>` : ''}
+        ${total ? html`<div class="ov-foot"><div class="ov-progress"><progress max="${total}" value="${issues.done.length}" aria-label="處理進度"></progress><span class="small">已處理 ${issues.done.length}／共 ${total} 件</span></div>
+        ${issues.open.length ? html`<button type="button" class="btn sm" data-action="goto-reasons">看原因清單 ↓</button>` : ''}</div>` : ''}
+      </div>
+      ${downloads}
+    </section>
     ${cross ? crossPanel(app, scope, ui.range?.grade ?? null) : ''}
     ${cross ? duplicateMessages(app.data).map((m) => html`<div class="note warn">! ${m}</div>`) : ''}
-
-    <section class="card ov-verdict" aria-label="結論">
-      <div class="row"><h2>${sentence}</h2>${pill}</div>
-      <div class="ov-foot"><p>${next}</p>
-      ${total ? html`<div class="ov-progress"><progress max="${total}" value="${issues.done.length}" aria-label="處理進度"></progress><span class="small">已處理 ${issues.done.length}／共 ${total} 件</span></div>` : ''}</div>
-      ${issues.open.length ? html`<p class="ov-why"><button type="button" class="btn sm" data-action="goto-reasons">看原因清單 ↓</button></p>` : ''}
-    </section>
 
     <div class="ov-cards">${reachedCard}${warnCard}${absentCard}</div>
     ${heldNames.map((s) => { const item = issueOf(s); const why = held.find((x) => x.sr.subject === s).sr.hold[0].message; return html`<p class="note ov-held">暫停　<b>${s}</b>暫停判定：${why}，修好前名單不含這一科。${item ? html` <a class="btn sm" href="#/todo?item=${encodeURIComponent(item.id)}">去處理</a>` : ''}</p>`; })}

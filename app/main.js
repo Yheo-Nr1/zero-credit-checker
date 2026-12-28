@@ -1480,7 +1480,7 @@ root.addEventListener('click', async (e) => {
       case 'drawer-close': app.ui.drawer = null; render(); break;
       case 'peek': app.ui.peek = d.what; app.ui.drawer = null; render(); document.getElementById('pk-title')?.focus(); break;
       case 'peek-close': app.ui.peek = null; render(); break;
-      case 'goto-reasons': document.getElementById('reasons')?.scrollIntoView({ block: 'start' }); break;
+      case 'goto-reasons': document.getElementById(d.v || 'reasons')?.scrollIntoView({ block: 'start' }); break;   // 結論卡的數字格也用這個跳到名單
       case 'slip-all': downloadSlips(c, d.students.split(','), d.mode); break;
       case 'mv-group': {
         const { mv } = app.ui.imp;

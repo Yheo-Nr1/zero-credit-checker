@@ -116,7 +116,7 @@ test('檢核結果：結論句的「要預警」不含已達的人，卡片寫�
   const d = demoData();
   const c = d.classes[0];
   const s = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), compute(d, c, 1)));
-  const sentence = s.match(/<h2>(截至[^<]*)<\/h2>/)?.[1] ?? '';
+  const sentence = s.match(/<h2[^>]*>(截至[^<]*)<\/h2>/)?.[1] ?? '';
   assert.match(sentence, /2 人已達 1\/3、(另 \d+ 人要預警|沒有其他人要預警)/);
   assert.doesNotMatch(s, /不含已達的人/);
 });

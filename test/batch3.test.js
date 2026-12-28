@@ -231,7 +231,7 @@ test('跨月的週拆成兩列，月小計只含當月的上課日，合計不�
 test('檢核結果看全校時：登記與計入的節數差額列原因（缺曠儀表板已併入）', () => {
   const d = sample();
   const page = String(crossPanel({ data: d, rev: 7600, ui: freshUi() }, trackedClasses(d)));
-  assert.match(page, /缺曠紀錄共 \d+ 節：計入 \d+ 節，另外 \d+ 節不計入/);
+  assert.match(page, /缺曠紀錄共 \d+ 節：計入 \d+ 節、不計入 \d+ 節/);
 });
 
 // ───────── 考試日的缺曠照節次規則算，不列待處理（2026-12-28 第 5 項） ─────────

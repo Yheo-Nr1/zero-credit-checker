@@ -1124,13 +1124,37 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 
 /* 檢核結果頁（清單 27）：結論卡、三張名單卡、原因清單、矩陣、抽屜 */
 
+/* 檢核結果的結論卡（設計稿 P02）：左邊狀態與三個數字格，右邊下載全校報表 */
 .page.ov .card.ov-verdict { padding: var(--sp-md) var(--sp-lg); }
-.ov-verdict { display: flex; flex-direction: column; gap: var(--sp-xs); }
+.ov-verdict { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--sp-lg); align-items: start; }
+.ov-verdict-main { display: flex; flex-direction: column; gap: var(--sp-sm); min-width: 0; }
 .ov-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-sm); }
 .ov-verdict h2 { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-lg); }
 .ov-verdict p { margin: 0; }
-.ov-verdict .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-sm); }
-.ov-progress { display: flex; flex: 1 1 240px; justify-content: flex-end; align-items: center; gap: var(--sp-md); }
+.ov-verdict .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); }
+.ov-unknown { font-weight: 700; }
+.ov-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-sm); }
+.ov-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ov-tile span { font-size: var(--fs-sm); font-weight: 700; }
+.ov-tile b { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+.ov-tile.danger { background: var(--danger-soft); border-color: var(--danger); }
+.ov-tile.danger span { color: var(--danger-text); }
+.ov-tile.warn { background: var(--warn-soft); border-color: var(--warn); }
+.ov-tile.warn span { color: var(--warn-text); }
+.ov-tile.info { background: var(--info-soft); border-color: var(--line-strong); }
+.ov-tile.info span { color: var(--info-text); }
+.ov-tile:hover { box-shadow: var(--shadow-pop); }
+.ov-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ov-dl { display: flex; flex-direction: column; gap: var(--sp-sm); padding-left: var(--sp-lg); border-left: 1px solid var(--line); }
+.ov-dl h2 { font-size: var(--fs-md); margin: 0; }
+.ov-dl > .btn.primary { width: 100%; justify-content: center; }
+.ov-dl-row { display: flex; flex-wrap: wrap; gap: var(--sp-xs); }
+@media screen and (max-width: 899px) {
+  .ov-verdict { grid-template-columns: 1fr; }
+  .ov-dl { padding-left: 0; padding-top: var(--sp-md); border-left: 0; border-top: 1px solid var(--line); }
+}
+@media screen and (max-width: 559px) { .ov-tiles { grid-template-columns: 1fr; } }
+.ov-progress { display: flex; flex: 1 1 240px; align-items: center; gap: var(--sp-md); }
 .ov-progress progress { width: min(320px, 60%); height: 10px; accent-color: var(--ok); }
 .ov-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--sp-lg); align-items: start; }
 .ov-card { display: flex; flex-direction: column; gap: var(--sp-2h); min-width: 0; }
@@ -1439,7 +1463,8 @@ table td.frz.absent-alert { background: var(--danger-soft); }
 .mark.warn { color: var(--warn-text); }
 .mark.ok { color: var(--ok-text); }
 /* 下載列（設計稿 P02）：按鈕攤開，不收下拉 */
-.dl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); }
-.dl-bar .dl-label { font-weight: 700; margin-right: var(--sp-xs); }
+.dash-pills { display: flex; flex-wrap: wrap; gap: var(--sp-xs); }
+.dash-pick.dash-off { border-style: dashed; background: transparent; box-shadow: none; }
+.dash-excluded > summary .link { margin-left: var(--sp-xs); }
 div.manage { border-top: 1px solid var(--line); padding-top: var(--sp-md); display: flex; flex-direction: column; gap: var(--sp-sm); }
 div.manage h3 { margin: 0; color: var(--muted); }

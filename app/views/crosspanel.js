@@ -1,6 +1,7 @@
 // 檢核結果看全校或某一年級時，上方多一列：年級或班級分布、找學生（設計稿第 11 項：缺曠儀表板併入檢核結果）。
 import { html } from '../ui.js';
-import { dashboardData, tally, searchStudents, GRADE_NAMES } from '../dashboard.js';
+import { dashboardData, tally, searchStudents, GRADE_NAMES, gradeOfClass, compareClassName } from '../dashboard.js';
+import { trackedStudents } from '../model.js';
 import { STATUS } from './student.js';
 import { seatName } from './overview.js';
 
@@ -25,7 +26,7 @@ export function excludedNote(classes) {
   const groups = new Map();
   for (const x of list) { if (!groups.has(x.reason)) groups.set(x.reason, []); groups.get(x.reason).push(x); }
   const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
-  return html`<details class="dash-excluded small"><summary>缺曠紀錄共 ${counted + list.length} 節：計入 ${counted} 節，另外 ${list.length} 節不計入。看原因 ▾</summary>
+  return html`<details class="dash-excluded small"><summary>缺曠紀錄共 ${counted + list.length} 節：計入 ${counted} 節、不計入 ${list.length} 節　<span class="link">看不計入的原因</span></summary>
     ${[...groups].map(([k, xs]) => html`<details><summary>${reasonOf(k)}：${xs.length} 節</summary><ul>${xs.sort((a, b) => a.date.localeCompare(b.date) || Number(a.period) - Number(b.period)).map((x) => html`<li>${x.who}・${md(x.date)} 第 ${x.period} 節${x.subject ? `・${x.subject}` : ''}</li>`)}</ul></details>`)}
   </details>`;
 }
@@ -41,13 +42,15 @@ function grades(classes) {
   })}</div>`;
 }
 
-function classes(list) {
+function classes(list, off = []) {
   return html`<div class="dash-grid">${list.map((c) => {
     const x = tally([c]);
     return html`<a class="dash-pick" href="${classHref(c.id)}">
       <span class="dash-stu-head"><b>${c.name}</b><span class="small muted">${x.n} 人 ›</span></span>
-      ${c.hasData ? html`${split(x)}<span class="small">✕ 已達 ${x.reached}・! 預警 ${x.near}・△ 提醒 ${x.remind}</span>` : html`<span class="small t-danger">✕ 沒有缺曠資料</span>`}</a>`;
-  })}</div>`;
+      ${c.hasData ? html`<span class="dash-pills"><span class="pill ${x.reached ? 'danger' : 'ok'}">✕ 已達 ${x.reached}</span><span class="pill warn">! 預警 ${x.near}</span>${x.remind ? html`<span class="pill info">提醒 ${x.remind}</span>` : ''}</span>` : html`<span class="small t-danger">✕ 沒有缺曠資料</span>`}</a>`;
+  })}${off.map((c) => html`<div class="dash-pick dash-off">
+      <span class="dash-stu-head"><b>${c.name}</b><span class="small muted">${c.scope === 'none' ? '不檢核' : '名單是空的'}</span></span>
+      ${c.scope === 'none' ? html`<a class="small" href="#/settings?tab=rules#scope">到進階設定改回整班</a>` : html`<a class="small" href="#/classes">到第 1 步匯入名單</a>`}</div>`)}</div>`;
 }
 
 function hits(app, list) {
@@ -56,6 +59,12 @@ function hits(app, list) {
   const found = searchStudents(list, q);
   return found.length ? html`<ul class="plain-list dash-hits">${found.slice(0, 50).map((s) => html`<li><a href="${stuHref(s)}">${s.className} ${seatName(s.student)}</a>${s.student.studentNo ? html` <span class="small muted">學號 ${s.student.studentNo}</span>` : ''}</li>`)}</ul>`
     : html`<p class="small muted">這個範圍裡沒有符合「${q}」的 0 學分檢核對象。</p>`;
+}
+
+/** 範圍裡沒有在檢核的班（設為不檢核、或名單是空的）：照樣列出，用虛線框，連到能改的地方 */
+function offClasses(data, grade, ids) {
+  return data.classes.filter((c) => !ids.has(c.id) && (grade == null || gradeOfClass(data, c) === grade) && (c.scope === 'none' || !trackedStudents(c).length))
+    .sort((a, b) => compareClassName(a.name, b.name));
 }
 
 /**
@@ -74,7 +83,7 @@ export function crossPanel(app, members, grade = null) {
     <div class="card-head"><h2>${byGrade ? '各年級' : '各班'}</h2>
       <label class="field no-print">找學生<input type="search" id="dash-q" data-action="dash-search" placeholder="姓名、學號或座號" value="${app.ui.dashQuery ?? ''}"></label></div>
     ${hits(app, list)}
-    ${byGrade ? grades(list) : classes(list)}
+    ${byGrade ? grades(list) : classes(list, offClasses(app.data, grade, ids))}
     ${excludedNote(list)}
   </section>`;
 }
