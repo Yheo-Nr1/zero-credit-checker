@@ -911,6 +911,7 @@ root.addEventListener('click', async (e) => {
     switch (a) {
       case 'ui': app.ui[d.key] = d.value; if (d.key === 'ttTool') app.ui.ttSel = ''; if (d.key.startsWith('roll')) { app.ui.rollMenu = null; app.ui.rollAnchor = null; } render(); break;
       case 'ui-toggle': app.ui[d.key] = !app.ui[d.key]; render(); break;
+      case 'cal-view': app.ui.calView = d.value; render(); break;
       case 'print': window.print(); break;
       case 'theme': setTheme(d.value); render(); break;
       case 'mock-notice-ok': change((data) => { delete data.settings.mockNotice; }); break;

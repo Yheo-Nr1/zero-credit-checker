@@ -18,7 +18,7 @@ const setup = () => {
   const data = demoData();
   data.settings.officialMode = 'narrow';
   const cls = data.classes[0];
-  const app = { data, rev: 1, ui: { variant: 'noExclusion', selAbs: null } };
+  const app = { data, rev: 1, ui: { variant: 'noExclusion', selAbs: null, calView: 'list' } };
   const result = compute(data, cls, app.rev);
   const st = result.students[0];
   return { data, cls, app, result, st };

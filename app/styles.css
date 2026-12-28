@@ -1370,3 +1370,15 @@ table.t.moves-t td .actions { gap: 6px; }
 /* 第 3 項：結論卡只留結論與原因；資料來源移到下方「計算依據」 */
 .ov-why { margin: 8px 0 0; }
 .ov-basis .basis-list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; color: var(--muted); }
+
+/* 第 2 項：行事曆年級並排、適用範圍標籤 */
+.scope-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.scope-chip:hover, .scope-chip:focus-visible { border-color: var(--select); background: var(--select-soft); }
+.scope-chip.unsure { border-color: var(--warn); background: var(--warn-soft); color: var(--warn-text); font-weight: 700; }
+.cal-grid th[scope="row"] { text-align: left; }
+.cal-grid td { vertical-align: top; min-width: 160px; }
+.cal-chip { display: grid; gap: 2px; width: 100%; margin: 0 0 4px; padding: 6px 8px; border: 1px solid var(--line); border-left: 4px solid var(--select); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cal-chip span { font-size: 13px; color: var(--muted); }
+.cal-chip.pending { border-left-color: var(--warn); background: var(--warn-soft); }
+.cal-chip.off { border-left-color: var(--line); opacity: .75; }
+.cal-chip:hover, .cal-chip:focus-visible { border-color: var(--select); }

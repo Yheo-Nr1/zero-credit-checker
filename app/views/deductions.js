@@ -3,6 +3,7 @@
 // 清單只有一份資料（app/calendar-list.js）；這裡只負責畫面。
 import { computeClass, entryImpact, halfDayPeriods, judge } from '../../src/index.js';
 import { isEnrolled } from '../../src/enrollment.js';
+import { scopeOf } from '../../src/import/calendar.js';
 import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, modeLabel, officialOf, officialResult, remainingText } from '../ui.js';
 import { allMarkTypes, canCompute, compute, engineInput } from '../model.js';
 import { ALL_PERIODS, formEntry, quickPressed,
@@ -16,6 +17,15 @@ const typeName = (types, t) => (t === 'makeup' ? '補課' : types[t] ?? t);
 export const refKey = (r) => `${r.store}:${r.i ?? r.which}:${r.classId ?? ''}`;
 const refAttrs = (r) => raw(`data-store="${esc(r.store)}" data-i="${esc(r.i ?? '')}" data-which="${esc(r.which ?? '')}" data-class="${esc(r.classId ?? '')}"`);
 const scopeText = (e) => (e.classes ? e.classes.join('、') : e.grades ? e.grades.map((g) => GRADE[g]).join('、') : '全校');
+/** 第 2 項：匯入的項目看不出年級（標題提到年級、部分學生，卻抓不到是哪幾年級）→ 標「年級待確認」 */
+const PARTIAL_WORDS = /年級|部分|部份|特定|代表|選手|幹部|社員|參加(?:學生|同學)|指定(?:學生|班級)/;
+export function gradeUnsure(e) {
+  if (e.auto || e.grades || e.classes || !String(e.source ?? '').startsWith('ics:') || e.edited) return false;
+  const label = String(e.label ?? '');
+  return PARTIAL_WORDS.test(label) && !scopeOf(label).high;
+}
+/** 適用範圍標籤：點了直接打開修改，改適用範圍 */
+const scopeTag = (e) => html`<button type="button" class="scope-chip${gradeUnsure(e) ? ' unsure' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下改適用範圍">${gradeUnsure(e) ? '! 年級待確認' : scopeText(e)}</button>`;
 const dateText = (e) => `${fmtDate(e.date)}${e.endDate && e.endDate !== e.date ? `～${fmtDate(e.endDate)}` : ''}`;
 function periodText(periods) {
   if (!periods) return '整天';
@@ -177,9 +187,19 @@ export function schoolDeductions(app, cls) {
   const all = schoolEntries(data);
   const g = Number(app.ui.calGrade) || 0;
   const t = app.ui.calType || '';
-  const rows = all.filter((e) => (!g || appliesToGrade(data, e, g)) && (!t || (t === 'pending' ? e.pending : e.type === t)));
+  // 第 2 項：頁首選一班時只列適用這班的項目（可以展開看其他）
+  const real0 = realClass(app, cls);
+  const mineAll = new Set(real0 ? entriesForClass(data, real0).map((e) => refKey(e.ref)) : []);
+  const applies = (e) => !real0 || !switchable(e) || e.type === 'makeup' ? true : mineAll.has(refKey(e.ref));
+  const hiddenOther = real0 && !app.ui.calShowAll ? all.filter((e) => !applies(e)).length : 0;
+  const rows = all.filter((e) => (!g || appliesToGrade(data, e, g)) && (!t || (t === 'pending' ? e.pending : e.type === t)) && (!hiddenOther || applies(e)));
   const waiting = all.filter((e) => e.pending).length;
   const usedTypes = [...new Set(all.map((e) => e.type))];
+  // 每一筆影響幾班
+  const classCount = new Map();
+  for (const c of data.classes) for (const e of entriesForClass(data, c)) classCount.set(refKey(e.ref), (classCount.get(refKey(e.ref)) ?? 0) + 1);
+  const affects = (e) => (switchable(e) ? html`<div class="small muted">影響 ${classCount.get(refKey(e.ref)) ?? 0} 班</div>` : '');
+  const view = app.ui.calView ?? 'grade';
   const opt = (v, label, cur) => html`<option value="${v}" ${String(cur) === String(v) ? raw('selected') : ''}>${label}</option>`;
   // 所選班級每一筆扣幾節（依科目）
   const real = realClass(app, cls);
@@ -214,23 +234,42 @@ export function schoolDeductions(app, cls) {
     <div class="toolbar">
       <label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>
       <label class="field">類別<select data-action="cal-filter" data-key="calType">${opt('', '全部', t)}${opt('pending', '只看待確認', t)}${usedTypes.map((k) => opt(k, typeName(types, k), t))}</select></label>
+      <span class="seg" role="group" aria-label="呈現方式"><button type="button" class="btn sm" data-action="cal-view" data-value="grade" aria-pressed="${view === 'grade'}">年級並排</button><button type="button" class="btn sm" data-action="cal-view" data-value="list" aria-pressed="${view === 'list'}">逐筆清單</button></span>
       <span class="small muted">顯示 ${rows.length}／${all.length} 筆</span>
     </div>
+    ${hiddenOther ? html`<p class="small muted">只列適用 ${real0.name} 的項目；另有 ${hiddenOther} 筆不適用這班。<button type="button" class="link" data-action="ui-toggle" data-key="calShowAll">也顯示</button></p>`
+      : real0 && app.ui.calShowAll ? html`<p class="small muted"><button type="button" class="link" data-action="ui-toggle" data-key="calShowAll">只列適用 ${real0.name} 的項目</button></p>` : ''}
     ${batchBar}
-    <div class="scroll"><table class="t cal-list stack">
+    ${view === 'grade' ? gradeGrid(data, rows, types) : html`<div class="scroll"><table class="t cal-list stack">
       <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? real.name : '所選班級'}共扣</th><th>這事件列入上課節數嗎</th><th class="no-print">操作</th></tr></thead>
       <tbody>${rows.map((e) => html`<tr class="${e.pending ? 'row-warn' : ''}">
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
           <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
           <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
-          <td class="col-scope" data-label="適用">${scopeText(e)}</td>
+          <td class="col-scope" data-label="適用">${scopeTag(e)}${affects(e)}</td>
           <td class="nw" data-label="共扣">${classCell(e)}</td>
           <td data-label="這事件列入上課節數嗎">${switchButton(data, e)}</td>
-          <td class="td-full no-print">${actions(e)}</td></tr>`)}</tbody></table></div>
+          <td class="td-full no-print">${actions(e)}</td></tr>`)}</tbody></table></div>`}
     ${rows.length ? '' : html`<div class="empty-state">${all.length ? '沒有符合篩選的項目。' : '還沒有任何項目。匯入行事曆檔，或按「新增行事曆」。'}</div>`}
     ${trashBlock(app)}
   </section>`;
+}
+
+/** 第 2 項：年級並排（預設）：每列一個日期，欄是高一／高二／高三，一眼看出哪個年級哪天少哪幾節 */
+function gradeGrid(data, rows, types) {
+  const byDay = new Map();
+  for (const e of rows) { const k = `${e.date}|${e.endDate ?? ''}`; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
+  const item = (e) => html`<button type="button" class="cal-chip${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}，點一下修改">
+    <b>${e.label}</b><span>${periodText(e.periods)}${e.pending ? '・待確認' : switchable(e) && !deductsActual(data, e) ? '・列為上課' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
+  const unsure = rows.filter(gradeUnsure);
+  return html`<div class="scroll"><table class="t cal-grid">
+    <thead><tr><th>日期</th>${[1, 2, 3].map((n) => html`<th>${GRADE[n]}</th>`)}</tr></thead>
+    <tbody>${[...byDay.values()].map((list) => html`<tr class="${list.some((e) => e.pending) ? 'row-warn' : ''}">
+      <th scope="row" class="nw">${dateText(list[0])}</th>
+      ${[1, 2, 3].map((n) => { const here = list.filter((e) => !gradeUnsure(e) && appliesToGrade(data, e, n)); return html`<td>${here.length ? here.map(item) : html`<span class="muted">—</span>`}</td>`; })}
+    </tr>`)}</tbody></table></div>
+    ${unsure.length ? html`<div class="note warn">! ${unsure.length} 筆看不出適用哪些年級，先當全校計算：${unsure.map((e) => html`<button type="button" class="scope-chip unsure" data-action="cal-edit" ${refAttrs(e.ref)}>${fmtDate(e.date)} ${e.label}</button> `)}</div>` : ''}`;
 }
 
 // ---------- 對話框 ----------

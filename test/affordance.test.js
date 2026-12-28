@@ -28,7 +28,7 @@ const attr = (tag, key) => tag.match(new RegExp(`\\s${key}="((?:\\$\\{[^}]*\\}|[
 const classesOf = (tag) => attr(tag, 'class').replace(/\$\{[^}]*\}/g, ' ').split(/\s+/).filter(Boolean);
 
 /** 本身看得出可點的樣式 */
-const CLICKABLE = ['btn', 'cellbtn', 'link', 'dash-link', 'st-link', 'fix-link', 'chip', 'bb', 'cell', 'dh', 'ph', 'rc', 'rs', 'rseat', 'pill',
+const CLICKABLE = ['btn', 'scope-chip', 'cal-chip', 'cellbtn', 'link', 'dash-link', 'st-link', 'fix-link', 'chip', 'bb', 'cell', 'dh', 'ph', 'rc', 'rs', 'rseat', 'pill',
   'brand', 'month-toggle', 'pend-title', 'ov-name', 'ov-bar', 'ov-line', 'rm-x', 'dash-pick', 'dash-stu', 'sline', 'scard-name', 'st', 'sr', 'c', 'mx-head'];
 /** 沒有 class 的按鈕只能是分段切換、分頁籤裡的選項（外框在父層） */
 const SEGMENT = ['theme', 'ui', 'drawer', 'ded-set', 'pick-mode', 'scope-set', 'scope-seg', 'scope-tab'];
