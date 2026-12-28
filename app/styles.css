@@ -797,41 +797,31 @@ a.dash-stu:hover { border-color: var(--select); color: var(--ink); }
 .mv-day input { width: 72px; }
 .move-filter { align-items: flex-end; padding: var(--sp-md); background: var(--surface-sunk); border-radius: var(--radius-md); }
 
-/* 開始頁（DESIGN.md §5〈開始頁〉） */
-.page.start { max-width: 1000px; }
-.start-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--sp-xl); align-items: start; }
-.start-col { display: flex; flex-direction: column; gap: var(--sp-xl); min-width: 0; }
-.start .card > .btn, .start-body > .btn { align-self: flex-start; }
+/* 開始頁（設計稿 P01）：三個入口並排、要準備的檔案攤成 5 張小卡 */
+.page.start { max-width: 1120px; }
 .start p { margin: 0; }
-.start .sub, .start .card > div > p { margin-top: var(--sp-xs); }
-.start .card.start-primary { border: 2px solid var(--select); }
-.start .card.resume-banner { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.start-guide > summary { cursor: pointer; font-weight: 700; font-size: var(--fs-md); line-height: var(--lh-base); min-height: 44px; display: flex; align-items: center; gap: var(--sp-sm); }
-.start-guide > summary::before { content: "▸"; }
-.start-guide[open] > summary::before { content: "▾"; }
-.start-steps { list-style: none; margin: 0; padding: 0; }
-.start-steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 var(--sp-md); position: relative; padding-bottom: var(--sp-xl); }
-.start-steps > li:last-child { padding-bottom: 0; }
-.start-steps > li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--line); }
-.start-body { display: flex; flex-direction: column; gap: var(--sp-md); align-items: flex-start; min-width: 0; }
-.start-body > .full { align-self: stretch; }
-.start-no { width: 28px; height: 28px; border-radius: var(--radius-pill); border: 2px solid var(--line-strong); display: grid; place-items: center; font-weight: 700; font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.start-steps > li.now > .start-no { background: var(--select); border-color: var(--select); color: var(--on-select); }
-/* 手機：接著做與範例排在長說明前面 */
-@media screen and (max-width: 719px) { .start-grid > .start-col:last-child { order: -1; } }
-.files code { white-space: nowrap; }
-.flow-mini { display: flex; flex-wrap: wrap; gap: var(--sp-md) var(--sp-xl); }
-.flow-mini > div { display: flex; flex-direction: column; gap: var(--sp-1h); }
-.flow-mini ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-sm); }
-.flow-mini li { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: var(--sp-xs) var(--sp-2h); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.start-head h1 { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+.start .sub { margin-top: var(--sp-xs); }
+.start-entries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-lg); align-items: stretch; }
+.start-entry { display: flex; flex-direction: column; gap: var(--sp-sm); }
+.start-entry > .pill { align-self: flex-start; }
+.start-entry h2 { font-size: var(--fs-lg); line-height: var(--lh-lg); margin: 0; }
+.start-entry .actions { margin-top: auto; padding-top: var(--sp-sm); display: flex; flex-wrap: wrap; gap: var(--sp-sm); }
+.start-entry.start-main { border: 2px solid var(--select); }
+.start-files { display: flex; flex-direction: column; gap: var(--sp-md); }
+.start-files-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-sm) var(--sp-md); }
+.start-files-head h2 { margin: 0; font-size: var(--fs-md); line-height: var(--lh-base); }
+.file-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-md); }
+.file-cards li { background: var(--surface-sunk); border-radius: var(--radius-md); padding: var(--sp-md); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-xs); }
+.file-cards li b { font-size: var(--fs-base); line-height: var(--lh-base); }
+.file-cards code { white-space: nowrap; }
 @media screen and (max-width: 899px) {
-  .start-grid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-lg); }
-  .start-col { gap: var(--sp-lg); }
+  .start-entries { grid-template-columns: minmax(0, 1fr); }
+  .file-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 719px) {
-  .start .card > .btn, .start-body > .btn, .start .card > label.btn { align-self: stretch; justify-content: center; }
-  .start .card.resume-banner { flex-direction: column; align-items: stretch; }
-  table.files.stack > tbody > tr { flex-direction: column; align-items: stretch; gap: var(--sp-xs); }
+  .start-entry .actions > .btn, .start-entry .actions > label.btn { flex: 1 1 100%; justify-content: center; }
+  .file-cards { grid-template-columns: minmax(0, 1fr); }
 }
 
 .rule-summary { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-xs); }
@@ -1298,8 +1288,6 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .mv-manual .mv-side { flex-direction: row; flex-wrap: wrap; align-items: flex-end; column-gap: var(--sp-5); }
 .mv-go-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-lg); }
 .mv-go-row > .field { width: 200px; }
-/* 手機：接著做與範例排在長說明前面 */
-@media screen and (max-width: 719px) { .start-grid > .start-col:last-child { order: -1; } }
 
 /* 共用小工具 class：views 不寫 inline style（DESIGN.md「字級與字重」） */
 .u-ml8 { margin-left: var(--sp-sm); } .mt4 { margin-top: var(--sp-xs); } .mt8 { margin-top: var(--sp-sm); } .mr-auto { margin-right: auto; }

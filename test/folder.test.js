@@ -116,7 +116,7 @@ test('資料位置浮層：資料夾名稱、上次儲存、三個動作', () =>
   assert.match(savedText(new Date(2026, 2, 13, 9, 5).toISOString(), '2026-03-14'), /3\/13.* 09:05/);
 });
 
-test('開始頁：沒記住資料夾時「建立新資料」是主按鈕；記住時「繼續使用」是主按鈕、引導收合', () => {
+test('開始頁：沒記住資料夾時「建立新資料」是主按鈕；記住時「接著之前的工作」是主按鈕、檔案說明照樣攤開', () => {
   const none = String(setupView({ data: null, mode: null, ui: {} }, { folderAccess: true }));
   assert.match(none, /btn primary" data-action="pick-folder" data-intent="new"/);
   assert.match(none, /data-intent="open"/);
@@ -127,5 +127,6 @@ test('開始頁：沒記住資料夾時「建立新資料」是主按鈕；記�
   assert.match(has, /開啟上次的資料夾（0學分資料）/);
   assert.match(has, /開啟其他資料夾/);
   assert.doesNotMatch(has, /btn primary" data-action="pick-folder"/);
-  assert.match(has, /<details class="card start-guide">/);
+  assert.doesNotMatch(has, /<details/);   // 設計稿 P01：第一次使用的檔案說明不收在摺疊裡
+  assert.match(has, /class="card start-entry start-main" id="resume"/);
 });
