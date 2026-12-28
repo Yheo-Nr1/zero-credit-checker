@@ -90,12 +90,12 @@ const scenes = [
   },
   {
     no: '#210', title: '設定：哪些課沒有學分', why: '現況是寫死的說明；改成兩條可以改的規則：課名含哪些字不算、哪些時段不算（預設週三第 6、7 節；第 8、9 節本來就不算）。科目表的「無學分」後面寫原因。',
-    w: 1100, h: 1000,
+    w: 1100, h: 1500,
     render: (L) => {
       const d = L.demo.demoData();
       const cls = d.classes.find((c) => c.id === d.currentClassId);
       const page = String(L.settings.settingsView({ data: d, rev: 1, ui: { ...L.ui.freshUi() } }, cls, L.model.compute(d, cls, 1)));
-      const parts = [sectionWith(page, 'id="credit-rules"'), sectionWith(page, '每週學分')].filter(Boolean);
+      const parts = [sectionWith(page, 'id="credit-rules"'), sectionWith(page, '<h2>科目與學分'), sectionWith(page, '每週學分')].filter(Boolean);
       return `<div class="page">${parts.join('') || page}</div>`;
     },
   },
