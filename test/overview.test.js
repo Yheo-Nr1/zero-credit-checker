@@ -18,16 +18,16 @@ test('第一屏：結論句、狀態標籤、進度與資料範圍；下面是�
   // 第 3 項（v1.19）：資料來源移到下方「計算依據」，結論卡只留結論與原因
   const verdict = s.slice(s.indexOf('class="card ov-verdict"'), s.indexOf('class="ov-cards"'));
   assert.doesNotMatch(verdict, /尚未匯入缺曠檔|調課單已匯入到|扣除清單/);
-  assert.match(s, /class="card ov-basis"[\s\S]*<h2>計算依據<\/h2>[\s\S]*查看扣了哪些節[\s\S]*尚未匯入缺曠檔[\s\S]*調課單已匯入到[\s\S]*不計入總節數的節次/);
+  assert.match(s, /class="card ov-basis"[\s\S]*<h2>計算依據<\/h2>[\s\S]*查看哪些節不上課[\s\S]*尚未匯入缺曠檔[\s\S]*調課單已匯入到[\s\S]*不上課的節次/);
   assert.match(s, /ov-reached[\s\S]*ov-near[\s\S]*ov-absent[\s\S]*id="reasons"[\s\S]*ov-matrix/);
   assert.ok(!s.includes('aria-label="判定前檢查"'));
 });
 
 test('名單卡：座號姓名、各科缺課與應上節數；「調課單都已匯入」沒確認時下載鈕照常可按，按下去出確認框', () => {
   const s = render();
-  // 休業式依判讀規則整天扣（1/20 週三上午有數學），總節數 93→92
+  // 休業式依判讀規則整天扣（1/20 週三上午有數學），應出席節數 93→92
   // 設計稿第二份第 34 項：第一行「科目＋超過 N 節 ›」，第二行明細，數字不拆行
-  assert.match(s, /1 號 林一帆[\s\S]*<b>數學<\/b><span class="ov-key">超過 6 節 ›<\/span>[\s\S]*<span class="nw">缺 37<\/span>（曠課 \d+・事假 \d+）／<span class="nw">總節數 92<\/span>・<span class="nw">門檻 31<\/span>/);
+  assert.match(s, /1 號 林一帆[\s\S]*<b>數學<\/b><span class="ov-key">超過 6 節 ›<\/span>[\s\S]*<span class="nw">缺 37<\/span>（曠課 \d+・事假 \d+）／<span class="nw">應出席節數 92<\/span>・<span class="nw">門檻 31<\/span>/);
   assert.doesNotMatch(s, /data-scope="student-flagged"[^>]*disabled/);
   const other = demoData();
   delete other.settings.movesConfirmed;
@@ -73,5 +73,5 @@ test('事假和曠課分開寫：合計旁列出各假別，不把事假算成�
 test('明細抽屜：點姓名打開，寫缺／應上、門檻與每次缺席', () => {
   const id = result.students[0].student.id;
   const s = render({ drawer: { student: id, subject: '數學' } });
-  assert.match(s, /role="dialog"[\s\S]*缺 37 節<\/b>／總節數 92（門檻 31）[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
+  assert.match(s, /role="dialog"[\s\S]*缺 37 節<\/b>／應出席節數 92（門檻 31）[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
 });

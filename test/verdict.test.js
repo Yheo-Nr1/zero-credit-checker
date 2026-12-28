@@ -26,7 +26,7 @@ const mk = (n, patch = (a) => a) => {
   return computeClass(x);
 };
 
-test('總節數：只算授課 17、到校都算 19、照學分算 24', () => {
+test('應出席節數：只算授課 17、到校都算 19、照學分算 24', () => {
   assert.deepEqual(subjectOf(mk(0), '數學').totals, { narrow: 17, broad: 19, loose: 24 });
 });
 

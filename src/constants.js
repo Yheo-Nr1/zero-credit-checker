@@ -83,7 +83,7 @@ export const officialModeOf = (mode) => (MODES.includes(mode) ? mode : DEFAULT_O
 export function deductionText(modeRules, markTypes, mode) {
   const rule = modeRules?.[mode] ?? [];
   const names = [...Object.entries(markTypes).filter(([k]) => rule.includes(k)).map(([, label]) => label), ...rule.filter((k) => !(k in markTypes))];
-  return names.length ? `扣 ${names.join('、')}` : '不扣任何節次';
+  return names.length ? `不上課：${names.join('、')}` : '每節都照常上課';
 }
 
 /**
@@ -102,7 +102,7 @@ export const DEFAULT_MODE_RULES = Object.freeze({
   loose: Object.freeze([]),
 });
 
-/** 預警兩段（使用者 2026-12-26）：(曠課+事假+缺)×5 ≥ 總節數為「提醒」，×4 ≥ 為「預警」，×3 ≥ 為達零分。整數比較 */
+/** 預警兩段（使用者 2026-12-26）：(曠課+事假+缺)×5 ≥ 應出席節數為「提醒」，×4 ≥ 為「預警」，×3 ≥ 為達零分。整數比較 */
 export const DEFAULT_REMIND = Object.freeze({ numerator: 1, denominator: 5 });
 export const DEFAULT_NEAR = Object.freeze({ numerator: 1, denominator: 4 });
 /** 「提醒」固定比「預警」低一級（已達＞預警＞提醒嚴格遞減）：預警 1/4 → 提醒 1/5、1/5 → 1/6、1/6 → 1/7 */

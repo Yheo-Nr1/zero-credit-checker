@@ -23,7 +23,7 @@ export function renderXlsx(model) {
   const sess = new Sheet(S.sess);
   const sessCols = ['序', '週次', '日期', '節次', '任課教師', '節次來源', '課表版本', '行事曆／停課標記', name, '標記來源', '週末補課'];
   sess.merge(1, 1, 1, sessCols.length, { v: `每節明細：${h.subject}（本學期每一節課，含調課後實際節次）`, s: 'title' });
-  sess.merge(2, 1, 2, sessCols.length, { v: '「計入」＝該節屬於總修習節數；「扣除」＝依扣除項目設定不列入。「週末補課」＝這節原本排在週六、週日（補課），基準節數沒有包含，有扣除項目時要加回。本表為週次對照「扣除」「補課」的來源。', s: 'note' });
+  sess.merge(2, 1, 2, sessCols.length, { v: '「上課」＝該節屬於應出席節數；「不上課」＝依設定的不上課類別，不算進應出席節數。「週末補課」＝這節原本排在週六、週日（補課），基準節數沒有包含，有不上課的節次時要加回。本表為週次對照「不上課」「補課」的來源。', s: 'note' });
   sess.row(4, sessCols, 'th');
   sess.freeze = { row: 5, col: 1 };
   sess.printTitleRows = [4, 4];
@@ -34,7 +34,7 @@ export function renderXlsx(model) {
     sess.row(r, [
       { v: i + 1, s: 'tdn' }, { v: x.week, s: 'tdn' }, { v: `${x.dateText}（${x.weekday}）`, s: 'tdc' }, { v: Number(x.period) || x.period, s: 'tdn' },
       x.teacher ?? '', x.originText, x.versionLabel, x.reasons,
-      { v: x.deductedIn[mode] ? '扣除' : '計入', s: x.deductedIn[mode] ? 'warn' : 'tdc' },
+      { v: x.deductedIn[mode] ? '不上課' : '上課', s: x.deductedIn[mode] ? 'warn' : 'tdc' },
       x.sources,
       x.makeup ? { v: '補課', s: 'warn' } : '',
     ]);
@@ -47,7 +47,7 @@ export function renderXlsx(model) {
   const AN = 10;
   abs.merge(1, 1, 1, AN, { v: `缺席明細：${h.student.name}／${h.subject}`, s: 'title' });
   abs.merge(2, 1, 2, AN, {
-    v: `本表依「${name}」。` + '列出本科全部缺席（含病假、公假等不計入 1/3 者）。「計入」＝這節缺課算進 1/3（只有曠課、事假、缺，且該節在總修習節數內）；「不計」的原因寫在說明欄。'
+    v: `本表依「${name}」。` + '列出本科全部缺席（含病假、公假等不計入 1/3 者）。「計入」＝這節缺課算進 1/3（只有曠課、事假、缺，且該節在應出席節數內）；「不計」的原因寫在說明欄。'
       + '「排除後」一欄是排除「重大變故」事假後的結果，須經學生事務相關會議通過才採用。',
     s: 'note',
   });
@@ -88,14 +88,14 @@ export function renderXlsx(model) {
   wk.merge(1, 1, 1, WN, { v: `週次對照表：${h.student.name}／${h.subject}`, s: 'title' });
   wk.merge(2, 1, 2, WN, {
     v: byCredits
-      ? `每週上課節數＝該週表定節數（學分 ${h.credits} 節；${model.weekRule === 'partialActual' ? '零星週依原始課表' : '零星週也算整週'}）－該週被扣除節數＋該週週末補課節數（只加在有扣除項目的算法）。最右欄「缺」＝缺席、「扣」＝被扣除的節次。扣除數由「每節明細」COUNTIFS 而來，計入缺課由「缺席明細」COUNTIFS 而來（不排除重大變故）。`
+      ? `每週上課節數＝該週表定節數（學分 ${h.credits} 節；${model.weekRule === 'partialActual' ? '零星週依原始課表' : '零星週也算整週'}）－該週不上課節數＋該週週末補課節數（只加在有扣除項目的算法）。最右欄「缺」＝缺席、「扣」＝被扣除的節次。扣除數由「每節明細」COUNTIFS 而來，計入缺課由「缺席明細」COUNTIFS 而來（不排除重大變故）。`
       : '每週上課節數＝「每節明細」中該週計入的節數。計入缺課由「缺席明細」COUNTIFS 而來（不排除重大變故）。',
     s: 'note',
   });
   ['週次', '日期', '週別', '原定\n節數'].forEach((t, i) => wk.merge(4, i + 1, 5, i + 1, { v: t, s: 'th' }));
   const WG = { deducted: 5, sessions: 6, counted: 7, cumulative: 8 };
-  for (const [label, c] of [['扣除節數', WG.deducted], ['上課節數', WG.sessions], ['計入缺課', WG.counted], ['累計缺課', WG.cumulative]]) wk.merge(4, c, 5, c, { v: label, s: 'th' });
-  wk.merge(4, WN, 5, WN, { v: '本週缺席與扣除', s: 'th' });
+  for (const [label, c] of [['不上課節數', WG.deducted], ['上課節數', WG.sessions], ['計入缺課', WG.counted], ['累計缺課', WG.cumulative]]) wk.merge(4, c, 5, c, { v: label, s: 'th' });
+  wk.merge(4, WN, 5, WN, { v: '本週缺席與不上課', s: 'th' });
   wk.freeze = { row: 6, col: 2 };
   wk.printTitleRows = [4, 5];
   const WR0 = 6;
@@ -110,7 +110,7 @@ export function renderXlsx(model) {
     const cnt = L(WG.counted);
     const away = w.notEnrolled[mode] ? `-${w.notEnrolled[mode]}` : '';   // 轉入前、休學期間
     cells.push(
-      { v: w.deducted[mode], f: `COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.mode)},"扣除")`, s: w.deducted[mode] ? 'warn' : 'tdn' },
+      { v: w.deducted[mode], f: `COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.mode)},"不上課")`, s: w.deducted[mode] ? 'warn' : 'tdn' },
       byCredits
         ? { v: w.sessions[mode], f: `$D${r}-${L(WG.deducted)}${r}${added ? `+COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.makeup)},"補課")` : ''}${away}`, s: 'tdn' }
         : { v: w.sessions[mode], f: `COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.mode)},"計入")${away}`, s: 'tdn' },
@@ -120,7 +120,7 @@ export function renderXlsx(model) {
     cells.push({
       v: [
         ...w.absences.map((a) => `缺 ${a.shortDate} 第${a.period}節 ${a.typeLabel}${a.countsIn[mode] ? '' : '（不計）'}`),
-        ...w.deductions.map((d) => `扣 ${d.shortDate} 第${d.period}節 ${d.reasons}`),
+        ...w.deductions.map((d) => `不上課 ${d.shortDate} 第${d.period}節 ${d.reasons}`),
         ...(w.notEnrolled[mode] ? [`轉入前／休學期間 ${w.notEnrolled[mode]} 節不算`] : []),
       ].join('\n'),
       s: 'detail',
@@ -150,7 +150,7 @@ export function renderXlsx(model) {
     ['學生', `${h.student.name}（學號 ${h.student.studentNo ?? ''}，座號 ${h.student.seat ?? ''}）`],
     ['科目', `${h.subject}（${h.credits ?? '—'} 學分）　任課教師：${h.teachers.join('、')}`],
     ['學期期間', h.semester.rangeText],
-    ['總節數算法', model.basisText],
+    ['應出席節數算法', model.basisText],
     ['週數規則', model.weekRuleText],
     ...(h.dataDates ? [['資料更新', h.dataDates]] : []),
     ...(h.note ? [['備註', h.note]] : []),
@@ -185,7 +185,7 @@ export function renderXlsx(model) {
           { v: row.numerator, f: `C${r}+D${r}+E${r}`, s: 'tdn' },
           { v: row.total > 0 ? row.numerator / row.total : 0, f: `IF(B${r}>0,F${r}/B${r},0)`, s: 'pct' },
           { v: row.threshold, f: `ROUNDUP(B${r}/3,0)`, s: 'tdn' },
-          // 總修習節數為 0：引擎判定「無上課節數」（不算達標），公式也要先判斷，否則 0×3≥0 會變成已達
+          // 應出席節數為 0：引擎判定「無上課節數」（不算達標），公式也要先判斷，否則 0×3≥0 會變成已達
           { v: row.noSessions ? NO_SESSIONS : row.reached ? '已達 1/3' : '未達', f: `IF(B${r}<=0,"${NO_SESSIONS}",IF(F${r}*3>=B${r},"已達 1/3","未達"))`, s: row.noSessions ? 'dim' : row.reached ? 'bad' : 'ok' },
           { v: row.noSessions ? '—' : row.reached ? '已達' : row.remaining === 0 ? NO_MORE : (row.remaining ?? 0) + 1, f: `IF(B${r}<=0,"—",IF(F${r}*3>=B${r},"已達",IF(INT((B${r}-1)/3)-F${r}=0,"${NO_MORE}",INT((B${r}-1)/3)-F${r}+1)))`, s: row.reached ? 'bad' : row.level === 'near' ? 'warn' : 'tdn' },
           { v: !SEC.crossing ? '（未選）' : row.crossing ? `${row.crossing.dateText} 第${row.crossing.period}節\n（累計第 ${row.crossing.cumulative} 節）` : '—', s: row.crossing ? 'badL' : 'tdc' },
@@ -214,14 +214,14 @@ export function renderXlsx(model) {
   }
 
   if (SEC.totals) {
-    // 總節數算式
+    // 應出席節數算式
     sum.keep(r, r + model.totalsDetail.length + 2);
-    sum.merge(r, 1, r, NC, { v: '全學期總修習節數算式', s: 'section' });
+    sum.merge(r, 1, r, NC, { v: '全學期應出席節數算式', s: 'section' });
     r++;
-    sum.row(r, ['算法', '基準\n節數', '扣除\n節數', undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined], 'th');
+    sum.row(r, ['算法', '基準\n節數', '不上課\n節數', undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined], 'th');
     sum.merge(r, 4, r, 5, { v: '總修習\n節數', s: 'th' });
-    sum.merge(r, 6, r, 8, { v: '扣除明細', s: 'th' });
-    sum.merge(r, 9, r, NC, { v: '扣除項目設定', s: 'th' });
+    sum.merge(r, 6, r, 8, { v: '不上課明細', s: 'th' });
+    sum.merge(r, 9, r, NC, { v: '不上課的類別', s: 'th' });
     r++;
     for (const t of model.totalsDetail) {
       sum.row(r, [
@@ -231,7 +231,7 @@ export function renderXlsx(model) {
       ]);
       sum.merge(r, 4, r, 5, { v: t.total, f: `B${r}-C${r}${t.added ? `+COUNTIF(${sessRange(sessCol.makeup)},"補課")` : ''}${t.removed ? `-${t.removed}` : ''}`, s: 'total' });
       sum.merge(r, 6, r, 8, { v: (t.byType.map((b) => `${b.label} ${b.count} 節`).join('、') || '無') + (t.added ? `；加回週末補課 ${t.added} 節` : '') + (t.removed ? `；扣掉不在校期間 ${t.removed} 節` : ''), s: 'td' });
-      sum.merge(r, 9, r, NC, { v: t.rule.join('、') || '不扣除', s: 'td' });
+      sum.merge(r, 9, r, NC, { v: t.rule.join('、') || '每節都照常上課', s: 'td' });
       r++;
     }
     sum.merge(r, 1, r, NC, { v: `基準：${model.creditFormula ?? `實際課表逐節計數 ${model.slotTotals.loose} 節`}。課表逐節計數（核對用）：「${name}」${model.slotTotals[mode]} 節。`, s: 'note' });
@@ -285,11 +285,11 @@ export function renderXlsx(model) {
   const cal = new Sheet(S.cal);
   cal.merge(1, 1, 1, 7, { v: '行事曆依據（影響本科節數者）', s: 'title' });
   const pins = model.calendar.filter((c) => c.pinned).length;
-  if (pins) cal.merge(2, 1, 2, 7, { v: `其中 ${pins} 筆的「只算授課」扣不扣由使用者指定，與類別的預設不同。`, s: 'note' });
+  if (pins) cal.merge(2, 1, 2, 7, { v: `其中 ${pins} 筆的「只算授課」上不上課由使用者指定，與類別的預設不同。`, s: 'note' });
   cal.row(3, ['日期', '類別', '名稱', '範圍', '資料來源', '信心度', name], 'th');
   cal.printTitleRows = [3, 3];
   let cr = 4;
-  if (!model.calendar.length) { cal.merge(cr, 1, cr, 7, { v: '本科沒有被扣除的節次', s: 'tdc' }); cr++; }
+  if (!model.calendar.length) { cal.merge(cr, 1, cr, 7, { v: '本科沒有不上課的節次', s: 'tdc' }); cr++; }
   for (const c of model.calendar) {
     cal.row(cr, [{ v: c.dateText, s: 'tdc' }, { v: c.type, s: 'tdc' }, c.label, { v: c.scope, s: 'tdc' }, c.source, { v: confidenceText(c.confidence), s: c.confidence === 'high' || c.confidence === '' ? 'tdc' : 'warn' }, { v: c.effect ?? '', s: c.pinned ? 'warn' : 'tdc' }]);
     cr++;
@@ -324,12 +324,12 @@ export function renderXlsx(model) {
   kv([...model.regulations.map((reg) => [reg.title, reg.text]), ['說明', model.regulationNote]]);
   br++;
   const settingRows = [
-    ['判定式', '（曠課＋事假＋缺）× 3 ≥ 總修習節數，即達 1/3（全程整數運算，剛好 1/3 算達標）'],
+    ['判定式', '（曠課＋事假＋缺）× 3 ≥ 應出席節數，即達 1/3（全程整數運算，剛好 1/3 算達標）'],
     ['計入假別', `只有${COUNTED_LEAVE_TEXT}計入；${OTHER_LEAVE_TEXT}等列出但不計入`],
     ['計入節次', `第 ${model.settings.countedPeriods.join('、')} 節`],
     ['本報告的算法', model.trial ? `${name}（參考試算，非正式判定）` : name],
-    [`「${name}」扣除項目`, model.settings.modeRules[mode].join('、') || '不扣除'],
-    ['總節數算法', model.basisText],
+    [`「${name}」不上課的類別`, model.settings.modeRules[mode].join('、') || '每節都照常上課'],
+    ['應出席節數算法', model.basisText],
     ['週數規則', model.weekRuleText],
     ['預警門檻', `≥ ${model.settings.near.numerator}/${model.settings.near.denominator}（提醒 ≥ ${model.settings.near.numerator}/${model.settings.near.denominator + 1}）`],
   ];

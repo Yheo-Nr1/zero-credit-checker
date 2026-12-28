@@ -53,7 +53,7 @@ export function emptyData() {
       movesConfirmed: null,        // 「調課單都已匯入」的確認 { sig, at }；調課單或缺曠有新匯入就要再確認
       amLast: DEFAULT_AM_LAST,     // 停課半天：上午＝第 1～amLast 節，下午＝之後到第 7 節
       calRules: {},                // 行事曆判讀規則（src/calendar-rules.js）：{ 規則: false } 才是關；沒寫＝開
-      ceremonies: {},              // 始業式、休業式（不計入總節數的節次「自動」兩列）：false＝停用，或 { date, periods, actual, actualAt }
+      ceremonies: {},              // 始業式、休業式（不上課的節次「自動」兩列）：false＝停用，或 { date, periods, actual, actualAt }
       countedPeriods: null,        // 第 15 項：計入節次範圍；null＝第 1～7 節
       attendanceCodes: {},         // 第 15 項：缺曠代碼對照（學校自訂代碼 → 既有假別）
       defaultScope: 'school',      // 第 15 項：打開時看「全校」或「上次看的班」（'school' | 'last'）
@@ -465,7 +465,7 @@ export function engineInput(data, clsOrView) {
 
 /**
  * 設定頁「計入節次範圍」：學校改過才回傳（排序好的節次陣列），和預設第 1～7 節相同或設定不合法回傳 null。
- * 會改變判定：總節數、分子與曠課累計都只算這幾節。
+ * 會改變判定：應出席節數、分子與曠課累計都只算這幾節。
  */
 export function customCountedPeriods(settings) {
   const list = [...new Set((settings?.countedPeriods ?? []).map(Number).filter((p) => Number.isInteger(p) && p >= 0 && p <= 9))].sort((a, b) => a - b);
@@ -567,7 +567,7 @@ export const SKIPPABLE_TYPES = Object.freeze(['absent', 'missing']);
 
 /**
  * 舊版（1.18 以前）「活動上的曠課設為不計」（cls.activityDecisions）的套用方式。
- * 1.19 起改成通案規則：缺曠算不算一律跟該節是否計入總節數，這個函式只留給升級影響比對用。
+ * 1.19 起改成通案規則：缺曠算不算一律跟該節是否計入應出席節數，這個函式只留給升級影響比對用。
  */
 function legacyActivitySkip(cls, marks, absences) {
   const skip = Object.entries(cls.activityDecisions ?? {}).filter(([, v]) => v === 'skip').map(([k]) => k);
@@ -695,13 +695,13 @@ export function readinessChecks(data, cls, result) {
 
   const marks = marksOf(data, cls);
   const offDays = [...marks.dayMarks, ...marks.periodMarks].filter((m) => (m.type ?? m.kind) !== 'makeup');
-  item('calendar', '已匯入行事曆', offDays.length > 0, true, '沒有任何假期或停課標記，扣假的算法總節數會算多', '還沒匯入行事曆');
+  item('calendar', '已匯入行事曆', offDays.length > 0, true, '沒有任何假期或停課標記，排除假日的算法應出席節數會算多', '還沒匯入行事曆');
 
   const cal = data.school?.calendar ?? { dayMarks: [], periodMarks: [] };
   const gradeScoped = [...cal.dayMarks, ...cal.periodMarks].filter((m) => m.grades?.length && !m.classes?.length).length;
   const grade = normGrade(cls.grade ?? schoolClassOf(data, cls)?.grade);
   item('grade', '班級年級已設定', !(gradeScoped > 0 && grade == null), true,
-    `行事曆有 ${gradeScoped} 筆只適用某些年級的標記，這班沒有設定年級，這些標記都沒有扣除`, '班級年級還沒設定');
+    `行事曆有 ${gradeScoped} 筆只適用某些年級的標記，這班沒有設定年級，這些標記都還算照常上課`, '班級年級還沒設定');
 
   // 待確認的調課不擋判定，改在受影響的科目提示（src/move-notices.js）；提示都解除了就算通過
   const pendingMoves = pendingMovesOf(data, cls);
@@ -753,7 +753,7 @@ function calendarItems(data, cls, input) {
     if (marks[key].length === before[key].length) return [];   // 不適用這個班
     return [{
       key: `calendar|${m.source}|${m.date}|${m.label}|${type}`, title: `${Number(m.date.slice(5, 7))}/${Number(m.date.slice(8))} 行事曆「${m.label ?? ''}」待確認`,
-      detail: '這一天要不要扣還沒確認', href: '#/calendar', alts: [{ ...input, dayMarks: marks.dayMarks, periodMarks: marks.periodMarks }],
+      detail: '這一天上不上課還沒確認', href: '#/calendar', alts: [{ ...input, dayMarks: marks.dayMarks, periodMarks: marks.periodMarks }],
     }];
   });
 }
@@ -776,7 +776,7 @@ export function compute(data, cls, rev) {
     for (const st of result.students ?? []) if (att.pending.has(st.student.id)) st.pendingVerify = att.pending.get(st.student.id);
     result.attendance = att;
     attachOtherRecords(att, result);
-    // 驗算機制 B：第二套算法獨立重算總節數與分子，逐項比對
+    // 驗算機制 B：第二套算法獨立重算應出席節數與分子，逐項比對
     try { result.crosscheck = crossCheck(input, result); }
     catch (e) { result.crosscheck = { skipped: null, ok: false, checked: 0, mismatches: [{ kind: 'failed', message: '第二套算法沒有跑完，這次無法驗算；請重新整理，仍然出現請回報開發者', detail: e.message }] }; }
     // 驗算機制 D：判定前檢查資料是否齊全

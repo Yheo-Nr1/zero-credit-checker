@@ -156,7 +156,7 @@ test('每週節數不固定或和學分對不起來：需確認學分，不四�
   assert.equal(creditDoubt(row(2, 2, 2)), '');
 });
 
-test('班級合計不符：相關科目總節數待確認，差超過一成的科目在報告與畫面加註', () => {
+test('班級合計不符：相關科目應出席節數待確認，差超過一成的科目在報告與畫面加註', () => {
   const d = sample();
   const c = d.classes[0];
   c.subjectSettings = { ...c.subjectSettings, 數學: { credits: 6 } };
@@ -165,7 +165,7 @@ test('班級合計不符：相關科目總節數待確認，差超過一成的�
   assert.match(r.subjects.find((x) => x.subject === '數學').totalDoubt, /差超過一成/);
   assert.ok(totalDoubts(d, c, r).has('數學'));
   const view = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), r));
-  assert.match(view, /總節數待確認/);
+  assert.match(view, /應出席節數待確認/);
 });
 
 // ───────── 手動調課先驗證（第 11 項、規則 16） ─────────
@@ -210,9 +210,9 @@ test('行事曆判讀規則自動套用（不列要決定）：判讀結果卡�
   // 使用者 2026-12-28：考試、活動依規則自動判讀，不再逐筆問
   assert.doesNotMatch(page, /要確認怎麼扣|要決定|考完照常上課…/);
   assert.match(page, /依行事曆判讀規則整理 \d+ 筆/);
-  assert.match(page, /<h3 class="rule-h">期中考、期末考整天扣/);
-  assert.match(page, /<h3 class="rule-h">學校活動一律不扣[\s\S]*校慶預演[\s\S]*不扣，照常上課/);
-  assert.match(page, /<h3 class="rule-h">休業式整天扣[\s\S]*全校<\/span><\/span><span class="small">整天（第 1～7 節）/);
+  assert.match(page, /<h3 class="rule-h">期中考、期末考整天不上課/);
+  assert.match(page, /<h3 class="rule-h">學校活動一律照常上課[\s\S]*校慶預演[\s\S]*照常上課/);
+  assert.match(page, /<h3 class="rule-h">休業式整天不上課[\s\S]*全校<\/span><\/span><span class="small">整天（第 1～7 節）/);
   // 沒考的年級扣下午那筆只寫一次「第」；休業式在清單也寫整天（上午依類別扣、下午固定沒課）
   assert.doesNotMatch(page, /第第/);
   const grid = String(calendarView({ data: d, rev: 7499, ui: { ...freshUi(), calView: 'grade' } }, c));

@@ -18,7 +18,7 @@ import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats
 const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
 export const SETTINGS_TABS = [['rules', '計算規則'], ['remind', '提醒與顯示'], ['school', '學校與報表'], ['import', '匯入與對應'], ['data', '資料與備份']];
 /** 設計稿 P09：左側分頁各附一句用途 */
-export const TAB_DESC = { rules: '算法、扣除、節次', remind: '預警門檻、預設畫面', school: '校名、簽核欄、報表內容', import: '座號、缺曠代碼、科目名稱', data: '備份、整批刪除' };
+export const TAB_DESC = { rules: '算法、不上課的類別、節次', remind: '預警門檻、預設畫面', school: '校名、簽核欄、報表內容', import: '座號、缺曠代碼、科目名稱', data: '備份、整批刪除' };
 /** 舊連結的分頁籤名稱 → 新的五區 */
 export const TAB_ALIAS = { credits: 'rules', report: 'school', backup: 'data' };
 /** 每區有哪些設定（算「已改過」與「本區還原預設」） */
@@ -44,32 +44,32 @@ function rulesTab(app) {
   const custom = Object.keys(types).some((k) => !(k in MARK_TYPES));   // 沒有自訂類別就不顯示「操作」欄
   const cal = calRulesOf(s);
   return html`<section class="card">
-    <div class="card-head"><h2>不計入總節數的節次 ${changed(s, 'modeRules')}</h2></div>
-    <p class="small">總節數 ＝ 學分 × ${weeksText} − 勾選的扣除節數。休業式當天下午放學、沒有課，「${modeLabel('broad')}」「${modeLabel('narrow')}」固定扣除。</p>
-    <div class="scroll"><table class="t stack"><thead><tr><th>扣除類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
+    <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
+    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式當天中午放學，「${modeLabel('broad')}」「${modeLabel('narrow')}」固定算不上課。</p>
+    <div class="scroll"><table class="t stack"><thead><tr><th>不上課的類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
         ${MODES.map((m) => {
           const fixed = byRule(cal, k, m);
-          if (fixed) return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check" title="${fixed.why}"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}${fixed.on ? '扣除' : '不扣'}（${fixed.why}）" ${fixed.on ? 'checked' : ''} disabled></label></td>`;
-          return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}扣除" data-action="rule" data-mode="${m}" data-type="${k}" ${s.modeRules[m].includes(k) ? 'checked' : ''}></label></td>`;
+          if (fixed) return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check" title="${fixed.why}"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}${fixed.on ? '不上課' : '照常上課'}（${fixed.why}）" ${fixed.on ? 'checked' : ''} disabled></label></td>`;
+          return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}不上課" data-action="rule" data-mode="${m}" data-type="${k}" ${s.modeRules[m].includes(k) ? 'checked' : ''}></label></td>`;
         })}
         ${custom ? html`<td class="td-end">${k in MARK_TYPES ? html`<span class="small muted">內建</span>` : html`<button class="btn sm row-del ${app.ui.armed === `marktype-del:${k}` ? 'confirm' : ''}" data-action="marktype-del" data-type="${k}">${app.ui.armed === `marktype-del:${k}` ? '確定刪除？' : '刪除'}</button>`}</td>` : ''}</tr>`)}</tbody></table></div>
     ${pinnedCount(app.data) ? html`<p class="small"><a href="#/calendar">另有 ${pinnedCount(app.data)} 筆單筆指定 ›</a> <span class="muted">單筆指定的項目不跟著上面的勾選（「${modeLabel('broad')}」「${modeLabel('narrow')}」都照指定）。</span></p>` : ''}
     <div class="actions"><input class="w220" type="text" id="new-marktype" placeholder="新類別名稱，例如：校外教學"><button class="btn" data-action="marktype-add">＋ 新增自訂類別</button></div>
-    <p class="small muted">新增的類別會出現在課表的標示工具裡。三種算法的扣除應逐層包含，才能保證 ${MODES.map(modeLabel).join(' ≤ ')}。</p>
+    <p class="small muted">新增的類別會出現在課表的標示工具裡。三種算法勾選的不上課類別應逐層包含，才能保證 ${MODES.map(modeLabel).join(' ≤ ')}。</p>
   </section>`;
 }
 
 /** 行事曆判讀規則決定的類別：休業式整天扣（只算授課、到校都算固定扣）、開學典禮不扣（活動一律不扣） */
 function byRule(cal, k, m) {
-  if (k === 'closing' && cal.closingWholeDay && m !== 'loose') return { on: true, why: '依行事曆判讀規則「休業式整天扣」' };
-  if (k === 'opening' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律不扣」，開學典禮照常上課' };
-  if (k === 'activity' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律不扣」，活動照常上課' };
+  if (k === 'closing' && cal.closingWholeDay && m !== 'loose') return { on: true, why: '依行事曆判讀規則「休業式整天不上課」' };
+  if (k === 'opening' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課' };
+  if (k === 'activity' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律照常上課」' };
   return null;
 }
-const ruleNote = (cal, k) => (k === 'closing' && cal.closingWholeDay ? html`<div class="small rule-note">依行事曆判讀規則：整天扣</div>`
-  : k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課，不扣</div>`
-  : k === 'activity' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：活動照常上課，不扣</div>` : '');
+const ruleNote = (cal, k) => (k === 'closing' && cal.closingWholeDay ? html`<div class="small rule-note">依行事曆判讀規則：整天不上課</div>`
+  : k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課</div>`
+  : k === 'activity' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：活動照常上課</div>` : '');
 
 /** 行事曆判讀規則（清單第 17 項，使用者 2026-12-28）：逐條開關，預設全開；關掉的回到逐筆待確認 */
 function calRulesCard(app) {
@@ -94,7 +94,7 @@ function officialCard(app) {
   const rules = modeRulesOf(app.data);   // 含判讀規則決定的（休業式整天扣）
   const official = officialOf(app.data);
   const types = allMarkTypes(app.data);
-  const SPAN = ['分母最小、最嚴格', '分母居中', '分母最大、最寬鬆'];
+  const SPAN = ['應出席節數最少、最嚴格', '應出席節數居中', '應出席節數最多、最寬鬆'];
   // 設計稿 P09：三種算法並排卡片，扣除項目用 ✓／— 對照（照目前勾選，改勾選跟著變）
   return html`<section class="card">
       <h2>正式判定用哪一種算法 ${changed(app.data.settings, 'officialMode')}</h2>
@@ -104,7 +104,7 @@ function officialCard(app) {
         <span class="mode-opt-list small">${Object.entries(types).map(([k, l]) => (rules[x.key].includes(k) ? html`<span>✓ ${l}</span>` : html`<span class="muted">— ${l}</span>`))}</span>
         <span class="sr-only">${x.text}</span>
       </label>`)}</div>
-      <p class="small muted">總覽、各頁、預警單與證據報告都依這一項。各類別扣不扣，在下面「不計入總節數的節次」逐項勾選。</p>
+      <p class="small muted">總覽、各頁、預警單與證據報告都依這一項。各類別上不上課，在下面「不上課的類別」逐項勾選。</p>
     </section>`;
 }
 
@@ -121,7 +121,7 @@ function subjectCard(app, cls, result) {
   // 原因直接寫在格子裡，手機也看得到（第三批回饋第 07 項）
   const status = (r) => (!r.credited ? line('info', '● 無學分')
     : creditDoubt(r) || unknown.has(r.subject) ? line('warn', '! 需確認學分', creditDoubt(r))
-      : doubts.has(r.subject) ? line('warn', '! 總節數待確認', doubts.get(r.subject))
+      : doubts.has(r.subject) ? line('warn', '! 應出席節數待確認', doubts.get(r.subject))
         : mismatch.has(r.subject) ? line('warn', '! 照學分算與課表節數不同', mismatch.get(r.subject))
           : line('ok', r.source === 'settings' ? '✓ 手動設定' : '✓ 由課表推算'));
   const v = stats.version;
@@ -167,7 +167,7 @@ function periodsCard(app) {
   if (!open) return html`<section class="card period-row"><h2>計入的節次</h2><span>${text}・上午到第 ${s.amLast ?? 4} 節</span><button type="button" class="btn sm" data-action="ui" data-key="periodsEdit" data-value="1">修改</button></section>`;
   return html`<section class="card">
       <h2>計入的節次 ${changed(s, 'countedPeriods')}</h2>
-      <p class="small muted">勾選的節次才算進總節數與缺課節數（分子分母同一把尺）。預設第 1～7 節；第 0 節、輔導課、課後營隊通常不計。</p>
+      <p class="small muted">勾選的節次才算進應出席節數與缺課節數（缺課和應出席節數用同一把尺）。預設第 1～7 節；第 0 節、輔導課、課後營隊通常不計。</p>
       <div class="period-pick" role="group" aria-label="計入的節次">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => html`<label class="check"><input type="checkbox" data-action="counted-period" data-p="${p}" ${on.has(p) ? 'checked' : ''}> 第 ${p} 節</label>`)}</div>
       <label class="field">停課半天與休業式的「上午」到第幾節<select class="short" data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>${n === 1 ? '只有第 1 節' : `第 1～${n} 節`}（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
       ${changed(s, 'amLast')}
@@ -188,7 +188,7 @@ function remindTab(app) {
       <h2>提醒</h2>
       <label class="field">「預警」門檻<select class="short" data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
       ${changed(s, 'near')}
-      <p class="small muted">缺課（曠課＋事假＋缺）達總節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級。</p>
+      <p class="small muted">缺課（曠課＋事假＋缺）達應出席節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級。</p>
       <label class="field">曠課累計提示（節）<input class="w100" type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert"></label>
       ${changed(s, 'absentAlert')}
     </section>

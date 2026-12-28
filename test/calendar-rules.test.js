@@ -148,11 +148,11 @@ test('全部規則關掉：等於舊做法，逐筆待確認', () => {
 
 test('使用者改過或採用的項目照使用者的；刪掉「沒考的年級扣下午」那筆不會自己回來', () => {
   const { d } = school();
-  const pm = listEntries(d).find((e) => e.label.includes('沒考的年級扣下午'));
+  const pm = listEntries(d).find((e) => e.label.includes('沒考的年級下午不上課'));
   assert.ok(pm, '規則加的那筆列在清單');
   deleteEntry(d, pm.ref);
   syncCalendar(d);
-  assert.ok(!listEntries(d).some((e) => e.label.includes('沒考的年級扣下午')));
+  assert.ok(!listEntries(d).some((e) => e.label.includes('沒考的年級下午不上課')));
   assert.deepEqual(off(d, G3, '2027-01-19'), []);
 });
 

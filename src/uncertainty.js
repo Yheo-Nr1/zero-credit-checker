@@ -140,7 +140,7 @@ export function uncertainNote(sr, official, variant = 'noExclusion') {
   return `有 ${sr.uncertain.length} 筆待確認，不影響結果${reached ? '（最好的情況也已達 1/3）' : ''}`;
 }
 
-/** 兩種算法的數字（分子＝缺課節數／分母＝總節數） */
+/** 兩種算法的數字（分子＝缺課節數／分母＝應出席節數） */
 export function rangeText(range) {
   if (!range) return '';
   const one = (n, t) => `${n}／${t} 節（${t > 0 && n * 3 >= t ? '已達' : '未達'}）`;

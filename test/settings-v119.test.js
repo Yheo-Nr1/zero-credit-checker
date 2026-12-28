@@ -19,7 +19,7 @@ const input = (extra = {}) => ({
   ...extra,
 });
 
-test('計入節次範圍：預設第 1～7 節；改成含第 8 節時總節數、分子、曠課累計一起變，兩套算法一致', () => {
+test('計入節次範圍：預設第 1～7 節；改成含第 8 節時應出席節數、分子、曠課累計一起變，兩套算法一致', () => {
   const base = computeClass(input());
   const st = base.students[0];
   assert.equal(st.subjects[0].modes.broad.noExclusion.numerator, 1);

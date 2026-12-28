@@ -86,7 +86,7 @@ export function creditDoubt(row) {
   return `每週實際 ${odd === even ? `${odd} 節` : `單 ${odd}／雙 ${even} 節（平均 ${(odd + even) / 2} 節）`}，和 ${row.credits} 學分不同`;
 }
 
-/** 一個班裡「總節數待確認」的科目 → 原因。班級學分合計不符時，節數和學分對不起來的科目也列入 */
+/** 一個班裡「應出席節數待確認」的科目 → 原因。班級學分合計不符時，節數和學分對不起來的科目也列入 */
 export function totalDoubts(data, cls, result) {
   const out = new Map((result?.subjects ?? []).filter((s) => s.totalDoubt).map((s) => [s.subject, s.totalDoubt]));
   const stats = creditStats(data, cls);

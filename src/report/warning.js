@@ -180,7 +180,7 @@ export function buildWarningSlip(result, opts) {
       ...st.subjects.filter((s) => s.notices?.length).map((s) => `「${s.subject}」${noticeSummary(s.notices)}；確認前節數可能再調整。`),
       `節數算法：${MODE_LABELS[mode]}${trial ? `（參考試算，非正式判定；本校正式判定依「${MODE_LABELS[officialMode]}」）` : ''}。計入${COUNTED_TEXT}，只算${periodText}${excludeMajor ? '；重大變故事假不計' : ''}${pins.size ? `；扣除事項有 ${pins.size} 筆由使用者指定扣除與否` : ''}。`,
       ...(pendingMissing ? [`上表含暫定的「缺」${pendingMissing} 節：返校日起超過一個月仍未請假才轉曠課（本校學生請假規則第十三點），完成請假後節數會減少。`] : []),
-      ...(enrolledText ? [`在校期間：${enrolledText}；總節數與缺課只算在校期間。`] : []),
+      ...(enrolledText ? [`在校期間：${enrolledText}；應出席節數與缺課只算在校期間。`] : []),
       ...(electives.length ? [`${electives.map((s) => `${s.subject}（${ELECTIVE_NAMES[s.elective]}）`).join('、')}：${ELECTIVE_NOTE}。`] : []),
       `${REGULATIONS[1].title}：${REGULATIONS[1].text}`,
       '學期成績未達及格基準時：依同辦法第10條，及格基準 50～60 分者達 40 分以上、40～49 分者達 30 分以上才予補考；第11條，可申請重修。',
@@ -193,7 +193,7 @@ export const canMiss = (s) => (s.left == null ? '—' : s.left === 0 ? '已達' 
 
 const dateText = (iso) => (iso ? formatShortDate(iso) : '—');
 const metaLine = (m) => [m.termLabel, `${m.className}　${m.student.seat} 號　${m.student.name}`, m.homeroom ? `導師 ${m.homeroom}` : '', `缺曠紀錄到 ${dateText(m.through)}`, `製表 ${dateText(m.generatedAt)}`].filter(Boolean).join('　｜　');
-const SUMMARY_HEAD = ['科目', '學分', '學期總節數', '1/3 門檻', '已累計', GAP_HEAD, '缺課比例', '狀態'];
+const SUMMARY_HEAD = ['科目', '學分', '學期應出席節數', '1/3 門檻', '已累計', GAP_HEAD, '缺課比例', '狀態'];
 // 預警單上已達的科目「差幾節達 1/3 門檻」寫「—」（狀態欄已寫已達，不重複）；網頁與證據報告照 canMiss
 const slipCanMiss = (s) => (s.level === 'reached' ? '—' : canMiss(s));
 const summaryRow = (s) => [s.subject, s.credits ?? '—', s.total, s.threshold ?? '—', s.counted, slipCanMiss(s), s.ratio, s.status];
@@ -267,7 +267,7 @@ export function renderWarningDocx(m) {
       appendix ? para(APPENDIX_NOTE, { sz: 18, after: sp(40) }) : table(fit(detailRows(m, head, tight ? d.sz : 16)), DETAIL_WIDTHS, { headerRows: 1, sz: 16, padV: tight ? 0 : 10, borderColor: LINE }),
     );
   }
-  if (m.other) body.push(para(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。`, { sz: 17, before: sp(60), after: sp(120), shade: NOTE_BG }));
+  if (m.other) body.push(para(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日不上課）：${m.other}。`, { sz: 17, before: sp(60), after: sp(120), shade: NOTE_BG }));
   body.push(para('三、說明', { b: true, sz: 20, before: sp(120), after: sp(40) }), ...m.notes.map((n) => para(n, { sz: d.small, after: sp(10), line: d.gap < 1 ? 220 : 240 })));
   if (appendix) {
     body.push(
@@ -326,7 +326,7 @@ function warningSheet(m, appendix) {
     else detailTable();
   }
   r++;
-  if (m.other) full(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日已扣除）：${m.other}。`);
+  if (m.other) full(`另有未列入上表的紀錄（假別不計入、${m.periodText ?? '計入節次'}以外、該節沒課或該日不上課）：${m.other}。`);
   if (m.other) r++;
   full('三、說明', 'lead');
   for (const n of m.notes) full(n);

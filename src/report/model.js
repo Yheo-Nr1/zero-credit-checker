@@ -25,11 +25,11 @@ const WEEKDAY = ['', '一', '二', '三', '四', '五', '六', '日'];
 export const REGULATIONS = Object.freeze([
   {
     title: '高級中等學校學生學習評量辦法 第5條第2項',
-    text: '每一科目學分之計算，以每學期每週修習一節或總修習節數達十八節，為一學分。',
+    text: '每一科目學分之計算，以每學期每週修習一節或應出席節數達十八節，為一學分。',
   },
   {
     title: '高級中等學校學生學習評量辦法 第25條第1項',
-    text: '學生曠課及事假之缺課節數合計達該科目全學期總修習節數三分之一者，該科目學期學業成績以零分計算。但因學生或其家庭發生重大變故所請事假而缺課之節數，經提學生事務相關會議通過後，得不納入計算。',
+    text: '學生曠課及事假之缺課節數合計達該科目全學期應出席節數三分之一者，該科目學期學業成績以零分計算。但因學生或其家庭發生重大變故所請事假而缺課之節數，經提學生事務相關會議通過後，得不納入計算。',
   },
   {
     title: '高級中等學校學生學習評量辦法 第25條第2項',
@@ -42,7 +42,7 @@ export const REPORT_SECTIONS = Object.freeze([
   { key: 'conclusion', label: '正式判定與結論算式' },
   { key: 'crossing', label: '達標時間點' },
   { key: 'weekly', label: '週次對照表（含每週缺席明細）' },
-  { key: 'totals', label: '全學期總修習節數明細（含行事曆依據）' },
+  { key: 'totals', label: '全學期應出席節數明細（含行事曆依據）' },
   { key: 'moves', label: '調課紀錄與課表版本' },
   { key: 'disputes', label: '家長異議與處理結果' },
   { key: 'anomalies', label: '需人工核對的事項' },
@@ -213,10 +213,10 @@ export function buildSubjectReport(result, opts) {
         mode, modeLabel: MODE_LABELS[mode],
         total: r.total, absent: r.absent, personal: r.personal, missing: r.missing ?? 0, numerator: r.numerator, excludedMajor: r.excludedMajor,
         threshold, reached: r.reached, remaining: r.remaining, level: r.level, levelLabel: LEVEL_LABELS[r.level] ?? r.level,
-        noSessions: r.level === 'no_sessions', // 總修習節數為 0：不判定（不算達標，也沒有「差幾節達 1/3 門檻」）
+        noSessions: r.level === 'no_sessions', // 應出席節數為 0：不判定（不算達標，也沒有「差幾節達 1/3 門檻」）
         percentText: r.total > 0 ? `${((r.numerator * 100) / r.total).toFixed(1)}%` : '—',
         fractionText: `${r.numerator}／${r.total}`,
-        formula: r.level === 'no_sessions' ? `總修習節數 ${r.total}，無上課節數，不判定` : r.formula,
+        formula: r.level === 'no_sessions' ? `應出席節數 ${r.total}，無上課節數，不判定` : r.formula,
         crossing: r.crossing ? { ...r.crossing, dateText: fd(r.crossing.date), typeLabel: absById.get(r.crossing.absenceId)?.typeLabel ?? '' } : null,
       };
     });
@@ -225,7 +225,7 @@ export function buildSubjectReport(result, opts) {
     const pending = sr.modes[mode][variant].provisionalMissing;
     if (pending) verdict.explain += sr.modes[mode][variant].awaitingLeave
       ? `（含待補假的缺 ${pending} 節，結果暫定，請生輔組確認）` : `（含暫定的缺 ${pending} 節，返校後一個月內仍可補請假）`;
-    if (subj.totalDoubt) verdict.explain += `（總節數待確認：${subj.totalDoubt}）`;
+    if (subj.totalDoubt) verdict.explain += `（應出席節數待確認：${subj.totalDoubt}）`;
     if (sr.notices?.length) verdict.explain += `（${noticeSummary(sr.notices)}）`;
     if (sr.uncertain?.length) verdict.explain += `（有 ${sr.uncertain.length} 筆待確認，不影響結果：${rangeText(sr.range?.[mode]?.[variant]) || '這個算法的數字不受影響'}）`;
     return { variant, label: VARIANT_LABELS[variant], rows, verdict };
@@ -237,7 +237,7 @@ export function buildSubjectReport(result, opts) {
     if (a.status === 'not_counted_type') parts.push(`${a.typeLabel}不列入 1/3`);
     else if (a.status !== 'counted') parts.push(a.statusLabel);
     else {
-      if (!a.countsIn[mode]) parts.push(`不計：${a.deductionText || '該節不在總修習節數內'}`);
+      if (!a.countsIn[mode]) parts.push(`不計：${a.deductionText || '該節不在應出席節數內'}`);
       if (a.countsIn[mode] && !a.countsInExcluded[mode]) parts.push('重大變故事假：排除後不計');
     }
     if (a.crossingIn.length) parts.push('◆ 在此節達 1/3');
@@ -248,7 +248,7 @@ export function buildSubjectReport(result, opts) {
     a.explainText = parts.join('；');
   }
 
-  // ---- 總節數明細 ----
+  // ---- 應出席節數明細 ----
   const totalsDetail = picked.map((mode) => {
     const add = subj.basis === 'credits' ? (subj.added?.[mode] ?? 0) : 0;
     const base = subj.basis === 'credits' ? subj.creditTotals[mode] + subj.deducted[mode] - add : subj.slotTotals[mode] + subj.deducted[mode];
@@ -262,7 +262,7 @@ export function buildSubjectReport(result, opts) {
       rule: (meta.modeRules[mode] ?? []).map(typeLabel),
       base, deducted: ded, added: add, removed, byType, total,
       formula: ded ? `${base} − ${ded}（${byType.map((b) => `${b.label}${b.count}`).join('、')}）${plus} ＝ ${total}`
-        : `${base}（無扣除）${plus} ＝ ${total}`,
+        : `${base}（沒有不上課的節次）${plus} ＝ ${total}`,
     };
   });
   const versionLabel = new Map((opts.input?.timetableVersions ?? []).map((v, i) => [v.id, v.label || `課表版本 ${i + 1}`]));
@@ -361,7 +361,7 @@ export function buildSubjectReport(result, opts) {
     const wanted = periods?.length ? new Set(periods.map(String)) : null;
     const other = on ? 0 : withReason.filter((x) => x.date >= from && x.date <= to && (!wanted || wanted.has(String(x.period))) && !x.inMode[mode]).length;
     const who = pinned ? `（使用者指定${m.actualAt ? `，${fd(m.actualAt, false)}` : ''}）` : '';
-    return { pinned, effect: `${on ? '扣除' : '不扣除'}${who}${other ? `；其中 ${other} 節另有事由扣除` : ''}` };
+    return { pinned, effect: `${on ? '不上課' : '照常上課'}${who}${other ? `；其中 ${other} 節另有事由不上課` : ''}` };
   };
   const calendar = [];
   const reasonDates = new Set([...deductedSessions, ...withReason].map((d) => d.date));
@@ -411,11 +411,11 @@ export function buildSubjectReport(result, opts) {
   // 整批報告可先算好一次指紋傳進來（opts.fingerprint），不必每份報告都重算整班資料的 SHA-256
   const fingerprint = opts.fingerprint ?? dataFingerprint(opts.input);
 
-  // 自我核對：週次表總計必須等於判定用總節數與分子；不符就是報表或引擎錯誤，不可輸出
+  // 自我核對：週次表總計必須等於判定用應出席節數與分子；不符就是報表或引擎錯誤，不可輸出
   const checks = [];
   for (const m of picked) {
     const r = sr.modes[m].noExclusion;
-    checks.push({ name: `${MODE_LABELS[m]}：週次表上課節數合計＝總修習節數`, expected: r.total, actual: weekTotals.sessions[m] });
+    checks.push({ name: `${MODE_LABELS[m]}：週次表上課節數合計＝應出席節數`, expected: r.total, actual: weekTotals.sessions[m] });
     checks.push({ name: `${MODE_LABELS[m]}：週次表計入缺課合計＝曠課＋事假＋缺`, expected: r.numerator, actual: weekTotals.counted[m] });
     checks.push({ name: `${MODE_LABELS[m]}：缺席明細計入筆數＝曠課＋事假＋缺`, expected: r.numerator, actual: absences.filter((a) => a.countsIn[m]).length });
   }
@@ -439,7 +439,7 @@ export function buildSubjectReport(result, opts) {
       student: { ...st.student },
       subject, teachers: subj.teachers, credits: subj.credits, creditsSource: subj.creditsSource,
       // 轉入／休學的在校期間、跨班選修與分組上課的提醒（沒有就是空字串）
-      note: [enrollmentText(st.student) ? `在校期間：${enrollmentText(st.student)}，分母與分子只算在校期間` : '',
+      note: [enrollmentText(st.student) ? `在校期間：${enrollmentText(st.student)}，缺課和應出席節數只算在校期間` : '',
         subj.elective ? `${ELECTIVE_NAMES[subj.elective]}：${ELECTIVE_NOTE}` : ''].filter(Boolean).join('；'),
       semester: { ...meta.semester, rangeText: `${fd(meta.semester.startDate)} ～ ${fd(meta.semester.endDate)}` },
       generatedAt, generatedAtText: formatDateTime(generatedAt, ds),
@@ -468,8 +468,8 @@ export function buildSubjectReport(result, opts) {
     absentTotal: st.absentTotal, absentAlert: st.absentAlert,
     regulations: REGULATIONS,
     regulationNote: subj.basis === 'credits'
-      ? '本報表依第5條第2項「每學期每週修習一節……為一學分」，以「學分 × 週數」推算基準節數，本報告依「' + MODE_LABELS[mode] + '」再扣除依設定不列入的節數（扣除類別見計算設定）。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。'
-      : '本科學分數無法由課表確定，本報表暫以實際課表逐節計數作為全學期總修習節數，請核對學分設定。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。',
+      ? '本報表依第5條第2項「每學期每週修習一節……為一學分」，以「學分 × 週數」推算基準節數，本報告依「' + MODE_LABELS[mode] + '」再減去依設定不上課的節數（不上課的類別見計算設定）。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。'
+      : '本科學分數無法由課表確定，本報表暫以實際課表逐節計數作為全學期應出席節數，請核對學分設定。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。',
     settings: {
       modeRules: { [mode]: (meta.modeRules[mode] ?? []).map(typeLabel) },
       near: meta.near, countedPeriods: meta.countedPeriods,

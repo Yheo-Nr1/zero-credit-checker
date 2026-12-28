@@ -44,7 +44,7 @@ test('一筆指定「不扣」：只有實際上課節數變多、那幾節缺�
   assert.equal(studentSubject(off, '數學').modes.narrow.noExclusion.numerator, 1);
   assert.equal(studentSubject(off, '數學').modes.broad.noExclusion.numerator, 1);   // 考試節的缺席不算
   assert.deepEqual(subjectOf(off, '數學').deductedByType.narrow, { opening: 2, exam: 1 });
-  // 週次表合計和判定用的總節數、分子一致
+  // 週次表合計和判定用的應出席節數、分子一致
   const wb = weeklyBreakdown(off, 's1', '數學', 'narrow');
   assert.equal(wb.totalSessions, 21);
   assert.equal(wb.totalCounted, 1);

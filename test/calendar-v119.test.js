@@ -14,7 +14,7 @@ test('預設是年級並排：每列一天、欄是高一／高二／高三；�
   assert.match(s, /class="cal-chip[^"]*" data-action="cal-edit"/);
   const list = page({ calView: 'list' });
   assert.match(list, /class="t cal-list stack"/);
-  assert.match(list, /class="scope-chip" data-action="cal-edit"[^>]*>(全校|高[一二三])/);
+  assert.match(list, /class="scope-chip editable" data-action="cal-edit"[^>]*>(全校|高[一二三])/);
   assert.match(list, /影響 \d+ 班/);
 });
 

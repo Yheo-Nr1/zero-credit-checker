@@ -122,10 +122,10 @@ function changesView({ list, held, heldInfo }, official) {
     title: '這次匯入後新變成「預警」或「已達」',
     sub: `${people} 人・${list.length} 科次`,
     pills: html`${n(2) ? html`<span class="pill danger">✕ 新增已達 ${n(2)}</span>` : ''}${n(1) ? html`<span class="pill warn">! 新增預警 ${n(1)}</span>` : ''}`,
-    body: html`<div class="scroll"><table class="t stack"><thead><tr><th>班級</th><th>學生</th><th>科目</th><th class="num">缺課／總節數</th><th>狀態</th></tr></thead>
-      <tbody>${list.map((x) => html`<tr><td data-label="班級">${x.className}</td><td class="td-head strong">${x.seat ?? ''} ${x.name}</td><td data-label="科目">${x.subject}</td><td class="num" data-label="缺課／總節數">${x.missed}／${x.total}<div class="small muted">${splitText(x)}</div></td><td>${x.rank === 2 ? html`<span class="pill danger">✕ 已達</span>` : html`<span class="pill warn">! 預警</span>`}</td></tr>`)}</tbody></table></div>
+    body: html`<div class="scroll"><table class="t stack"><thead><tr><th>班級</th><th>學生</th><th>科目</th><th class="num">缺課／應出席節數</th><th>狀態</th></tr></thead>
+      <tbody>${list.map((x) => html`<tr><td data-label="班級">${x.className}</td><td class="td-head strong">${x.seat ?? ''} ${x.name}</td><td data-label="科目">${x.subject}</td><td class="num" data-label="缺課／應出席節數">${x.missed}／${x.total}<div class="small muted">${splitText(x)}</div></td><td>${x.rank === 2 ? html`<span class="pill danger">✕ 已達</span>` : html`<span class="pill warn">! 預警</span>`}</td></tr>`)}</tbody></table></div>
       ${held ? html`<div class="note warn">! ${heldText(heldInfo) || `另有 ${held} 個學生科目暫停判定`}，沒辦法比較，不在清單裡。</div>` : ''}`,
-    note: `匯入已經完成。缺課／總節數是正式判定的「${official}」。`,
+    note: `匯入已經完成。缺課／應出席節數是正式判定的「${official}」。`,
     close: '關閉',
     apply: html`<button class="btn primary" data-action="changes-overview">看全校檢核結果</button>`,
   };
@@ -168,11 +168,11 @@ function icsPreview(app, cal) {
         : html`<div class="note warn">! 檔案裡沒有開學日與休業式，也還沒設定學期，讀不出任何項目。請先在「學期與行事曆」填寫開學日與休業式，再匯入一次。</div>`)}
       ${!sem ? html`<div class="note info ics-removed">● 目前不能套用，原有的行事曆標記維持不變。</div>` : removed.length ? html`<div class="note warn ics-removed">! 套用後會移除原有的 ${removed.length} 筆行事曆標記（這個檔案裡沒有）：${names(removed, 'impIcsAllRemoved')}。手動新增、改過、在清單按「採用」的會保留。</div>`
         : html`<div class="note info ics-removed">● 套用後不會移除任何原有的行事曆標記。</div>`}
-      ${held.length ? html`<div class="note warn">! 原本採用中的 ${held.length} 筆沒有勾選，套用後會改成待確認、不再扣除：${names(held, 'impIcsAllHeld')}。要保留請在下面勾選。</div>` : ''}
+      ${held.length ? html`<div class="note warn">! 原本採用中的 ${held.length} 筆沒有勾選，套用後會改成待確認、算照常上課：${names(held, 'impIcsAllHeld')}。要保留請在下面勾選。</div>` : ''}
       ${sem ? carryBlock(app, cal) : ''}
       ${warnList(sem ? cal.warnings : cal.warnings.filter((w) => w.code !== 'calendar_no_semester'))}
       ${review.length ? html`<h3>待確認（勾選要採用的項目）</h3>
-        <p class="small muted">目前採用中的項目已先勾好；取消勾選就不再扣除。</p>
+        <p class="small muted">目前採用中的項目已先勾好；取消勾選就算照常上課。</p>
         <div class="toolbar"><button class="btn sm" data-action="ics-all" data-value="1" ${picked === review.length ? 'disabled' : ''}>全選</button><button class="btn sm" data-action="ics-all" data-value="" ${picked ? '' : 'disabled'}>全部不選</button><span class="small muted">已勾 ${picked}／${review.length} 筆</span></div>
         <div class="scroll"><table class="t"><thead><tr><th>採用</th><th>日期</th><th>判讀</th><th>名稱</th><th>理由</th><th>適用</th><th>節次</th></tr></thead>
         <tbody>${review.map((i) => { const src = srcOf(i); return html`<tr class="row-warn"><td><input type="checkbox" data-action="ics-accept" data-src="${src}" ${accepted.has(src) ? 'checked' : ''} aria-label="採用 ${i.event.summary}"></td>
@@ -180,7 +180,7 @@ function icsPreview(app, cal) {
       <details ${review.length ? '' : 'open'}><summary class="pick-row strong">自動採用的項目（${auto.length}）</summary>
         <div class="scroll"><table class="t"><thead><tr><th>日期</th><th>判讀</th><th>名稱</th><th>適用</th><th>節次</th></tr></thead>
         <tbody>${auto.map((i) => html`<tr><td class="nw">${fmtDate(i.startDate)}${i.endDate !== i.startDate ? `～${fmtDate(i.endDate)}` : ''}</td><td>${DEC[i.decision] ?? i.decision}</td><td>${i.event.summary}</td><td class="small">${scope(i)}</td><td class="small">${i.periods?.length ? i.periods.join('、') : '整天'}</td></tr>`)}</tbody></table></div></details>
-      ${ignored.length ? html`<details><summary class="pick-row strong">略過的項目（${ignored.length}）：不扣任何節數</summary>
+      ${ignored.length ? html`<details><summary class="pick-row strong">略過的項目（${ignored.length}）：都算照常上課</summary>
         <div class="scroll"><table class="t"><thead><tr><th>日期</th><th>名稱</th><th>略過理由</th></tr></thead>
         <tbody>${ignored.map((i) => html`<tr><td class="nw">${fmtDate(i.startDate)}${i.endDate !== i.startDate ? `～${fmtDate(i.endDate)}` : ''}</td><td>${i.event.summary}</td><td class="small">${i.reason ?? ''}</td></tr>`)}</tbody></table></div></details>` : ''}
       ${outside > 0 ? html`<p class="small muted">另有 ${outside} 個事件不在學期起訖內，沒有列出。</p>` : ''}`,

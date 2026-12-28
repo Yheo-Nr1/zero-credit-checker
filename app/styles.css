@@ -399,18 +399,25 @@ section.pick { position: relative; pointer-events: auto; width: min(520px, 100%)
 .top { display: flex; align-items: center; gap: var(--sp-sm) var(--sp-lg); flex-wrap: wrap; min-height: 56px; width: 100%; }
 .top .spacer { flex: 1 1 0; min-width: 0; }
 @media screen and (min-width: 720px) and (max-width: 1399px) { .top { column-gap: var(--sp-sm); } }
-.flow { display: flex; flex-wrap: wrap; gap: var(--sp-sm) var(--sp-lg); align-items: stretch; width: 100%; padding: var(--sp-xs) 0 var(--sp-sm); }
-.flow-group { display: flex; flex-direction: column; gap: var(--sp-xs); flex: 1 1 420px; min-width: 0; }
+.flow { display: flex; flex-wrap: wrap; gap: var(--sp-sm) var(--sp-lg); align-items: stretch; width: 100%; padding: var(--sp-xs) 0 var(--sp-sm); container: flow / inline-size; }
+/* 兩組之間的淡分隔線：和步驟卡同高（貼齊卡片列，不含上方組名） */
+.flow-div { flex: none; width: 1px; align-self: flex-end; height: var(--st-h); background: var(--line); }
+.flow-group { display: flex; flex-direction: column; gap: var(--sp-xs); flex: 1 1 0; min-width: 0; }
 .flow-steps { display: flex; align-items: stretch; gap: var(--sp-xs); }
 .flow-arrow { align-self: center; color: var(--faint); flex: none; }
-.st { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-sm); min-height: 52px; padding: var(--sp-xs) var(--sp-sm); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); text-decoration: none; color: var(--ink); }
-.st > span:last-child { min-width: 0; }
-.st b { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root { --st-h: calc(var(--lh-base) + 2 * var(--lh-xs) + 2 * var(--sp-sm)); }
+/* 步驟卡：六張同高（標題一行＋狀態兩行），號碼圈和標題同一列、垂直置中，位置在六張卡都一樣 */
+.st { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: var(--st-h); display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: var(--lh-base) calc(2 * var(--lh-xs)); column-gap: var(--sp-sm); align-content: center; align-items: center; padding: 0 var(--sp-sm); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); text-decoration: none; color: var(--ink); }
+.st > .num { grid-column: 1; grid-row: 1; }
+.st b { grid-column: 2; grid-row: 1; display: block; min-width: 0; font-weight: 700; line-height: var(--lh-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st:hover { background: var(--surface-sunk); color: var(--ink); }
 .st small { display: block; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st small.st-sum { grid-column: 2; grid-row: 2; align-self: start; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .st.on { background: var(--select-soft); border: 2px solid var(--select); color: var(--select); }
 .st.on small { color: var(--select); }
-@media screen and (min-width: 720px) and (max-width: 999px) { .flow-steps .flow-arrow { display: none; } .st { flex-direction: column; text-align: center; gap: var(--sp-2xs); padding: var(--sp-xs); } .st > span:last-child { max-width: 100%; } }
+/* 兩組並排放不下（約 900px 以下）：換成上下兩列，分隔線藏起來 */
+@container flow (max-width: 900px) { .flow-div { display: none; } .flow-group { flex-basis: 100%; } }
+@media screen and (min-width: 720px) and (max-width: 999px) { .flow-steps .flow-arrow { display: none; } }
 .vr { width: 1px; height: 28px; background: var(--line-strong); }
 /* 缺曠表格：窄螢幕不擠成一字一行，超出的部分由 .scroll 橫向捲動 */
 table.att-students :is(th, td), table.att-stat :is(th, td) { white-space: nowrap; }
@@ -645,7 +652,7 @@ a.dash-stu:hover { border-color: var(--select); color: var(--ink); }
 .roll-body.period { grid-template-columns: minmax(0, 1fr) 360px; }
 .roll-main { display: flex; flex-direction: column; gap: var(--sp-md); min-width: 0; }
 .roll-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-md); }
-.roll-list { display: flex; flex-direction: column; gap: var(--sp-xs); max-height: 620px; overflow-y: auto; }
+.roll-list { display: flex; flex-direction: column; gap: var(--sp-xs); }
 .rs { font: inherit; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-xs) var(--sp-sm); min-height: 44px; padding: var(--sp-xs) var(--sp-2h); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
 .rs .no { color: var(--muted); font-weight: 700; }
 .rs .nm { font-weight: 400; }
@@ -706,7 +713,7 @@ a.dash-stu:hover { border-color: var(--select); color: var(--ink); }
 .roll-panel { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--sp-lg); display: flex; flex-direction: column; gap: var(--sp-md); background: var(--surface); }
 .roll-panel.empty { background: var(--surface-sunk); }
 .roll-ph { display: flex; flex-direction: column; gap: var(--sp-2xs); }
-.roll-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: var(--sp-sm); max-height: 520px; overflow-y: auto; }
+.roll-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: var(--sp-sm); }
 /* 底色用 :where 降到零權重，假別顏色 .c-* 才蓋得過去 */
 :where(.rseat) { background: var(--surface); color: var(--ink); }
 .rseat { font: inherit; position: relative; min-height: 64px; padding: var(--sp-1h) var(--sp-xs); border: 1px solid var(--line-strong); border-radius: var(--radius-md); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
@@ -1243,7 +1250,7 @@ table.stu-subj th.on, table.stu-subj td.on { background: var(--select-soft); }
 .sheet-extra .class-focus { display: inline-flex; flex: none; }
 .sheet-extra .class-focus .lbl { display: inline-flex; }
 .sheet-extra .class-focus .class-pick { flex: 1; }
-html { scroll-padding-top: 96px; }
+html { scroll-padding-top: calc(var(--nav-h, 96px) + var(--sp-sm)); }   /* 跳到錨點、聚焦欄位時不被頁首蓋住（行事曆篩選列被蓋一半）*/
 @media screen and (min-width: 720px) {
   body.scrolled .nav > .flow, body.scrolled .nav > .data-dates { display: none; }
   body.scrolled .top-menu { display: inline-flex; }
@@ -1318,7 +1325,7 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .nowrap { white-space: nowrap; } .block { display: block; } .ta-left { text-align: left; } .cur-default { cursor: default; }
 .self-start { align-self: flex-start; } .self-end { align-self: flex-end; } .items-start { align-items: flex-start; } .items-center { align-items: center; } .justify-end { justify-content: flex-end; }
 .w64 { width: 64px; } .w80 { width: 80px; } .w100 { width: 100px; } .w120 { width: 120px; } .w160 { width: 160px; } .w180 { width: 180px; } .w220 { width: 220px; } .w8em { width: 8em; } .w-full { width: 100%; font-family: inherit; } .h36 { min-height: 36px; }
-.minw240 { min-width: 240px; } .minw760 { min-width: 760px; } .minw900 { min-width: 900px; } .maxh320 { max-height: 320px; }
+.minw240 { min-width: 240px; } .minw760 { min-width: 760px; } .minw900 { min-width: 900px; }
 .stack-2, .stack-12, .stack-24 { display: flex; flex-direction: column; } .stack-2 { gap: var(--sp-2xs); } .stack-12 { gap: var(--sp-md); } .stack-24 { gap: var(--sp-xl); }
 .plain-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1h); } .plain-list.tight { gap: var(--sp-xs); }
 .list-tight { margin: var(--sp-xs) 0 0; padding-left: var(--sp-5); }
@@ -1416,7 +1423,7 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .demo-strip { display: flex; align-items: center; justify-content: center; gap: var(--sp-sm); padding: var(--sp-2xs) var(--sp-lg); background: var(--warn-soft); color: var(--warn-text); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .demo-strip .link { font-size: var(--fs-xs); font-weight: 700; }
 /* 步驟卡上的資料更新日 */
-.flow .st small.st-date { color: var(--muted); }
+.flow .st .st-date { color: var(--muted); }
 /* 頁首：標題＋一句話；右邊主要按鈕、次要按鈕、「這頁怎麼用」 */
 .page-head .ph-main { min-width: 0; }
 .page-head .sub { color: var(--muted); }
@@ -1471,7 +1478,7 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .field-inline input { min-height: 36px; width: min(280px, 60vw); padding: 0 var(--sp-sm); border: 1px solid var(--control-border); border-radius: var(--radius-md); font: inherit; }
 .cross-panel .card-head { align-items: center; }
 /* 表格貼齊卡片邊（設計稿 P03、P07）：標題列留內距，表格滿版 */
-.card.flush { padding: 0; overflow: hidden; }
+.card.flush { padding: 0; overflow: clip; }   /* clip 不是捲動容器：裡面的長清單欄名才黏得住 */
 .card.flush > .card-head { padding: var(--sp-md) var(--sp-lg); margin: 0; }
 .card.flush > .scroll > table.t th:first-child, .card.flush > .scroll > table.t td:first-child { padding-left: var(--sp-lg); }
 .card.flush > .scroll > table.t th:last-child, .card.flush > .scroll > table.t td:last-child { padding-right: var(--sp-lg); }
@@ -1566,6 +1573,48 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .cal-fixed ul { margin: var(--sp-xs) 0 0; padding-left: 1.4em; }
 .rule-note { color: var(--ink); }
 .rule-info .rule-h { font-size: var(--fs-md); margin: var(--sp-md) 0 var(--sp-xs); }
+.rule-info .rule-tops { font-size: var(--fs-sm); line-height: 1.7; padding-left: var(--sp-lg); margin-top: var(--sp-xs); }
+.rule-info .rule-all { margin-top: var(--sp-sm); }
+.rule-info .rule-all > summary { cursor: pointer; color: var(--muted); }
 /* 直接選 .zip：略過與重複的檔清單 */
 .zip-note summary { cursor: pointer; }
 .zip-note ul { margin: var(--sp-sm) 0 0; padding-left: var(--sp-5); max-height: 12rem; overflow: auto; }
+
+/* 可編輯的格子（使用者 2026-12-28「1 加 2 一起做」；DESIGN-SYSTEM.md〈可編輯的格子〉）
+   點了會打開編輯的格子、卡片：整格是 button；右上角固定顯示鉛筆＋「編輯」（觸控裝置也看得到）；
+   滑鼠移入或鍵盤聚焦：手指游標、底色加深、邊框加粗，title 說明點了改什麼。 */
+.editable { position: relative; cursor: pointer; }
+.edit-badge { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 700; color: var(--select); white-space: nowrap; }
+.edit-badge .ic { flex: none; }
+.cal-chip.editable, .edit-cell.editable { padding-right: calc(var(--sp-sm) + 3.6em); }
+.cal-chip.editable > .edit-badge, .edit-cell.editable > .edit-badge { position: absolute; top: var(--sp-1h); right: var(--sp-sm); }
+.scope-chip.editable > .edit-badge { margin-left: var(--sp-2xs); }
+.cell.editable > .edit-badge { align-self: flex-end; order: -1; margin-bottom: calc(-1 * var(--sp-2xs)); }
+.edit-cell { display: block; width: 100%; margin: 0; padding: var(--sp-xs) var(--sp-sm); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; text-align: left; }
+.editable:hover, .editable:focus-visible { background: var(--select-soft); border-color: var(--select); box-shadow: 0 0 0 1px var(--select); }
+.cell.editable:hover, .cell.editable:focus-visible { background: var(--select-soft); box-shadow: inset 0 0 0 3px var(--select); }
+.editable:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+@media print { .edit-badge { display: none; } }
+
+/* ---------- 長清單：標題與欄名黏在頁首下方、月份分隔列（設計系統「長清單」，使用者 2026-12-28 通案） ----------
+   用法：section.card.sticky-list（第一列 .card-head 是標題）＋裡面的 table.t；依日期排的清單用 withMonthRows() 插 tr.month-row。
+   位移由 stickylist.js 量好寫進 --nav-h、--sl-title-h、--sl-thead-h。每頁只有一條捲軸：不再用固定高度的內層捲動框。 */
+:root { --nav-h: 0px; }
+.sticky-list { --sl-title-h: 0px; }
+.sticky-list > .card-head { position: sticky; top: var(--nav-h); z-index: 6; background: var(--surface); flex-wrap: nowrap; align-items: center; margin: calc(-1 * var(--sp-sm)) 0; padding-block: var(--sp-sm); box-shadow: 0 1px 0 var(--line); }
+.sticky-list > .card-head > :is(h2, h3, span:first-child) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sticky-list > .card-head > :not(:first-child) { flex: none; }
+.sticky-list table { --sl-thead-h: 0px; }
+.sticky-list table.t > thead th, .sticky-list table.mx > thead th { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h)); z-index: 5; box-shadow: 0 1px 0 var(--line-strong); }
+.sticky-list tr.month-row > :is(th, td) { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h) + var(--sl-thead-h)); z-index: 4; background: var(--surface-sunk); color: var(--ink); text-align: left; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 700; padding: var(--sp-2xs) var(--sp-md); border-top: 1px solid var(--line-strong); }
+.sticky-list .scroll.fits { overflow: visible; }   /* 不用左右捲動時不當捲動容器（widetable.js 標 .fits） */
+@media screen and (max-height: 700px) {   /* 矮畫面只黏欄名 */
+  .sticky-list > .card-head { position: static; box-shadow: none; }
+  .sticky-list table.t > thead th, .sticky-list table.mx > thead th { top: var(--nav-h); }
+  .sticky-list tr.month-row > :is(th, td) { position: static; }
+}
+@media screen and (max-width: 719px) {   /* 手機的 stack 表沒有欄名列：月份列改成區塊、黏在標題下方 */
+  .sticky-list table.stack > tbody > tr.month-row { display: block; padding: 0; border: 0; }
+  .sticky-list table.stack > tbody > tr.month-row > :is(th, td) { display: block; top: calc(var(--nav-h) + var(--sl-title-h)); }
+}
+@media print { .sticky-list > .card-head, .sticky-list thead th, .sticky-list tr.month-row > :is(th, td) { position: static; box-shadow: none; } }

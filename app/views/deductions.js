@@ -5,12 +5,12 @@ import { computeClass, entryImpact, halfDayPeriods, judge } from '../../src/inde
 import { isEnrolled } from '../../src/enrollment.js';
 import { scopeOf } from '../../src/import/calendar.js';
 import { CAL_RULES, calRulesOf } from '../../src/calendar-rules.js';
-import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, modeLabel, officialOf, officialResult, remainingText } from '../ui.js';
+import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, editBadge, withMonthRows, modeLabel, officialOf, officialResult, remainingText } from '../ui.js';
 import { allMarkTypes, canCompute, compute, engineInput, modeRulesOf, trackedClasses } from '../model.js';
 import { gradeOfClass } from '../dashboard.js';
 import { ALL_PERIODS, formEntry, quickPressed,
   listEntries, ceremonyEntries, entriesForClass, listTrash, appliesToGrade, byDate, checkValues, saveEntry,
-  deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey,
+  deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey, takeKey, takenKeys,
 } from '../calendar-list.js';
 
 const WD = ['一', '二', '三', '四', '五'];
@@ -27,7 +27,7 @@ export function gradeUnsure(e) {
   return PARTIAL_WORDS.test(label) && !scopeOf(label).high;
 }
 /** 適用範圍標籤：點了直接打開修改，改適用範圍 */
-const scopeTag = (e) => html`<button type="button" class="scope-chip${gradeUnsure(e) ? ' unsure' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下改適用範圍">${gradeUnsure(e) ? '! 年級待確認' : scopeText(e)}</button>`;
+const scopeTag = (e) => html`<button type="button" class="scope-chip editable${gradeUnsure(e) ? ' unsure' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改適用哪些年級、班級">${gradeUnsure(e) ? '! 年級待確認' : scopeText(e)}${editBadge()}</button>`;
 const dateText = (e) => `${fmtDate(e.date)}${e.endDate && e.endDate !== e.date ? `～${fmtDate(e.endDate)}` : ''}`;
 /** 休業式在「休業式整天扣」開著時顯示整天：上午依類別扣、下午固定沒課，合起來就是第 1～7 節 */
 function entryPeriods(data, e) {
@@ -40,6 +40,7 @@ function periodText(periods) {
 }
 function sourceText(e) {
   if (e.auto) return e.type === 'opening' ? '自動：開學日' : '自動：休業式日期';
+  if (e.took) return '手動改';
   if (e.source.startsWith('manual:')) return '手動';
   if (e.source.startsWith('ics:')) return e.edited ? '行事曆（已修改／採用）' : '行事曆';
   return e.source;
@@ -52,7 +53,7 @@ function switchButton(data, e) {
   if (!switchable(e)) return html`<span class="muted">—</span>`;
   const off = deductsActual(data, e);
   const btn = (v, label, on) => html`<button type="button" data-action="ded-set" data-v="${v}" aria-pressed="${on}" ${refAttrs(e.ref)}>${label}</button>`;
-  return html`<span class="seg sm deduct-seg" role="group" aria-label="${dateText(e)} ${e.label}：這事件列入上課節數嗎">${btn('off', '不列上課', off)}${btn('on', '列為上課', !off)}</span>`;
+  return html`<span class="seg sm deduct-seg" role="group" aria-label="${dateText(e)} ${e.label}：這天上不上課">${btn('off', '不上課', off)}${btn('on', '照常上課', !off)}</span>`;
 }
 const pinnedNote = (data, e) => (switchable(e) && isPinned(data, e)
   ? html`<div><span class="tag own">單筆指定</span> <button type="button" class="link no-print" data-action="ded-follow" ${refAttrs(e.ref)}>改回跟類別</button></div>` : '');
@@ -60,6 +61,7 @@ const pinnedNote = (data, e) => (switchable(e) && isPinned(data, e)
 function actions(e) {
   return html`<div class="actions">
     ${e.pending ? html`<button class="btn sm" data-action="cal-adopt" ${refAttrs(e.ref)}>採用</button>` : ''}
+    ${e.took ? html`<button class="btn sm" data-action="cal-untake" ${refAttrs(e.ref)}>改回照常上課</button>` : ''}
     <button class="btn sm" data-action="cal-edit" ${refAttrs(e.ref)}>${icon('edit', 16)}修改</button>
     <button class="btn sm row-del" data-action="cal-del" ${refAttrs(e.ref)}>${icon('trash', 16)}${e.auto ? '停用' : '刪除'}</button>
   </div>`;
@@ -70,15 +72,15 @@ export function modeEffect(data, e) {
   if (!switchable(e)) return '';
   const deducts = (m) => e.noClass || (typeof e.actual === 'boolean' ? e.actual : modeRulesOf(data)[m].includes(e.type));
   const official = officialOf(data);
-  return html`<div class="small muted mode-effect">${['broad', 'narrow'].map((m) => html`<span>${modeLabel(m)}${m === official ? '（正式）' : ''}：${deducts(m) ? `扣${entryPeriods(data, e)}` : '不扣'}</span>`)}</div>`;
+  return html`<div class="small muted mode-effect">${['broad', 'narrow'].map((m) => html`<span>${modeLabel(m)}${m === official ? '（正式）' : ''}：${deducts(m) ? `${entryPeriods(data, e)}不上課` : '照常上課'}</span>`)}</div>`;
 }
 
 /** 整天的考試：可以一次改成只扣考試節次（預設不改，按了才改） */
 /** 考試的三種扣法（使用者 2026-12-28）：說明與按鈕共用 */
 export const EXAM_CASES = Object.freeze([
-  ['whole', '整天考', '整天不計入'],
-  ['stay', '半天考，考完照常上課', '只扣考試節次'],
-  ['leave', '半天考，考完就放學', '考試節次＋之後的節次當假日，都不計入'],
+  ['whole', '整天考', '整天不上課'],
+  ['stay', '半天考，考完照常上課', '只有考試節次不上課'],
+  ['leave', '半天考，考完就放學', '考試節次和之後的節次都不上課'],
 ]);
 /**
  * 行事曆判讀規則套用的結果（清單第 17 項，使用者 2026-12-28）：每條規則整理了哪些項目、扣哪些年級哪些節，
@@ -94,7 +96,7 @@ export function ruleSummary(data) {
   const end = data.semester?.endDate;
   const out = [];
   if (rules.activity) {
-    const list = (cal.ruled ?? []).filter((r) => r.rule === 'activity' && r.mark).map((r) => ({ label: r.mark.label, when: dateText(r.mark), who: grade(r.mark), what: '不扣，照常上課' }));
+    const list = (cal.ruled ?? []).filter((r) => r.rule === 'activity' && r.mark).map((r) => ({ label: r.mark.label, when: dateText(r.mark), who: grade(r.mark), what: '照常上課' }));
     out.push({ key: 'activity', list });
   }
   if (rules.examWholeDay) {
@@ -110,20 +112,56 @@ export function ruleSummary(data) {
   return out.map((g) => ({ ...g, label: label[g.key] }));
 }
 
+/**
+ * 判讀結果卡預設攤開的重點（設計稿 P05）：最容易扣錯的兩天直接寫出各年級怎麼扣——
+ * 學期最後一場期末考的最後一天（有考的年級整天、沒考的只扣下午）與休業式（全校整天）。
+ * 年級與節次從行事曆標記算出來，不寫死哪一天、哪個年級。
+ */
+export function ruleHighlights(data) {
+  const cal = data.school.calendar ?? {};
+  const rules = calRulesOf(data.settings);
+  const days = [...(cal.dayMarks ?? [])];
+  const out = [];
+  const covers = (m, d) => m.date <= d && d <= (m.endDate ?? m.date);
+  const inGrade = (m, g) => !m.classes?.length && (!m.grades?.length || m.grades.map(Number).includes(g));
+  for (const fm of (cal.periodMarks ?? []).filter((m) => m.ruleOf === 'finalDismiss' || String(m.source ?? '').startsWith('rule:finalDismiss:'))) {
+    const d = fm.date;
+    const per = [1, 2, 3].map((g) => {
+      const whole = days.some((m) => (m.type ?? m.kind) === 'exam' && covers(m, d) && inGrade(m, g));
+      const part = !whole && inGrade(fm, g) ? periodText(fm.periods) : '';
+      return { g, text: whole ? '整天（第 1～7 節）' : part };
+    }).filter((x) => x.text);
+    const groups = [];
+    for (const x of per) { const hit = groups.find((y) => y.text === x.text); if (hit) hit.grades.push(x.g); else groups.push({ text: x.text, grades: [x.g] }); }
+    const name = String(fm.label ?? '').replace(/最後一天.*$/, '');
+    out.push({ title: `${name || '期末考'}最後一天`, when: fmtDate(d), lines: groups.map((y) => `${y.grades.map((g) => GRADE[g]).join('、')} ${y.text}`).join('・') });
+  }
+  const end = data.semester?.endDate;
+  if (rules.closingWholeDay && end) out.push({ title: '休業式', when: fmtDate(end), lines: '全校 整天（第 1～7 節）' });
+  return out;
+}
+
 function ruleBanner(app) {
   const groups = ruleSummary(app.data);
   const n = groups.reduce((t, g) => t + g.list.length, 0);
   if (!n) return '';
-  return html`<details class="card exam-info rule-info no-print" ${app.ui.ruleInfo ? raw('open') : ''}>
-    <summary data-action="ui-toggle" data-key="ruleInfo"><span class="pill ok">✓ 已自動判讀</span> <b>依行事曆判讀規則整理 ${n} 筆</b><span class="small muted">　活動不扣、考試只扣有考的年級；展開看每筆依哪條規則、扣哪些年級哪些節</span></summary>
-    <p class="small muted">規則可以在「設定」的「行事曆判讀規則」逐條關掉，關掉的那條回到逐筆確認。<a href="#/settings?tab=rules">改規則</a></p>
-    ${groups.filter((g) => g.list.length).map((g) => html`<h3 class="rule-h">${g.label}<span class="small muted">　${g.list.length} 筆</span></h3>
-      <ul class="exam-list">${g.list.map((x) => html`<li><span class="exam-what"><b>${x.label || '（沒有標題）'}</b><span class="small muted">${x.when}・${x.who}</span></span><span class="small">${x.what}</span></li>`)}</ul>`)}
+  const tops = ruleHighlights(app.data);
+  const rules = calRulesOf(app.data.settings);
+  // 設計稿 P05：預設攤開；使用者收起後記住（ruleInfoClosed）
+  return html`<details class="card exam-info rule-info no-print" ${app.ui.ruleInfoClosed ? '' : raw('open')}>
+    <summary data-action="ui-toggle" data-key="ruleInfoClosed"><span class="pill ok">✓ 已自動判讀</span> <b>依行事曆判讀規則整理 ${n} 筆</b><span class="small muted">　活動照常上課、考試只有有考的年級不上課</span></summary>
+    <div class="rule-tops">${tops.map((x) => html`<div><b>${x.title}</b>　${x.when}</div><div>${x.lines}</div>`)}
+      ${rules.activity ? html`<div class="muted">開學典禮、校慶等活動、模擬考照常上課。</div>` : ''}</div>
+    <details class="rule-all"><summary class="small">看全部 ${n} 筆依哪條規則、哪些年級哪些節不上課</summary>
+      <p class="small muted">規則可以在「設定」的「行事曆判讀規則」逐條關掉，關掉的那條回到逐筆確認。<a href="#/settings?tab=rules">改規則</a></p>
+      ${groups.filter((g) => g.list.length).map((g) => html`<h3 class="rule-h">${g.label}<span class="small muted">　${g.list.length} 筆</span></h3>
+        <ul class="exam-list">${g.list.map((x) => html`<li><span class="exam-what"><b>${x.label || '（沒有標題）'}</b><span class="small muted">${x.when}・${x.who}</span></span><span class="small">${x.what}</span></li>`)}</ul>`)}
+    </details>
   </details>`;
 }
 
 /** 整天的考試：考完當天照常上課的話，那些節次要算（使用者 2026-12-26） */
-const examHint = (e) => (e.type === 'exam' && !e.periods ? html`<div class="small muted">${e.ruleOf ? '依判讀規則「期中考、期末考整天扣」：' : ''}有考的年級整天不計入。</div>` : e.ruleOf === 'finalDismiss' ? html`<div class="small muted">依判讀規則：那天全校中午放學，沒考的年級只扣下午。</div>` : '');
+const examHint = (e) => (e.type === 'exam' && !e.periods ? html`<div class="small muted">${e.ruleOf ? '依判讀規則「期中考、期末考整天不上課」：' : ''}有考的年級整天不上課。</div>` : e.ruleOf === 'finalDismiss' ? html`<div class="small muted">依判讀規則：那天全校中午放學，沒考的年級下午不上課。</div>` : '');
 
 function trashBlock(app) {
   const list = listTrash(app.data);
@@ -167,31 +205,31 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
   const removed = sr.removed?.[mode] ?? 0;   // 轉入前、休學期間
   const base = r.total + s.deducted[mode] - makeup + removed;
   const baseText = s.basis === 'credits' ? (!s.creditFormula || s.creditFormula.includes('完整週') ? `${base} 節` : s.creditFormula.replace(/＝\d+$/, '').replace('學分×', ' 學分 × ').replace(/週.*$/, ' 週')) : `課表逐節 ${base} 節`;
-  const byType = Object.entries(s.deductedByType?.[mode] ?? {}).map(([k, n]) => `${types[k] ?? k} ${n}`).join('＋') || '沒有扣除';
+  const byType = Object.entries(s.deductedByType?.[mode] ?? {}).map(([k, n]) => `${types[k] ?? k} ${n}`).join('＋') || '沒有不上課的節次';
   const pct = r.total ? (Math.floor((r.numerator * 1000) / r.total) / 10).toFixed(1) : '0.0';
   const verdict = held ? html`<span class="pill danger">✕ 暫停判定</span>`
     : r.level === 'no_sessions' ? html`<span class="badge v-none">無法判定</span>`
       : html`<span class="badge ${r.reached ? 'v-all' : r.level === 'near' ? 'v-near' : r.level === 'remind' ? 'v-remind' : 'v-safe'}">${r.reached ? '✕ 已達 1/3' : r.level === 'near' ? '! 預警' : r.level === 'remind' ? '△ 提醒' : '未達'}</span>`;
 
   const formula = html`<section class="card ded-formula" id="ded">
-    <div class="card-head"><h2>「${modeLabel(mode)}」的總節數怎麼算</h2>${officialOf(data) === mode || held ? verdict : html`<span class="pill info">參考試算，非正式判定</span>`}</div>
-    ${officialOf(data) === mode ? '' : html`<div class="note info">● 本校正式判定依「${modeLabel(officialOf(data))}」，不扣任何日子；下面清單的「不列上課／列為上課」不影響正式判定。</div>`}
-    <p class="ded-eq"><b>${baseText}</b> − <b>${s.deducted[mode]}</b> <span class="muted">扣除節數</span>${makeup ? html` ＋ <b>${makeup}</b> <span class="muted">週末補課</span>` : ''}${removed ? html` − <b>${removed}</b> <span class="muted">轉入前／休學期間</span>` : ''} ＝ <b>${r.total}</b> <span class="muted">${modeLabel(mode)}總節數</span></p>
-    <p class="small">${base} − ${s.deducted[mode]}${makeup ? ` ＋ ${makeup}` : ''}${removed ? ` − ${removed}` : ''} ＝ ${r.total}；扣除 ${s.deducted[mode]} 節 ＝ ${byType}</p>
-    <p class="ded-eq"><b>${r.numerator}</b> <span class="muted">缺課節數</span> ÷ <b>${r.total}</b> <span class="muted">總節數</span> ＝ ${pct}%（${r.numerator} × 3 ＝ ${r.numerator * 3} ${r.reached ? '≥' : '<'} ${r.total}）</p>
+    <div class="card-head"><h2>「${modeLabel(mode)}」的應出席節數怎麼算</h2>${officialOf(data) === mode || held ? verdict : html`<span class="pill info">參考試算，非正式判定</span>`}</div>
+    ${officialOf(data) === mode ? '' : html`<div class="note info">● 本校正式判定依「${modeLabel(officialOf(data))}」，每節都算上課；下面清單的「不上課／照常上課」不影響正式判定。</div>`}
+    <p class="ded-eq"><b>${baseText}</b> − <b>${s.deducted[mode]}</b> <span class="muted">不上課節數</span>${makeup ? html` ＋ <b>${makeup}</b> <span class="muted">週末補課</span>` : ''}${removed ? html` − <b>${removed}</b> <span class="muted">轉入前／休學期間</span>` : ''} ＝ <b>${r.total}</b> <span class="muted">${modeLabel(mode)}應出席節數</span></p>
+    <p class="small">${base} − ${s.deducted[mode]}${makeup ? ` ＋ ${makeup}` : ''}${removed ? ` − ${removed}` : ''} ＝ ${r.total}；不上課 ${s.deducted[mode]} 節 ＝ ${byType}</p>
+    <p class="ded-eq"><b>${r.numerator}</b> <span class="muted">缺課節數</span> ÷ <b>${r.total}</b> <span class="muted">應出席節數</span> ＝ ${pct}%（${r.numerator} × 3 ＝ ${r.numerator * 3} ${r.reached ? '≥' : '<'} ${r.total}）</p>
     ${held ? html`<p class="small">這一科暫停判定，上面的數字只供核對。</p>`
       : r.level === 'no_sessions' ? '' : html`<p class="small">${r.reached ? `已達門檻。門檻是 ${Math.ceil(r.total / 3)} 節，已缺 ${r.numerator} 節。` : `${remainingText(r.remaining)}。`}</p>`}
-    ${kept ? html`<div class="note info">● 有 ${kept} 筆事件算作有上課（沒有扣掉）。現在：總節數 ${r.total}、缺課 ${r.numerator}。假如這 ${kept} 筆也扣掉，會是總節數 ${fullTotal}、缺課 ${fullNum}${held ? '' : fullReached !== r.reached ? `，判定也會從「${r.reached ? '已達 1/3' : '未達'}」變成「${fullReached ? '已達 1/3' : '未達'}」` : '，判定相同'}。</div>` : ''}
+    ${kept ? html`<div class="note info">● 有 ${kept} 筆行事照常上課。現在：應出席節數 ${r.total}、缺課 ${r.numerator}。假如這 ${kept} 筆也改成不上課，會是應出席節數 ${fullTotal}、缺課 ${fullNum}${held ? '' : fullReached !== r.reached ? `，判定也會從「${r.reached ? '已達 1/3' : '未達'}」變成「${fullReached ? '已達 1/3' : '未達'}」` : '，判定相同'}。</div>` : ''}
   </section>`;
 
   const shown = entries.filter((e) => app.ui.dedZero || impacts.get(e).sessions.length || e.actual != null);
   const zero = entries.length - entries.filter((e) => impacts.get(e).sessions.length || e.actual != null).length;
-  const list = html`<section class="card">
-    <div class="card-head"><h2>不計入總節數的節次</h2><a class="btn no-print" href="#/calendar">到行事曆修改 ›</a></div>
-    <p class="small muted">這裡只顯示，改不到任何設定。清單是全校共用的一份，要改到第 3 步「學期與行事曆」（單筆）或「設定」（整類）。「本科扣」是依「${modeLabel(mode)}」算的。</p>
+  const list = html`<section class="card sticky-list">
+    <div class="card-head"><h2>不上課的節次</h2><a class="btn no-print" href="#/calendar">到行事曆修改 ›</a></div>
+    <p class="small muted">這裡只顯示，改不到任何設定。清單是全校共用的一份，要改到第 3 步「學期與行事曆」（單筆）或「設定」（整類）。「本科不上課」是依「${modeLabel(mode)}」算的。</p>
     ${shown.length ? html`<div class="scroll"><table class="t stack ded-list">
-      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th>本科扣（${modeLabel(mode)}）</th><th>這事件列入上課節數嗎</th></tr></thead>
-      <tbody>${shown.map((e) => {
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th>本科不上課（${modeLabel(mode)}）</th><th>上不上課</th></tr></thead>
+      <tbody>${withMonthRows(shown, (e) => e.date, 6, (e) => {
         const p = impacts.get(e);
         const on = deductsActual(data, e);
         const which = p.sessions.slice(0, 6).map((x) => `${fmtDate(x.date, false)} ${periodLabel(x.period)}`).join('、');
@@ -201,14 +239,14 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
           <td class="td-full l">${e.label}${scopeText(e) !== '全校' ? html` <span class="tag">${scopeText(e)}</span>` : ''} <span class="small muted">${sourceText(e)}</span>${switchable(e) && isPinned(data, e) ? html` <span class="tag own">單筆指定</span>` : ''}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}</td>
           <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
-          <td class="td-full l" data-label="本科扣"><b>${p.deducted.length} 節</b> <span class="small muted">${p.sessions.length ? `${which}${p.sessions.length > 6 ? ` 等 ${p.sessions.length} 節` : ''}` : '本科沒課'}</span>
-            ${on && p.covered.length ? html`<div class="small">${p.covered.length} 節已由另一筆扣除</div>` : ''}
-            ${!on && p.covered.length ? html`<div class="small">另一筆仍扣 ${p.covered.length} 節</div>` : ''}
+          <td class="td-full l" data-label="本科不上課"><b>${p.deducted.length} 節</b> <span class="small muted">${p.sessions.length ? `${which}${p.sessions.length > 6 ? ` 等 ${p.sessions.length} 節` : ''}` : '本科沒課'}</span>
+            ${on && p.covered.length ? html`<div class="small">${p.covered.length} 節另一筆已算不上課</div>` : ''}
+            ${!on && p.covered.length ? html`<div class="small">另一筆仍有 ${p.covered.length} 節不上課</div>` : ''}
             ${absent ? html`<div class="small ded-absent">! 這幾節有 ${absent} 節缺課，現在計入</div>` : ''}</td>
-          <td data-label="這事件列入上課節數嗎">${switchable(e) ? (on ? '不列上課' : '列為上課') : '—'}</td></tr>`;
-      })}</tbody></table></div>` : html`<div class="empty-state">沒有扣到本科的項目。</div>`}
-    <p class="strong">扣除合計 ${s.deducted[mode]} 節</p>
-    ${zero ? html`<p class="no-print"><button type="button" class="link" data-action="ded-zero">${app.ui.dedZero ? '收起' : '顯示'}沒有扣到本科的 ${zero} 筆</button></p>` : ''}
+          <td data-label="上不上課">${switchable(e) ? (on ? '不上課' : '照常上課') : '—'}</td></tr>`;
+      })}</tbody></table></div>` : html`<div class="empty-state">本科沒有不上課的節次。</div>`}
+    <p class="strong">不上課合計 ${s.deducted[mode]} 節</p>
+    ${zero ? html`<p class="no-print"><button type="button" class="link" data-action="ded-zero">${app.ui.dedZero ? '收起' : '顯示'}本科沒課的 ${zero} 筆</button></p>` : ''}
   </section>`;
   return html`${formula}${list}`;
 }
@@ -257,7 +295,12 @@ export function schoolDeductions(app, cls, scoped = {}) {
   if (scoped.cross) cls = null;   // 第 8 項：全校／年級時顯示全部項目，不篩班
   const data = app.data;
   const types = allMarkTypes(data);
-  const all = schoolEntries(data);
+  // 標題寫「不上課的節次（不算進應出席節數）」：表裡只放至少有一個年級真的扣節數的項目（使用者 2026-12-28 核准）。
+  // 每個年級都照常上課的行事（模擬考、活動、開學典禮…）移到表下方預設收合的區塊，要核對再點開。
+  const everything = schoolEntries(data);
+  const regular = (e) => switchable(e) && !e.noClass && !deductsActual(data, e);
+  const all = everything.filter((e) => !regular(e));
+  const normalAll = everything.filter(regular);
   const g = Number(app.ui.calGrade) || 0;
   const t = app.ui.calType || '';
   // 第 2 項：頁首選一班時只列適用這班的項目（可以展開看其他）
@@ -267,6 +310,12 @@ export function schoolDeductions(app, cls, scoped = {}) {
   const hiddenOther = real0 && !app.ui.calShowAll ? all.filter((e) => !applies(e)).length : 0;
   const rows = all.filter((e) => (!g || appliesToGrade(data, e, g)) && (!t || (t === 'pending' ? e.pending : e.type === t)) && (!hiddenOther || applies(e)));
   const waiting = all.filter((e) => e.pending).length;
+  const taken = takenKeys(data);
+  const normal = normalAll.filter((e) => !taken.has(takeKey(e)) && (!g || appliesToGrade(data, e, g)) && (!real0 || app.ui.calShowAll || applies(e)));
+  // 判讀規則「活動照常上課」收掉的行事也列進來核對（它們不在扣除清單裡，沒有修改按鈕）
+  const ruledActs = calRulesOf(data.settings).activity ? (data.school.calendar?.ruled ?? []).map((r, i) => ({ ...r, at: i })).filter((r) => r.rule === 'activity' && r.mark)
+    .filter((r) => !taken.has(takeKey(r.mark)) && (!g || !r.mark.grades?.length || r.mark.grades.map(Number).includes(g))) : [];
+  const normalN = normal.length + ruledActs.length;
   const usedTypes = [...new Set(all.map((e) => e.type))];
   // 每一筆影響幾班
   const classCount = new Map();
@@ -303,9 +352,9 @@ export function schoolDeductions(app, cls, scoped = {}) {
         <button class="btn sm ghost" data-action="cal-pick-none">取消勾選</button>` : ''}
     </div>` : '';
   const pickBox = (e) => (e.pending ? html`<label class="check no-print"><input type="checkbox" data-action="cal-pick" data-key="${pickKey(e)}" aria-label="勾選 ${e.label}" ${picked.has(pickKey(e)) ? 'checked' : ''}></label> ` : '');
-  return html`${ruleBanner(app)}<section class="card" id="ded-school">
-    <div class="card-head"><h2>不計入總節數的節次（行事曆）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
-    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `「共扣」欄是${real.name}的節數；要看別班，在頁首「目前查看」換班。` : crossCells ? '「共扣」欄依年級列出各班扣幾節；同年級各班不同時寫出範圍。' : ''}</p>
+  return html`${ruleBanner(app)}<section class="card sticky-list" id="ded-school">
+    <div class="card-head"><h2>不上課的節次（不算進應出席節數）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
+    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `「不上課」欄是${real.name}的節數；要看別班，在頁首「目前查看」換班。` : crossCells ? '「各年級不上課」欄依年級列出各班有幾節不上課；同年級各班不同時寫出範圍。' : ''}</p>
     ${waiting ? html`<div class="note warn">! ${waiting} 筆待確認，按「採用」前不會計入。</div>` : ''}
     <div class="toolbar">
       <label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>
@@ -316,41 +365,66 @@ export function schoolDeductions(app, cls, scoped = {}) {
     ${hiddenOther ? html`<p class="small muted">只列適用 ${real0.name} 的項目；另有 ${hiddenOther} 筆不適用這班。<button type="button" class="link" data-action="ui-toggle" data-key="calShowAll">也顯示</button></p>`
       : real0 && app.ui.calShowAll ? html`<p class="small muted"><button type="button" class="link" data-action="ui-toggle" data-key="calShowAll">只列適用 ${real0.name} 的項目</button></p>` : ''}
     ${batchBar}
-    ${view === 'grade' ? gradeGrid(data, rows, types) : html`<div class="scroll"><table class="t cal-list stack">
-      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? `${real.name}共扣` : crossCells ? '各年級共扣' : '共扣'}</th><th>這事件列入上課節數嗎</th><th class="no-print">操作</th></tr></thead>
-      <tbody>${rows.map((e) => html`<tr class="${e.pending ? 'row-warn' : ''}">
+    ${view === 'grade' ? gradeGrid(data, rows, types) : listTable(rows)}
+    ${rows.length ? '' : html`<div class="empty-state">${all.length ? '沒有符合篩選的項目。' : '還沒有任何項目。匯入行事曆檔，或按「新增行事曆」。'}</div>`}
+    ${normalN ? html`<details class="cal-normal no-print" ${app.ui.calNormal ? raw('open') : ''}>
+      <summary data-action="ui-toggle" data-key="calNormal">照常上課的行事（${normalN} 筆）</summary>
+      <p class="small muted">這些行事當天每個年級都照常上課，所以不列在上面的表裡。其實有哪些年級、哪些節不上課的話，按「改成不上課」選年級與節次，存成手動設定（重新匯入行事曆不會蓋掉）。</p>
+      ${normalTable()}
+    </details>` : ''}
+    ${trashBlock(app)}
+  </section>`;
+  /** 照常上課的行事：每一筆都能「改成不上課」（使用者 2026-12-28 通案：所有被判成照常上課的行事都適用） */
+  function normalTable() {
+    const why = (e) => (switchable(e) && isPinned(data, e) ? html`你單筆指定照常上課 <button type="button" class="link no-print" data-action="ded-follow" ${refAttrs(e.ref)}>改回跟類別</button>` : `「${typeName(types, e.type)}」照常上課`);
+    const grades = (m) => (m.grades?.length ? m.grades.map((n) => GRADE[n]).join('、') : m.classes?.length ? m.classes.join('、') : '全校');
+    const row = (date, label, type, scope, reason, btn) => html`<tr>
+      <td class="td-head nw">${date}</td><td class="td-full l">${label || '（沒有標題）'}</td><td class="nw" data-label="類別">${type}</td>
+      <td data-label="適用">${scope}</td><td class="small muted" data-label="為什麼照常上課">${reason}</td><td class="td-full no-print">${btn}</td></tr>`;
+    const items = [
+      ...normal.map((e) => ({ date: e.date, html: () => row(dateText(e), e.label, typeName(types, e.type), scopeText(e), why(e),
+        html`<button class="btn sm" data-action="cal-take" ${refAttrs(e.ref)}>改成不上課</button>`) })),
+      ...ruledActs.map((r) => ({ date: r.mark.date, html: () => row(dateText(r.mark), r.mark.label, typeName(types, r.mark.type ?? r.mark.kind), grades(r.mark), html`判讀規則「學校活動一律照常上課」 <a href="#/settings?tab=rules">改規則</a>`,
+        html`<button class="btn sm" data-action="cal-take" data-ruled="${r.at}">改成不上課</button>`) })),
+    ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return html`<div class="scroll"><table class="t cal-normal-list stack">
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>適用</th><th>為什麼照常上課</th><th class="no-print">操作</th></tr></thead>
+      <tbody>${withMonthRows(items, (x) => x.date, 6, (x) => x.html())}</tbody></table></div>`;
+  }
+  function listTable(list) {
+    return html`<div class="scroll"><table class="t cal-list stack">
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? `${real.name}不上課` : crossCells ? '各年級不上課' : '不上課'}</th><th>上不上課</th><th class="no-print">操作</th></tr></thead>
+      <tbody>${withMonthRows(list, (e) => e.date, 8, (e) => html`<tr class="${e.pending ? 'row-warn' : ''}">
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
-          <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改哪些年級、哪些節不上課">${editBadge()}<b>${e.label || typeName(types, e.type)}</b> <span class="small muted">${sourceText(e)}</span></button>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
           <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
           <td class="col-scope" data-label="適用">${scopeTag(e)}${affects(e)}</td>
-          <td class="nw" data-label="共扣">${classCell(e)}</td>
-          <td data-label="這事件列入上課節數嗎">${switchButton(data, e)}</td>
-          <td class="td-full no-print">${actions(e)}</td></tr>`)}</tbody></table></div>`}
-    ${rows.length ? '' : html`<div class="empty-state">${all.length ? '沒有符合篩選的項目。' : '還沒有任何項目。匯入行事曆檔，或按「新增行事曆」。'}</div>`}
-    ${trashBlock(app)}
-  </section>`;
+          <td class="nw" data-label="不上課">${classCell(e)}</td>
+          <td data-label="上不上課">${switchButton(data, e)}</td>
+          <td class="td-full no-print">${actions(e)}</td></tr>`)}</tbody></table></div>`;
+  }
 }
 
 /** 第 2 項：年級並排（預設）：每列一個日期，欄是高一／高二／高三，一眼看出哪個年級哪天少哪幾節 */
 function gradeGrid(data, rows, types) {
   const byDay = new Map();
   for (const e of rows) { const k = `${e.date}|${e.endDate ?? ''}`; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
-  const item = (e) => html`<button type="button" class="cal-chip${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}，點一下修改">
-    <b>${e.label}</b><span>${entryPeriods(data, e)}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : switchable(e) && !deductsActual(data, e) ? '・列為上課' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
+  const item = (e) => html`<button type="button" class="cal-chip editable${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}：點一下修改哪些年級、哪些節不上課">
+    ${editBadge()}<b>${e.label}</b><span>${switchable(e) && !deductsActual(data, e) ? '照常上課' : `${entryPeriods(data, e)}不上課`}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
   const unsure = rows.filter(gradeUnsure);
   return html`<div class="scroll"><table class="t cal-grid" data-freeze="1">
     <thead><tr><th>日期</th>${[1, 2, 3].map((n) => html`<th>${GRADE[n]}</th>`)}</tr></thead>
-    <tbody>${[...byDay.values()].map((list) => html`<tr class="${list.some((e) => e.pending) ? 'row-warn' : ''}">
+    <tbody>${withMonthRows([...byDay.values()], (list) => list[0].date, 4, (list) => html`<tr class="${list.some((e) => e.pending) ? 'row-warn' : ''}">
       <th scope="row" class="nw">${dateText(list[0])}</th>
       ${[1, 2, 3].map((n) => { const here = list.filter((e) => !gradeUnsure(e) && appliesToGrade(data, e, n)); return html`<td>${here.length ? here.map(item) : html`<span class="muted">—</span>`}</td>`; })}
     </tr>`)}</tbody></table></div>
-    ${unsure.length ? html`<div class="note warn">! ${unsure.length} 筆看不出適用哪些年級，先當全校計算：${unsure.map((e) => html`<button type="button" class="scope-chip unsure" data-action="cal-edit" ${refAttrs(e.ref)}>${fmtDate(e.date)} ${e.label}</button> `)}</div>` : ''}`;
+    ${unsure.length ? html`<div class="note warn">! ${unsure.length} 筆看不出適用哪些年級，先當全校計算：${unsure.map((e) => html`<button type="button" class="scope-chip editable unsure" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改適用哪些年級">${fmtDate(e.date)} ${e.label}${editBadge()}</button> `)}</div>` : ''}`;
 }
 
 // ---------- 對話框 ----------
 
-/** 存檔前試算：這一班各科正式判定的總節數（單科明細再加這位學生的缺課與判定）會怎麼變 */
+/** 存檔前試算：這一班各科正式判定的應出席節數（單科明細再加這位學生的缺課與判定）會怎麼變 */
 export function formPreview(app, cls, values, ref, student = null) {
   if (checkValues(values) || !cls || !canCompute(app.data, cls)) return '';
   const real = realClass(app, cls);
@@ -370,7 +444,7 @@ export function formPreview(app, cls, values, ref, student = null) {
     after = computeClass(engineInput(draft, draft.classes.find((c) => c.id === real.id)));
   } catch { return ''; }
   const mode = officialOf(src);
-  const follow = values.type === 'makeup' ? '' : `「跟類別」目前是${categoryDeducts(src, values.type) ? '不列上課' : '列為上課'}（依「${modeLabel(ruleModeOf(src))}」的勾選）。`;
+  const follow = values.type === 'makeup' ? '' : `「跟類別」目前是${categoryDeducts(src, values.type) ? '不上課' : '照常上課'}（依「${modeLabel(ruleModeOf(src))}」的勾選）。`;
   const changed = after.subjects.map((s) => [s, before.subjects.find((x) => x.subject === s.subject)])
     .filter(([a, b]) => b && a.totals[mode] !== b.totals[mode])
     .map(([a, b]) => `${a.subject} ${b.totals[mode]}→${a.totals[mode]}`);
@@ -381,7 +455,7 @@ export function formPreview(app, cls, values, ref, student = null) {
     const b = old && officialResult(old, app.ui.variant);
     return b && a.reached !== b.reached ? `${sr.subject}改為${a.reached ? '已達 1/3' : '未達'}` : null;
   }).filter(Boolean) : [];
-  return html`<div class="note info">● ${follow}${changed.length ? `存檔後 ${real.name} 各科「${modeLabel(mode)}」總節數：${changed.join('、')}` : `存檔後 ${real.name} 各科「${modeLabel(mode)}」總節數不變`}${flips.length ? `；${student.name}：${flips.join('、')}` : ''}</div>`;
+  return html`<div class="note info">● ${follow}${changed.length ? `存檔後 ${real.name} 各科「${modeLabel(mode)}」應出席節數：${changed.join('、')}` : `存檔後 ${real.name} 各科「${modeLabel(mode)}」應出席節數不變`}${flips.length ? `；${student.name}：${flips.join('、')}` : ''}</div>`;
 }
 
 function formDialog(app, cls, student) {
@@ -389,6 +463,7 @@ function formDialog(app, cls, student) {
   if (!f) return '';
   const v = f.values;
   const types = { ...allMarkTypes(app.data), makeup: '補課' };
+  const tookNow = f.ref && !f.take && !!schoolEntries(app.data).find((x) => refKey(x.ref) === refKey(f.ref))?.took;
   const classes = Object.values(app.data.school?.classes ?? {}).map((c) => c.className);
   for (const n of [...app.data.classes.map((c) => c.name), ...v.classes]) if (!classes.includes(n)) classes.push(n);
   const box = (name, value, label, on) => html`<label class="check"><input type="checkbox" name="${name}" value="${value}" data-action="cal-field" ${on ? raw('checked') : ''}>${label}</label>`;
@@ -405,10 +480,12 @@ function formDialog(app, cls, student) {
   };
   return html`<div class="dialog-back" data-action="cal-backdrop">
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="cal-title">
-      <header><h2 id="cal-title">${f.ref ? '修改行事曆' : '新增行事曆'}</h2></header>
+      <header><h2 id="cal-title">${f.take ? `把「${v.label || types[v.type] || ''}」改成不上課` : f.ref ? '修改行事曆' : '新增行事曆'}</h2></header>
       <div class="body">
         ${f.error ? html`<div class="note danger">✕ ${f.error}</div>` : ''}
-        ${f.imported ? html`<p class="small muted">這筆來自行事曆檔。改了日期、節次、事由或類別，重新匯入時保留你的版本。只切換「不列上課／列為上課」不算修改。</p>` : ''}
+        ${f.take ? html`<div class="note info">● 這筆行事原本照常上課。勾選哪些年級、哪些節不上課（預設整天第 1～7 節、這筆行事適用的年級），存成手動設定；重新匯入行事曆不會被規則蓋回去，來源標成「手動改」。</div>` : ''}
+        ${tookNow ? html`<p class="small muted">這筆是你從「照常上課的行事」改成不上課的（手動改）。按「改回照常上課」就拿掉這筆，原本的行事回到照常上課。</p>` : ''}
+        ${f.imported ? html`<p class="small muted">這筆來自行事曆檔。改了日期、節次、事由或類別，重新匯入時保留你的版本。只切換「不上課／照常上課」不算修改。</p>` : ''}
         <div class="toolbar">
           <label class="field">日期<input type="date" id="cal-date" value="${v.date}" data-action="cal-field"></label>
           <label class="field">結束日期（單日免填）<input type="date" id="cal-end" value="${v.endDate}" data-action="cal-field"></label>
@@ -416,19 +493,19 @@ function formDialog(app, cls, student) {
           <label class="field">補課日上星期幾的課<select id="cal-follow" data-action="cal-field"><option value="">（補課才要填）</option>${WD.map((w, i) => html`<option value="${i + 1}" ${Number(v.followWeekday) === i + 1 ? raw('selected') : ''}>週${w}</option>`)}</select></label>
         </div>
         <label class="field">事由<input type="text" id="cal-label" value="${v.label}" placeholder="留空＝用類別名稱"></label>
-        <div class="note info ${v.type === 'typhoon' ? '' : 'hidden'}" id="cal-typhoon">● 天災停課請人工輸入，只扣停課的節次；只看臺南市：<a href="https://www.dgpa.gov.tw/typh/daily/nds.html" target="_blank" rel="noopener">人事行政總處停班停課公告</a>。只停半天就按「上午」或「下午」。</div>
+        <div class="note info ${v.type === 'typhoon' ? '' : 'hidden'}" id="cal-typhoon">● 天災停課請人工輸入，只有停課的節次不上課；只看臺南市：<a href="https://www.dgpa.gov.tw/typh/daily/nds.html" target="_blank" rel="noopener">人事行政總處停班停課公告</a>。只停半天就按「上午」或「下午」。</div>
         ${v.type === 'makeup' ? '' : box('cal-bygrade', '1', '分年級設定節次（同一件事，各年級停的節次不一樣）', !!v.byGrade)}
         ${v.byGrade ? html`${[1, 2, 3].map((n) => html`<fieldset><legend>${box('cal-grade-on', n, `${GRADE[n]}適用`, !!v.byGrade[n])}　節次</legend>${periodRow(`cal-period-g${n}`, v.byGrade[n] ?? ALL_PERIODS, n)}</fieldset>`)}` : html`
         <fieldset><legend>節次</legend>${periodRow('cal-period', v.periods)}</fieldset>
         <fieldset><legend>適用年級</legend><div class="actions">${box('cal-grade-all', 'all', '全校', v.allSchool)}${[1, 2, 3].map((n) => box('cal-grade', n, GRADE[n], v.grades.includes(n)))}</div></fieldset>
         <fieldset><legend>只適用特定班級（勾了就以班級為準）</legend>
           <div class="actions">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></fieldset>`}
-        ${v.type === 'exam' ? html`<fieldset><legend>考完之後</legend><div class="actions">${box('cal-dismiss', '1', '考完就放學：最後一節考試之後的節次當假日，一併不計入', !!v.dismiss)}</div>
+        ${v.type === 'exam' ? html`<fieldset><legend>考完之後</legend><div class="actions">${box('cal-dismiss', '1', '考完就放學：最後一節考試之後的節次當假日，一併不上課', !!v.dismiss)}</div>
           <p class="small muted">半天考、考完照常上課的話不要勾。整天考的年級不受影響。</p></fieldset>` : ''}
-        <fieldset><legend>這事件列入上課節數嗎</legend><div class="actions">${radio('follow', '跟類別')}${radio('yes', '不列上課')}${radio('no', '列為上課')}</div></fieldset>
+        <fieldset><legend>這天上不上課</legend><div class="actions">${radio('follow', '跟類別')}${radio('yes', '不上課')}${radio('no', '照常上課')}</div></fieldset>
         <div id="cal-preview">${formPreview(app, cls, v, f.ref, student)}</div>
       </div>
-      <footer><button class="btn" data-action="cal-cancel">取消</button><button class="btn primary" data-action="cal-save">儲存</button></footer>
+      <footer>${tookNow ? html`<button class="btn" data-action="cal-untake" ${refAttrs(f.ref)}>改回照常上課</button>` : ''}<button class="btn" data-action="cal-cancel">取消</button><button class="btn primary" data-action="cal-save">${f.take ? '改成不上課' : '儲存'}</button></footer>
     </section></div>`;
 }
 
@@ -440,14 +517,14 @@ function deleteDialog(app) {
   const off = switchable(e) && deductsActual(app.data, e);
   return html`<div class="dialog-back" data-action="ded-del-backdrop">
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="ded-del-title">
-      <header><h2 id="ded-del-title">${e.auto ? `停用「${CEREMONY_NAMES[e.type]}」扣除？` : `刪除「${e.label || e.type}」？`}</h2></header>
+      <header><h2 id="ded-del-title">${e.auto ? `停用「${CEREMONY_NAMES[e.type]}」不上課？` : `刪除「${e.label || e.type}」？`}</h2></header>
       <div class="body">
         <p>${dateText(e)}・${entryPeriods(app.data, e)}・適用 ${scopeText(e)}</p>
         <div class="note warn">! ${e.auto ? '停用' : '刪除'}＝當作沒有這件事：原本會扣它的算法都不再扣，適用的班級全部一起變。${e.source.startsWith('ics:') ? '重新匯入行事曆也不會回來。' : ''}之後可在清單下方「已刪除」復原。</div>
-        ${off ? html`<p class="small">這天其實有上課的話，請用「只改成列為上課」，清單和紀錄都留著。</p>` : ''}
+        ${off ? html`<p class="small">這天其實有上課的話，請用「只改成照常上課」，清單和紀錄都留著。</p>` : ''}
       </div>
       <footer><button class="btn" data-action="ded-del-cancel">取消</button>
-        ${off ? html`<button class="btn" data-action="ded-del-keep" ${refAttrs(e.ref)}>只改成列為上課</button>` : ''}
+        ${off ? html`<button class="btn" data-action="ded-del-keep" ${refAttrs(e.ref)}>只改成照常上課</button>` : ''}
         <button class="btn danger" data-action="ded-del-ok" ${refAttrs(e.ref)}>${e.auto ? '停用' : '刪除'}</button></footer>
     </section></div>`;
 }
@@ -461,7 +538,7 @@ export function carryBlock(app, cal) {
   const plan = planActualCarry(app.data, cal);
   if (!plan.length) return '';
   const drop = new Set(app.ui.impIcsDrop ?? []);
-  const word = (c) => (c.actual ? '不列上課' : '列為上課');
+  const word = (c) => (c.actual ? '不上課' : '照常上課');
   return html`<div class="note info ics-carry"><b>你單筆指定過算不算上課的 ${plan.length} 筆</b>
     <ul>${plan.map((c) => html`<li>${c.moved
       ? html`! ${fmtDate(c.date)} ${readableDates(c.label)}：新檔改成 ${c.targets.map((x) => fmtDate(x.date)).join('、')}。
@@ -480,7 +557,7 @@ export function peekView(app) {
   const rows = countedEntries(data);
   return html`<div class="drawer-back no-print" data-action="peek-close"></div>
   <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="pk-title">
-    <div class="row"><h2 id="pk-title" tabindex="-1">不計入總節數的節次（${rows.length} 筆）</h2><button type="button" class="btn ghost sm" data-action="peek-close" aria-label="關閉不計入總節數的節次">✕</button></div>
+    <div class="row"><h2 id="pk-title" tabindex="-1">不上課的節次（${rows.length} 筆）</h2><button type="button" class="btn ghost sm" data-action="peek-close" aria-label="關閉不上課的節次">✕</button></div>
     <p class="small muted">依「${modeLabel(officialOf(data))}」（正式）。這裡只能看，要修改請到第 3 步。</p>
     ${rows.length ? html`<ul class="peek-list">${rows.map((e) => html`<li><span class="nw">${dateText(e)}</span> <b>${e.label || typeName(types, e.type)}</b> <span class="small muted">${typeName(types, e.type)}・${entryPeriods(data, e)}・${scopeText(e)}${isPinned(data, e) ? '・單筆指定' : ''}</span></li>`)}</ul>` : html`<p class="muted">清單上沒有項目。</p>`}
     <div class="actions"><a class="btn sm" href="#/calendar">到第 3 步修改 ›</a></div>

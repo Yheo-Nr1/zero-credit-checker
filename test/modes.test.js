@@ -101,7 +101,7 @@ test('缺席落在始業式節次：只算授課不計（該節不在分母）�
   assert.equal(m.narrow.noExclusion.numerator, 1);
 });
 
-test('颱風假與始業式同一天：同一節只扣一次，總節數不變，扣除原因歸到排在前面的颱風假', () => {
+test('颱風假與始業式同一天：同一節只扣一次，應出席節數不變，扣除原因歸到排在前面的颱風假', () => {
   const r = computeClass(modeInput({ dayMarks: [{ date: '2026-09-07', type: 'typhoon', label: '颱風停課' }] }));
   const m = subjectOf(r, '數學');
   assert.deepEqual(m.totals, { loose: 24, broad: 22, narrow: 22 });

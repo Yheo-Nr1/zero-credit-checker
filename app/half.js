@@ -1,7 +1,7 @@
 // 缺課二分之一提示（高級中等學校學生學習評量辦法第26條；使用者 2026-12-25 裁示要提示）。
 // 條文：「除公假外，全學期缺課節數達修習總節數二分之一」者，經學生事務相關會議後進行適性輔導與適性教育處置。
 // 只是提示，不影響 1/3 判定。算法（條文沒定義「修習總節數」，見 docs/SPEC.md §2.8）：
-// - 修習總節數：全部課（含無學分課）在正式判定算法裡的節數；有學分各科沿用 1/3 的總節數（result.enrolled）。
+// - 應出席節數：全部課（含無學分課）在正式判定算法裡的節數；有學分各科沿用 1/3 的應出席節數（result.enrolled）。
 // - 缺課節數：公假以外的假別（曠、事、缺、病、喪、生理、身心調適、產假、天災、其他），只算上面那些節次（第 1～7 節）。
 //   遲到、早退、「自」、無法辨識的代碼不算缺課。
 // - 資料來源與 1/3 相同：同一節 週課表補登 ＞ 缺曠檔 ＞ 手動登記。
@@ -23,8 +23,8 @@ export function halfStudentNote(data, cls, result, studentId) {
   const h = halfAbsences(data, real, result).get(studentId);
   if (!h) return '';
   return h.reached
-    ? html`<div class="note warn half-note">! 缺課（公假除外）${h.missed} 節，已達修習總節數 ${h.total} 節的二分之一（${RULE}）：應經學生事務相關會議後，進行適性輔導及適性教育處置。</div>`
-    : html`<p class="small muted half-note">缺課（公假除外）${h.missed} 節／全學期修習總節數 ${h.total} 節；達 ${Math.ceil(h.total / 2)} 節（二分之一）要適性輔導（${RULE}）。</p>`;
+    ? html`<div class="note warn half-note">! 缺課（公假除外）${h.missed} 節，已達應出席節數 ${h.total} 節的二分之一（${RULE}）：應經學生事務相關會議後，進行適性輔導及適性教育處置。</div>`
+    : html`<p class="small muted half-note">缺課（公假除外）${h.missed} 節／全學期應出席節數 ${h.total} 節；達 ${Math.ceil(h.total / 2)} 節（二分之一）要適性輔導（${RULE}）。</p>`;
 }
 
 /** 缺曠儀表板全校、年級、班級層：列出缺課已達二分之一的學生；沒有就不顯示 */
@@ -41,11 +41,11 @@ export function halfListNote(data, rev, classIds) {
     }
   }
   if (!hits.length) return '';
-  return html`<div class="note warn half-note">! ${hits.length} 位學生缺課（公假除外）已達修習總節數二分之一（${RULE}，應進行適性輔導及適性教育處置）：${hits.map(({ cls, s, h }, i) => html`${i ? '、' : ''}<a href="#/student/${encodeURIComponent(s.id)}">${cls.name} ${s.seat ?? ''} ${s.name}</a>（${h.missed}／${h.total} 節）`)}</div>`;
+  return html`<div class="note warn half-note">! ${hits.length} 位學生缺課（公假除外）已達應出席節數二分之一（${RULE}，應進行適性輔導及適性教育處置）：${hits.map(({ cls, s, h }, i) => html`${i ? '、' : ''}<a href="#/student/${encodeURIComponent(s.id)}">${cls.name} ${s.seat ?? ''} ${s.name}</a>（${h.missed}／${h.total} 節）`)}</div>`;
 }
 
 /**
- * @returns {Map<string, { missed: number, total: number, reached: boolean }>} 學生 id → 缺課與修習總節數（只含 0 學分檢核對象）。
+ * @returns {Map<string, { missed: number, total: number, reached: boolean }>} 學生 id → 缺課與應出席節數（只含 0 學分檢核對象）。
  *   缺曠驗算不一致（待驗算）的學生不列。
  */
 export function halfAbsences(data, cls, result) {
@@ -65,7 +65,7 @@ export function halfAbsences(data, cls, result) {
     if (e.code === PRESENT) cells.delete(cellKey(e.studentId, e.date, e.period));
     else put(e.studentId, e.date, e.period, codeType(e.code));
   }
-  // 有轉入／休學日期的學生，修習總節數只算在校期間（st.enrolled）
+  // 有轉入／休學日期的學生，應出席節數只算在校期間（st.enrolled）
   const own = new Map((result.students ?? []).filter((st) => st.enrolled).map((st) => [st.student.id, st.enrolled]));
   const missed = new Map();
   for (const c of cells.values()) {

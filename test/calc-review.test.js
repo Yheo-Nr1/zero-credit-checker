@@ -1,4 +1,4 @@
-// 計算深度複查（v0.11.0 後）：原本會「不扣也不提醒」或「總節數多算」的情況。全部是虛構資料。
+// 計算深度複查（v0.11.0 後）：原本會「不扣也不提醒」或「應出席節數多算」的情況。全部是虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass } from '../src/engine.js';

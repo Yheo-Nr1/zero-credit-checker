@@ -38,7 +38,7 @@ test('科目頁逐週表：有「缺」時每週、小計、總計都分欄，�
   assert.match(out, /class="chip missing"/);
   const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf-8');
   assert.match(css, /\.chip\.absent, \.chip\.missing \{ background: var\(--danger-soft\)/);
-  // 全學期總計列：三個總節數之後依序是 曠課、事假、缺、累計
+  // 全學期總計列：三個應出席節數之後依序是 曠課、事假、缺、累計
   const tot = out.match(/全學期總計<\/td>[\s\S]*?<\/tr>/)[0];
   const nums = [...tot.matchAll(/<td class="num">(\d+)<\/td>/g)].map((m) => Number(m[1]));
   const [a, p, m, cum] = nums.slice(-4);

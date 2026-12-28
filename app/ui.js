@@ -73,6 +73,33 @@ export function icon(name, size = 20) {
   return raw(`<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}<path d="${paths[name]}"></path></svg>`);
 }
 
+/**
+ * 點了會打開編輯的格子、卡片（使用者 2026-12-28「1 加 2 一起做」，DESIGN-SYSTEM.md〈可編輯的格子〉）：
+ * 右上角固定顯示鉛筆＋「編輯」（觸控裝置也看得到）；整格是 button，滑鼠移入或鍵盤聚焦時加深底色、加粗邊框，title 說明點了改什麼。
+ */
+export const editBadge = () => html`<span class="edit-badge">${icon('edit', 14)}編輯</span>`;
+
+/**
+ * 長清單的月份分隔列（設計系統「長清單」，使用者 2026-12-28）：依日期排的清單，月份一換就插一列「9 月」，
+ * 捲動時黏在欄名下方。同一份清單出現兩個同月份（跨年超過 12 個月）才加年份。
+ * list 要先依日期排好；dateOf(x) 回傳 YYYY-MM-DD；cols 是表格欄數；row(x, i) 畫原本那一列。
+ */
+export function monthLabel(ym, withYear = false) {
+  const [y, m] = ym.split('-').map(Number);
+  return withYear ? `${y} 年 ${m} 月` : `${m} 月`;
+}
+export function withMonthRows(list, dateOf, cols, row) {
+  const months = list.map((x) => String(dateOf(x) ?? '').slice(0, 7));
+  const withYear = new Set(months.map((m) => m.slice(5))).size < new Set(months).size;
+  let last = '';
+  return list.map((x, i) => {
+    const ym = months[i];
+    const head = ym && ym !== last ? html`<tr class="month-row"><th colspan="${cols}" scope="colgroup">${monthLabel(ym, withYear)}</th></tr>` : '';
+    if (ym) last = ym;
+    return html`${head}${row(x, i)}`;
+  });
+}
+
 /** 各頁一律用正式算法（設計稿第 9 項）；要比較其他算法，在學生頁、科目頁的「看其他算法比較」 */
 export const reportModeOf = (app) => officialOf(app.data);
 

@@ -79,11 +79,11 @@ export function renderDocx(model) {
   // ---------- 一、結論與算式 ----------
   if (S.conclusion) {
     body.push(heading('結論與算式', num()));
-    body.push(note('判定式：（曠課＋事假＋缺）× 3 ≥ 全學期總修習節數，即達 1/3（全程整數運算，剛好 1/3 也算達標）。本報告依「' + name + '」計算' + (model.trial ? `（${TRIAL_TEXT}）` : '') + '。'));
+    body.push(note('判定式：（曠課＋事假＋缺）× 3 ≥ 全學期應出席節數，即達 1/3（全程整數運算，剛好 1/3 也算達標）。本報告依「' + name + '」計算' + (model.trial ? `（${TRIAL_TEXT}）` : '') + '。'));
     for (const block of model.conclusion) {
       if (block.variant === 'majorExcluded' && !model.hasMajor) continue;
       body.push(sub(block.label));
-      const rows = [[th('算法'), th('總修習節數'), th('曠課'), th('事假'), th('缺'), th('合計'), th('比例'), th('1/3 門檻'), th('判定'), th(GAP_HEAD)]];
+      const rows = [[th('算法'), th('應出席節數'), th('曠課'), th('事假'), th('缺'), th('合計'), th('比例'), th('1/3 門檻'), th('判定'), th(GAP_HEAD)]];
       for (const r of block.rows) {
         const tone = r.reached ? [C.red, C.redBg] : r.level === 'near' ? [C.amber, C.amberBg] : [C.green, C.greenBg];
         rows.push([
@@ -111,7 +111,7 @@ export function renderDocx(model) {
         crossRows.push(r.crossing
           ? [td(label, { b: true }), tc(`${r.crossing.dateText} 第${r.crossing.period}節`, { b: true, color: C.red }), td(`第 ${r.crossing.cumulative} 節計入缺課（${r.crossing.typeLabel}），${r.crossing.cumulative} × 3 = ${r.crossing.cumulative * 3} ≥ ${r.total}`)]
           : r.noSessions
-            ? [td(label, { b: true }), tc('無上課節數', { color: C.mute }), td('這種算法的總修習節數為 0，不判定是否達 1/3')]
+            ? [td(label, { b: true }), tc('無上課節數', { color: C.mute }), td('這種算法的應出席節數為 0，不判定是否達 1/3')]
             : [td(label, { b: true }), tc('未達標', { color: C.green }), td(`目前 ${r.numerator} 節，達 ${r.threshold} 節才達 1/3`)]);
       }
     }
@@ -155,7 +155,7 @@ export function renderDocx(model) {
         lines.push(para(parts, { sz: 16, after: 0, before: 0, line: 250 }));
       }
       for (const d of w.deductions) {
-        lines.push(para([{ text: `${d.shortDate} 第${d.period}節　${d.reasons}`, color: C.amber, sz: 16 }, { text: '　（扣除）', color: C.mute, sz: 16 }], { after: 0, before: 0, line: 250 }));
+        lines.push(para([{ text: `${d.shortDate} 第${d.period}節　${d.reasons}`, color: C.amber, sz: 16 }, { text: '　（不上課）', color: C.mute, sz: 16 }], { after: 0, before: 0, line: 250 }));
       }
       if (w.notEnrolled[mode]) lines.push(para([{ text: `轉入前／休學期間 ${w.notEnrolled[mode]} 節不算`, color: C.mute, sz: 16 }], { after: 0, before: 0, line: 250 }));
       if (lines.length) {
@@ -170,22 +170,22 @@ export function renderDocx(model) {
       tc(T.counted[mode], { b: true, fill: C.head }),
     ]);
     body.push(table(wrows, widths, { headerRows: 1, sz: 17 }));
-    body.push(note('上課節數為橘色者，表示該週有節次被扣除（明細列於該週下方）。◆＝跨過 1/3 的那一節；▲＝家長曾提出異議。', { before: 60 }));
+    body.push(note('上課節數為橘色者，表示該週有不上課的節次（明細列於該週下方）。◆＝跨過 1/3 的那一節；▲＝家長曾提出異議。', { before: 60 }));
   }
 
-  // ---------- 四、總節數明細 ----------
+  // ---------- 四、應出席節數明細 ----------
   if (S.totals) {
-    body.push(heading('全學期總修習節數明細', num()));
+    body.push(heading('全學期應出席節數明細', num()));
     body.push(para([{ text: '計算基準：', b: true }, model.basisText]));
     if (model.creditFormula) body.push(para([{ text: '基準節數：', b: true }, `${model.creditFormula} 節（${model.weekRuleText}）`]));
-    const trows = [[th('算法'), th('扣除項目設定'), th('基準'), th('扣除'), th('總修習節數'), th('扣除明細')]];
+    const trows = [[th('算法'), th('不上課的類別'), th('基準'), th('不上課'), th('應出席節數'), th('不上課明細')]];
     for (const t of model.totalsDetail) {
-      trows.push([td(t.modeLabel, { b: true, fill: C.head, align: 'center' }), td(t.rule.join('、') || '不扣除'), tc(t.base), tc(t.deducted ? `−${t.deducted}` : '0'), tc(t.total, { b: true }), td([...t.byType.map((b) => `${b.label} ${b.count}`), ...(t.removed ? [`不在校期間 ${t.removed}`] : [])].join('、') || '—')]);
+      trows.push([td(t.modeLabel, { b: true, fill: C.head, align: 'center' }), td(t.rule.join('、') || '每節都照常上課'), tc(t.base), tc(t.deducted ? `−${t.deducted}` : '0'), tc(t.total, { b: true }), td([...t.byType.map((b) => `${b.label} ${b.count}`), ...(t.removed ? [`不在校期間 ${t.removed}`] : [])].join('、') || '—')]);
     }
     body.push(table(trows, [900, 2900, 900, 900, 1300, 2966], { headerRows: 1 }));
     body.push(note(`核對：實際課表（含調課）逐節計數，「${name}」為 ${model.slotTotals[mode]} 節。`));
     if (model.deductedSessions.length) {
-      body.push(sub('被扣除的節次'));
+      body.push(sub('不上課的節次'));
       const drows = [[th('日期'), th('節次'), th('原因'), th('類別')]];
       for (const d of model.deductedSessions) drows.push([tc(d.dateText), tc(`第${d.period}節`), td(d.reasons), tc(d.types)]);
       body.push(table(drows, [2200, 900, 4466, 2300], { headerRows: 1 }));
@@ -193,7 +193,7 @@ export function renderDocx(model) {
     if (model.calendar.length) {
       body.push(sub('行事曆依據'));
       const pins = model.calendar.filter((c) => c.pinned).length;
-      if (pins) body.push(note(`其中 ${pins} 筆的「只算授課」扣不扣由使用者指定，與類別的預設不同。`));
+      if (pins) body.push(note(`其中 ${pins} 筆的「只算授課」上不上課由使用者指定，與類別的預設不同。`));
       const crows = [[th('日期'), th('類別'), th('名稱'), th('範圍'), th('資料來源'), th(name)]];
       for (const c of model.calendar) crows.push([td(c.dateText), tc(c.type), td(c.label), tc(c.scope), td(`${c.source}${c.confidence && c.confidence !== 'high' ? `（信心度：${confidenceText(c.confidence)}）` : ''}`), td(c.effect ?? '')]);
       body.push(table(crows, [2600, 1000, 1700, 1100, 1800, 1666], { headerRows: 1 }));
@@ -263,11 +263,11 @@ export function renderDocx(model) {
     body.push(para([{ text: '說明：', b: true, color: C.navy }, model.regulationNote], { after: 160, sz: 19 }));
     const okCount = model.checks.filter((c) => c.ok).length;
     body.push(table([
-      [td('計算設定', { fill: C.head, b: true }), td(`計入節次：第 ${model.settings.countedPeriods.join('、')} 節；只有${COUNTED_LEAVE_TEXT}計入。「${name}」扣除：${model.settings.modeRules[mode].join('、') || '不扣除'}。`)],
+      [td('計算設定', { fill: C.head, b: true }), td(`計入節次：第 ${model.settings.countedPeriods.join('、')} 節；只有${COUNTED_LEAVE_TEXT}計入。「${name}」不上課的類別：${model.settings.modeRules[mode].join('、') || '每節都照常上課'}。`)],
       [td('產生時間', { fill: C.head, b: true }), td(h.generatedAtText)],
       [td('版本', { fill: C.head, b: true }), td(`計算引擎 ${h.engineVersion}　報表 ${model.reportVersion}`)],
       [td('資料指紋', { fill: C.head, b: true }), td(h.fingerprint ? `SHA-256　${h.fingerprint}` : '（未提供原始資料）', { sz: 15 })],
-      [td('報表自我核對', { fill: C.head, b: true }), td(`${okCount}／${model.checks.length} 項一致（週次表合計＝總修習節數、週次表與缺席明細的計入數＝曠課＋事假＋缺）`, { color: model.checksOk ? C.green : C.red, b: true })],
+      [td('報表自我核對', { fill: C.head, b: true }), td(`${okCount}／${model.checks.length} 項一致（週次表合計＝應出席節數、週次表與缺席明細的計入數＝曠課＋事假＋缺）`, { color: model.checksOk ? C.green : C.red, b: true })],
     ], [1700, 8166]));
     body.push(note('資料指紋由本報告使用的全部輸入資料（課表、調課、行事曆、請假記錄與設定）計算而得；資料有任何更動，指紋就會不同。', { before: 60 }));
   }

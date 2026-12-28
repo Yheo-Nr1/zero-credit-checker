@@ -1,5 +1,5 @@
 // 學分×週數（預設算法）標準答案測試。依據：高級中等學校學生學習評量辦法第5條
-// 「每學期每週修習一節……為一學分」，故 全學期總修習節數（全學期）＝學分×週數，
+// 「每學期每週修習一節……為一學分」，故 全學期應出席節數（全學期）＝學分×週數，
 // 扣除假日／實際上課再扣該科落在假日／考試等的節數。課表逐節計數保留作核對。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -119,7 +119,7 @@ test('課表版本每週節數改變：無法推算學分 → 需人工設定；
   assert.deepEqual(codes(r2.anomalies), ['total_basis_mismatch']);
 });
 
-test('調課不影響學分×週數的總節數；調到假日的節次照樣扣除', () => {
+test('調課不影響學分×週數的應出席節數；調到假日的節次照樣扣除', () => {
   const r = computeClass(creditInput({
     dayMarks: [{ date: '2026-09-28', type: 'holiday', label: '虛構紀念日' }],
     moves: [{ id: 'm9', subject: '數', from: { date: '2026-09-30', period: 3 }, to: { date: '2026-09-28', period: 5 } }],
@@ -134,7 +134,7 @@ test('學分設定不是整數 → 錯誤並暫用逐節計數', () => {
   assert.equal(subjectOf(r, '物理').basis, 'slots');
 });
 
-test('週報表（學分制）：每週應上＝學分−該週扣除，合計＝總節數', () => {
+test('週報表（學分制）：每週應上＝學分−該週扣除，合計＝應出席節數', () => {
   const r = computeClass(creditInput({
     semester: { startDate: '2026-09-07', endDate: '2026-11-03' },
     timetableVersions: [{ id: 'v1', startDate: '2026-09-07', endDate: '2026-11-03', cells: baseInput().timetableVersions[0].cells }],

@@ -130,7 +130,7 @@ export function listEntries(data) {
     type: m.type ?? m.kind, label: m.label ?? '', followWeekday: m.followWeekday ?? null,
     grades: m.grades?.length ? m.grades.map(Number) : null, classes: m.classes?.length ? m.classes : null,
     source: m.source ?? '', edited: !!m.edited, reason: m.reason ?? '', pending: ref.store === 'pending',
-    manual: !!m.manual, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...(dismissNow(data, m) ? { dismiss: true } : {}), ...(m.dismiss == null && dismissNow(data, m) ? { dismissAuto: true } : {}), ...extra,
+    manual: !!m.manual, took: m.took ?? null, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...(dismissNow(data, m) ? { dismiss: true } : {}), ...(m.dismiss == null && dismissNow(data, m) ? { dismissAuto: true } : {}), ...extra,
   });
   const cal = data.school?.calendar ?? {};
   (cal.dayMarks ?? []).forEach((m, i) => add(m, { store: 'day', i }));
@@ -361,6 +361,8 @@ function saveEntryRaw(data, ref, v, { typeName = '', now = new Date() } = {}) {
     ...pinFrom(old ?? oldPin),
     source: imported ? old.source : `manual:${uid('m')}`,
     ...(imported ? { edited: true, origin } : { manual: true, ...(origin ? { origin } : {}) }),
+    // 「改成扣節數」做出來的手動項目：記住原本那筆照常上課的行事（下方收合區塊就不再列它）
+    ...((v.took ?? old?.took) ? { took: v.took ?? old.took } : {}),
   };
   // 原本是行事曆項目但改成手動來源時（例如單班已調整的副本），仍記住原始項目
   if (origin && !imported) block(data, { origin });
@@ -508,8 +510,26 @@ export function examsToPeriods(data, periods) {
 }
 
 // 改了行事曆項目之後，依判讀規則推出來的項目（學期最後一天沒考年級的下午）跟著重算
+/**
+ * 照常上課、不扣的行事要拿來比對的鍵（使用者 2026-12-28：收合區塊每筆可「改成扣節數」）。
+ * 行事曆項目用來源＋日期，重新匯入後還對得到；自動列（始業式、休業式）用類別＋日期。
+ */
+export const takeKey = (m) => (m.auto ? `auto:${m.type}|${m.date}` : markKey(m));
+
+/** 已經「改成扣節數」的鍵（手動改出來的項目記著原本那筆） */
+export const takenKeys = (data) => new Set(listEntries(data).map((e) => e.took).filter(Boolean));
+
+/** 「改回不扣」：拿掉手動改出來的項目，原本那筆照常上課的行事回到收合區塊。不進「已刪除」。 */
+function untakeEntryRaw(data, ref) {
+  const { list } = storeOf(data, ref);
+  if (!list?.[ref.i]?.took) return false;
+  list.splice(ref.i, 1);
+  return true;
+}
+
 const synced = (fn) => (data, ...rest) => { const r = fn(data, ...rest); syncCalendar(data); return r; };
 export const deleteEntry = synced(deleteEntryRaw);
 export const restoreEntry = synced(restoreEntryRaw);
 export const saveEntry = synced(saveEntryRaw);
 export const adoptEntry = synced(adoptEntryRaw);
+export const untakeEntry = synced(untakeEntryRaw);

@@ -23,7 +23,7 @@ const lines = (result, st, subject, mode, variant, doubt) => {
   const off = sessions.filter((x) => !x.inMode[mode]);
   return html`
     ${r.reached ? html`<p><span class="pill danger">✕ 已達 1/3</span></p>` : ''}
-    <p class="dr-big"><b>缺 ${r.numerator} 節</b>／總節數 ${r.total}（門檻 ${third}）</p>
+    <p class="dr-big"><b>缺 ${r.numerator} 節</b>／應出席節數 ${r.total}（門檻 ${third}）</p>
     ${r.numerator ? html`<p class="dr-split">${splitText(r, true)}</p>` : ''}
     ${doubtMark(doubt)}
     <p class="small">達預警 ${frac(near)} 是 ${warnAt} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `${gapSentence(r.remaining)}。`}</p>
@@ -33,7 +33,7 @@ const lines = (result, st, subject, mode, variant, doubt) => {
     <h3>每次缺席</h3>
     ${absences.length ? html`<div class="scroll"><table class="t"><thead><tr><th scope="col">日期</th><th scope="col">節次</th><th scope="col">假別</th><th scope="col">算不算</th></tr></thead>
       <tbody>${absences.map((a) => html`<tr><td class="nw">${fmtDate(a.date)}</td><td class="nw">${periodLabel(a.period)}</td><td>${LEAVE_TYPES[a.type] ?? a.typeLabel ?? a.type}</td><td>${a.countsTowardThird ? '算' : '不算'}</td></tr>`)}</tbody></table></div>` : html`<p class="small muted">沒有缺席紀錄。</p>`}
-    <details><summary>不算進總節數的節次（${off.length}）：依「${modeLabel(mode)}」</summary>
+    <details><summary>不算進應出席節數的節次（${off.length}）：依「${modeLabel(mode)}」</summary>
       <ul class="small">${off.map((x) => html`<li>${fmtDate(x.date)} ${periodLabel(x.period)}：${(x.deductions ?? []).map((d) => d.label || d.type).join('、') || '不列入'}</li>`)}</ul></details>`;
 };
 

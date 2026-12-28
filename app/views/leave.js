@@ -145,7 +145,7 @@ function leaveTable(app, classes, multi) {
   const go = (r, tab) => `#/student/${encodeURIComponent(r.s.id)}?class=${encodeURIComponent(r.c.id)}&tab=${tab}`;
   return html`
     ${bad.length ? html`<div class="note danger">✕ 驗算：${rows.length} 人中 ${rows.length - bad.length} 人通過、${bad.length} 人不一致（${bad.slice(0, 5).map((r) => r.s.name).join('、')}${bad.length > 5 ? '⋯' : ''}）。不一致的學生不顯示計入數字，也不出報告。</div>` : ''}
-    <section class="card flush leave-card">
+    <section class="card flush leave-card sticky-list">
       <div class="card-head"><h2>檢核對象 ${rows.length} 人</h2><span class="small muted">${last ? `缺曠檔最後匯入 ${fmtDate(String(last.importedAt ?? '').slice(0, 10), false)}` : ''}</span><span class="spacer"></span>
         <label class="field-inline no-print"><span class="small muted">排序</span><select data-action="att-sort-pick">${SORT_PICKS.map(([k, label]) => html`<option value="${k}" ${sort === k ? raw('selected') : ''}>${label}</option>`)}${sort.startsWith('t:') ? html`<option value="${sort}" selected>依${typeLabel(sort.slice(2))}</option>` : ''}</select></label></div>
       <div class="scroll"><table class="t stack leave-t" data-freeze="${multi ? 3 : 2}">

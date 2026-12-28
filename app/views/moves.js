@@ -1,5 +1,5 @@
 // 第 4 步 調課單：匯入調課單（預覽對話框）、調課紀錄、待確認的調課、手動新增、「本學期沒有調課」
-import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates, withMonthRows } from '../ui.js';
 import { moveNote } from './movenote.js';
 import { movesStatus, movesConfirmedText } from './movesconfirm.js';
 import { movesConfirmed, autoSupersededOf } from '../model.js';
@@ -418,7 +418,7 @@ function movesBody(app, cls, result, rows, scoped) {
     const list = shown.filter((r) => r.m.from?.date === day || r.m.to?.date === day);
     body = html`<div class="toolbar"><label class="field">日期<input type="date" value="${day}" data-action="ui-input" data-key="mvDay"></label><span class="small muted">${fmtDate(day)}：原訂或改訂在這一天的調課 ${list.length} 筆</span></div>${moveTable(app, list, opts)}`;
   } else body = sheetGroups(app, shown, opts);
-  return html`<section class="card">
+  return html`<section class="card sticky-list">
     <div class="card-head"><h2 class="title-bar">調課紀錄</h2>${seg}</div>
     ${filterBar(app, rows, shown, multi)}
     ${body}
@@ -433,7 +433,7 @@ function sheetGroups(app, rows, opts) {
   const open = new Set(app.ui.mvSheets ?? []);
   const list = [...groups].sort((a, b) => (issuedDateOf(b[1][0].m) ?? '').localeCompare(issuedDateOf(a[1][0].m) ?? '') || a[0].localeCompare(b[0], 'zh-Hant', { numeric: true }));
   return html`<div class="scroll"><table class="t stack sheet-t"><thead><tr><th>調課單</th><th class="num">筆數</th>${opts.multi ? html`<th>牽涉班級</th>` : ''}<th>狀態</th><th></th></tr></thead>
-    <tbody>${list.map(([key, g]) => {
+    <tbody>${withMonthRows(list, ([, g]) => issuedDateOf(g[0].m), opts.multi ? 5 : 4, ([key, g]) => {
       const on = open.has(key) || g.some((r) => isAt(app, r.m));
       const pend = g.filter((r) => r.m.pending).length;
       const rep = g.filter((r) => r.auto).length;

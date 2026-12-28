@@ -204,7 +204,7 @@ function judgeEvent(ev, { periodTimes = DEFAULT_PERIOD_TIMES, classNames = null 
   if (OPENING_WORDS.test(s)) {
     // 使用者 2026-12-11 定案：始業式扣第 1～3 節；標題寫明節次時依標題
     const tp = periodsFromTitle(s).filter((p) => p >= 1 && p <= 7);
-    return r('opening', 'high', tp.length ? `始業式，標題寫明第${tp.join('、')}節` : '始業式，依規定扣第1～3節', { periods: tp.length ? tp : [1, 2, 3] });
+    return r('opening', 'high', tp.length ? `始業式，標題寫明第${tp.join('、')}節` : '始業式，依規定第1～3節不上課', { periods: tp.length ? tp : [1, 2, 3] });
   }
 
   const days = weekdaysIn(ev.startDate, ev.endDate);

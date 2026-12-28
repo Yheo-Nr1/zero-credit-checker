@@ -17,6 +17,20 @@ export function coverageThrough(data, classes, today) {
   });
 }
 
+/**
+ * 「資料截至」日期（全站同一個算法）：每班先看匯入的缺曠區間最後一天；
+ * 那班還沒匯入缺曠檔時，取那班所有缺曠紀錄（手動登記、貼上、補登）最晚的日期，
+ * 不是單一學生自己的最後一筆。多班時取最晚的那班，並回報各班是否不同。
+ * @returns {{ date: string, mixed: boolean }}
+ */
+export function dataAsOf(data, classes, today) {
+  const cov = coverageThrough(data, classes, today);
+  const per = classes.map((c, i) => cov[i].through
+    || (c.absences ?? []).map((a) => a.date).filter(Boolean).sort().at(-1) || '');
+  const dates = per.filter(Boolean);
+  return { date: dates.sort().at(-1) ?? '', mixed: new Set(dates).size > 1 };
+}
+
 export function coverageNote(app, classes, today) {
   const list = coverageThrough(app.data, classes, today);
   if (!list.length) return '';

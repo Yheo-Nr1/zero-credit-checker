@@ -11,7 +11,7 @@ import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialO
 import { subjectOrder, attendanceOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
-import { coverageNote, moveAlerts, coverageThrough } from './movenote.js';
+import { coverageNote, moveAlerts, dataAsOf } from './movenote.js';
 import { effectiveAttendance, cellKey } from '../roll.js';
 import { rowEffect } from '../leavepaste.js';
 import { halfStudentNote } from '../half.js';
@@ -47,7 +47,7 @@ function exportCard(app, st, subs, variant, pend, gate) {
   </section>`;
 }
 
-/** 設計稿 P08：缺課長條＋1/3 虛線刻度；長條以 1/2 總節數為滿格，虛線落在 2/3 處 */
+/** 設計稿 P08：缺課長條＋1/3 虛線刻度；長條以 1/2 應出席節數為滿格，虛線落在 2/3 處 */
 function gapBar(m, level) {
   const full = Math.max(1, m.total / 2);
   const w = Math.min(100, Math.round((m.numerator / full) * 100));
@@ -78,7 +78,7 @@ function enrollmentCard(app, st) {
   return html`<section class="card enroll no-print">
     <div class="card-head"><h2>在校期間：${enrollmentText(s) || '全學期'}</h2>${open ? '' : html`<button type="button" class="btn sm" data-action="ui" data-key="enrollEdit" data-value="${s.id}">填轉入／休學日期</button>`}</div>
     ${open ? html`<div class="toolbar">${input('enrolledFrom', '轉入日')}${input('suspendFrom', '休學起日')}${input('suspendTo', '休學迄日（復學前一天）')}</div>
-    ${error ? html`<div class="note danger">✕ ${error}</div>` : html`<p class="small muted">有填日期的學生，總節數與缺課只算在校期間；沒填照全學期。</p>`}` : ''}
+    ${error ? html`<div class="note danger">✕ ${error}</div>` : html`<p class="small muted">有填日期的學生，應出席節數與缺課只算在校期間；沒填照全學期。</p>`}` : ''}
   </section>`;
 }
 
@@ -124,8 +124,7 @@ export function studentView(app, cls, result, studentId) {
   const TABS = [['subjects', '各科判定'], ['att', '缺曠檢核'], ['leave', `請假紀錄（${st.absences.length}）`]];
   const tabName = { att: '缺曠檢核', leave: '請假紀錄' }[tab] ?? '各科判定';
   const from = backTo(app);
-  const asOf = coverageThrough(app.data, [cls]).map((x) => x.through).filter(Boolean).sort().at(-1)
-    ?? st.absences.map((a) => a.date).sort().at(-1) ?? '';
+  const asOf = dataAsOf(app.data, [cls]).date;
   const heldList = st.subjects.filter((s) => s.hold?.length);
   const slipOff = pend ? '缺曠驗算不一致' : heldList.length ? `${heldList.map((s) => s.subject).join('、')}暫停判定` : '';
   const sumOff = pend ? '缺曠驗算不一致' : subs.some((sr) => !sr.hold?.length && sr.modes[mode].noExclusion.reached) ? '' : '依所選算法沒有達 1/3 的科目';
@@ -152,10 +151,10 @@ export function studentView(app, cls, result, studentId) {
     ${gate.note}
     ${pend ? html`<div class="note danger">✕ 這位學生的缺曠驗算不一致（${pend}），各科判定先標「待驗算」，不出報告。<button class="btn ghost sm" data-action="ui" data-key="stuTab" data-value="att">看缺曠檢核</button></div>` : ''}
     ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}
-    <section class="card stu-judge">
+    <section class="card stu-judge sticky-list">
       <div class="card-head"><h2>各科判定</h2>${modeTag(app)}</div>
       <div class="scroll ${app.ui.allModes ? '' : 'ref-hidden'}"><table class="t stack stu-subj" data-freeze="1">
-        <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th><th class="gap-col">缺課／總節數<span class="small muted">（虛線＝1/3）</span></th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">${GAP_HEAD}（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
+        <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th><th class="gap-col">缺課／應出席節數<span class="small muted">（虛線＝1/3）</span></th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">${GAP_HEAD}（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
         <tbody>${subs.map((sr) => { const v = verdictView(sr, variant, mode); const m = (k) => sr.modes[k][variant];
           if (pend) return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 待驗算</span></td><td class="muted" data-label="缺課">—</td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td><td></td></tr>`;
           if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td><td class="muted" data-label="缺課">—</td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td>
@@ -200,7 +199,7 @@ export function studentView(app, cls, result, studentId) {
         <label class="field">備註<input type="text" name="absNote" placeholder="例如：假單編號"></label>
         <button class="btn primary" data-action="add-absence" data-student="${studentId}" ${slots.length ? '' : 'disabled'}>加入請假紀錄</button>
       </div>
-      <div class="card main">
+      <div class="card main sticky-list">
         <div class="card-head"><h2>請假紀錄（${absences.length}）</h2><a class="btn primary no-print" href="#/roll?class=${encodeURIComponent(cls.id)}&student=${encodeURIComponent(studentId)}">新增請假</a></div>
         <p class="small muted">計入 1/3 的假別：曠課、事假、缺。「新增請假」會打開週課表補登，已選好${seatName(st.student)}、停在最近一週。</p>
         ${absences.length ? leaveList(app, studentId, absences) : html`<div class="empty-state">還沒有請假紀錄。</div>`}
@@ -228,7 +227,7 @@ function leaveList(app, studentId, absences) {
     </div>
     ${rows.length ? html`<div class="scroll"><table class="t stack abs-list">
           <thead><tr><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>計入 1/3</th><th class="no-print"></th></tr></thead>
-          ${months.map((m, i) => { const list = rows.filter((a) => a.date.startsWith(m)); const open = isOpen(m, i); return html`<tbody class="abs-month"><tr><td colspan="6" class="td-full"><button class="month-toggle" data-action="abs-month" data-key="${studentId}|${m}" data-value="${open ? '' : '1'}" aria-expanded="${open}"><span class="no-print">${open ? '▾' : '▸'} </span>${Number(m.slice(5))} 月・${list.length} 筆</button></td></tr></tbody>
+          ${months.map((m, i) => { const list = rows.filter((a) => a.date.startsWith(m)); const open = isOpen(m, i); return html`<tbody class="abs-month"><tr class="month-row"><td colspan="6" class="td-full"><button class="month-toggle" data-action="abs-month" data-key="${studentId}|${m}" data-value="${open ? '' : '1'}" aria-expanded="${open}"><span class="no-print">${open ? '▾' : '▸'} </span>${Number(m.slice(5))} 月・${list.length} 筆</button></td></tr></tbody>
           <tbody class="${open ? '' : 'collapsed'}">${list.map((a) => leaveRow(app, studentId, a))}</tbody>`; })}
         </table></div>` : html`<div class="empty-state">沒有符合篩選的紀錄。</div>`}`;
 }

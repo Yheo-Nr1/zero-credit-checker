@@ -92,7 +92,7 @@ export function buildSummary(result, opts = {}) {
     fingerprintShort: fingerprint ? fingerprint.slice(0, 16) : '',
     notes: [
       `算法：「${MODE_LABELS[mode]}」（${ruleText}）${trial ? `。${TRIAL_TEXT}；本校正式判定依「${MODE_LABELS[officialMode]}」` : ''}。`,
-      `上表只列缺課已達該科總節數三分之一的科目（合計 × 3 ≥ 總節數）；缺課只計${COUNTED_LEAVE_TEXT}。「超過門檻」0 表示剛好達到。缺席明細另含預警（達預警門檻、未達 1/3）。`,
+      `上表只列缺課已達該科應出席節數三分之一的科目（合計 × 3 ≥ 應出席節數）；缺課只計${COUNTED_LEAVE_TEXT}。「超過門檻」0 表示剛好達到。缺席明細另含預警（達預警門檻、未達 1/3）。`,
       ...(hasMajor ? ['本表含勾選「重大變故」的事假；是否排除須經學生事務相關會議通過（評量辦法第25條第1項但書）。'] : []),
       ...(scope === 'class' ? ['本表含全班資料，不可提供給家長。'] : []),
     ],
@@ -105,7 +105,7 @@ function columns(m) {
     ...(m.scope === 'class' ? [{ key: 'seat', label: '座號', width: 5, num: true }, { key: 'name', label: '姓名', width: 9 }] : []),
     { key: 'subject', label: '科目', width: 9 },
     { key: 'teachers', label: '任課教師', width: 9 },
-    { key: 'total', label: '總節數', width: 6, num: true },
+    { key: 'total', label: '應出席節數', width: 6, num: true },
     { key: 'absent', label: '曠課', width: 5, num: true },
     { key: 'personal', label: '事假', width: 5, num: true },
     { key: 'missing', label: '缺', width: 5, num: true },
@@ -125,7 +125,7 @@ const detailLines = (m) => ['reached', 'near'].flatMap((list) => m.details.filte
   `${d.numerator}／${d.total}`,
   `${d.dates}${d.marks ? `（${d.marks}）` : ''}`,
 ]));
-const DETAIL_HEAD = ['名單', '學生', '科目', '缺課／總節數', '缺席日期（節次）'];
+const DETAIL_HEAD = ['名單', '學生', '科目', '缺課／應出席節數', '缺席日期（節次）'];
 const emptyText = (m) => (m.scope === 'class' ? '目前沒有學生有科目缺課達 1/3' : '目前沒有缺課達 1/3 的科目');
 const skippedText = (m) => (m.skipped.length
   ? `下列未列入（尚未能判定）：${m.skipped.map((s) => `${m.scope === 'class' ? `${s.seat} ${s.name} ` : ''}${s.subject}（${s.reason}）`).join('；')}`

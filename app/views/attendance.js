@@ -2,7 +2,7 @@
 // - 匯入預覽對話框：摘要格、假別分布、異常清單、對名單結果；有衝突的格要勾選處理方式才能匯入。
 // - 學生缺曠清單（#/leave 主畫面）：全部缺曠、計入 1/3、驗算；欄頭可排序；不一致的學生列 danger、計入欄「✕ 不一致」。
 // - 學生頁「缺曠檢核」分頁：假別 × 節次檢核表、點格看明細、驗算結果、計入的缺席交給各科。
-import { html, fmtDate, verdictView, readableDates, officialResult } from '../ui.js';
+import { html, fmtDate, verdictView, readableDates, officialResult, withMonthRows } from '../ui.js';
 import { ATTENDANCE_TYPE_LABELS, attendanceDetails, isStatPeriod, statRecords, statTotal } from '../../src/attendance/index.js';
 import { subjectOrder } from '../model.js';
 import { fileButton } from './shell.js';
@@ -249,7 +249,7 @@ export function attendanceList(app, cls, att, tracked) {
     ${bad.length ? html`<div class="note danger">✕ 0 學分檢核對象驗算：${list.length} 人中 ${okN} 人通過、${bad.length} 人不一致（${bad.slice(0, 5).map((r) => r.student.name).join('、')}${bad.length > 5 ? '⋯' : ''}）。不一致的學生不顯示計入數字，也不出報告。</div>` : ''}
     ${att.skippedManual ? html`<div class="note info">● 有 ${att.skippedManual} 節手動登記的請假，缺曠檔同一節也有紀錄，以缺曠檔為準（手動那筆保留但不計算；手動那筆若標了重大變故，會帶到缺曠檔的事假上）。</div>` : ''}
     ${att.supersededManual ? html`<div class="note warn">! 有 ${att.supersededManual} 節手動登記的請假，日期在缺曠檔涵蓋的範圍內，但缺曠檔沒有這一節，以缺曠檔為準、未計入。請到學生的「請假紀錄」確認後刪除，或請學務處更正缺曠檔後重新匯入。</div>` : ''}
-    <section class="card">
+    <section class="card sticky-list">
       <div class="card-head"><span class="small muted">0 學分檢核對象 ${list.length} 人${att.imports.length > 1 ? `・合併 ${att.imports.length} 份匯入` : ''}${last ? `・最後匯入 ${md(localDate(last.imp.importedAt))} ${last.imp.fileName}（${last.analysis.preview.stats.dataRows} 列）` : ''}</span>
         <span class="actions"><span class="pill ok">✓ ${okN}</span>${bad.length ? html`<span class="pill danger">✕ ${bad.length}</span>` : ''}</span></div>
       <p class="small muted">各假別節數來自缺曠檔與週課表補登，含第 0 節晨讀，不含第 8、9 節。點姓名看各科判定。</p>
@@ -341,14 +341,14 @@ export function attendanceTab(app, cls, st, att) {
           <tr class="sub"><td class="td-full">合計</td>${PERIODS.map((p) => html`<td class="num ${countedPeriods.has(p) ? '' : 'nc'} ${totalByPeriod[p] ? '' : 'zero'}" data-label="第 ${p} 節">${dot(totalByPeriod[p])}</td>`)}<td class="num" data-label="全部合計">${statTotal(a)}</td><td class="num cnt td-end" data-label="計入 1/3">${pend ? '✕' : a.counted}</td></tr>
         </tbody></table></div>
     </section>
-    ${sel && selType ? html`<section class="card">
+    ${sel && selType ? html`<section class="card sticky-list">
       <div class="card-head"><h2>明細：${ATTENDANCE_TYPE_LABELS[selType.type] ?? typeName(selType)}${sel.period != null ? `・第 ${sel.period} 節` : ''}</h2>
         <span class="actions"><span class="small muted">共 ${details.length} 筆・依日期排序</span>
           ${sel.period != null ? html`<button class="btn ghost sm" data-action="att-sel" data-type="${selType.key}" data-period="">看${ATTENDANCE_TYPE_LABELS[selType.type] ?? selType.code}全部 ${selType.total} 筆</button>` : ''}
           <button class="btn ghost sm" data-action="att-sel" data-type="" aria-label="關閉明細">✕</button></span></div>
       <div class="scroll"><table class="t stack">
         <thead><tr><th>日期</th><th>星期</th><th>週別</th><th>節次</th><th>假別</th><th>是否計入</th><th>原因</th></tr></thead>
-        <tbody>${details.map((r) => html`<tr><td class="td-head">${md(r.date)}</td><td data-label="星期">${r.weekday ?? weekdayOf(r.date)}</td><td>${r.week ? `第 ${r.week} 週` : ''}</td><td>第 ${r.period} 節</td><td>${r.code}${r.roll ? html` <span class="tag ed-tag">補登</span>` : ''}</td>
+        <tbody>${withMonthRows(details, (r) => r.date, 7, (r) => html`<tr><td class="td-head">${md(r.date)}</td><td data-label="星期">${r.weekday ?? weekdayOf(r.date)}</td><td>${r.week ? `第 ${r.week} 週` : ''}</td><td>第 ${r.period} 節</td><td>${r.code}${r.roll ? html` <span class="tag ed-tag">補登</span>` : ''}</td>
           <td class="${r.counted ? 'strong' : 'muted'}">${pend && r.counted ? '待驗算' : r.counted ? '計入' : '不計入'}</td><td class="small muted td-full">${r.reasonText ?? ''}${r.roll && r.rollReason ? `・補登原因：${r.rollReason}` : ''}</td></tr>`)}</tbody>
       </table></div>
     </section>` : ''}

@@ -1,4 +1,4 @@
-// 第二套算法（驗算機制 B）：依 docs/SPEC.md、docs/ENGINE.md 的規則文字，從輸入資料重新算一次總節數與分子，
+// 第二套算法（驗算機制 B）：依 docs/SPEC.md、docs/ENGINE.md 的規則文字，從輸入資料重新算一次應出席節數與分子，
 // 再和計算引擎的結果逐項比對。
 //
 // 刻意不引用 engine.js、schedule.js、constants.js、date.js 的任何函式或常數：
@@ -71,7 +71,7 @@ export function recompute(input) {
   const fixedWeeks = Number.isInteger(sem.weekCount);
   const rule = input.weekRule ?? 'partialActual';
   if (!fixedWeeks && rule !== 'whole' && rule !== 'partialActual') return { skipped: `不支援的週數算法 ${input.weekRule}` };
-  if ((input.totalBasis ?? 'credits') !== 'credits' && input.totalBasis !== 'slots') return { skipped: `不支援的總節數算法 ${input.totalBasis}` };
+  if ((input.totalBasis ?? 'credits') !== 'credits' && input.totalBasis !== 'slots') return { skipped: `不支援的應出席節數算法 ${input.totalBasis}` };
   const bySlots = input.totalBasis === 'slots';
 
   const monday0 = sem.weekOneMonday ? dayNo(sem.weekOneMonday) : s0 - (isoWeekday(s0) - 1);
@@ -396,7 +396,7 @@ export function recompute(input) {
     return sum;
   };
   const totals = new Map();
-  const info = new Map();   // 科目 → 學分、各模式有沒有加回補課（算轉入、休學學生的總節數用）
+  const info = new Map();   // 科目 → 學分、各模式有沒有加回補課（算轉入、休學學生的應出席節數用）
   for (const [subject, list] of sessions) {
     const cr = bySlots ? null : creditsOf(subject);
     const t = {};
@@ -520,7 +520,7 @@ export function crossCheck(input, result) {
     for (const mode of MODES) {
       checked++;
       if (mine[mode] !== theirs.totals[mode]) {
-        mismatches.push({ kind: 'total', subject, mode, expected: mine[mode], actual: theirs.totals[mode], message: `${subject}（${MODE_LABELS[mode]}）總節數：第二套算法 ${mine[mode]}，計算引擎 ${theirs.totals[mode]}` });
+        mismatches.push({ kind: 'total', subject, mode, expected: mine[mode], actual: theirs.totals[mode], message: `${subject}（${MODE_LABELS[mode]}）應出席節數：第二套算法 ${mine[mode]}，計算引擎 ${theirs.totals[mode]}` });
       }
     }
   }
@@ -563,7 +563,7 @@ function slotDiffs(me, theirs, subject, mode) {
     const b = eng.get(key);
     if (a && b && !!a[mode] === !!b.inMode[mode]) continue;
     const [date, period] = key.split('|');
-    out.push({ date, period, second: !!a?.[mode], engine: !!b?.inMode[mode], step: a && b ? '行事曆扣除' : me.moved.has(key) || b?.move ? '調課' : '課表' });
+    out.push({ date, period, second: !!a?.[mode], engine: !!b?.inMode[mode], step: a && b ? '行事曆不上課' : me.moved.has(key) || b?.move ? '調課' : '課表' });
   }
   return out.sort((x, y) => x.date.localeCompare(y.date) || Number(x.period) - Number(y.period));
 }

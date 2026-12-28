@@ -116,9 +116,9 @@ test('整班暫停判定時，匯入完成訊息不能說「沒有學生新變�
   assert.equal(noChangeText({ held: 0 }), '沒有學生新變成「預警」或「已達」');
   // 設計稿第二份第 29 項：寫原因、用「幾位學生、幾科」
   const info = heldSummary([
-    { className: '甲', studentId: 's1', subject: '國文', holdReason: '還沒匯入行事曆：沒有行事曆就算不出總節數' },
-    { className: '甲', studentId: 's1', subject: '數學', holdReason: '還沒匯入行事曆：沒有行事曆就算不出總節數' },
-    { className: '甲', studentId: 's2', subject: '國文', holdReason: '還沒匯入行事曆：沒有行事曆就算不出總節數' },
+    { className: '甲', studentId: 's1', subject: '國文', holdReason: '還沒匯入行事曆：沒有行事曆就算不出應出席節數' },
+    { className: '甲', studentId: 's1', subject: '數學', holdReason: '還沒匯入行事曆：沒有行事曆就算不出應出席節數' },
+    { className: '甲', studentId: 's2', subject: '國文', holdReason: '還沒匯入行事曆：沒有行事曆就算不出應出席節數' },
   ]);
   assert.deepEqual([info.students, info.subjects], [2, 2]);
   assert.equal(noChangeText({ held: 3, heldInfo: info }), '還沒匯入行事曆，2 位學生、2 科先暫停判定');
@@ -135,7 +135,7 @@ test('手機：列內刪除鈕的確認字樣不折成直排', () => {
   const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.btn\.row-del \{[^}]*white-space: nowrap;/);
   const view = readFileSync(new URL('../app/views/settings.js', import.meta.url), 'utf8');
-  assert.match(view, /<div class="scroll"><table class="t stack"><thead><tr><th>扣除類別/);
+  assert.match(view, /<div class="scroll"><table class="t stack"><thead><tr><th>不上課的類別/);
 });
 
 test('手機版面：建名單的姓名縮排、訊息不蓋住關閉鈕、扣除類別改卡片式', () => {

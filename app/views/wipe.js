@@ -47,7 +47,7 @@ export function wipeDialog(app) {
     <div class="body">
       <p>範圍：<b>全校所有班級</b>，不只目前這一班。</p>
       <p>匯入的資料：<b>${n.imported} ${n.unit}</b>${manual && n.manual ? html`；${manual}：<b>${n.manual} 筆</b>` : ''}。</p>
-      <p>刪除後，相關的總節數、缺課數與判定會立刻重算；要重新匯入正確的檔案才會恢復。之前手動刪除或停用的紀錄也會一併清掉。</p>
+      <p>刪除後，相關的應出席節數、缺課數與判定會立刻重算；要重新匯入正確的檔案才會恢復。之前手動刪除或停用的紀錄也會一併清掉。</p>
       ${manual && n.manual ? html`<label class="check"><input type="checkbox" data-action="wipe-manual" ${w.manual ? raw('checked') : ''}>連${manual}一起刪（不勾就保留）</label>` : ''}
       <p class="small">建議先下載備份：<button type="button" class="btn sm" data-action="export-backup">下載備份</button></p>
     </div>

@@ -86,7 +86,7 @@ test('請假記錄的學生不在名單中：不影響被檢核的學生', () =>
   assert.deepEqual(heldSubjects(r), []);
 });
 
-test('第二套算法不一致：總節數不同擋該科全班，學生數字不同只擋該生該科', () => {
+test('第二套算法不一致：應出席節數不同擋該科全班，學生數字不同只擋該生該科', () => {
   const input = baseInput({ students: [{ id: 's1', name: '甲' }, { id: 's2', name: '乙' }] });
   const r = computeClass(input);
   applyHolds(r, { crosscheck: { ok: false, mismatches: [

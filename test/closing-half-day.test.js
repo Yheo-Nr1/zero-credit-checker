@@ -30,7 +30,7 @@ const run = (o) => {
 const totals = (r) => subjectOf(r, '地理').totals;
 const leave = (date, period) => ({ id: `${date}#${period}`, studentId: 's1', date, period, type: '曠課' });
 
-test('總節數：休業式下午兩節三種算法都不列入', () => {
+test('應出席節數：休業式下午兩節三種算法都不列入', () => {
   assert.deepEqual(totals(run()), { loose: 30, broad: 30, narrow: 28 });
 });
 

@@ -19,7 +19,7 @@ function setup() {
   return { d, cls, result, sid, need, slots, give };
 }
 
-test('修習總節數不分科，含無學分課', () => {
+test('應出席節數不分科，含無學分課', () => {
   const { result, need, slots } = setup();
   const credit = result.subjects.reduce((n, s) => n + s.totals.narrow, 0);
   assert.ok(result.enrolled.total >= credit);
@@ -52,13 +52,13 @@ test('畫面：沒有缺曠資料不顯示；達到時學生頁與儀表板列�
   assert.equal(halfListNote(t.d, 2, [t.cls.id]), '');
   t.give(t.need, 'sick');
   const result = compute(t.d, t.cls, 3);
-  assert.match(String(halfStudentNote(t.d, t.cls, result, t.sid)), /已達修習總節數/);
+  assert.match(String(halfStudentNote(t.d, t.cls, result, t.sid)), /已達應出席節數/);
   const list = String(halfListNote(t.d, 3, [t.cls.id]));
   assert.match(list, /1 位學生缺課/);
   assert.ok(list.includes(t.result.students[0].student.name));
   t.give(1, 'sick');
   const low = compute(t.d, t.cls, 4);
-  assert.match(String(halfStudentNote(t.d, t.cls, low, t.sid)), /缺課（公假除外）1 節／全學期修習總節數/);
+  assert.match(String(halfStudentNote(t.d, t.cls, low, t.sid)), /缺課（公假除外）1 節／全學期應出席節數/);
   assert.equal(halfListNote(t.d, 4, [t.cls.id]), '');
 });
 

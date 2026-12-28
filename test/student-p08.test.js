@@ -14,6 +14,6 @@ test('學生頁照設計稿 P08：右上兩顆下載按鈕，各科有缺課長�
   assert.match(src, /data-action="slip-dl"[^>]*>\$\{icon\('download', 18\)\}下載預警單/);
   assert.match(src, /data-action="report-summary"[^>]*>\$\{icon\('download', 18\)\}下載各科總表/);
   assert.match(src, /gap-third/);
-  assert.match(src, /缺課／總節數<span class="small muted">（虛線＝1\/3）<\/span>/);
+  assert.match(src, /缺課／應出席節數<span class="small muted">（虛線＝1\/3）<\/span>/);
   assert.doesNotMatch(src, /cols stu-main/);   // 匯出卡不再佔右側三分之一
 });

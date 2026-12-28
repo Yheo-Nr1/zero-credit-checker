@@ -161,7 +161,7 @@ test('第一次匯入：沒寫備註的班是整學期，寫了的照備註', ()
   assert.doesNotMatch(view(d, V3()), /id="tt-from"/);
 });
 
-test('內容相同的版本切成幾段：各科總節數與判定結果不變', () => {
+test('內容相同的版本切成幾段：各科應出席節數與判定結果不變', () => {
   const whole = demoData();
   const split = structuredClone(whole);
   for (const sc of Object.values(split.school.classes)) {

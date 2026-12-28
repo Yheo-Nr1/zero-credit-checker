@@ -84,7 +84,7 @@ test('範例：只算授課達標、另兩種未達 → 正式判定已達；排
   assert.deepEqual(demoOf(result, 'loose').absences.find((a) => a.id === 'L27').countsIn, { loose: true });
 });
 
-test('週次表：每週上課節數加總＝總修習節數，累計缺課最後一週＝合計', () => {
+test('週次表：每週上課節數加總＝應出席節數，累計缺課最後一週＝合計', () => {
   const { result, model } = demo();
   for (const m of ['narrow', 'broad', 'loose']) {
     const model = demoOf(result, m);
@@ -136,7 +136,7 @@ test('Excel：工作表齊全、每個公式都有計算結果', () => {
     }
   }
   assert.ok(formulas > 100, String(formulas));
-  // 結論表只有「實際有上課」一列：總修習節數 69、曠課+事假 24、判定已達
+  // 結論表只有「實際有上課」一列：應出席節數 69、曠課+事假 24、判定已達
   const sum = dec.decode(files.get('xl/worksheets/sheet1.xml'));
   assert.match(sum, /<c r="B14"[^>]*><f>'週次對照'!F\d+<\/f><v>69<\/v><\/c>/);
   assert.match(sum, /<c r="E14"[^>]*><f>COUNTIFS\([^<]*(?:"|&quot;)缺(?:"|&quot;)[^<]*\)<\/f><v>0<\/v><\/c>/); // 缺 欄（2026-12-11 起計入）
@@ -212,7 +212,7 @@ test('簽核欄預設不含家長簽收（匯出檔不給家長簽回）；第5�
   const { model } = demo();
   assert.deepEqual(model.signers, ['製表人', '導師', '教務處', '學務處']);
   assert.ok(!dec.decode(readZip(renderDocx(model)).get('word/document.xml')).includes('家長簽收'));
-  assert.ok(model.regulations[0].text.includes('或總修習節數達十八節'));
+  assert.ok(model.regulations[0].text.includes('或應出席節數達十八節'));
   const doc = dec.decode(readZip(renderDocx(model)).get('word/document.xml'));
   assert.ok(doc.includes('以「學分 × 週數」推算基準節數'));
 });
@@ -306,7 +306,7 @@ test('報表說明文字的計入假別依設定產生，不寫死「曠課、�
   assert.doesNotMatch(doc + xml, /只有曠課、事假計入/);
 });
 
-test('某種算法總修習節數為 0：Excel 判定公式與引擎一致（無上課節數），Word 不出現 null 節', () => {
+test('某種算法應出席節數為 0：Excel 判定公式與引擎一致（無上課節數），Word 不出現 null 節', () => {
   // 物理整段停課到只剩照學分算有節數 → 到校都算、只算授課的節數為 0
   const input = baseInput({ dayMarks: [{ date: '2026-08-01', endDate: '2027-02-28', type: 'typhoon', label: '長期停課' }] });
   const result = computeClass(input);
@@ -463,7 +463,7 @@ test('整批報告共用一次資料指紋：傳入 fingerprint 就不重算，�
   }
 });
 
-test('週六補課（2026-12-15 定案）：報表的總節數算式、週次表、每節明細與 Excel 公式都加回補課節數', () => {
+test('週六補課（2026-12-15 定案）：報表的應出席節數算式、週次表、每節明細與 Excel 公式都加回補課節數', () => {
   const input = baseInput({
     dayMarks: [{ date: '2026-09-28', type: 'holiday', label: '虛構假日' }, { date: '2026-09-26', type: 'makeup', label: '補課', followWeekday: 1 }],
     absences: absencesAt(mathSlots().slice(0, 2), ['曠課', '曠課']),

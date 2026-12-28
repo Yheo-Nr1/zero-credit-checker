@@ -1,7 +1,7 @@
 // 第 2 步 課表：全校每日正式課表（含調課、行事曆標記，可直接標示）、課表版本（可修改）。
 // 調課紀錄在第 4 步（moves.js），行事曆標記清單在第 3 步（calendar.js）。
 import { daySlots } from '../../src/index.js';
-import { html, fmtDate, periodLabel, wdName, icon, todayIso } from '../ui.js';
+import { html, fmtDate, periodLabel, wdName, icon, todayIso, editBadge } from '../ui.js';
 import { allMarkTypes, addDays, mondayOf, schoolClassOf } from '../model.js';
 import { scopeTag, scopeLabel, classPicker } from './scope.js';
 import { moveNote } from './movenote.js';
@@ -250,7 +250,7 @@ function versions(app, cls) {
       <div class="scroll"><div class="tt">
         <div class="ph"></div>${[1, 2, 3, 4, 5].map((wd) => html`<div class="items-center ph">${wdName(wd)}</div>`)}
         ${PERIODS.map((p) => html`<div class="ph ${counted(p) ? '' : 'nc'}"><span class="strong m-long">${periodLabel(p)}</span><span class="strong m-short">${p}</span></div>
-          ${[1, 2, 3, 4, 5].map((wd) => html`<button class="cell ${counted(p) ? '' : 'nc'} ${sel === `${wd}#${p}` ? 'sel' : ''}" data-action="ui" data-key="ttVCell" data-value="${wd}#${p}">${show(cellOf(wd, p))}</button>`)}`)}
+          ${[1, 2, 3, 4, 5].map((wd) => html`<button class="cell editable ${counted(p) ? '' : 'nc'} ${sel === `${wd}#${p}` ? 'sel' : ''}" data-action="ui" data-key="ttVCell" data-value="${wd}#${p}" title="點一下修改${wdName(wd)}${periodLabel(p)}的科目與老師">${editBadge()}${show(cellOf(wd, p))}</button>`)}`)}
       </div></div>` : html`<div class="empty-state">這班還沒有課表。${fileButton('tt', Object.values(app.data.school?.classes ?? {}).some((x) => x.timetableVersions?.length) ? '新增班級課表…' : '匯入課表檔…', '.docx', true)}<button class="btn" data-action="ver-add">手動建立空白課表</button></div>`}
     </section>
     <aside class="card side">

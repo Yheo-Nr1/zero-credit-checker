@@ -6,10 +6,10 @@ import { normalizeTitle } from './import/calendar.js';
 // 固定原則（不需開關）：只看開學日～休業式；預設每天都是上課日；沒有學分課的時段不影響判定；原始資料有誤要能容錯。
 
 export const CAL_RULES = Object.freeze([
-  { key: 'activity', label: '學校活動一律不扣', desc: '整天或幾節、全校或單班（戶外教學、教育旅行）、報名制、暫定、標題寫「停課」、開學典禮，都照常上課，請假照算。' },
-  { key: 'examWholeDay', label: '期中考、期末考整天扣', desc: '有考的年級當天第 1～7 節都不計入；沒考的年級照常上課。' },
-  { key: 'finalDismiss', label: '學期最後一場期末考的最後一天：沒考的年級扣下午', desc: '那天全校中午放學，沒考的年級上午照常上課，只扣下午的節次。' },
-  { key: 'closingWholeDay', label: '休業式整天扣', desc: '休業式當天中午放學，全校第 1～7 節都不計入。' },
+  { key: 'activity', label: '學校活動一律照常上課', desc: '整天或幾節、全校或單班（戶外教學、教育旅行）、報名制、暫定、標題寫「停課」、開學典禮，都照常上課，請假照算。' },
+  { key: 'examWholeDay', label: '期中考、期末考整天不上課', desc: '有考的年級當天第 1～7 節都不上課；沒考的年級照常上課。' },
+  { key: 'finalDismiss', label: '學期最後一場期末考的最後一天：沒考的年級下午不上課', desc: '那天全校中午放學，沒考的年級上午照常上課，下午不上課。' },
+  { key: 'closingWholeDay', label: '休業式整天不上課', desc: '休業式當天中午放學，全校第 1～7 節都不上課。' },
 ]);
 export const DEFAULT_CAL_RULES = Object.freeze(Object.fromEntries(CAL_RULES.map((r) => [r.key, true])));
 export const FIXED_CAL_PRINCIPLES = Object.freeze([
@@ -98,7 +98,7 @@ export function applyCalendarRules(cal, rules, { amLast = 4 } = {}) {
         const source = `rule:finalDismiss:${last}`;
         // 使用者改過的那筆（已不是規則加的）留著、刪掉的不再加回來
         if (c.periodMarks.some((m) => m.source === source) || (c.removed ?? []).includes(`${source}|${last}`)) return [];
-        return [{ date: last, periods: pm, kind: 'exam', label: `${name}最後一天全校中午放學（沒考的年級扣下午）`, source, grades: missing, classes: null }];
+        return [{ date: last, periods: pm, kind: 'exam', label: `${name}最後一天全校中午放學（沒考的年級下午不上課）`, source, grades: missing, classes: null }];
       },
     });
   }

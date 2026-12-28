@@ -3,8 +3,8 @@
 // 改規則時先改這裡的手算答案，再改程式。
 //
 // 共同資料（test/fixtures.js，虛構）：學期 2026-09-07～10-30，8 週。
-// 數學每週 3 節：週一第 1、2 節、週三第 3 節 → 3 學分。預設總節數＝學分 × 週數，零星週算整週。
-// 判定：(曠課＋事假＋缺) × 3 ≥ 總節數 → 已達 1/3。只算第 1～7 節。
+// 數學每週 3 節：週一第 1、2 節、週三第 3 節 → 3 學分。預設應出席節數＝學分 × 週數，零星週算整週。
+// 判定：(曠課＋事假＋缺) × 3 ≥ 應出席節數 → 已達 1/3。只算第 1～7 節。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass } from '../src/index.js';
@@ -21,7 +21,7 @@ const leave = (types, extra = {}) => types.map((t, i) => ({ id: `g${i + 1}`, stu
 /** 學分 × 週數（預設算法）、不自動扣始業式與休業式 */
 const input = (over = {}) => { const x = baseInput(over); delete x.totalBasis; return x; };
 
-/** 兩套算法都要等於手算答案 expected：{ mode: [分子, 總節數, 是否達標] }，variant 預設不排除重大變故 */
+/** 兩套算法都要等於手算答案 expected：{ mode: [分子, 應出席節數, 是否達標] }，variant 預設不排除重大變故 */
 function check(inp, subject, expected, variant = 'noExclusion') {
   const eng = computeClass(inp);
   const sr = eng.students[0].subjects.find((s) => s.subject === subject);
@@ -61,7 +61,7 @@ test('標準案例 5：第 0 節、課後輔導不計入。7 節第 1～7 節曠
   check(input({ absences }), '數學', { narrow: [7, 24, false], broad: [7, 24, false], loose: [7, 24, false] });
 });
 
-test('標準案例 6：三種總節數。9/28 放假（扣數學 2 節）、10/14 期中考（扣數學 1 節）、9/30 學校活動（扣數學 1 節）', () => {
+test('標準案例 6：三種應出席節數。9/28 放假（扣數學 2 節）、10/14 期中考（扣數學 1 節）、9/30 學校活動（扣數學 1 節）', () => {
   // 照學分＝3×8＝24；到校都算＝24−2（放假）−1（考試）＝21；只算授課＝21−1（活動）＝20
   // 缺 7 節：授課 7×3＝21≥20、到校 21≥21 → 已達；學分 21<24 → 未達
   const dayMarks = [{ date: '2026-09-28', type: 'holiday', label: '虛構假日' }, { date: '2026-10-14', type: 'exam', label: '期中考' }, { date: '2026-09-30', type: 'activity', label: '虛構活動' }];
@@ -124,7 +124,7 @@ test('標準案例 11：examples/demo-input.js 的王小明（虛構）數學（
   }
 });
 
-test('標準案例 12：週六補課加回總節數（2026-12-15 定案）。9/28（一）放假，9/26（六）補上週一的課', () => {
+test('標準案例 12：週六補課加回應出席節數（2026-12-15 定案）。9/28（一）放假，9/26（六）補上週一的課', () => {
   // 表定＝3×8＝24（不扣不加）；應上、實際＝24−2（放假）＋2（週六補課）＝24
   // 7 節曠課（其中 1 節在週六補課第 1 節）：7×3＝21 < 24 → 三種都未達
   const dayMarks = [

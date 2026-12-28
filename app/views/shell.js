@@ -19,7 +19,8 @@ function stepLink(s, current, dates = {}) {
   const cur = s.key === current;
   // 摘要已經寫了日期（例如「手動登記到 12/2」）就不重複；日期未知不寫，避免雜訊
   const when = dates[s.key] && !s.summary.includes(dates[s.key].replace(/^\D+/, '').split(' ')[0]) ? dates[s.key] : '';
-  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}${when ? `，${when}` : ''}" title="${s.label}：${s.summary}">${numOf(s, current)}<span><b>${s.label}</b><small>${summaryOf(s, current)}</small>${when ? html`<small class="st-date">${when}</small>` : ''}</span></a>`;
+  // 六張卡同高：狀態（含資料日期）最多兩行，超過用刪節號；完整文字在 title 與 aria-label（使用者 2026-12-28）
+  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}${when ? `，${when}` : ''}" title="${s.label}：${summaryOf(s, current)}${when ? `（${when}）` : ''}">${numOf(s, current)}<b class="st-t">${s.label}</b><small class="st-sum">${summaryOf(s, current)}${when ? html`<br><span class="st-date">${when}</span>` : ''}</small></a>`;
 }
 
 /** 桌機流程導覽列（DESIGN.md §4）：六步永遠全部顯示，分「一次準備」「每週例行」兩組 */
@@ -32,7 +33,8 @@ export function flowNav(flow, current, dates = {}) {
       <span class="lbl">${label}（第 ${steps[0].num}～${steps.at(-1).num} 步）</span>
       <div class="flow-steps">${steps.map((s, i) => html`${i ? arrow : ''}${stepLink(s, current, dates)}`)}</div></div>`;
   };
-  return html`<nav class="flow" aria-label="工作流程">${group('prep', '一次準備')}${group('weekly', '每週例行')}</nav>`;
+  // 第 1～3 步和第 4～6 步之間一條淡分隔線，和步驟卡同高；兩組換成上下兩列時藏起來（使用者 2026-12-28）
+  return html`<nav class="flow" aria-label="工作流程">${group('prep', '一次準備')}<span class="flow-div" aria-hidden="true"></span>${group('weekly', '每週例行')}</nav>`;
 }
 
 /** 手機（< 720px）：第二列改成一顆按鈕，點開為底部步驟選單 */
@@ -133,7 +135,7 @@ export function statusBar(flow, key, pageWarn = '') {
 export const HELP = {
   classes: { items: [['名冊', '匯入全校學生名冊後，每班預設整班檢核。名單可從 Excel 或 Word 複製貼上。'], ['檢核範圍', '要只檢核部分學生，在班級列按「改檢核範圍」挑人；不檢核的班仍可看課表。'], ['範圍由頁首決定', '要看哪一班或全校，一律在頁首「目前查看」切換。']] },
   timetable: { items: [['全校課表', '匯入學校的 Word 或文字型 PDF 課表，一次就有全校各班。'], ['課表版本', '學期中換課表時再匯入新的一份，系統依起用日期分成不同版本。'], ['學分合計', '各科每週節數和學分要相符；不符的在「設定」的科目學分修正。']] },
-  calendar: { items: [['學期日期', '開學日與休業式決定總節數的範圍。'], ['不計入總節數的節次', '假日、考試、停課等標記用在三種算法的扣除；各類別扣不扣，在「設定」調整。'], ['考試怎麼扣', '自動套用：整天考整天不計入；只考上午、考完就放學，下午當假日，也是整天不計入。只有只考上午、考完照常上課，才在那一筆按「考完照常上課」改成只扣考試節次。'], ['休業式', '只上半天，當天下午固定不計入。'], ['待確認', '從行事曆檔匯入但看不出要不要扣的項目，按「採用」前不會計入。']] },
+  calendar: { items: [['學期日期', '開學日與休業式決定應出席節數的範圍。'], ['不上課的節次', '假日、考試、停課等不上課的節次，不算進應出席節數；各類別上不上課，在「設定」調整。'], ['考試那天', '自動套用：整天考整天不上課；只考上午、考完就放學，下午也不上課。只有只考上午、考完照常上課，才在那一筆按「考完照常上課」改成只有考試節次不上課。'], ['休業式', '只上半天，當天整天算不上課。'], ['待確認', '從行事曆檔匯入但看不出那天上不上課的項目，按「採用」前都算照常上課。']] },
   moves: { items: [['匯入調課單', '每週把學校的 Word 調課單匯入，系統依日期節次核對全校課表；後發的單自動取代先前的單。電腦上也可以把檔案直接拖進視窗。'], ['待確認', '調課單和課表對不上的會列出來，確認前照原課表計算。'], ['都匯入了', '本學期調課單都匯入後按「確認都匯入了」，下載正式報告時才不會再問。']] },
   leave: { items: [['缺曠紀錄', '匯入學務處系統匯出的 .xls；同一段日期重複匯入會自動合併。'], ['計入 1/3', '曠課、事假、缺計入缺課；病假、公假等不計入。'], ['週課表補登', '點名不確實時，在週課表直接補登學生出缺，補登疊在匯入的紀錄上。']] },
   overview: { items: [['能不能定案', '影響結論的事都處理完才能定案；只是可再核對的事不影響結論。'], ['算法', '正式判定依設定裡選的算法，其他算法只供參考試算。'], ['下載', '證據報告、預警單、全班總表以班為單位；全校時每班一個資料夾。'], ['符號', '✓ 沒問題，! 要注意或預警，✕ 已達 1/3（要 0 分）。']] },

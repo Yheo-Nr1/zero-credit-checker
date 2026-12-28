@@ -181,7 +181,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const lines = impact.rows.map((r) => `${r.seat} 號 ${r.name}・${r.subject}：缺課 ${r.before.numerator} → ${r.after.numerator} 節${r.before.level !== r.after.level ? `（${LEVEL_WORD[r.before.level] ?? r.before.level} → ${LEVEL_WORD[r.after.level] ?? r.after.level}）` : ''}`);
     const item = make('attendance', 'activity-legacy', {
       title: impact.rows.length ? `活動上的曠課改照節次規則計算：${impact.rows.length} 個學生科目缺課節數改變${impact.levelChanged ? `，其中 ${impact.levelChanged} 個判定改變` : ''}` : '活動上的曠課改照節次規則計算：這班的結果沒有改變',
-      detail: '以前設為「全部改為不計」的活動，現在跟著行事曆：該節計入總節數，缺曠就算；活動不該計入，請到學期與行事曆把它設為不計入。',
+      detail: '以前設為「全部改為不計」的活動，現在跟著行事曆：該節照常上課，缺曠就算；活動那天其實不上課的話，請到學期與行事曆把它改成不上課。',
       lines, href: '#/calendar',
     });
     item.actions.push({ label: '知道了', action: 'activity-legacy-ok', data: { class: cls.id }, primary: true });
@@ -196,7 +196,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     });
   }
   const calPending = calendarBasis(app.data).pending;
-  if (calPending) make('ready', 'calendar', { title: `行事曆 ${calPending} 筆待確認`, detail: '這幾天要不要扣節數還沒決定，目前不扣', href: '#/calendar' });
+  if (calPending) make('ready', 'calendar', { title: `行事曆 ${calPending} 筆待確認`, detail: '這幾天上不上課還沒決定，目前算照常上課', href: '#/calendar' });
   // 其他待人工確認：同一類（同一科）併成一項
   const others = new Map();
   for (const a of rest.filter((x) => !onEvent(x))) {

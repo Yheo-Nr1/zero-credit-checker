@@ -6,7 +6,7 @@ import { crossCheck, recompute } from '../src/crosscheck.js';
 import { baseInput, mathSlots, absencesAt } from './fixtures.js';
 import { rng, randomCase } from './helpers/random-case.js';
 
-test('隨機 600 組虛構資料：兩套算法的總節數、分子、是否達標全部一致', () => {
+test('隨機 600 組虛構資料：兩套算法的應出席節數、分子、是否達標全部一致', () => {
   const R = rng(20261215);
   let checked = 0;
   for (let i = 0; i < 600; i++) {
@@ -36,7 +36,7 @@ test('逼近門檻的資料（同一科剛好差一節、剛好達標、多一�
   }
 });
 
-test('計算引擎的總節數被改動時，第二套算法抓得到', () => {
+test('計算引擎的應出席節數被改動時，第二套算法抓得到', () => {
   const input = baseInput({ absences: absencesAt(mathSlots(), ['曠課', '曠課']) });
   const result = computeClass(input);
   result.subjects.find((s) => s.subject === '數學').totals.narrow -= 1;

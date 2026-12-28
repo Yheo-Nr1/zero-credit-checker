@@ -89,7 +89,7 @@ test('第 5 項：舊資料設過「全部改為不計」→ 升級列出改變�
   cls.activityDecisions = { [activityKey(date, '虛構講座')]: 'skip' };
   const impact = legacyActivityImpact(data, cls);
   assert.ok(impact, '有舊決定就要比對');
-  assert.ok(impact.rows.length >= 1, '活動在「到校都算」照計入總節數，那兩節曠課改成要算');
+  assert.ok(impact.rows.length >= 1, '活動在「到校都算」照計入應出席節數，那兩節曠課改成要算');
   for (const r of impact.rows) assert.ok(r.after.numerator > r.before.numerator, '舊規則不算的曠課，新規則照節次算');
   const item = issuesFor(appOf(data), cls, compute(data, cls, 9300)).open.find((x) => x.id.includes('activity-legacy'));
   assert.ok(item);

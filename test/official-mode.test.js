@@ -44,7 +44,7 @@ test('認不得的正式算法直接報錯，不默默改用預設', () => {
   assert.throws(() => run(0, 'abc'), /officialMode/);
 });
 
-test('第26條修習總節數跟著正式算法', () => {
+test('第26條應出席節數跟著正式算法', () => {
   const totals = Object.fromEntries(MODES.map((m) => [m, run(0, m).enrolled.total]));
   assert.ok(totals.narrow < totals.broad && totals.broad < totals.loose, JSON.stringify(totals));
   const loose = run(0, 'loose');
@@ -52,9 +52,9 @@ test('第26條修習總節數跟著正式算法', () => {
 });
 
 test('扣除說明照實際勾選寫，不寫死', () => {
-  assert.equal(deductionText({ narrow: ['holiday', 'exam'] }, MARK_TYPES, 'narrow'), '扣 假日、考試');
-  assert.equal(deductionText({ loose: [] }, MARK_TYPES, 'loose'), '不扣任何節次');
-  assert.equal(deductionText({ broad: ['fieldtrip'] }, { ...MARK_TYPES, fieldtrip: '校外教學' }, 'broad'), '扣 校外教學');
+  assert.equal(deductionText({ narrow: ['holiday', 'exam'] }, MARK_TYPES, 'narrow'), '不上課：假日、考試');
+  assert.equal(deductionText({ loose: [] }, MARK_TYPES, 'loose'), '每節都照常上課');
+  assert.equal(deductionText({ broad: ['fieldtrip'] }, { ...MARK_TYPES, fieldtrip: '校外教學' }, 'broad'), '不上課：校外教學');
 });
 
 test('沒有 officialMode＝到校都算；預設值不寫進計算輸入（報告指紋）', () => {
@@ -84,8 +84,8 @@ test('各頁文字與判定跟著正式算法：單科明細、學生頁、總�
     const subject = String(subjectView(s.app, s.cls, s.result, s.st.student.id, '數學'));
     assert.ok(subject.includes(`累計以正式判定的${name}計`), `${mode} 單科明細`);
     assert.ok(subject.includes(`正式判定依${name}`), `${mode} 扣除規則列`);
-    assert.ok(subject.includes(`「${MODE_LABELS[mode === 'loose' ? 'narrow' : mode]}」的總節數怎麼算`), `${mode} 扣除清單卡跟著正式算法`);
-    assert.equal(subject.includes('下面清單的「不列上課／列為上課」不影響正式判定'), mode === 'loose', `${mode} 扣除清單提示`);
+    assert.ok(subject.includes(`「${MODE_LABELS[mode === 'loose' ? 'narrow' : mode]}」的應出席節數怎麼算`), `${mode} 扣除清單卡跟著正式算法`);
+    assert.equal(subject.includes('下面清單的「不上課／照常上課」不影響正式判定'), mode === 'loose', `${mode} 扣除清單提示`);
     assert.ok(String(studentView(s.app, s.cls, s.result, s.st.student.id)).includes(`${MODE_LABELS[mode]}（正式）`), `${mode} 學生頁`);
     assert.ok(String(overviewView(s.app, s.cls, s.result)).includes(`依「${MODE_LABELS[mode]}」（正式）`), `${mode} 總覽`);
     s.app.ui.setTab = 'rules';
@@ -100,7 +100,7 @@ test('改扣除勾選，各頁說明跟著變', () => {
   s.result = compute(s.data, s.cls, 2);
   const subject = String(subjectView(s.app, s.cls, s.result, s.st.student.id, '數學'));
   // 休業式依行事曆判讀規則（休業式整天扣，預設開）一併扣
-  assert.ok(subject.includes('只算授課（扣 假日、休業式）'), subject.match(/只算授課（[^）]*）/)?.[0]);
+  assert.ok(subject.includes('只算授課（不上課：假日、休業式）'), subject.match(/只算授課（[^）]*）/)?.[0]);
   assert.ok(!subject.includes('扣考試'));
   s.app.ui.setTab = 'rules';
   // 設計稿 P09：三種算法並排卡片，照目前勾選列 ✓／—
@@ -109,7 +109,7 @@ test('改扣除勾選，各頁說明跟著變', () => {
   assert.match(card, /✓ 假日/);
   assert.match(card, /— 考試/);
   assert.match(card, /✓ 休業式/);   // 依判讀規則「休業式整天扣」
-  assert.match(card, /<span class="sr-only">扣 假日、休業式<\/span>/);
+  assert.match(card, /<span class="sr-only">不上課：假日、休業式<\/span>/);
 });
 
 test('預警單：預設用正式算法；用別的算法標「參考試算」', () => {

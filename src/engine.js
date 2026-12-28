@@ -30,7 +30,7 @@ export function isCredited(subject, subjectSettings = {}) {
  * 判定（純整數）。
  * reached：numerator*3 >= total（剛好 1/3 算達標）
  * remaining：還能再缺幾節仍不達標 = floor((total-1)/3) - numerator
- * level：reached（×3 ≥ 總節數）＞ near「預警」（×4）＞ remind「提醒」（×5）＞ safe
+ * level：reached（×3 ≥ 應出席節數）＞ near「預警」（×4）＞ remind「提醒」（×5）＞ safe
  */
 export function judge(numerator, total, near = DEFAULT_NEAR, remind = remindFor(near)) {
   if (!Number.isInteger(numerator) || !Number.isInteger(total)) throw new Error('judge 只接受整數');
@@ -92,7 +92,7 @@ export function resolveCeremonies(input, schedule, anomalies) {
     .filter((m) => (m.type ?? m.kind) === type);
   const checkSchoolDay = (type, date, label) => {
     if (!schedule.info.get(date)?.schoolDay) {
-      anomalies.push({ code: 'ceremony_not_school_day', severity: 'warning', type, date, message: `${label}日期 ${date} 不是上課日（週一～週五），該日不扣任何節次，請確認${label}日期` });
+      anomalies.push({ code: 'ceremony_not_school_day', severity: 'warning', type, date, message: `${label}日期 ${date} 不是上課日（週一～週五），該日算照常上課，請確認${label}日期` });
     }
   };
   // 使用者對「自動」這一列的單筆指定
@@ -111,7 +111,7 @@ export function resolveCeremonies(input, schedule, anomalies) {
     const periods = raw?.length ? raw.map(periodKey) : null;
     const source = c?.date ? 'settings' : 'semester';
     if (!isValidDate(date) || date < semester.startDate || date > semester.endDate) {
-      anomalies.push({ code: 'ceremony_invalid_date', severity: 'error', type, date, message: `${name}日期 ${date} 不在學期內，未扣除` });
+      anomalies.push({ code: 'ceremony_invalid_date', severity: 'error', type, date, message: `${name}日期 ${date} 不在學期內，算照常上課` });
       return;
     }
     const markSource = source === 'semester' ? `學期設定：${fallbackLabel}` : `計算設定：${name}`;
@@ -184,7 +184,7 @@ function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
       continue;
     }
     if (m.endDate && m.endDate < m.date) {
-      anomalies.push({ code: 'mark_invalid_date', severity: 'error', date: m.date, message: `不上課標記「${m.label ?? MARK_TYPES[m.type]}」的結束日 ${m.endDate} 早於開始日 ${m.date}，沒有扣除，請到「學期與行事曆」修正` });
+      anomalies.push({ code: 'mark_invalid_date', severity: 'error', date: m.date, message: `不上課標記「${m.label ?? MARK_TYPES[m.type]}」的結束日 ${m.endDate} 早於開始日 ${m.date}，這筆先算照常上課，請到「學期與行事曆」修正` });
       continue;
     }
     // 只展開學期內的日子：結束日打錯年份（9999 年）時不會展開幾百萬天
@@ -203,7 +203,7 @@ function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
     const why = !isValidDate(m.date ?? '') ? `日期錯誤（${m.date ?? '沒有日期'}）` : !m.periods?.length ? '沒有指定節次'
       : m.endDate && m.endDate !== m.date ? `逐節停課一筆只能一天（結束日 ${m.endDate}）` : '';
     if (why) {
-      anomalies.push({ code: 'mark_invalid_date', severity: 'error', date: m.date, message: `逐節停課標記「${m.label ?? MARK_TYPES[kind]}」${m.date ?? ''} ${why}，沒有正確扣除，請到「學期與行事曆」修正` });
+      anomalies.push({ code: 'mark_invalid_date', severity: 'error', date: m.date, message: `逐節停課標記「${m.label ?? MARK_TYPES[kind]}」${m.date ?? ''} ${why}，不上課的節次沒有算對，請到「學期與行事曆」修正` });
       continue;
     }
     add(m.date, { type: kind, label: m.label ?? MARK_TYPES[kind], scope: 'period', periods: new Set((m.periods ?? []).map(periodKey)), source: m.source ?? null, confidence: m.confidence ?? null, ...listFields(m) });
@@ -252,7 +252,7 @@ export function computeClass(input) {
   const markTypes = { ...BUILTIN_MARK_TYPES, ...(input.markTypes ?? {}) };
   for (const mode of MODES) {
     for (const t of modeRules[mode]) {
-      if (!markTypes[t]) anomalies.push({ code: 'mode_rule_unknown_type', severity: 'error', mode, message: `「${MODE_LABELS[mode] ?? mode}」的扣除項目「${t}」不是已定義的類別` });
+      if (!markTypes[t]) anomalies.push({ code: 'mode_rule_unknown_type', severity: 'error', mode, message: `「${MODE_LABELS[mode] ?? mode}」的不上課類別「${t}」不是已定義的類別` });
     }
   }
   // 扣除規則應有 表定 ⊆ 應上 ⊆ 實際 的包含關係，才能保證 實際 ≤ 應上 ≤ 表定
@@ -261,7 +261,7 @@ export function computeClass(input) {
   if (notNested.length) {
     anomalies.push({
       code: 'mode_rules_not_nested', severity: 'warning', pairs: notNested,
-      message: `扣除設定不是逐層包含（${notNested.map(([a, b]) => `「${MODE_LABELS[a]}」扣的類別「${MODE_LABELS[b]}」沒扣`).join('；')}），總節數可能不再是 ${MODES.map((m) => `「${MODE_LABELS[m]}」`).join(' ≤ ')}`,
+      message: `不上課類別的勾選不是逐層包含（${notNested.map(([a, b]) => `「${MODE_LABELS[a]}」算不上課的類別「${MODE_LABELS[b]}」沒勾`).join('；')}），應出席節數可能不再是 ${MODES.map((m) => `「${MODE_LABELS[m]}」`).join(' ≤ ')}`,
     });
   }
   const ceremonies = resolveCeremonies(input, schedule, anomalies);
@@ -308,7 +308,7 @@ export function computeClass(input) {
       const s = subjects.get(slot.subject);
       if (slot.teacher) s.teachers.add(slot.teacher);
       // 週末補課：這一節原本（追到最早一次調課前）排在週六、週日。學分×週數不含週末，
-      // 所以依使用者 2026-12-15 定案，補課節數要加回總節數（只加在有扣除項目的模式）。
+      // 所以依使用者 2026-12-15 定案，補課節數要加回應出席節數（只加在有扣除項目的模式）。
       let root = date;
       for (let m = slot.move; m; m = m.prev) root = m.fromDate;
       const makeup = weekdayOf(root) >= 6;
@@ -384,7 +384,7 @@ export function computeClass(input) {
       let weekAllotment = null;
       let creditFormula = null;
       let basisNote = null;
-      let totalDoubt = null;   // 學分算的節數和課表差超過一成：判定要加註「總節數待確認」，不暫停
+      let totalDoubt = null;   // 學分算的節數和課表差超過一成：判定要加註「應出席節數待確認」，不暫停
       if (cr.credits != null) {
         creditTotals = {};
         weekAllotment = [];
@@ -446,7 +446,7 @@ export function computeClass(input) {
     .sort((a, b) => (a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : 0));
   const subjectIndex = new Map(subjectList.map((s) => [s.subject, s]));
 
-  // 第26條二分之一：全學期修習總節數＝有學分各科正式判定的總節數（與 1/3 同一套）＋無學分課在同一算法裡的節數
+  // 第26條二分之一：全學期應出席節數＝有學分各科正式判定的應出席節數（與 1/3 同一套）＋無學分課在同一算法裡的節數
   const enrolled = {
     total: subjectList.reduce((n, s) => n + s.totals[officialMode], 0) + otherEnrolled.size,
     slots: new Set([...otherEnrolled, ...subjectList.flatMap((s) => s.sessions.filter((x) => x.inMode[officialMode]).map((x) => `${x.date}#${x.period}`))]),
@@ -496,7 +496,7 @@ export function computeClass(input) {
 export const outsideDenominator = (records, keys) => records.filter((r) => !keys.has(`${r.date}#${r.period}`));
 
 /**
- * 這位學生在該科各模式的分母：總節數、拿掉的節數、節次。
+ * 這位學生在該科各模式的分母：應出席節數、拿掉的節數、節次。
  * 全學期在校的學生結果都一樣，同一次計算共用一份（ctx.wholeTerm，#177）；共用的物件只能讀。
  */
 function studentDenominator(s, student, ctx) {
@@ -575,11 +575,11 @@ function computeStudent(student, rawAbsences, ctx) {
     }
     if (!isEnrolled(student, a.date)) {
       rec.status = 'not_enrolled';
-      flag('absence_not_enrolled', 'warning', `${a.date} 第${period}節 在轉入前或休學期間，分子分母都不算`);
+      flag('absence_not_enrolled', 'warning', `${a.date} 第${period}節 在轉入前或休學期間，缺課和應出席節數都不算`);
       continue;
     }
     // 行事曆上這一節的活動、考試、假日：只留給明細註記「當天是○○」。
-    // 算不算一律跟這一節是否計入總節數（分子分母同一把尺，使用者 2026-12-28 第 5 項），不再另列待核對
+    // 算不算一律跟這一節是否計入應出席節數（分子分母同一把尺，使用者 2026-12-28 第 5 項），不再另列待核對
     rec.deductions = marksAt(a.date, period);
     if (rec.deductions.some((d) => d.noClass)) { rec.status = 'after_term'; continue; }
     const slot = schedule.days.get(a.date)?.get(period);
@@ -637,7 +637,7 @@ function computeStudent(student, rawAbsences, ctx) {
       for (const r of outsideDenominator(inMode, own.keys[mode])) {
         anomalies.push({
           code: 'numerator_outside_denominator', severity: 'error', subject: s.subject, date: r.date, period: r.period, mode,
-          message: `${r.date} 第${r.period}節 計入「${MODE_LABELS[mode]}」的缺課，但這一節不在總節數裡，${s.subject}暫停判定`,
+          message: `${r.date} 第${r.period}節 計入「${MODE_LABELS[mode]}」的缺課，但這一節不在應出席節數裡，${s.subject}暫停判定`,
         });
       }
       modes[mode] = {
@@ -653,7 +653,7 @@ function computeStudent(student, rawAbsences, ctx) {
     return { subject: s.subject, modes, verdict, totals: own.totals, removed: own.removed, countedAbsenceIds: mine.map((r) => r.id), otherLeaveIds: otherLeave.map((r) => r.id) };
   });
 
-  // 有轉入／休學日期的學生：第26條的修習總節數也只算在校期間
+  // 有轉入／休學日期的學生：第26條的應出席節數也只算在校期間
   let enrolled = null;
   if (hasEnrollment(student) && !badDates) {
     const inside = (key) => isEnrolled(student, key.slice(0, 10));
@@ -691,7 +691,7 @@ export const VERDICT_LABELS = Object.freeze({
 
 /**
  * 正式判定：依學校選定的算法（officialMode，預設「到校都算」）是否達 1/3。
- * reached＝已達（該科 0 分）；none＝未達；no_sessions＝該算法的總節數為 0，無法判定。
+ * reached＝已達（該科 0 分）；none＝未達；no_sessions＝該算法的應出席節數為 0，無法判定。
  * reachedModes 列出三種算法中有哪些達標，只供參考。
  */
 export function combinedVerdict(modes, variant = 'noExclusion', officialMode = DEFAULT_OFFICIAL_MODE) {

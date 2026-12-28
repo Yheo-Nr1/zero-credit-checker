@@ -20,7 +20,7 @@ test('匯入預覽：待確認項目有全選／全部不選與已勾筆數；�
   const html = String(importDialog(app));
   assert.match(html, /data-action="ics-all" data-value="1"/);
   assert.match(html, new RegExp(`已勾 0／${c.reviewItems.length} 筆`));
-  assert.match(html, /略過的項目（\d+）：不扣任何節數/);
+  assert.match(html, /略過的項目（\d+）：都算照常上課/);
   assert.match(html, /另有 1 個事件不在學期起訖內/);
   app.ui.impIcsAccept = c.reviewItems.map((i) => i.source);
   assert.match(String(importDialog(app)), /data-value="1" disabled/);

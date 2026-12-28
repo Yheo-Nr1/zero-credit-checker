@@ -43,6 +43,7 @@ function update(box) {
   const s = scrollState(box);
   box.classList.toggle('can-left', s.left);
   box.classList.toggle('can-right', s.right);
+  box.classList.toggle('fits', !s.over);   // 不用左右捲動時不當捲動容器，長清單的欄名才黏得住（stickylist.js）
   const bar = box.previousElementSibling?.classList.contains('scroll-hint') ? box.previousElementSibling : null;
   if (bar) {
     bar.hidden = !s.over;

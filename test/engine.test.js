@@ -32,8 +32,8 @@ test('日期：星期、不存在日期、閏年', () => {
   assert.equal(dates.weekIndex('2026-10-30', '2026-09-07'), 8);
 });
 
-// ───────────── 基本總節數 ─────────────
-test('總節數：無假日時三模式相同；第0節、課後輔導、無學分科目不計', () => {
+// ───────────── 基本應出席節數 ─────────────
+test('應出席節數：無假日時三模式相同；第0節、課後輔導、無學分科目不計', () => {
   const r = computeClass(baseInput());
   const got = Object.fromEntries(r.subjects.map((s) => [s.subject, s.totals.loose]));
   assert.deepEqual(got, { 數學: 24, 英文: 16, 國文: 8, 物理: 8, 美術: 4, 音樂: 3 });
@@ -68,7 +68,7 @@ test('差一節：數學 24 節，缺 7 節 → 未達標、還能缺 0 節、�
   assert.equal(m.crossing, null);
 });
 
-test('總節數 25：缺 8 節未達標，缺 9 節達標', () => {
+test('應出席節數 25：缺 8 節未達標，缺 9 節達標', () => {
   // 化學 週一、二、三 第4節；學期延到 11/02（一）→ 8×3 + 1 = 25
   const cells = baseCells();
   cells[1][4] = T('化學', '黃老師');
@@ -161,7 +161,7 @@ const swapMoves = (cancelled = false) => [
   { id: 'm2', sheetId: 'sheet1', subject: '英', from: { date: '2026-09-22', period: 1 }, to: { date: '2026-09-21', period: 1 }, cancelled },
 ];
 
-test('調課互換：缺席依實際課表對應科目，總節數不變', () => {
+test('調課互換：缺席依實際課表對應科目，應出席節數不變', () => {
   const input = baseInput({
     moves: swapMoves(),
     absences: [
@@ -192,7 +192,7 @@ test('取消調課：不套用，缺席仍對應原課表', () => {
   assert.equal(daySlots(r.schedule, '2026-09-21').find((s) => s.period === '1').subject, '數學');
 });
 
-test('單向調課到假日：該節移到假日後，扣除假日總節數隨之減少並提示', () => {
+test('單向調課到假日：該節移到假日後，扣除假日應出席節數隨之減少並提示', () => {
   const input = baseInput({
     dayMarks: [{ date: '2026-09-28', type: 'holiday', label: '虛構紀念日' }],
     moves: [{ id: 'm9', subject: '數', from: { date: '2026-09-30', period: 3 }, to: { date: '2026-09-28', period: 5 } }],
@@ -203,7 +203,7 @@ test('單向調課到假日：該節移到假日後，扣除假日總節數隨�
   assert.deepEqual(codes(r.anomalies), ['move_on_marked_day']);
 });
 
-test('跨週調課（單向移到空堂）：總節數不變、該節科目正確', () => {
+test('跨週調課（單向移到空堂）：應出席節數不變、該節科目正確', () => {
   const input = baseInput({
     moves: [{ id: 'm3', subject: '數', from: { date: '2026-09-23', period: 3 }, to: { date: '2026-10-01', period: 2 } }],
     absences: [
@@ -435,7 +435,7 @@ test('調課科目簡稱比對', () => {
 });
 
 // ───────────── 可追溯與週報表 ─────────────
-test('可追溯：各模式總節數＝節次清單計數；週彙整小計累計正確', () => {
+test('可追溯：各模式應出席節數＝節次清單計數；週彙整小計累計正確', () => {
   const input = baseInput({
     dayMarks: [{ date: '2026-09-28', type: 'holiday', label: '虛構紀念日' }, { date: '2026-10-14', type: 'exam', label: '期中考' }],
     absences: [

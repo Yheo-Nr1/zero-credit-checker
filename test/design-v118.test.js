@@ -133,7 +133,7 @@ test('檢核結果：「下載前要先確認調課單」只在頁首講一次�
 test('預警卡一科兩行：第一行科目＋關鍵數字，第二行明細，數字不拆行（第 34 項）', () => {
   const s = String(ovLine('warn', '#/x', '數學', '再缺 3 節', { numerator: 28, total: 93, absent: 20, personal: 8, missing: 0 }));
   assert.match(s, /<span class="ov-top"><b>數學<\/b><span class="ov-key">再缺 3 節 ›<\/span><\/span>/);
-  assert.match(s, /<span class="nw">缺 28<\/span>[\s\S]*<span class="nw">總節數 93<\/span>・<span class="nw">門檻 31<\/span>/);
+  assert.match(s, /<span class="nw">缺 28<\/span>[\s\S]*<span class="nw">應出席節數 93<\/span>・<span class="nw">門檻 31<\/span>/);
   assert.match(css, /\.ov-line \.ov-key \{[^}]*white-space: nowrap;/);
   assert.match(css, /\.nw \{ white-space: nowrap; \}/);
 });

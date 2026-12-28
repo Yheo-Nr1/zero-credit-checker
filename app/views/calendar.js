@@ -54,7 +54,7 @@ export function calendarView(app, cls, scoped = {}) {
   if (scoped.cross) cls = null;
   const sem = app.data.semester;
   const ok = !!(sem.startDate && sem.endDate && sem.startDate <= sem.endDate);
-  const desc = '設定開學日到休業式，標出放假、考試等不計入總節數的節次。';
+  const desc = '設定開學日到休業式，標出放假、考試等不上課的節次。';
   if (!ok && !listEntries(app.data).length && !app.ui.calForm) {
     return html`<div class="page">${stepHead('calendar', '設定學期與行事曆', desc)}
       ${choiceCards(
@@ -73,7 +73,7 @@ export function calendarView(app, cls, scoped = {}) {
   const has = !!(cal?.dayMarks?.length || cal?.periodMarks?.length);
   // 主要按鈕依狀態：沒資料→匯入；有資料→檢查扣除清單
   return html`<div class="page">
-    ${stepHead('calendar', '學期與行事曆', '設定學期日期，確認哪些節次不算進總節數。',
+    ${stepHead('calendar', '學期與行事曆', '設定學期日期，確認哪些節次不算進應出席節數。',
       has ? fileButton('ics', '重新匯入行事曆…', ICS) : fileButton('ics', '匯入行事曆檔…', ICS, true),
       [app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`])}
     ${onlineCalendar(app)}

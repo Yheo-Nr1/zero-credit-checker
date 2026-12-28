@@ -121,7 +121,7 @@ test('轉入生：轉入前的節次分母分子都不算', () => {
   assert.equal(math(r).removed.broad, 12);
   assert.equal(r.students[0].absences.filter((a) => a.status === 'not_enrolled').length, 4);
   assert.ok(codes(r.students[0].anomalies).includes('absence_not_enrolled'));
-  assert.equal(subjectOf(r, '數學').totals.broad, 24, '全班的總節數不變');
+  assert.equal(subjectOf(r, '數學').totals.broad, 24, '全班的應出席節數不變');
 });
 
 test('休學與復學：只算在校期間；部分週只拿掉不在校那幾天的節次', () => {
