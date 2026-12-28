@@ -39,8 +39,8 @@ export function periodLabel(p) {
   return `第 ${p} 節`;
 }
 export const modeLabel = (m) => MODE_LABELS[m];
-/** 0 節寫「不能再缺課」（使用者 2026-12-27）：「還能再缺 0 節」讓人以為和缺課比例矛盾 */
-export const remainingText = (n) => (n === 0 ? '不能再缺課' : `還能再缺 ${n} 節`);
+/** 差幾節達 1/3 門檻（使用者 2026-12-28）；差 1 節寫「不能再缺課」。用詞在 src/wording.js */
+export { gapSentence as remainingText, gapCell, GAP_HEAD } from '../src/wording.js';
 
 /** 缺課合計＝曠課＋事假＋缺；顯示合計時一定分列，事假不可混稱曠課。只寫有數字的假別 */
 export const splitText = (r, full = false) => [['曠', '曠課', r?.absent], ['事', '事假', r?.personal], ['缺', '缺', r?.missing]]

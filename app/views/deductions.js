@@ -68,17 +68,29 @@ export function modeEffect(data, e) {
 }
 
 /** 整天的考試：可以一次改成只扣考試節次（預設不改，按了才改） */
+/** 考試的三種扣法（使用者 2026-12-28）：說明與按鈕共用 */
+export const EXAM_CASES = Object.freeze([
+  ['whole', '整天考', '整天不計入'],
+  ['stay', '半天考，考完照常上課', '只扣考試節次'],
+  ['leave', '半天考，考完就放學', '考試節次＋之後的節次當假日，都不計入'],
+]);
+/** 整天考試的識別：同一筆來源、同一段日期（改節次後就不再是整天考試） */
+export const examKey = (e) => `${e.source}|${e.date}|${e.endDate ?? ''}|${(e.grades ?? []).join()}|${(e.classes ?? []).join()}`;
+
+/**
+ * 要確認扣法的考試：整天扣除、還沒按過「整天考」的。每筆三種情形各一顆按鈕；
+ * 選「半天考」打開修改視窗、預先勾好上午的節次（考完放學另勾「考完就放學」），使用者確認節次後存檔。
+ */
 function examBanner(app) {
-  const n = wholeDayExams(app.data).length;
-  if (!n) return '';
-  const armedNow = app.ui.armed === 'exam-periods';
-  const picked = app.ui.examPeriods ?? [1, 2, 3, 4];
-  return html`<div class="note warn exam-banner" role="status">
-    <p>! 有 ${n} 筆考試目前<b>整天扣除</b>。考完當天照常上課的話，應該只扣考試的節次，總節數才正確。</p>
-    <div class="actions no-print"><span class="small">考試節次：</span>${ALL_PERIODS.filter((p) => p <= 7).map((p) => html`<label class="check"><input type="checkbox" data-action="exam-period" value="${p}" ${picked.includes(p) ? raw('checked') : ''}>第 ${p} 節</label>`)}
-      <button type="button" class="btn sm primary" data-action="exam-apply" ${picked.length ? '' : raw('disabled')}>${armedNow ? `再按一次，把 ${n} 筆考試改成只扣這些節次` : `把這 ${n} 筆考試改成只扣勾選的節次`}</button></div>
-    <p class="small">整天考完就放學的話不用改。改完可用清單上的「修改」逐筆調回。</p>
-  </div>`;
+  const ok = new Set(app.data.settings.examWholeOk ?? []);
+  const list = wholeDayExams(app.data).filter((e) => !ok.has(examKey(e)));
+  if (!list.length) return '';
+  return html`<section class="card exam-card no-print" role="status" aria-labelledby="exam-card-h">
+    <div class="card-head"><h2 id="exam-card-h"><span class="t-warn">!</span> 有 ${list.length} 筆考試要確認怎麼扣</h2></div>
+    <p class="small muted">考試有三種情形：${EXAM_CASES.map(([, n, t]) => `${n}＝${t}`).join('；')}。同一次考試各天或各年級不同時，先按「修改」把那幾天或年級分成另一筆。</p>
+    <ul class="exam-list">${list.map((e) => html`<li><span class="exam-what"><b>${e.label || '考試'}</b><span class="small muted">${dateText(e)}・${scopeText(e)}</span></span>
+      <span class="seg" role="group" aria-label="${e.label || '考試'}怎麼扣">${EXAM_CASES.map(([k, n]) => html`<button type="button" class="btn sm" data-action="exam-case" data-v="${k}" ${refAttrs(e.ref)}>${n}</button>`)}</span></li>`)}</ul>
+  </section>`;
 }
 
 /** 整天的考試：考完當天照常上課的話，那些節次要算（使用者 2026-12-26） */
@@ -159,7 +171,7 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
           <td class="td-head nw">${dateText(e)}</td>
           <td class="td-full l">${e.label}${scopeText(e) !== '全校' ? html` <span class="tag">${scopeText(e)}</span>` : ''} <span class="small muted">${sourceText(e)}</span>${switchable(e) && isPinned(data, e) ? html` <span class="tag own">單筆指定</span>` : ''}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}</td>
-          <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
+          <td data-label="節次">${periodText(e.periods)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
           <td class="td-full l" data-label="本科扣"><b>${p.deducted.length} 節</b> <span class="small muted">${p.sessions.length ? `${which}${p.sessions.length > 6 ? ` 等 ${p.sessions.length} 節` : ''}` : '本科沒課'}</span>
             ${on && p.covered.length ? html`<div class="small">${p.covered.length} 節已由另一筆扣除</div>` : ''}
             ${!on && p.covered.length ? html`<div class="small">另一筆仍扣 ${p.covered.length} 節</div>` : ''}
@@ -246,7 +258,7 @@ export function schoolDeductions(app, cls) {
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
           <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
-          <td data-label="節次">${periodText(e.periods)}${modeEffect(data, e)}</td>
+          <td data-label="節次">${periodText(e.periods)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
           <td class="col-scope" data-label="適用">${scopeTag(e)}${affects(e)}</td>
           <td class="nw" data-label="共扣">${classCell(e)}</td>
           <td data-label="這事件列入上課節數嗎">${switchButton(data, e)}</td>
@@ -347,6 +359,8 @@ function formDialog(app, cls, student) {
         <fieldset><legend>適用年級</legend><div class="actions">${box('cal-grade-all', 'all', '全校', v.allSchool)}${[1, 2, 3].map((n) => box('cal-grade', n, GRADE[n], v.grades.includes(n)))}</div></fieldset>
         <fieldset><legend>只適用特定班級（勾了就以班級為準）</legend>
           <div class="actions">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></fieldset>`}
+        ${v.type === 'exam' ? html`<fieldset><legend>考完之後</legend><div class="actions">${box('cal-dismiss', '1', '考完就放學：最後一節考試之後的節次當假日，一併不計入', !!v.dismiss)}</div>
+          <p class="small muted">半天考、考完照常上課的話不要勾。整天考的年級不受影響。</p></fieldset>` : ''}
         <fieldset><legend>這事件列入上課節數嗎</legend><div class="actions">${radio('follow', '跟類別')}${radio('yes', '不列上課')}${radio('no', '列為上課')}</div></fieldset>
         <div id="cal-preview">${formPreview(app, cls, v, f.ref, student)}</div>
       </div>

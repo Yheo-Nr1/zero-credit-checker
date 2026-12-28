@@ -303,6 +303,13 @@ export function recompute(input) {
     if (!known.has(type)) continue;
     if (!okDate(m.date) || !m.periods?.length || (m.endDate && m.endDate !== m.date)) continue;   // 引擎會列錯誤、整班暫停判定
     mark(m.date, type, new Set((m.periods ?? []).map(pk)), m.actual);
+    // 考完就放學：比最後一節考試晚的節次（到第 9 節）當假日
+    if (type === 'exam' && m.dismiss) {
+      const top = Math.max(...m.periods.map(Number).filter((n) => !Number.isNaN(n)));
+      const rest = [];
+      for (let p = top + 1; p <= 9; p++) rest.push(pk(p));
+      if (rest.length) mark(m.date, 'holiday', new Set(rest), m.actual);
+    }
   }
   const all = [...(input.dayMarks ?? []), ...(input.periodMarks ?? [])];
   const cer = input.ceremonies ?? {};

@@ -124,7 +124,7 @@ export function listEntries(data) {
     type: m.type ?? m.kind, label: m.label ?? '', followWeekday: m.followWeekday ?? null,
     grades: m.grades?.length ? m.grades.map(Number) : null, classes: m.classes?.length ? m.classes : null,
     source: m.source ?? '', edited: !!m.edited, reason: m.reason ?? '', pending: ref.store === 'pending',
-    manual: !!m.manual, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...extra,
+    manual: !!m.manual, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...(m.dismiss ? { dismiss: true } : {}), ...extra,
   });
   const cal = data.school?.calendar ?? {};
   (cal.dayMarks ?? []).forEach((m, i) => add(m, { store: 'day', i }));
@@ -305,7 +305,8 @@ function sameContent(data, ref, m, v, label) {
     && listText(m.periods) === listText(v.type === 'makeup' ? [] : v.periods)
     && listText(cls ? [cls.name] : m.classes) === listText(v.classes)
     && listText(m.classes?.length ? [] : m.grades) === listText(v.classes?.length ? [] : v.grades)
-    && String(m.followWeekday ?? '') === String(v.type === 'makeup' ? v.followWeekday ?? '' : '');
+    && String(m.followWeekday ?? '') === String(v.type === 'makeup' ? v.followWeekday ?? '' : '')
+    && !!m.dismiss === dismissOf(v);
 }
 
 /**
@@ -314,6 +315,9 @@ function sameContent(data, ref, m, v, label) {
  * v.byGrade：分年級設定節次 { 年級: number[] }（有給就不看 periods、grades、classes）；節次不同的年級各存一筆。
  * v.actual：true 扣、false 不扣、null 跟類別、沒給＝維持原本的指定。
  */
+/** 考完就放學只對有指定節次的考試有意義（整天考本來就整天不計入） */
+const dismissOf = (v) => v.type === 'exam' && !!v.dismiss && (v.periods ?? []).length > 0 && (v.periods ?? []).length < ALL_PERIODS.length;
+
 export function saveEntry(data, ref, v, { typeName = '', now = new Date() } = {}) {
   const error = checkValues(v, data.semester);
   if (error) return error;
@@ -361,7 +365,8 @@ export function saveEntry(data, ref, v, { typeName = '', now = new Date() } = {}
     }];
   for (const { periods, scope } of groups) {
     if (periods.length) {
-      for (const date of periodDates(v)) cal.periodMarks.push({ date, periods: [...periods], kind: v.type, ...base, ...scope });
+      const dismiss = dismissOf({ ...v, periods }) ? { dismiss: true } : {};
+      for (const date of periodDates(v)) cal.periodMarks.push({ date, periods: [...periods], kind: v.type, ...dismiss, ...base, ...scope });
     } else {
       const range = v.type !== 'makeup' && v.endDate && v.endDate !== v.date ? { endDate: v.endDate } : {};
       cal.dayMarks.push({ date: v.date, ...range, type: v.type, ...(v.type === 'makeup' ? { followWeekday: Number(v.followWeekday) } : {}), ...base, ...scope });

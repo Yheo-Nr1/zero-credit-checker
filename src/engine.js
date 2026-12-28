@@ -145,6 +145,9 @@ export function resolveCeremonies(input, schedule, anomalies) {
 }
 
 /** 標記上和扣除清單有關的欄位；沒有的不帶，舊資料的扣除原因維持原樣 */
+/** 考完放學時當假日的節次範圍（第 1～9 節裡排在最後一節考試之後的） */
+const DISMISS_PERIODS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
 const listFields = (m) => ({
   ...(typeof m.actual === 'boolean' ? { actual: m.actual, ...(m.actualAt ? { actualAt: m.actualAt } : {}) } : {}),
   ...(m.manual ? { manual: true } : {}),
@@ -197,6 +200,13 @@ function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
       continue;
     }
     add(m.date, { type: kind, label: m.label ?? MARK_TYPES[kind], scope: 'period', periods: new Set((m.periods ?? []).map(periodKey)), source: m.source ?? null, confidence: m.confidence ?? null, ...listFields(m) });
+    // 考完就放學（使用者 2026-12-28）：最後一節考試之後的節次沒有課，當假日一併不計入。
+    // 只考半天但下午照常上課的考試不勾 dismiss，只扣考試節次。
+    if (kind === 'exam' && m.dismiss) {
+      const last = Math.max(...m.periods.map(Number).filter(Number.isFinite));
+      const after = DISMISS_PERIODS.filter((p) => p > last).map(periodKey);
+      if (after.length) add(m.date, { type: 'holiday', label: `${m.label ?? MARK_TYPES.exam}（考完放學）`, scope: 'period', periods: new Set(after), source: m.source ?? null, confidence: m.confidence ?? null, dismissOf: m.label ?? MARK_TYPES.exam, ...listFields(m) });
+    }
   }
   const marksAt = (date, period) => {
     const list = byDate.get(date) ?? [];

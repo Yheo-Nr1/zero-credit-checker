@@ -103,8 +103,9 @@ test('F13：還原預覽並列目前與備份；手動模式有未下載修改�
   assert.ok(!clean.includes('還沒下載'));
 });
 
-test('法規差距 16、19：預警單寫「還能再缺」，說明列出補考門檻與重修', () => {
-  assert.equal(canMiss({ left: 3 }), 2);
+test('法規差距 16、19：預警單寫「差幾節達 1/3 門檻」，說明列出補考門檻與重修', () => {
+  assert.equal(canMiss({ left: 3 }), '3 節');
+  assert.equal(canMiss({ left: 1 }), '不能再缺課');
   assert.equal(canMiss({ left: 0 }), '已達');
   assert.equal(canMiss({ left: null }), '—');
   const d = demoData();
@@ -112,7 +113,7 @@ test('法規差距 16、19：預警單寫「還能再缺」，說明列出補考
   const result = compute(d, cls, 1);
   const m = buildWarningSlip(result, { studentId: result.students[0].student.id });
   assert.match(m.notes.join(''), /第10條[\s\S]*40 分以上[\s\S]*30 分以上才予補考[\s\S]*第11條，可申請重修/);
-  assert.ok(!m.headline.includes('就達三分之一') || m.headline.includes('還能再缺') || m.headline.includes('不能再缺課'));
+  assert.ok(!m.headline.includes('就達三分之一') || /再缺 \d+ 節就達/.test(m.headline) || m.headline.includes('不能再缺課'));
 });
 
 test('F7：第 1～5 步頁底一直有下一步列；第 6 步只在第一次準備期間留上一步', () => {

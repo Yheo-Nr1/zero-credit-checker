@@ -30,8 +30,8 @@ import { settingsView, SECTION_KEYS } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
-import { refKey, schoolEntries, formPreview } from './views/deductions.js';
-import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending, examsToPeriods } from './calendar-list.js';
+import { refKey, schoolEntries, formPreview, examKey } from './views/deductions.js';
+import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
 import { movesView, manualValue, weekdayNote } from './views/moves.js';
 import { manualCheck, sideNote, goBlock } from './views/movecheck.js';
 import { leaveView } from './views/leave.js';
@@ -748,13 +748,13 @@ function refreshMoveCheck() {
 }
 const calRef = (d) => (d.store === 'ceremony' ? { store: 'ceremony', which: d.which } : { store: d.store, i: Number(d.i), ...(d.class ? { classId: d.class } : {}) });
 /** 表單預設值（e 為清單項目；沒有就是新增） */
-const calValues = (e) => ({ date: e?.date ?? '', endDate: e?.endDate ?? '', type: e?.type ?? 'holiday', followWeekday: e?.followWeekday ?? null, label: e?.label ?? '', periods: e?.periods ?? [...ALL_PERIODS], grades: e?.grades ?? [], classes: e?.classes ?? [], allSchool: !e?.grades?.length && !e?.classes?.length, actual: e?.actual ?? null });
+const calValues = (e) => ({ date: e?.date ?? '', endDate: e?.endDate ?? '', type: e?.type ?? 'holiday', followWeekday: e?.followWeekday ?? null, label: e?.label ?? '', periods: e?.periods ?? [...ALL_PERIODS], grades: e?.grades ?? [], classes: e?.classes ?? [], allSchool: !e?.grades?.length && !e?.classes?.length, actual: e?.actual ?? null, dismiss: !!e?.dismiss });
 /** 新增行事曆對話框目前勾選與填寫的內容（存檔前用 formEntry 換成存檔值） */
 function readCalForm() {
   const checked = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((x) => x.value);
   const has = (name) => !!document.querySelector(`input[name=${name}]`);
   const pick = checked('cal-actual')[0];
-  const out = { date: val('cal-date'), endDate: val('cal-end'), type: val('cal-type'), followWeekday: Number(val('cal-follow')) || null, label: val('cal-label'), periods: has('cal-period') ? checked('cal-period').map(Number) : [...ALL_PERIODS], grades: checked('cal-grade').map(Number), classes: checked('cal-class'), allSchool: has('cal-grade-all') ? !!checked('cal-grade-all').length : true, actual: pick === 'yes' ? true : pick === 'no' ? false : null };
+  const out = { date: val('cal-date'), endDate: val('cal-end'), type: val('cal-type'), followWeekday: Number(val('cal-follow')) || null, label: val('cal-label'), periods: has('cal-period') ? checked('cal-period').map(Number) : [...ALL_PERIODS], grades: checked('cal-grade').map(Number), classes: checked('cal-class'), allSchool: has('cal-grade-all') ? !!checked('cal-grade-all').length : true, actual: pick === 'yes' ? true : pick === 'no' ? false : null, dismiss: !!checked('cal-dismiss').length };
   if (!checked('cal-bygrade').length || out.type === 'makeup') return out;
   const prev = app.ui.calForm?.values ?? {};
   // 剛勾上「分年級」：畫面上還沒有各年級的列，用原本的年級與節次當起點
@@ -1231,11 +1231,13 @@ root.addEventListener('click', async (e) => {
         if (t.getAttribute('aria-pressed') !== 'true') change((data) => { setActual(data, calRef(d), d.v === 'off'); });
         break;
       case 'ded-check': document.getElementById('ded-school')?.scrollIntoView({ behavior: 'smooth' }); break;
-      case 'exam-apply': {
-        if (!armed('exam-periods')) break;
-        let n = 0;
-        const undo = applyUndoable((data) => { n = examsToPeriods(data, app.ui.examPeriods ?? [1, 2, 3, 4]); });
-        undo.label = n ? `已把 ${n} 筆考試改成只扣勾選的節次` : '沒有可以改的考試';
+      case 'exam-case': {   // 考試三種扣法：整天考＝記下已確認；半天考＝打開修改、預勾上午
+        const ref = calRef(d);
+        const found = schoolEntries(app.data).find((x) => refKey(x.ref) === refKey(ref));
+        if (!found) break;
+        if (d.v === 'whole') { change((data) => { data.settings.examWholeOk = [...new Set([...(data.settings.examWholeOk ?? []), examKey(found)])]; }); toast(`「${found.label || '考試'}」維持整天不計入`); break; }
+        const half = halfDayPeriods(app.data.settings.amLast);
+        app.ui.calForm = { ref, error: '', imported: found.source.startsWith('ics:'), values: { ...calValues(found), periods: [...half.am], dismiss: d.v === 'leave' } };
         render(); break;
       }
       case 'ded-follow': change((data) => { setActual(data, calRef(d), null); }); break;
@@ -1925,7 +1927,6 @@ root.addEventListener('change', async (e) => {
           s.timetableVersions = s.timetableVersions.map((x) => (x.id === v.id ? { ...x, cells } : x));
         }); break;
       }
-      case 'exam-period': { const s = new Set(app.ui.examPeriods ?? [1, 2, 3, 4]); if (t.checked) s.add(Number(t.value)); else s.delete(Number(t.value)); app.ui.examPeriods = [...s].sort((a, b) => a - b); app.ui.armed = ''; render(); break; }
       case 'rule': change((data) => {
         const list = new Set(data.settings.modeRules[d.mode]);
         if (t.checked) list.add(d.type); else list.delete(d.type);

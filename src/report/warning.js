@@ -5,6 +5,7 @@ import { para, table, buildDocx } from './docx-writer.js';
 import { HEAD, LINE, MUTE, STATUS, SZ, NOTE_BG } from './palette.js';
 import { Sheet, buildXlsx } from './xlsx-writer.js';
 import { MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE } from '../constants.js';
+import { GAP_HEAD, NO_MORE } from '../wording.js';
 import { enrollmentText } from '../enrollment.js';
 import { REGULATIONS, formatShortDate, taiwanDate } from './model.js';
 
@@ -127,7 +128,7 @@ export function buildWarningSlip(result, opts) {
     subjects.push({
       subject: s.subject, credits: creditsOf.get(s.subject) ?? null, total: m.total, threshold, counted: m.numerator,
       absent: m.absent, personal: m.personal, missing: m.missing,
-      // 有待確認事項時「還能再缺」取最壞的情況（m.remaining 已是最壞值）
+      // 有待確認事項時「差幾節達 1/3 門檻」取最壞的情況（m.remaining 已是最壞值）
       left: threshold == null ? null : m.reached ? 0 : (m.remaining ?? threshold - m.numerator - 1) + 1,
       ratio: m.total > 0 ? `${((m.numerator / m.total) * 100).toFixed(1)}%` : '—',
       level, status: STATUS_TEXT[level],
@@ -155,7 +156,7 @@ export function buildWarningSlip(result, opts) {
   const nearText = fractionText(result.meta?.near);
   const periodText = periodsText(result.meta?.countedPeriods);
   const say = (s) => (s.level === 'reached' ? `「${s.subject}」缺課已達全學期三分之一`
-    : typeof canMiss(s) === 'number' ? `「${s.subject}」還能再缺 ${canMiss(s)} 節，超過就達三分之一` : `「${s.subject}」不能再缺課，再缺 1 節就達三分之一`);
+    : s.left > 1 ? `「${s.subject}」再缺 ${s.left} 節就達三分之一` : `「${s.subject}」${NO_MORE}，再缺 1 節就達三分之一`);
   const urgent = subjects.filter((s) => s.level === 'reached' || s.level === 'near');
   const headline = urgent.length ? `提醒您：貴子弟${urgent.slice(0, 4).map(say).join('；')}${urgent.length > 4 ? `；另有 ${urgent.length - 4} 科缺課也達${nearText}以上，見下表` : ''}。`
     : held.length ? `${subjects.length ? `其餘科目缺課都未達${nearText}；` : ''}${held.length} 科暫停判定，處理後才知道是否達到。`
@@ -187,13 +188,13 @@ export function buildWarningSlip(result, opts) {
   };
 }
 
-/** 還能再缺幾節仍不達標（left 是「再缺幾節就達」）；和網頁、證據報告同一個說法 */
-export const canMiss = (s) => (s.left == null ? '—' : s.left === 0 ? '已達' : s.left === 1 ? '不能再缺課' : s.left - 1);
+/** 差幾節達 1/3 門檻（left 就是「再缺幾節就達」）；和網頁、證據報告同一個說法（src/wording.js） */
+export const canMiss = (s) => (s.left == null ? '—' : s.left === 0 ? '已達' : s.left === 1 ? NO_MORE : `${s.left} 節`);
 
 const dateText = (iso) => (iso ? formatShortDate(iso) : '—');
 const metaLine = (m) => [m.termLabel, `${m.className}　${m.student.seat} 號　${m.student.name}`, m.homeroom ? `導師 ${m.homeroom}` : '', `缺曠紀錄到 ${dateText(m.through)}`, `製表 ${dateText(m.generatedAt)}`].filter(Boolean).join('　｜　');
-const SUMMARY_HEAD = ['科目', '學分', '學期總節數', '1/3 門檻', '已累計', '還能再缺', '缺課比例', '狀態'];
-// 預警單上已達的科目「還能再缺」寫「—」（狀態欄已寫已達，不重複）；網頁與證據報告照 canMiss
+const SUMMARY_HEAD = ['科目', '學分', '學期總節數', '1/3 門檻', '已累計', GAP_HEAD, '缺課比例', '狀態'];
+// 預警單上已達的科目「差幾節達 1/3 門檻」寫「—」（狀態欄已寫已達，不重複）；網頁與證據報告照 canMiss
 const slipCanMiss = (s) => (s.level === 'reached' ? '—' : canMiss(s));
 const summaryRow = (s) => [s.subject, s.credits ?? '—', s.total, s.threshold ?? '—', s.counted, slipCanMiss(s), s.ratio, s.status];
 /** 狀態格的色（只有狀態格上色，其他格不上底色）：已達紅、預警橘、提醒黃、其他不上色 */

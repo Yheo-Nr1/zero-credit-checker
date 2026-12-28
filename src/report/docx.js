@@ -2,6 +2,7 @@
 
 import { buildDocx, para, table, run } from './docx-writer.js';
 import { MODE_LABELS } from '../constants.js';
+import { GAP_HEAD, gapCell } from '../wording.js';
 import { INK, MUTE, LINE, HEAD, ZEBRA, STATUS, SZ } from './palette.js';
 import { COUNTED_LEAVE_TEXT, TRIAL_TEXT, confidenceText } from './model.js';
 
@@ -82,14 +83,14 @@ export function renderDocx(model) {
     for (const block of model.conclusion) {
       if (block.variant === 'majorExcluded' && !model.hasMajor) continue;
       body.push(sub(block.label));
-      const rows = [[th('算法'), th('總修習節數'), th('曠課'), th('事假'), th('缺'), th('合計'), th('比例'), th('1/3 門檻'), th('判定'), th('還能再缺')]];
+      const rows = [[th('算法'), th('總修習節數'), th('曠課'), th('事假'), th('缺'), th('合計'), th('比例'), th('1/3 門檻'), th('判定'), th(GAP_HEAD)]];
       for (const r of block.rows) {
         const tone = r.reached ? [C.red, C.redBg] : r.level === 'near' ? [C.amber, C.amberBg] : [C.green, C.greenBg];
         rows.push([
           td(r.modeLabel, { b: true, fill: C.head, align: 'center' }), tc(r.total), tc(r.absent), tc(r.personal), tc(r.missing), tc(r.numerator, { b: true }),
           tc(r.percentText), tc(r.noSessions ? '—' : `${r.threshold} 節`),
           r.noSessions ? tc('無上課節數', { b: true, color: C.mute, fill: C.head }) : tc(r.reached ? '已達 1/3' : '未達', { b: true, color: tone[0], fill: tone[1] }),
-          tc(r.reached || r.noSessions ? '—' : r.remaining === 0 ? '不能再缺課' : `${r.remaining} 節`, { color: r.level === 'near' ? C.amber : undefined }),
+          tc(r.reached || r.noSessions ? '—' : gapCell(r.remaining), { color: r.level === 'near' ? C.amber : undefined }),
         ]);
       }
       body.push(table(rows, [1000, 1150, 760, 760, 760, 860, 960, 1106, 1450, 1060], { headerRows: 1 })); // 寬度總和與原本相同（9866）

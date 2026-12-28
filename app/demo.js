@@ -76,11 +76,14 @@ export function demoData() {
       { date: '2026-10-14', endDate: '2026-10-15', type: 'exam', label: '第一次期中考', source: src(3) },
       { date: '2026-11-05', type: 'mock', label: '學測模擬考', source: src(4) },
       { date: '2026-12-02', endDate: '2026-12-03', type: 'exam', label: '第二次期中考', source: src(5) },
-      { date: '2027-01-18', endDate: '2027-01-19', type: 'exam', label: '期末考', source: src(6) },
+      // 期末考：第一天全校整天；第二天高三整天，高一、高二考到中午就放學（下午當假日）
+      { date: '2027-01-18', type: 'exam', label: '期末考', source: src(6) },
+      { date: '2027-01-19', type: 'exam', label: '期末考', grades: [3], source: src(9) },
       { date: '2027-01-01', type: 'holiday', label: '元旦', source: src(7) },
     ],
     periodMarks: [
       { date: '2026-11-25', periods: [5, 6, 7], kind: 'activity', label: '校慶預演', source: src(8) },
+      { date: '2027-01-19', periods: [1, 2, 3, 4], kind: 'exam', label: '期末考', grades: [1, 2], dismiss: true, source: src(10) },
     ],
   };
 
