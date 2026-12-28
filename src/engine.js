@@ -55,7 +55,8 @@ export function resolveCredits(subject, subjectSettings, versions, semester, cou
   }
   const counts = new Set();
   for (const v of versions) {
-    if (v.endDate < semester.startDate || v.startDate > semester.endDate) continue;
+    // 日期空白＝沒有界線（學期日期還沒設定、最新一版沒有結束日）
+    if ((v.endDate || '9999-12-31') < (semester.startDate || '0000-01-01') || (v.startDate || '0000-01-01') > (semester.endDate || '9999-12-31')) continue;
     let odd = 0;
     let even = 0;
     for (const row of Object.values(v.cells ?? {})) {

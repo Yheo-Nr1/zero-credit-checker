@@ -8,6 +8,7 @@ import { termMenu, termSheetRows, termPromptBar, readOnlyBar, termWizard } from 
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
+import { useSchoolClassOrder } from './dashboard.js';
 import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf, syncCalendar, subjectOrder, timetableOf } from './model.js';
 import { CAL_RULES } from '../src/calendar-rules.js';
 import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, cancelPendingSheet, fixPendingMove, toggleKeepMove, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
@@ -32,7 +33,7 @@ import { scanFolder, defaultFolderChoice, folderQueue, filesFromEntries } from '
 import { pendKey, pendSource, ackPending, deletePending, restorePending, dismissMoveNotice } from './pending.js';
 import { settingsView, SECTION_KEYS } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting, rosterIssues } from './views/classes.js';
-import { importDialog } from './views/importview.js';
+import { importDialog, timetableSkipReason } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
 import { syncFixed, fixedRows, setFixedDates, semesterDateEdited, removeFixedItem, restoreFixedItems, addFixedItem, isRange, termOf } from './fixed.js';
 import { termRange } from '../src/fixed-events.js';
@@ -608,6 +609,7 @@ function parseRoute() {
 }
 
 function render() {
+  useSchoolClassOrder(app.data);   // 班序照全校課表（學校自己的順序）
   if (app.data && app.ui.cross === undefined) openingView();
   const r = parseRoute();
   if (!app.data || r.name === 'setup') {
@@ -2749,7 +2751,7 @@ async function readImport(kind, files, next = null, zipNote = null) {
     else mine[kind] = read[0];
     if (kind === 'roster') app.ui.impRoster = null;
     if (kind === 'ics') { app.ui.impIcsAccept = rememberedAccepts(app.data, mine.ics); app.ui.impIcsDrop = []; app.ui.impIcsAllRemoved = false; app.ui.impIcsAllHeld = false; }
-    if (kind === 'tt' && mine.tt) { app.ui.impTtClasses = null; app.ui.impTtReplace = ''; app.ui.impTtFrom = ''; if (!read[0].classes.length) mine.error = '這個檔案裡找不到高中部的課表。'; }
+    if (kind === 'tt' && mine.tt) { app.ui.impTtClasses = null; app.ui.impTtReplace = ''; app.ui.impTtFrom = ''; if (!read[0].classes.length) mine.error = timetableSkipReason(read[0]) === '教師個人課表，不是班級課表' ? '這個檔案是教師個人課表，不是班級課表。請改選各班的班級課表。' : '這個檔案裡找不到高中部的課表。'; }
   } catch (err) {
     console.error(err);
     app.ui.imp = { error: `無法預覽：${err.message}`, next, kind };
@@ -2937,9 +2939,10 @@ function applyTimetableList() {
   const labelOf = (v) => v.label || (v.startsFromRemark ? `${fmtDate(v.startDate, false)} 起課表` : '課表');
   let out;
   const undo = applyUndoable((data) => { out = applyTimetableFiles(data, files, chosen, { semester, labelOf, replaceSameDate: app.ui.impTtReplace === 'replace' }); });
-  undo.label = `已匯入 ${tts.length} 份課表`;
+  const n = tts.filter((tt) => tt.classes.length).length;   // 教師個人課表、初中部的檔是略過，不算
+  undo.label = `已匯入 ${n} 份課表`;
   app.ui.imp = {}; app.ui.impTtFroms = {};
-  toast(`已匯入 ${tts.length} 份課表：新增 ${out.versions ?? 0} 個版本${out.unchanged ? `（${out.unchanged} 班次已經匯入過，沒有重複新增）` : ''}${out.added ? `，新增檢核班級 ${out.added} 個` : ''}${out.replaced ? `；取代 ${out.replaced} 個舊版本` : ''}`);
+  toast(`已匯入 ${n} 份課表：新增 ${out.versions ?? 0} 個版本${out.unchanged ? `（${out.unchanged} 班次已經匯入過，沒有重複新增）` : ''}${out.added ? `，新增檢核班級 ${out.added} 個` : ''}${out.replaced ? `；取代 ${out.replaced} 個舊版本` : ''}`);
   continueImport(next);
 }
 function applyRoster() {

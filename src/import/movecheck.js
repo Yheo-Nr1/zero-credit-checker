@@ -210,6 +210,11 @@ export function checkMovesAgainstTimetable(movesPreview, versionsByClass, semest
         const already = confirmedBefore.has(`${m.subject ?? ''}|${content(m)}`);
         if (hit || already) {
           Object.assign(r, { status: 'ok', accepted: true, message: `「${m.subject ?? ''}」＝課表「${shown.subject}」${assumed ? '（用最早課表版本推定）' : ''}${forced ? '（用前一版課表比對）' : ''}` });
+        } else if (assumed && earliest) {
+          // 早於最早版本的日期用最早版本推定；推定的科目對不上，多半是開學時的課表和那一版不同（課表版本問題，不是單據寫錯）
+          const since = `${Number(earliest.startDate.slice(5, 7))}/${Number(earliest.startDate.slice(8, 10))}`;
+          Object.assign(r, { status: 'mismatch', severity: 'error', cause: 'version', message: `${slotOf(m.from)} 早於最早的課表版本（${since} 起），用那一版推定是「${shown.subject}」、單據寫「${m.subject}」：這張單和那一天的課表可能不是同一版，請確認` });
+          problems.push({ row: info.get(m.id)?.mv.row, at: slotOf(m.from), why: `早於最早課表版本（${since} 起），推定的「${shown.subject}」和單據的「${m.subject}」不同`, cause: 'version' });
         } else {
           Object.assign(r, { status: 'mismatch', severity: 'error', cause: 'subject', message: `${slotOf(m.from)} 課表是「${shown.subject}」，單據寫「${m.subject}」；按確認後整張一起套用，把「${shown.subject}」移到 ${slotOf(m.to)}` });
           if ((options.learned ?? []).some((a) => a.classKey === ck && a.hint === m.subject && a.subject === shown.subject)) r.suggested = true;

@@ -10,6 +10,7 @@ import { attPreview, failedFiles } from './attendance.js';
 import { askable, reviewBlock } from './mvreview.js';
 import { seatName } from './overview.js';
 import { carryBlock } from './deductions.js';
+import { calRulesOf, ruleDecidingItem } from '../../src/calendar-rules.js';
 import { KIND_NAME, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, heldText } from '../importbatch.js';
 
 const SEV = { error: 'danger', warning: 'warn', info: 'info' };
@@ -138,12 +139,18 @@ function warnList(ws) {
 
 function icsPreview(app, cal) {
   const sem = cal.semester;
-  const review = cal.reviewItems ?? [];
-  const accepted = new Set(app.ui.impIcsAccept ?? []);
-  const auto = cal.items.filter((i) => i.accepted);
+  // 開著的行事曆判讀規則會決定的項目不用再問（清單第 17 項：照規則自動判讀，不逐筆確認）
+  const rules = calRulesOf(app.data.settings);
+  const all = cal.reviewItems ?? [];
+  const review = all.filter((i) => !ruleDecidingItem(i, rules));
+  const ruledActs = all.filter((i) => ruleDecidingItem(i, rules) === 'activity');
+  const ruledExams = all.filter((i) => ruleDecidingItem(i, rules) === 'examWholeDay');
+  const open = new Set(review.map(srcOf));
+  const accepted = new Set((app.ui.impIcsAccept ?? []).filter((s) => open.has(s)));
+  const auto = [...cal.items.filter((i) => i.accepted), ...ruledExams.map((i) => ({ ...i, periods: null }))];
   const n = auto.length + accepted.size;
   const fromFile = sem && cal.semesterSource !== 'existing';
-  const ignored = (cal.items ?? []).filter((i) => i.decision === 'ignore');
+  const ignored = [...ruledActs.map((i) => ({ ...i, reason: '學校活動照常上課（行事曆判讀規則，可在「設定」關掉）' })), ...(cal.items ?? []).filter((i) => i.decision === 'ignore')];
   const outside = (cal.stats.events ?? 0) - (cal.stats.inSemester ?? 0);
   const picked = review.filter((i) => accepted.has(srcOf(i))).length;
   const { removed, held } = sem ? calendarImportChanges(app.data, cal, { acceptedSources: [...accepted] }) : { removed: [], held: [] };   // 沒有學期不能套用
@@ -157,7 +164,7 @@ function icsPreview(app, cal) {
   return {
     title: '匯入行事曆：先確認再套用',
     sub: `${cal.fileName ?? ''}${cal.calendarName ? `・${cal.calendarName}` : ''}`,
-    pills: html`<span class="pill ok">✓ 自動採用 ${auto.length}</span><span class="pill warn">! 待確認 ${review.length}</span><span class="pill info">● 略過 ${cal.stats.ignored}</span>`,
+    pills: html`<span class="pill ok">✓ 自動採用 ${auto.length}</span>${review.length ? html`<span class="pill warn">! 待確認 ${review.length}</span>` : ''}<span class="pill info">● 略過 ${ignored.length}</span>`,
     body: html`
       <p class="small muted">開學日、休業式、假日、考試會自動判讀；不確定的標黃，勾選要採用的項目。標記存成全校一份，依年級、班級套到各班。</p>
       ${fromFile ? html`<div class="toolbar"><span class="strong">學期</span>
@@ -189,7 +196,7 @@ function icsPreview(app, cal) {
   };
 }
 const srcOf = (i) => i.source;   // 與標記的來源代碼相同（classifyCalendar 產生；沒有 UID 的事件用雜湊）
-const scope = (i) => (i.classes?.length ? i.classes.join('、') : i.grades?.length ? i.grades.map((g) => ({ 10: '高一', 11: '高二', 12: '高三' })[g] ?? g).join('、') : '全部班級');
+const scope = (i) => (i.classes?.length ? i.classes.join('、') : i.grades?.length ? i.grades.map((g) => ({ 1: '高一', 2: '高二', 3: '高三', 10: '高一', 11: '高二', 12: '高三' })[g] ?? g).join('、') : '全部班級');
 
 function ttPreview(app, tt) {
   const chosen = new Set(app.ui.impTtClasses ?? defaultTimetableChoice(app.data, tt));
@@ -267,6 +274,18 @@ function ttPreview(app, tt) {
   };
 }
 
+/**
+ * 整份檔沒有高中部班級課表、而且讀到的都是別種表（教師個人課表、初中部）：這份是略過，不是讀錯。
+ * 回傳略過的原因；不是這種檔回傳 null。
+ */
+export function timetableSkipReason(tt) {
+  const rs = tt.classes.length ? [] : tt.skipped ?? [];
+  if (!rs.length) return null;
+  if (rs.some((r) => r.reason.startsWith('教師個人課表'))) return '教師個人課表，不是班級課表';
+  if (rs.every((r) => r.reason === '非高中部班級')) return '沒有高中部班級';
+  return null;
+}
+
 /** 多份課表：一張清單確認各檔的發布日，按一次匯入 */
 function ttListPreview(app, tts) {
   const { startDate, endDate } = app.data.semester;
@@ -294,18 +313,22 @@ function ttListPreview(app, tts) {
     const gap = sem ? starts.filter((g) => g.first && !g.opening && g.at > sem.startDate) : [];
     const startLines = starts.map((g) => html`<div>${g.n} 班${!g.at ? '整學期（學期日期還沒設定）' : `從${g.opening ? `開學日 ${fmtDate(g.at, false)}` : ` ${fmtDate(g.at, false)}`}${g.remark ? '（備註）' : ''}`}</div>`);
     const gapLines = gap.map((g) => html`<div>! ${g.n} 班在 ${fmtDate(sem.startDate, false)}～${fmtDate(prevDay(g.at), false)} 沒有課表</div>`);
+    const skip = timetableSkipReason(tts[i]);
+    if (skip) return html`<span class="muted">略過：${skip}</span>`;
     if (!added && !parts.length) return tts[i].classes.length ? '沒有變更' : '✕ 找不到高中部課表';
     return html`${startLines}${gapLines}${parts.length ? html`<div>${parts.join('・')}</div>` : ''}`;
   };
   const ready = !needDate && (!conflicts || choice) && classes.length;
+  const skipped = tts.filter((tt) => timetableSkipReason(tt)).length;
+  const useful = tts.length - skipped;
   return {
-    title: `匯入 ${tts.length} 份課表：確認發布日再套用`,
+    title: `匯入 ${useful} 份課表：確認發布日再套用`,
     sub: '依發布日由早到晚套用',
-    pills: html`<span class="pill ok">✓ ${tts.length} 個檔、${classes.length} 班</span>`,
+    pills: html`<span class="pill ok">✓ ${useful} 份課表、${classes.length} 班</span>${skipped ? html` <span class="pill">另有 ${skipped} 個檔不是高中部班級課表，略過</span>` : ''}`,
     body: html`
       <p class="small muted">發布日已照各檔的備註與檔名預填，可以改。各班的第一份課表從開學日起用（備註寫了日期的照備註），之後的課表從發布日起用；實際起用日寫在右欄。</p>
       <div class="scroll"><table class="t"><thead><tr><th>檔案</th><th>班級數</th><th>發布日</th><th>各班從哪天起用</th></tr></thead>
-        <tbody>${tts.map((tt, i) => html`<tr class="${countOf(i, (p) => p.status === 'conflict' || p.status === 'needdate') || !tt.classes.length ? 'row-warn' : ''}">
+        <tbody>${tts.map((tt, i) => timetableSkipReason(tt) ? html`<tr class="muted"><td class="l">${tt.fileName}</td><td>0</td><td>—</td><td class="small l">${result(i)}</td></tr>` : html`<tr class="${countOf(i, (p) => p.status === 'conflict' || p.status === 'needdate') || !tt.classes.length ? 'row-warn' : ''}">
           <td class="l">${tt.fileName}</td><td>${tt.classes.length}</td>
           <td><input type="date" value="${typed[i] ?? timetablePublishDate(tt, sem) ?? ''}" data-action="tt-file-from" data-i="${i}" aria-label="${tt.fileName} 的發布日" ${sem ? html`min="${sem.startDate}" max="${sem.endDate}"` : ''}></td>
           <td class="small l">${result(i)}${typed[i] && !inSem(typed[i]) ? html`<div>! ${typed[i]} 不在學期內，沒有採用</div>` : ''}</td></tr>`)}</tbody></table></div>
@@ -315,7 +338,7 @@ function ttListPreview(app, tts) {
         <p class="small muted">預設全校每班都檢核；不想檢核的班取消勾選，之後也能在「設定」改。</p>
         <div class="chips">${classes.map((c) => html`<label class="check small"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''}> ${c.className}</label>`)}</div></fieldset>`,
     note: needDate ? '請先填缺的發布日。按套用前不會改動任何資料。' : conflicts && !choice ? '請先選擇要不要取代舊版本。按套用前不會改動任何資料。' : '按套用前不會改動任何資料。',
-    apply: html`<button class="btn primary" data-action="tt-apply-many" ${ready ? '' : 'disabled'}>套用 ${tts.length} 份課表${chosen.size ? `（檢核 ${chosen.size} 班）` : ''}</button>`,
+    apply: html`<button class="btn primary" data-action="tt-apply-many" ${ready ? '' : 'disabled'}>套用 ${useful} 份課表${chosen.size ? `（檢核 ${chosen.size} 班）` : ''}</button>`,
   };
 }
 

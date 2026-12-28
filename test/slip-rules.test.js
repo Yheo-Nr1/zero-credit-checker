@@ -105,6 +105,15 @@ test('早於最早課表版本的學期內日期：用最早版本推定並標�
   assert.deepEqual(r.map((x) => [x.status, !!x.versionAssumed]), [['ok', true], ['ok', false]]);
 });
 
+test('早於最早課表版本、推定的科目對不上：歸課表版本問題，不當成單據寫錯', () => {
+  const late = { ...V, startDate: TUE };
+  const r = checkMovesAgainstTimetable(preview(sheet(1, '2026-09-01', [['英', MON, TUE], ['數', TUE, MON]])), { 甲: [late] }, SEM).results;
+  assert.equal(r[0].cause, 'version');
+  assert.ok(!r[0].versionHint, '沒有更早的版本可改用，不出「改用前一版」');
+  assert.match(r[0].message, /早於最早的課表版本/);
+  assert.equal(r[1].cause, 'version');
+});
+
 test('使用者確認過的科目寫法：記住、下次只帶入建議、可刪除', async () => {
   const { emptyData, newSchoolClass } = await import('../app/model.js');
   const { applyMovesImport, forgetAlias } = await import('../app/school.js');

@@ -16,7 +16,14 @@ test('匯入預覽：待確認項目有全選／全部不選與已勾筆數；�
   const c = cal();
   assert.ok(c.reviewItems.length >= 1);
   assert.ok(c.stats.ignored >= 1);
-  const app = { data: demoData(), ui: { ...freshUi(), imp: { ics: c }, impIcsAccept: [] } };
+  const data = demoData();
+  // 判讀規則開著（預設）：活動照常上課，不列待確認，歸到略過（清單第 17 項）
+  const ruled = String(importDialog({ data, ui: { ...freshUi(), imp: { ics: c }, impIcsAccept: [] } }));
+  assert.doesNotMatch(ruled, /data-action="ics-all"/);
+  assert.match(ruled, /學校活動照常上課（行事曆判讀規則/);
+  // 使用者在設定關掉「活動照常上課」：才逐筆待確認
+  data.settings.calRules = { ...(data.settings.calRules ?? {}), activity: false };
+  const app = { data, ui: { ...freshUi(), imp: { ics: c }, impIcsAccept: [] } };
   const html = String(importDialog(app));
   assert.match(html, /data-action="ics-all" data-value="1"/);
   assert.match(html, new RegExp(`已勾 0／${c.reviewItems.length} 筆`));

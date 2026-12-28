@@ -32,7 +32,22 @@ export const gradeOfClass = (data, c) => normGrade(c.grade ?? schoolClassOf(data
 /** 班名排序：甲乙丙丁依天干順序（筆畫排序會把乙排在甲前面） */
 const STEMS = '甲乙丙丁戊己庚辛壬癸';
 const classOrder = (name) => String(name).replace(/[甲乙丙丁戊己庚辛壬癸]/g, (c) => String(STEMS.indexOf(c)));
-export const compareClassName = (a, b) => classOrder(a).localeCompare(classOrder(b), 'zh-Hant', { numeric: true });
+/**
+ * 學校自己的班序（班名不是甲乙丙丁時）：照匯入的全校課表裡的順序。
+ * 課表檔是學校排的，順序就是學校的班序；字的筆畫或字碼排出來的順序不對。
+ * 兩班都在課表裡才照這個順序，否則照班名（天干依甲乙丙丁）。
+ */
+let SCHOOL_ORDER = new Map();
+const baseName = (name) => String(name).trim().replace(/班$/, '');
+export function useSchoolClassOrder(data) {
+  SCHOOL_ORDER = new Map(Object.values(data?.school?.classes ?? {}).map((c, i) => [baseName(c.className), i]));
+}
+export const compareClassName = (a, b) => {
+  const x = SCHOOL_ORDER.get(baseName(a));
+  const y = SCHOOL_ORDER.get(baseName(b));
+  if (x != null && y != null && x !== y) return x - y;
+  return classOrder(a).localeCompare(classOrder(b), 'zh-Hant', { numeric: true });
+};
 
 /** 學期裡這班的上課日（週一到週五，扣掉整天放假、天災停課） */
 export function schoolDays(data, cls) {

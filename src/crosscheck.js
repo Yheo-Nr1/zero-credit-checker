@@ -356,7 +356,7 @@ export function recompute(input) {
     if (set != null) return Number.isInteger(set) && set >= 0 ? set : null;
     const seen = new Set();
     for (const v of versions) {
-      if (v.endDate < sem.startDate || v.startDate > sem.endDate) continue;
+      if ((v.endDate || '9999-12-31') < (sem.startDate || '0000-01-01') || (v.startDate || '0000-01-01') > (sem.endDate || '9999-12-31')) continue;
       let odd = 0, even = 0;
       for (const row of Object.values(v.cells ?? {})) {
         for (const [p, cell] of Object.entries(row ?? {})) {

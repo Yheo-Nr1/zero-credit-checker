@@ -105,6 +105,17 @@ export function applyCalendarRules(cal, rules, { amLast = 4 } = {}) {
   return out;
 }
 
+/**
+ * 匯入預覽用：待確認的這一筆，套用後會被哪一條開著的規則決定（決定了就不用再問）。
+ * activity＝照常上課；examWholeDay＝有考的年級整天不上課。沒有規則決定的回傳 null（仍要使用者確認）。
+ */
+export function ruleDecidingItem(item, rules) {
+  const t = item.decision;
+  if (rules.activity && (t === 'activity' || t === 'opening')) return 'activity';
+  if (rules.examWholeDay && t === 'exam' && !item.gradesUnclear && !ADMIN_REASON.test(item.reason ?? '')) return 'examWholeDay';
+  return null;
+}
+
 /** 關掉一條規則：拿掉它加的、放回它拿走的 */
 export function unapplyCalendarRule(cal, key) {
   const out = clone(cal ?? {});

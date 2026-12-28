@@ -73,6 +73,16 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   }
   const alerts = students.filter((s) => s.absentAlert).sort((a, b) => b.absentTotal - a.absentTotal);
   const heldNames = [...new Set(held.map((x) => x.sr.subject))];
+  // 跨班範圍：暫停判定依班分組，不把某一班的暫停寫成「全校這一科暫停」
+  const heldByClass = [];
+  if (cross) for (const { st, sr } of held) {
+    const key = st.classId ?? '';
+    let g = heldByClass.find((x) => x.classId === key);
+    if (!g) heldByClass.push(g = { classId: key, className: st.className ?? '', subjects: [], why: sr.hold[0].message });
+    if (!g.subjects.includes(sr.subject)) g.subjects.push(sr.subject);
+  }
+  const heldShort = cross ? heldByClass.map((g) => `${g.className} ${g.subjects.length} 科`).join('、') : heldNames.join('、');
+  const heldCount = cross ? `${heldByClass.length} 班有科目暫停判定` : `${heldNames.length} 科暫停判定`;
   const issues = issuesFor(app, cls, result);
   const status = finalStatus(result, issues);
   const classHolds = checksOf(result, cross).filter(isClassHold);
@@ -96,7 +106,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   setListOrder(app, [...reached.map((x) => who(x.st)), ...warnOnly.map((x) => who(x.st)), ...(app.ui.ovMatrix ? students.map(who) : [])]);
   const sentence = unknown
     ? `—　${unknown}${unknown === '整班暫停判定' ? '' : '，不代表沒有缺課'}`
-    : `${lastDate ? `截至 ${fmtDate(lastDate, false)}：` : ''}${zero(reached.length, `${reached.length} 人已達 1/3`, '沒有人達 1/3')}、${zero(warnOnly.length, `${reached.length ? '另 ' : ''}${warnOnly.length} 人要預警`, reached.length ? '沒有其他人要預警' : '沒有人要預警')}、${zero(heldNames.length, `${heldNames.length} 科暫停判定`, '沒有科目暫停判定')}`;
+    : `${lastDate ? `截至 ${fmtDate(lastDate, false)}：` : ''}${zero(reached.length, `${reached.length} 人已達 1/3`, '沒有人達 1/3')}、${zero(warnOnly.length, `${reached.length ? '另 ' : ''}${warnOnly.length} 人要預警`, reached.length ? '沒有其他人要預警' : '沒有人要預警')}、${zero(heldNames.length, heldCount, '沒有科目暫停判定')}`;
   const next = trial ? '這是參考試算，不能當正式結果，也不能下載證據報告。'
     : status.blockedAll ? '先把下面的原因處理完（調課單要先確認都匯入了），才能下載證據報告。'
       : status.key === 'yes' ? (issues.open.length ? `可以下載報告了；另有 ${issues.open.length} 件可再核對，不影響結論。` : '可以下載報告了。')
@@ -184,7 +194,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
           <button type="button" class="ov-tile warn" data-action="goto-reasons" data-v="ov-near"><span>! 預警 ${near.numerator}/${near.denominator}</span><b>${warnOnly.length} 人</b></button>
           <button type="button" class="ov-tile info" data-action="goto-reasons" data-v="ov-near"><span>提醒 ${remindFor(near).numerator}/${remindFor(near).denominator}</span><b>${onlyRemind} 人</b></button>
         </div>`}
-        ${heldNames.length ? html`<p class="small st-warn">! ${heldNames.length} 科暫停判定：${heldNames.join('、')}</p>` : ''}
+        ${heldNames.length ? html`<p class="small st-warn">! ${heldCount}：${heldShort}</p>` : ''}
         ${total ? html`<div class="ov-foot"><div class="ov-progress"><progress max="${total}" value="${issues.done.length}" aria-label="處理進度"></progress><span class="small">已處理 ${issues.done.length}／共 ${total} 件</span></div>
         ${issues.open.length ? html`<button type="button" class="btn sm" data-action="goto-reasons">看原因清單 ↓</button>` : ''}</div>` : ''}
       </div>
@@ -194,7 +204,8 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
     ${cross ? duplicateMessages(app.data).map((m) => html`<div class="note warn">! ${m}</div>`) : ''}
 
     <div class="ov-cards">${reachedCard}${warnCard}${absentCard}</div>
-    ${heldNames.map((s) => { const item = issueOf(s); const why = held.find((x) => x.sr.subject === s).sr.hold[0].message; return html`<p class="note ov-held">暫停　<b>${s}</b>暫停判定：${why}，修好前名單不含這一科。${item ? html` <a class="btn sm" href="#/todo?item=${encodeURIComponent(item.id)}">去處理</a>` : ''}</p>`; })}
+    ${cross ? heldByClass.map((g) => { const item = issues.open.find((x) => x.classId === g.classId && g.subjects.some((s) => x.subjects.has(s))); const list = g.subjects.length > 4 ? `${g.subjects.slice(0, 4).join('、')}等 ${g.subjects.length} 科` : g.subjects.join('、'); return html`<p class="note ov-held">暫停　<b>${g.className}</b> ${list}暫停判定：${g.why}，修好前這班名單不含這些科目。${item ? html` <a class="btn sm" href="#/todo?item=${encodeURIComponent(item.id)}">去處理</a>` : ''}</p>`; }) : ''}
+    ${cross ? '' : heldNames.map((s) => { const item = issueOf(s); const why = held.find((x) => x.sr.subject === s).sr.hold[0].message; return html`<p class="note ov-held">暫停　<b>${s}</b>暫停判定：${why}，修好前名單不含這一科。${item ? html` <a class="btn sm" href="#/todo?item=${encodeURIComponent(item.id)}">去處理</a>` : ''}</p>`; })}
     ${pend.length ? html`<p class="note ov-held">${pend.length} 位學生的缺曠驗算不一致（${pend.slice(0, 5).map((st) => seatName(st.student)).join('、')}${pend.length > 5 ? '⋯' : ''}），各科標「待驗算」，不列入名單。</p>` : ''}
     ${temp ? html`<p class="small muted">${temp} 人次含「缺」，判定是暫定的。「缺」自返校日起超過一個月仍未請假才轉曠課。</p>` : ''}
 

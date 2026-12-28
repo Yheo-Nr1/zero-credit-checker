@@ -166,6 +166,8 @@ export function rosterProblemsFor(roster, keys) {
 /** 名單預覽預設勾哪些班：已經在檢核的班；都沒有而且只有一班，就勾那一班 */
 export function defaultRosterChoice(data, groups) {
   const tracked = groups.filter((g) => data.classes.some((c) => (c.id === g.classId || c.classKey === g.key) && c.scope !== 'none')).map((g) => g.key);
+  // 還沒有任何班級（全新開始、先匯入名冊）：全校版預設每班整班檢核，名冊上的班全勾
+  if (!data.classes.length) return groups.map((g) => g.key);
   return tracked.length ? tracked : groups.length === 1 ? [groups[0].key] : [];
 }
 

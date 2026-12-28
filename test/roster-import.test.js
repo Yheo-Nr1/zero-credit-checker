@@ -81,6 +81,8 @@ test('加入名單：已在名單的人不重複；沒寫班名的加到目前�
   assert.deepEqual(groups.map((g) => [g.name, g.students.length]), [['高一甲班', 2], ['高一乙', 1]]);
   assert.deepEqual(skipped.map((s) => s.reason), ['same_no']);
   assert.deepEqual(defaultRosterChoice(data, groups), ['高一甲']);
+  // 還沒有任何班級（先匯入全校名冊）：名冊上的班全勾
+  assert.deepEqual(defaultRosterChoice(emptyData(), groups), groups.map((g) => g.key));
   assert.equal(addRoster(data, groups, ['高一甲']), 2);
   assert.equal(data.classes[0].students.length, 3);
   assert.equal(data.classes.length, 1);
@@ -93,10 +95,13 @@ test('加入名單：已在名單的人不重複；沒寫班名的加到目前�
 test('預覽對話框：列出讀不準的列與重複的人，有全選', async () => {
   const app = { data: emptyData(), ui: { ...freshUi(), imp: { roster: { ...await parseRosterFile(makeXlsx(blocks())), fileName: '名冊.xlsx' } } } };
   const html = String(importDialog(app));
-  // 讀不準只算勾選的班（設計稿第二份第 26 項）：還沒勾班時不列
-  assert.doesNotMatch(html, /讀不準、沒有匯入的列/);
-  assert.match(html, /data-action="roster-all" data-value="1"/);
-  assert.match(html, /data-action="roster-apply" disabled/);   // 沒有檢核中的班、又不只一班：預設不勾
+  // 全校版：還沒有任何班時，名冊的班預設全勾（清單第 1 項「預設全校」）
+  assert.match(html, /data-action="roster-apply" >|data-action="roster-apply"(?! disabled)/);
+  assert.match(html, /data-action="roster-all" data-value=""/);
+  // 讀不準只算勾選的班（設計稿第二份第 26 項）：一班都不勾時不列
+  app.ui.impRoster = [];
+  assert.doesNotMatch(String(importDialog(app)), /讀不準、沒有匯入的列/);
+  assert.match(String(importDialog(app)), /data-action="roster-apply" disabled/);
   app.ui.impRoster = ['高一甲'];
   assert.match(String(importDialog(app)), /加入 3 位學生/);
   app.ui.impRoster = ['高一乙'];
