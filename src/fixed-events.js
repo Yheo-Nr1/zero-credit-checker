@@ -283,7 +283,9 @@ export function resolveFixed({ term, items, marks = [], semester = {}, manual = 
     }
     if (item.user) {
       const found = item.id === 'typhoon' ? cal.filter((m) => typeOf(m) === 'typhoon') : cal.filter((m) => typeOf(m) === 'makeup');
-      if (hand.length) add({ ...base, source: 'manual', dates: hand.map((x) => x.date).sort(), entries: hand });
+      // 停課日可以填連續多天（「到」那一欄）：每一天都扣，週末不算；補行上課日一筆一天
+      const span = (x) => (item.id === 'typhoon' && x.endDate && x.endDate > x.date ? eachDay(x.date, x.endDate).filter((d) => !isWeekend(d)) : [x.date]);
+      if (hand.length) add({ ...base, source: 'manual', dates: [...new Set(hand.flatMap(span))].sort(), entries: hand });
       else if (found.length) add({ ...base, source: 'cal', dates: [...new Set(found.flatMap((m) => (typeOf(m) === 'makeup' ? [m.date] : datesOf(m))))].sort(), matched: found.map(key) });
       else add({ ...base, source: 'none' });
       continue;
