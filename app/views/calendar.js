@@ -65,7 +65,7 @@ export function calendarView(app, cls, scoped = {}) {
           action: html`<button class="btn" data-action="sem-save">儲存學期日期</button>` },
       )}
       ${onlineCalendar(app)}
-      <p><button class="btn ghost" data-action="cal-new">＋ 手動新增行事曆項目</button>${app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`}</p>
+      <div class="actions"><button class="btn ghost" data-action="cal-new">＋ 手動新增行事曆項目</button>${app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`}</div>
       ${fixedTable(app)}
       ${deductionDialogs(app, cls)}${fixedDateDialog(app)}${fixedNewDialog(app)}
     </div>`;
