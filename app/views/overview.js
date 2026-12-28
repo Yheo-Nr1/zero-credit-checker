@@ -7,6 +7,7 @@ import { movesStatus } from './movesconfirm.js';
 import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
 import { rangeName } from './rangecard.js';
 import { crossPanel } from './crosspanel.js';
+import { gapShort } from '../../src/wording.js';
 import { html, raw, modeLabel, verdictView, fmtDate, periodLabel, officialOf, officialResult, reportModeOf, splitText, icon } from '../ui.js';
 import { MODES } from '../../src/index.js';
 import { reportItems } from '../report.js';
@@ -141,7 +142,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
     <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${headCount(warnOnly.length, warnCount)}${warn.length > warnOnly.length ? '（已達的人列在左邊）' : ''}${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
     ${warn.map(({ st, near: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}</div>
-      ${list.map((sr) => { const r = numbers(sr); return ovLine('warn', subjHref(st, sr.subject), sr.subject, `再缺 ${r.remaining + 1} 節`, r, doubtMark(doubt(st, sr.subject))); })}
+      ${list.map((sr) => { const r = numbers(sr); return ovLine('warn', subjHref(st, sr.subject), sr.subject, gapShort(r.remaining), r, doubtMark(doubt(st, sr.subject))); })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button></div>
     </div>`)}
     ${warn.length ? '' : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人要預警。'}</p>`}

@@ -15,3 +15,6 @@ export const gapCell = (remaining) => { const g = gapOf(remaining); return g == 
 
 /** 一句話：「差 3 節達 1/3 門檻」，差 1 節寫「不能再缺課，再缺 1 節就達 1/3 門檻」 */
 export const gapSentence = (remaining) => { const g = gapOf(remaining); return g == null ? '' : g === 1 ? `${NO_MORE}，再缺 1 節就達 1/3 門檻` : `差 ${g} 節達 1/3 門檻`; };
+
+/** 清單短句：「差 2 節達門檻」；差 1 節寫「不能再缺課」 */
+export const gapShort = (remaining) => { const g = gapOf(remaining); return g == null ? '' : g === 1 ? NO_MORE : `差 ${g} 節達門檻`; };

@@ -1,6 +1,7 @@
 // 檢核結果頁的明細抽屜（清單 27-5）：一位學生、一科的逐週缺課、每次缺席與扣掉的節次。
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
+import { gapSentence } from '../../src/wording.js';
 import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes, markBadge } from '../ui.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
 import { DEFAULT_NEAR } from '../../src/constants.js';
@@ -25,7 +26,7 @@ const lines = (result, st, subject, mode, variant, doubt) => {
     <p class="dr-big"><b>缺 ${r.numerator} 節</b>／總節數 ${r.total}（門檻 ${third}）</p>
     ${r.numerator ? html`<p class="dr-split">${splitText(r, true)}</p>` : ''}
     ${doubtMark(doubt)}
-    <p class="small">達預警 ${frac(near)} 是 ${warnAt} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `再缺 ${r.remaining + 1} 節就達 1/3。`}</p>
+    <p class="small">達預警 ${frac(near)} 是 ${warnAt} 節、達 1/3 是 ${third} 節。${r.reached ? `已超過 1/3 共 ${r.numerator - third} 節。` : `${gapSentence(r.remaining)}。`}</p>
     <h3>每週缺課</h3>
     ${weeks.length ? html`<ul class="dr-weeks">${weeks.map((w) => { const c = crossed(w, third) ? 'third' : crossed(w, warnAt) ? 'quarter' : ''; return html`<li class="${c}">
       <span>第 ${w.week} 週</span><span class="dr-bar"><i style="width:${(w.counted / max * 100).toFixed(0)}%"></i></span><span>${w.counted} 節${w.counted ? `（${splitText(countTypes(w.absences.filter((a) => a.countsTowardThird)))}）` : ''}${c === 'third' ? '　✕ 這週達 1/3' : c === 'quarter' ? `　! 這週達 ${frac(near)}` : ''}</span></li>`; })}</ul>` : html`<p class="small muted">沒有缺課。</p>`}

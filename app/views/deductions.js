@@ -81,13 +81,18 @@ export const examKey = (e) => `${e.source}|${e.date}|${e.endDate ?? ''}|${(e.gra
  * 要確認扣法的考試：整天扣除、還沒按過「整天考」的。每筆三種情形各一顆按鈕；
  * 選「半天考」打開修改視窗、預先勾好上午的節次（考完放學另勾「考完就放學」），使用者確認節次後存檔。
  */
+/** 還沒確認怎麼扣的整天考試（狀態列與考試確認卡共用） */
+export function unconfirmedExams(data) {
+  const ok = new Set(data.settings.examWholeOk ?? []);
+  return wholeDayExams(data).filter((e) => !ok.has(examKey(e)));
+}
+
 function examBanner(app) {
-  const ok = new Set(app.data.settings.examWholeOk ?? []);
-  const list = wholeDayExams(app.data).filter((e) => !ok.has(examKey(e)));
+  const list = unconfirmedExams(app.data);
   if (!list.length) return '';
   return html`<section class="card exam-card no-print" role="status" aria-labelledby="exam-card-h">
     <div class="card-head"><h2 id="exam-card-h"><span class="t-warn">!</span> 有 ${list.length} 筆考試要確認怎麼扣</h2></div>
-    <p class="small muted">考試有三種情形：${EXAM_CASES.map(([, n, t]) => `${n}＝${t}`).join('；')}。同一次考試各天或各年級不同時，先按「修改」把那幾天或年級分成另一筆。</p>
+    <p class="small muted">每筆選一種扣法；同一次考試各天或各年級不同時，先在下面的表格按那一筆修改、分開設定。</p>
     <ul class="exam-list">${list.map((e) => html`<li><span class="exam-what"><b>${e.label || '考試'}</b><span class="small muted">${dateText(e)}・${scopeText(e)}</span></span>
       <span class="seg" role="group" aria-label="${e.label || '考試'}怎麼扣">${EXAM_CASES.map(([k, n]) => html`<button type="button" class="btn sm" data-action="exam-case" data-v="${k}" ${refAttrs(e.ref)}>${n}</button>`)}</span></li>`)}</ul>
   </section>`;

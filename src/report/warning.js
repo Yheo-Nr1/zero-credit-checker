@@ -156,7 +156,7 @@ export function buildWarningSlip(result, opts) {
   const nearText = fractionText(result.meta?.near);
   const periodText = periodsText(result.meta?.countedPeriods);
   const say = (s) => (s.level === 'reached' ? `「${s.subject}」缺課已達全學期三分之一`
-    : s.left > 1 ? `「${s.subject}」再缺 ${s.left} 節就達三分之一` : `「${s.subject}」${NO_MORE}，再缺 1 節就達三分之一`);
+    : s.left > 1 ? `「${s.subject}」差 ${s.left} 節達三分之一門檻` : `「${s.subject}」${NO_MORE}，再缺 1 節就達三分之一`);
   const urgent = subjects.filter((s) => s.level === 'reached' || s.level === 'near');
   const headline = urgent.length ? `提醒您：貴子弟${urgent.slice(0, 4).map(say).join('；')}${urgent.length > 4 ? `；另有 ${urgent.length - 4} 科缺課也達${nearText}以上，見下表` : ''}。`
     : held.length ? `${subjects.length ? `其餘科目缺課都未達${nearText}；` : ''}${held.length} 科暫停判定，處理後才知道是否達到。`

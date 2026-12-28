@@ -6,7 +6,7 @@ import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolde
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
-import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf } from './model.js';
+import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf } from './model.js';
 import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, cancelPendingSheet, fixPendingMove, toggleKeepMove, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
@@ -30,7 +30,7 @@ import { settingsView, SECTION_KEYS } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
-import { refKey, schoolEntries, formPreview, examKey } from './views/deductions.js';
+import { refKey, schoolEntries, formPreview, examKey, unconfirmedExams } from './views/deductions.js';
 import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
 import { movesView, manualValue, weekdayNote } from './views/moves.js';
 import { manualCheck, sideNote, goBlock } from './views/movecheck.js';
@@ -233,7 +233,12 @@ async function useFolder(dir, { fresh = false, intent = '' } = {}) {
   app.saver = new AutoSaver(store, { onStatus: setStatus });
   app.mode = 'folder';
   app.recalled = null;
-  if (data) { app.data = data; app.save = { state: 'saved', savedAt: null, loaded: true }; app.ui = resetUi(app.ui); }
+  const moved = data && migrationNoteOf(data);
+  if (moved) {
+    // 一次性移轉（改成全校檢核）：先把資料夾裡移轉前的存檔備份一份，再存新版
+    try { await store.backupCurrent(); } catch (e) { problem(`無法先備份移轉前的存檔（${e.message}），沒有開啟。請先把資料夾裡的 0學分資料.json 另存一份再試。`); return; }
+  }
+  if (data) { app.data = data; app.save = { state: 'saved', savedAt: null, loaded: true }; app.ui = resetUi(app.ui); if (moved) app.saver.schedule(app.data); }
   else {
     if (!app.data || fresh) { app.data = emptyData(); app.ui = resetUi(app.ui); }   // 沿用目前資料（換到空資料夾）時畫面暫存不動
     app.saver.schedule(app.data);
@@ -241,6 +246,13 @@ async function useFolder(dir, { fresh = false, intent = '' } = {}) {
   app.rev++;
   if (!location.hash || location.hash === '#/setup') location.hash = app.data.classes.length ? '#/overview' : '#/classes';
   render();
+  if (moved) showMigration(data);
+}
+
+/** 讀進舊存檔時做過的一次性移轉，畫面上說一次 */
+function showMigration(data) {
+  const m = migrationNoteOf(data);
+  if (m?.schoolWide) toast(`已轉成全校檢核：${m.schoolWide} 班改為整班。要排除某班，到「設定」的「檢核範圍（進階）」改。`);
 }
 
 /**
@@ -347,10 +359,16 @@ function focusedClass(route, id = 'class-switch') {
   return select ? html`<span class="class-focus"><span class="lbl" aria-hidden="true">目前查看</span>${select}</span>` : '';
 }
 
+/** 頁面上還要決定的事：寫進狀態列，不寫「已完成」 */
+function pageWarn(key) {
+  if (key !== 'calendar' || !app.data) return '';
+  const n = unconfirmedExams(app.data).length;
+  return n ? `有 ${n} 筆考試要確認怎麼扣（整天考、半天考後照常上課、半天考後放學）` : '';
+}
 /** 各步驟卡上的資料更新日：課表、調課單、缺曠 */
 function stepDates() {
   const d = dataDates(app.data);
-  const when = (x) => (x.state === 'date' ? (x.from === 'issued' ? `${fmtDate(x.date, false)} 發單` : x.from === 'manual' ? `登記到 ${fmtDate(x.date, false)}` : `${fmtDate(x.date, false)} 匯入`) : x.state === 'unknown' ? '日期未知' : '');
+  const when = (x) => (x.state === 'date' ? (x.from === 'issued' ? `${fmtDate(x.date, false)} 發單` : x.from === 'manual' ? `登記到 ${fmtDate(x.date, false)}` : `${fmtDate(x.date, false)} 匯入`) : '');
   return { timetable: when(d.timetable), moves: when(d.moves), leave: when(d.attendance) };
 }
 const datesLine = () => html`<div class="data-dates small muted"><span class="strong">資料更新</span>　${dataDatesText(dataDates(app.data), (d) => fmtDate(d, false))}</div>`;
@@ -512,7 +530,7 @@ function render() {
   // 復原列放在位置列下面、只畫一次（設計稿第二份第 20 項）
   // 狀態列（說明文字第二層）畫在步驟頁頁首下面：要等 flow 算完才知道
   const ph = root.querySelector('.page-head[data-step]');
-  if (ph) ph.insertAdjacentHTML('afterend', String(statusBar(flow, ph.dataset.step)));
+  if (ph) ph.insertAdjacentHTML('afterend', String(statusBar(flow, ph.dataset.step, pageWarn(ph.dataset.step))));
   const pageEl = root.querySelector('.page');
   const undo = String(undoBar(app));
   if (pageEl) {
@@ -1502,7 +1520,7 @@ root.addEventListener('click', async (e) => {
         if (!(await backupBeforeReplace())) break;
         app.ui = resetUi(app.ui);   // 換整份資料：清掉舊資料的預覽、表單、草稿與日期
         change(() => { app.data = restored; }, { rerender: location.hash === '#/overview' });
-        location.hash = '#/overview'; toast('已還原備份'); break;
+        location.hash = '#/overview'; toast('已還原備份'); showMigration(restored); break;
       }
       default: break;
     }
@@ -1915,7 +1933,7 @@ root.addEventListener('change', async (e) => {
         }
         app.ui.cross = false;
         if (t.value.startsWith('school:')) {
-          // 全校課表裡還沒有班級資料的班：建立一筆「不檢核」的班級資料，用來看課表
+          // 全校課表裡還沒有班級資料的班：建立班級資料（預設整班檢核），名冊之後照第 1 步匯入
           change((data) => { data.currentClassId = ensureClassRecord(data, t.value.slice(7)).id; }, { rerender: false });
           if (!['timetable', 'calendar', 'moves'].includes(parseRoute().name)) location.hash = '#/timetable';
           render(); break;
@@ -1982,7 +2000,7 @@ root.addEventListener('change', async (e) => {
         const f = t.files?.[0]; if (!f) return;
         t.value = '';
         if (!(await okToSwitchSource('manual-open'))) return;
-        try { app.data = loadData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.manualDownloaded = false; app.rev++; location.hash = '#/overview'; render(); }
+        try { app.data = loadData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.manualDownloaded = false; app.rev++; location.hash = '#/overview'; render(); showMigration(app.data); }
         catch (err) { problem(err.message); } break;
       }
       case 'import-file': { const files = [...(t.files ?? [])]; t.value = ''; app.ui.folderPop = false; await readImport(d.kind, files); break; }

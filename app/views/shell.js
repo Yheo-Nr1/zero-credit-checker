@@ -1,10 +1,11 @@
 // 外框（DESIGN.md §3、§4）：頂部第一列、流程導覽列、手機步驟選單、步驟頁首、空白狀態選擇卡、上一步／下一步列
 import { html, icon, raw, modeLabel, officialOf } from '../ui.js';
 import { STEPS, canGoNext } from '../flow.js';
-import { trackedStudents, trackedClasses } from '../model.js';
+import { trackedStudents, trackedClasses, normGrade } from '../model.js';
+import { gradeOfClass, GRADE_NAMES, compareClassName } from '../dashboard.js';
+import { gradeOfName } from '../calendar-list.js';
 import { scopeSummary, scopeDetail } from './classes.js';
 import { MULTI_KINDS } from '../importbatch.js';
-import { crossOptions } from './rangecard.js';
 
 const numOf = (s, current) => {
   const cls = s.key === current ? ' now' : s.state === 'done' ? ' done' : s.state === 'attn' ? ' attn' : s.state === 'blocked' ? ' blocked' : '';
@@ -16,7 +17,8 @@ const summaryOf = (s, current) => (s.key === current && s.state === 'todo' ? '�
 
 function stepLink(s, current, dates = {}) {
   const cur = s.key === current;
-  const when = dates[s.key];
+  // 摘要已經寫了日期（例如「手動登記到 12/2」）就不重複；日期未知不寫，避免雜訊
+  const when = dates[s.key] && !s.summary.includes(dates[s.key].replace(/^\D+/, '').split(' ')[0]) ? dates[s.key] : '';
   return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}${when ? `，${when}` : ''}" title="${s.label}：${s.summary}">${numOf(s, current)}<span><b>${s.label}</b><small>${summaryOf(s, current)}</small>${when ? html`<small class="st-date">${when}</small>` : ''}</span></a>`;
 }
 
@@ -106,9 +108,11 @@ export const helpButton = (key) => (HELP[key] ? html`<button type="button" class
  * 狀態列（第二層）：取代「做到這樣就完成」。✓ 已完成＋完成條件；! 還差什麼＋處理按鈕；● 還沒開始＋該做的事。
  * flow 是 flowStatus 的結果；回傳空字串＝這頁不畫（檢核結果有自己的結論列）。
  */
-export function statusBar(flow, key) {
+export function statusBar(flow, key, pageWarn = '') {
   const s = flow?.steps.find((x) => x.key === key);
   if (!s || key === 'overview') return '';
+  // 這頁還有要決定的事（例如考試怎麼扣）就不寫「已完成」，免得狀態列和頁面上的提醒互相矛盾
+  if (complete(s) && pageWarn) return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${pageWarn}</span></div>`;
   if (complete(s)) return html`<div class="status-bar ok" role="status"><b>✓ 已完成</b><span>${DONE_WHEN[key]}</span></div>`;
   if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
   const href = fixRoute(s);
@@ -278,18 +282,31 @@ export function scopeText(data) {
  * 頂部第一列的目前班級選單（DESIGN.md §3）：全校與各年級（檢核結果、待處理有）、檢核中的班、不檢核的班、全校課表裡其他班（只看課表）
  * @param {{ label?: string, allowCross?: boolean, cross?: boolean }} opts
  */
+/**
+ * 頁首「目前查看」選單（2026-12-28 第 1 項定案）：預設檢核全校，選單只決定「看哪裡」。
+ * 第一項固定「全校」，接著依年級分組：每組先「整個年級」，再列課表裡有的每一班。
+ * 不再分「檢核中／不檢核／只看課表」；設為不檢核的班照樣可選，只在名稱後註明，設定在進階設定改。
+ */
 export function classSelect(data, { label = '班級', allowCross = false, cross = false, range = null, id = 'class-switch' } = {}) {
   const others = Object.entries(data.school?.classes ?? {}).filter(([k]) => !data.classes.some((c) => c.classKey === k));
   if (!data.classes.length && !others.length) return '';
-  const on = data.classes.filter((c) => c.scope !== 'none');
-  const off = data.classes.filter((c) => c.scope === 'none');
   const isCross = allowCross && cross;
-  const opt = (c) => html`<option value="${c.id}" ${!isCross && c.id === data.currentClassId ? 'selected' : ''}>${c.name}${c.scope === 'students' ? `（挑 ${trackedStudents(c).length} 位）` : c.scope === 'class' ? '（整班）' : ''}</option>`;
+  const people = (list) => list.reduce((n, c) => n + trackedStudents(c).length, 0);
+  const rows = [
+    ...data.classes.map((c) => ({ g: gradeOfClass(data, c), name: c.name, value: c.id, cls: c })),
+    ...others.map(([k, sc]) => ({ g: normGrade(sc.grade) ?? gradeOfName(data, sc.className) ?? 0, name: sc.className, value: `school:${k}`, cls: null })),
+  ].sort((a, b) => compareClassName(a.name, b.name));
+  const grades = [1, 2, 3, 0].map((g) => ({ g, list: rows.filter((r) => r.g === g) })).filter((x) => x.list.length);
+  const tag = (c) => (!c ? '' : c.scope === 'none' ? '・不檢核' : c.scope === 'students' ? `・只挑 ${trackedStudents(c).length} 位` : '');
+  const opt = (r) => html`<option value="${r.value}" ${!isCross && r.cls && r.cls.id === data.currentClassId ? 'selected' : ''}>${r.name}${tag(r.cls)}</option>`;
+  const all = trackedClasses(data);
+  const inGrade = (g) => all.filter((c) => gradeOfClass(data, c) === g);
   return html`<select id="${id}" class="class-pick" data-action="class-switch" aria-label="${label}" title="${label}">
     ${!isCross && !data.classes.some((c) => c.id === data.currentClassId) ? html`<option value="" disabled selected>選一班</option>` : ''}
-    ${allowCross && (trackedClasses(data).length > 1 || cross) ? html`<optgroup label="整批">${crossOptions(data).map((o) => html`<option value="${o.value}" ${isCross && (o.range?.grade ?? null) === (range?.grade ?? null) ? 'selected' : ''}>${o.label}</option>`)}</optgroup>` : ''}
-    ${on.length ? html`<optgroup label="檢核中">${on.map(opt)}</optgroup>` : ''}
-    ${off.length ? html`<optgroup label="不檢核">${off.map(opt)}</optgroup>` : ''}
-    ${others.length ? html`<optgroup label="其他班（只看課表）">${others.map(([k, sc]) => html`<option value="school:${k}">${sc.className}</option>`)}</optgroup>` : ''}
+    <option value="__all__" ${isCross && range?.grade == null ? 'selected' : ''}>全校（${people(all)} 人）</option>
+    ${grades.map(({ g, list }) => html`<optgroup label="${GRADE_NAMES[g]}">
+      ${grades.length > 1 && g ? html`<option value="__grade:${g}" ${isCross && range?.grade === g ? 'selected' : ''}>整個${GRADE_NAMES[g]}（${people(inGrade(g))} 人）</option>` : ''}
+      ${list.map(opt)}
+    </optgroup>`)}
   </select>`;
 }

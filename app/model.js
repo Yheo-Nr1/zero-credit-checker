@@ -18,7 +18,7 @@ import { overlayOf, rollAbsences, cellKey } from './roll.js';
 // 5：模擬考預設改為列為上課（2026-12-26），舊存檔的「實際上課扣模擬考」改掉一次並提示
 // 6：分母規則定案（2026-12-26）。「到校都算」只扣假日、天災停課、考試節次，且改為正式判定預設；舊存檔換一次並提示。
 // 8：零星週改回按實際上課日算、休業式中午以後不列入（2026-12-27），提示一次
-export const DATA_VERSION = 8;
+export const DATA_VERSION = 9;
 
 export const SCOPES = Object.freeze({ class: '整班', students: '只挑幾位', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
@@ -234,8 +234,39 @@ export function normalizeData(d) {
     if (!SCOPES[x.scope]) x.scope = 'class';
     return x;
   });
+  if (from < 9) {
+    const changed = migrateSchoolWide(out);
+    if (changed) migrationNotes.set(out, { schoolWide: changed });
+  }
   if (!out.classes.some((c) => c.id === out.currentClassId)) out.currentClassId = out.classes[0]?.id ?? null;
   return out;
+}
+
+/** 這次打開時做過的一次性移轉（不寫進存檔；給畫面顯示一次） */
+const migrationNotes = new WeakMap();
+export const migrationNoteOf = (data) => migrationNotes.get(data) ?? null;
+
+/**
+ * 第 8 版 → 第 9 版（2026-12-28 使用者定案「舊存檔自動全部改整班」）：預設檢核全校。
+ * - 已有的班級：不檢核、只挑幾位 → 整班檢核（名單、請假、補登都不動）。
+ * - 全校課表裡有、還沒有班級紀錄的班（以前的「只看課表」）→ 建立班級紀錄、整班檢核，名冊之後照第 1 步匯入。
+ * 只在讀進第 8 版以前的存檔時做一次；之後在進階設定改的「不檢核」「只挑幾位」存成第 9 版，不會再被改回來。
+ * 回傳改成整班的班數。
+ */
+export function migrateSchoolWide(data) {
+  let n = 0;
+  for (const c of data.classes) if (c.scope !== 'class') { c.scope = 'class'; n++; }
+  const have = new Set(data.classes.map((c) => c.classKey));
+  const add = Object.entries(data.school?.classes ?? {}).filter(([k]) => !have.has(k));
+  for (const [k, sc] of add) {
+    const c = newClass(sc.className ?? k, 'class');
+    c.classKey = k;
+    c.grade = sc.grade != null ? sc.grade + 9 : null;   // 和 ensureClassRecord 相同：全校課表記 1～3，班級記 10～12
+    c.homeroomTeacher = sc.homeroomTeacher ?? '';
+    data.classes.push(c);
+    n++;
+  }
+  return n;
 }
 
 export function allMarkTypes(data) {
