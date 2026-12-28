@@ -64,3 +64,14 @@ test('畫面設定改了才重新設定缺曠解析；同樣的設定不重算',
   } finally { applyAttendanceConfig({}); }
   assert.equal(classifyCode('Ｚ').type, null);
 });
+
+test('第 15 項補齊：外觀在提醒與顯示、報告預設內容在學校與報表、自動編座號在匯入與對應、整批刪除在資料與備份', async () => {
+  const { settingsView } = await import('../app/views/settings.js');
+  const { demoData } = await import('../app/demo.js');
+  const d = demoData();
+  const view = (tab) => String(settingsView({ data: d, rev: 1, mode: 'demo', theme: 'system', ui: { setTab: tab } }, d.classes[0], null, {}));
+  assert.match(view('remind'), /<h2>外觀<\/h2>[\s\S]*data-action="theme"/);
+  assert.match(view('school'), /<h2>證據報告預設內容<\/h2>[\s\S]*data-action="pick-sec"/);
+  assert.match(view('import'), /data-key="autoSeat"/);
+  assert.match(view('data'), /<h2>整批刪除與重新匯入<\/h2>/);
+});

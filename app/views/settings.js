@@ -6,7 +6,10 @@ import { allMarkTypes, emptyData, countedPeriodsOf } from '../model.js';
 import { ATTENDANCE_CODES, ATTENDANCE_TYPE_LABELS } from '../../src/attendance/engine.js';
 import { classPicker } from './scope.js';
 import { scopeSettings } from './classes.js';
-import { stepHead, fileButton } from './shell.js';
+import { stepHead, fileButton, themeSwitch } from './shell.js';
+import { wipeCards } from './wipe.js';
+import { attFileButton } from './attendance.js';
+import { REPORT_SECTIONS } from '../../src/report/model.js';
 import { pinnedCount } from './deductions.js';
 import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts } from '../credits.js';
 import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats.js';
@@ -19,8 +22,8 @@ export const TAB_ALIAS = { credits: 'rules', report: 'school', backup: 'data' };
 export const SECTION_KEYS = {
   rules: ['officialMode', 'modeRules', 'weekRule', 'weekCount', 'amLast', 'countedPeriods'],
   remind: ['near', 'absentAlert', 'defaultScope', 'defaultPage', 'defaultSort', 'listSize'],
-  school: ['schoolName', 'signers'],
-  import: ['attendanceCodes'],
+  school: ['schoolName', 'signers', 'reportSections'],
+  import: ['autoSeat', 'attendanceCodes'],
   data: [],
 };
 
@@ -153,6 +156,10 @@ function remindTab(app) {
       ${changed(s, 'defaultPage')}
     </section>
     <section class="card">
+      <h2>外觀</h2>
+      <div class="actions">${themeSwitch(app.theme)}<span class="small muted">淺色、深色或跟著電腦設定；只記在這台電腦。</span></div>
+    </section>
+    <section class="card">
       <h2>名單顯示</h2>
       <label class="field">學生名單預設排序<select class="short" data-action="set" data-key="defaultSort">${sorts.map(([k, l]) => html`<option value="${k}" ${(s.defaultSort ?? 'seat') === k ? 'selected' : ''}>${l}</option>`)}</select></label>
       ${changed(s, 'defaultSort')}
@@ -168,7 +175,23 @@ function schoolTab(app) {
       <label class="field">學校名稱（印在報表標題）<input type="text" value="${s.schoolName ?? ''}" data-action="set" data-key="schoolName" placeholder="例如：○○高級中學"></label>
       <label class="field">簽核欄（以頓號分隔）<input type="text" value="${s.signers ?? ''}" data-action="set" data-key="signers" placeholder="製表人、導師、教務處、學務處"></label>
       <p class="small muted">計算引擎 ${ENGINE_VERSION}（報表上也會寫）。</p>
+    </section>
+    <section class="card">
+      <h2>證據報告預設內容</h2>
+      <p class="small muted">按「證據報告：選擇項目…」時預先勾好的項目；沒有設定就是完整版。</p>
+      <div class="pick-grid">${REPORT_SECTIONS.map((x) => html`<label class="check"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${!Array.isArray(s.reportSections) || s.reportSections.includes(x.key) ? 'checked' : ''}>${x.label}</label>`)}</div>
+      <div class="actions"><button class="btn sm" data-action="pick-all" data-value="1">全選</button><button class="btn sm" data-action="pick-all" data-value="0">全不選</button></div>
+      ${changed(s, 'reportSections')}
     </section>`;
+}
+
+/** 匯入名單時的座號處理（第 15 項：原本在第 1 步的貼上框裡） */
+function seatCard(app) {
+  return html`<section class="card">
+    <h2>匯入名單</h2>
+    <label class="check"><input type="checkbox" data-action="set-check" data-key="autoSeat" ${app.data.settings.autoSeat ? 'checked' : ''}> 名單沒有座號時自動編號</label>
+    ${changed(app.data.settings, 'autoSeat')}
+  </section>`;
 }
 
 /** 缺曠代碼對照（第 15 項）：學校系統用了不同代碼時，對到既有假別；計入 1/3 的假別不變 */
@@ -217,7 +240,12 @@ export function settingsView(app, cls, result, scoped = {}) {
   const n = changedCount(s, tab);
   const armedKey = `section-reset:${tab}`;
   const body = tab === 'rules' ? html`${officialCard(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}<section class="card" id="scope" tabindex="-1"><h2>檢核範圍（進階）</h2><p class="small muted">全校每班預設整班檢核。個別班不檢核，或只檢核幾位學生時，在這裡改。</p></section>${scopeSettings(app)}`
-    : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${codesCard(app)}${aliasCard(app)}` : backupTab(app);
+    : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${backupTab(app)}${wipeCards(app, {
+      calendar: fileButton('ics', '重新匯入行事曆…', '.ics,text/calendar'),
+      moves: fileButton('mv', '匯入調課單…', '.docx'),
+      timetable: fileButton('tt', '匯入課表…', '.docx'),
+      attendance: attFileButton(false, '匯入缺曠…'),
+    })}`;
   return html`<div class="page">
     ${stepHead(null, '設定', '修改後所有判定立即重算，報表會記下使用的規則。改過的項目標「已改過」，可以單項或整區還原。')}
     <div class="tabs big no-print" role="tablist" aria-label="設定">${SETTINGS_TABS.map(([k, l]) => { const c = changedCount(s, k); return html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}">${l}${c ? html` <span class="pill info" title="這區有 ${c} 項改過">● ${c}</span>` : ''}</button>`; })}</div>

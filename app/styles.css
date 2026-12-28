@@ -1392,3 +1392,4 @@ table.t.moves-t td .actions { gap: 6px; }
 .day-t tr.slot-out td:last-child { background: var(--warn-soft); color: var(--warn-text); }
 .day-t tr.slot-in td:last-child { background: var(--select-soft); font-weight: 700; }
 .ver-cmp tr.ver-fit td { background: var(--select-soft); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin: 8px 0; }

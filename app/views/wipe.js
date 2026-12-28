@@ -12,12 +12,28 @@ export function wipeZone(app, route) {
   const undo = app.ui.wipeUndo;
   const canUndo = undo?.kind === kind && undo.rev === app.rev;
   if (!n.imported && !n.manual && !canUndo) return '';
+  // 第 15 項：整批刪除、重新匯入集中到「設定 → 資料與備份」；這裡只留一行看得到的入口（不收合）
   return html`<div class="page wipe-zone no-print">
     ${canUndo ? html`<div class="note info">● 已刪除全部${name}。<button type="button" class="btn sm" data-action="wipe-undo">復原</button></div>` : ''}
-    ${n.imported || n.manual ? html`<details class="card"><summary class="small">管理（整批刪除、重新匯入）</summary>
-      <p class="small muted">匯入的資料有錯、要整批重來時使用。按下去會先出現確認視窗。</p>
-      <div class="actions"><button type="button" class="btn row-del" data-action="wipe-open" data-kind="${kind}">${icon('trash', 16)}刪除全部${name}</button></div></details>` : ''}
+    ${n.imported || n.manual ? html`<p class="small muted">${name}匯入錯了要整批重來？<a class="link" href="#/settings?tab=data#bulk">到「設定 → 資料與備份」整批刪除或重新匯入</a></p>` : ''}
   </div>`;
+}
+
+/** 第 15 項：設定 → 資料與備份：各類資料的整批刪除與重新匯入 */
+export function wipeCards(app, importButtons = {}) {
+  const undo = app.ui.wipeUndo;
+  return html`<section class="card" id="bulk" tabindex="-1">
+    <h2>整批刪除與重新匯入</h2>
+    <p class="small muted">匯入的資料有錯、要整批重來時使用。範圍是全校所有班級；刪除前會先出現確認視窗，刪除後可以復原。</p>
+    <div class="scroll"><table class="t stack bulk-t"><thead><tr><th>資料</th><th>目前</th><th>處理</th></tr></thead><tbody>
+      ${Object.entries(WIPE_KINDS).map(([kind, { name }]) => {
+        const n = wipeCounts(app.data, kind);
+        const canUndo = undo?.kind === kind && undo.rev === app.rev;
+        return html`<tr><td class="td-head">${name}</td><td data-label="目前">${n.imported || n.manual ? `匯入 ${n.imported} 筆${n.manual ? `、手動 ${n.manual} 筆` : ''}` : html`<span class="muted">沒有資料</span>`}</td>
+          <td class="td-full"><div class="actions">${importButtons[kind] ?? ''}${canUndo ? html`<button type="button" class="btn sm" data-action="wipe-undo">復原刪除</button>` : ''}${n.imported || n.manual ? html`<button type="button" class="btn sm row-del" data-action="wipe-open" data-kind="${kind}">${icon('trash', 16)}刪除全部${name}</button>` : ''}</div></td></tr>`;
+      })}
+    </tbody></table></div>
+  </section>`;
 }
 
 export function wipeDialog(app) {

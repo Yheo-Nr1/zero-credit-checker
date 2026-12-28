@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wipe, wipeCounts } from '../app/wipe.js';
 import { demoData } from './helpers/demo-fixture.js';
-import { wipeDialog, wipeZone } from '../app/views/wipe.js';
+import { wipeDialog, wipeZone, wipeCards } from '../app/views/wipe.js';
 
 const data = () => ({
   settings: { movesConfirmed: { sig: 'x' } },
@@ -48,9 +48,14 @@ test('缺曠記錄：登記的請假與補登預設保留', () => {
   assert.deepEqual([d.classes[0].absences.length, d.classes[0].rollEdits.length], [0, 0]);
 });
 
-test('各步驟頁有入口，按下去先出現確認視窗', () => {
+test('整批刪除集中在設定的資料與備份；各步驟頁留一行看得到的入口；按下去先出現確認視窗（v1.19 第 15 項）', () => {
   const app = { data: demoData(), rev: 1, ui: {} };
-  for (const route of ['calendar', 'moves', 'timetable']) assert.match(String(wipeZone(app, route)), /data-action="wipe-open"/);
+  for (const route of ['calendar', 'moves', 'timetable']) {
+    const z = String(wipeZone(app, route));
+    assert.match(z, /href="#\/settings\?tab=data#bulk"/);
+    assert.doesNotMatch(z, /<details/);
+  }
+  assert.match(String(wipeCards(app)), /id="bulk"[\s\S]*data-action="wipe-open" data-kind="calendar"[\s\S]*data-kind="moves"[\s\S]*data-kind="timetable"/);
   assert.equal(String(wipeZone(app, 'overview')), '');
   app.ui.wipe = { kind: 'calendar', manual: false };
   assert.match(String(wipeDialog(app)), /全校所有班級[\s\S]*下載備份[\s\S]*data-action="wipe-confirm"/);
