@@ -483,8 +483,8 @@ function render() {
   if (pageEl) {
     if (!pageEl.querySelector('.crumbs.loc')) pageEl.insertAdjacentHTML('afterbegin', String(pageLoc(r.name)));
     const loc = pageEl.querySelector('.crumbs.loc');
-    loc?.insertAdjacentHTML('afterend', String(nowLine(r.name, { open: issues?.open.length ?? 0, final })) + undo);
-  } else if (undo) root.querySelector('.nav')?.insertAdjacentHTML('afterend', undo);
+    loc?.insertAdjacentHTML('afterend', joinArrows(String(nowLine(r.name, { open: issues?.open.length ?? 0, final })) + undo));
+  } else if (undo) root.querySelector('.nav')?.insertAdjacentHTML('afterend', joinArrows(undo));
   app.ui.here = { hash: location.hash, label: hereLabel(r) };
   window.scrollTo(0, y);
   const dlg = document.querySelector('.dialog > .body');

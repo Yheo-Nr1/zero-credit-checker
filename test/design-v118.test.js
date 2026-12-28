@@ -22,7 +22,7 @@ test('復原列不再是 .page，所以位置列不會畫兩次；復原列接�
   const s = String(undoBar(app));
   assert.match(s, /^<div class="undo-bar no-print">/);
   assert.doesNotMatch(s, /class="page/);
-  assert.match(main, /loc\?\.insertAdjacentHTML\('afterend', String\(nowLine\(r\.name, \{[^}]*\}\)\) \+ undo\);/);
+  assert.match(main, /loc\?\.insertAdjacentHTML\('afterend', joinArrows\(String\(nowLine\(r\.name, \{[^}]*\}\)\) \+ undo\)\);/);
 });
 
 test('要注意的細節放在復原列：浮動提示只寫一句話（第 28 項）', () => {
