@@ -89,6 +89,8 @@ export function modeEffect(data, e) {
   if (!switchable(e)) return '';
   const deducts = (m) => e.noClass || (typeof e.actual === 'boolean' ? e.actual : modeRulesOf(data)[m].includes(e.type));
   const official = officialOf(data);
+  // 兩種算法結果一樣時，「節次」欄已經說了，不再多佔兩行（精簡列高，使用者 2026-12-28 審稿）
+  if (deducts('broad') === deducts('narrow')) return '';
   return html`<div class="small muted mode-effect">${['broad', 'narrow'].map((m) => html`<span>${modeLabel(m)}${m === official ? '（正式）' : ''}：${deducts(m) ? `${entryPeriods(data, e)}不上課` : '照常上課'}</span>`)}</div>`;
 }
 
@@ -340,8 +342,9 @@ export function schoolDeductions(app, cls, scoped = {}) {
   // 每一筆影響幾班
   const classCount = new Map();
   for (const c of data.classes) for (const e of entriesForClass(data, c)) classCount.set(refKey(e.ref), (classCount.get(refKey(e.ref)) ?? 0) + 1);
-  const affects = (e) => (switchable(e) ? html`<div class="small muted">影響 ${classCount.get(refKey(e.ref)) ?? 0} 班</div>` : '');
+  const affects = (e) => (switchable(e) ? html` <span class="small muted nw">影響 ${classCount.get(refKey(e.ref)) ?? 0} 班</span>` : '');
   const view = app.ui.calView ?? 'grade';
+  // 只看一個年級時沒有「並排」可言：同一種呈現改叫「每天一列」（使用者 2026-12-28 審稿：按鈕語意要跟範圍一致）
   const opt = (v, label, cur) => html`<option value="${v}" ${String(cur) === String(v) ? raw('selected') : ''}>${label}</option>`;
   // 所選班級每一筆扣幾節（依科目）
   const real = realClass(app, cls);
@@ -384,7 +387,7 @@ export function schoolDeductions(app, cls, scoped = {}) {
     <div class="toolbar">
       ${headGrade ? html`<span class="small">年級：${GRADE[headGrade]}（跟著頁首「目前查看」）</span>` : html`<label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>`}
       <label class="field">類別<select data-action="cal-filter" data-key="calType">${opt('', '全部', t)}${opt('pending', '只看待確認', t)}${usedTypes.map((k) => opt(k, typeName(types, k), t))}</select></label>
-      <span class="seg" role="group" aria-label="呈現方式"><button type="button" class="btn sm" data-action="cal-view" data-value="grade" aria-pressed="${view === 'grade'}">年級並排</button><button type="button" class="btn sm" data-action="cal-view" data-value="list" aria-pressed="${view === 'list'}">逐筆清單</button></span>
+      <span class="seg" role="group" aria-label="呈現方式"><button type="button" class="btn sm" data-action="cal-view" data-value="grade" aria-pressed="${view === 'grade'}">${g ? '每天一列' : '年級並排'}</button><button type="button" class="btn sm" data-action="cal-view" data-value="list" aria-pressed="${view === 'list'}">逐筆清單</button></span>
       <span class="small muted">${g ? `${GRADE[g]}適用 ${rows.length} 筆（全校共 ${all.length} 筆）` : `顯示 ${rows.length}／${all.length} 筆`}</span>
     </div>
     ${hiddenOther ? html`<p class="small muted">只列適用 ${real0.name} 的項目；另有 ${hiddenOther} 筆不適用這班。<button type="button" class="link" data-action="ui-toggle" data-key="calShowAll">也顯示</button></p>`

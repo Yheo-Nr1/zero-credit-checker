@@ -272,3 +272,25 @@ test('#204 頁首「目前查看」選高三：第 3 步行事曆只列高三，
   // 頁首是全校：照舊可以在頁面裡選年級
   assert.match(calPage(d, { calView: 'grade', cross: true, range: null }), /data-key="calGrade"/);
 });
+
+test('審稿回饋：只看一個年級時呈現方式不寫「年級並排」，改寫「每天一列」；全校才寫年級並排', () => {
+  const d = demoData();
+  const g3 = calPage(d, { calView: 'grade', calGrade: '3' });
+  assert.match(g3, /data-value="grade" aria-pressed="true">每天一列<\/button>/);
+  assert.doesNotMatch(g3, />年級並排</);
+  const all = calPage(d, { calView: 'grade' });
+  assert.match(all, /data-value="grade" aria-pressed="true">年級並排<\/button>/);
+});
+
+test('審稿回饋：行事曆項目卡精簡成一行（flex 換行、不是一項一行的 grid），兩種算法結果相同時不重複列出', () => {
+  const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.cal-chip \{ display: flex; flex-wrap: wrap;/);
+  assert.doesNotMatch(css, /\.cal-chip \{ display: grid/);
+  assert.match(css, /td\.cal-all \.cal-chip \{ display: inline-flex;/);
+  const d = demoData();
+  const list = calPage(d, { calView: 'list' });
+  for (const m of list.matchAll(/<div class="small muted mode-effect">([\s\S]*?)<\/div>/g)) {
+    const parts = [...m[1].matchAll(/：([^<]*)<\/span>/g)].map((x) => x[1]);
+    assert.notEqual(parts[0], parts[1], '兩種算法一樣時不該列出');
+  }
+});

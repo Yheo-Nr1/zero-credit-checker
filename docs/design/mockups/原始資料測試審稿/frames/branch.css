@@ -634,6 +634,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-md); paddi
 legend { font-size: var(--fs-sm); color: var(--ink); padding: 0 var(--sp-xs); line-height: var(--lh-sm); }
 table.cal-list { min-width: 760px; }
 table.cal-list .btn { white-space: nowrap; }
+table.cal-list > tbody > tr:not(.month-row) > td { padding-block: var(--sp-xs); }
 
 /* 扣除日期清單（DESIGN.md §5〈扣除清單〉） */
 table.ded-list { min-width: 760px; }
@@ -1467,19 +1468,22 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .scope-chip.unsure { border-color: var(--warn); background: var(--warn-soft); color: var(--warn-text); font-weight: 700; }
 .cal-grid th[scope="row"] { text-align: left; }
 .cal-grid td { vertical-align: top; min-width: 160px; }
-.cal-chip { display: grid; gap: var(--sp-2xs); width: 100%; margin: 0 0 var(--sp-xs); padding: var(--sp-1h) var(--sp-sm); border: 1px solid var(--line); border-left: 4px solid var(--select); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cal-grid tbody tr:not(.month-row) > :is(th, td) { padding-block: var(--sp-xs); }
+.cal-grid tbody td > .cal-chip:last-child { margin-bottom: 0; }
+/* 行事曆項目卡：精簡成一行（標題、標籤、節次、類別排同一行，放不下才換行），一屏可多看幾列（使用者 2026-12-28 審稿） */
+.cal-chip { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-xs); row-gap: 0; width: 100%; margin: 0 0 var(--sp-2xs); padding: var(--sp-2xs) var(--sp-sm); border: 1px solid var(--line); border-left: 4px solid var(--select); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; line-height: var(--lh-sm); text-align: left; cursor: pointer; }
 .cal-chip span { font-size: var(--fs-sm); color: var(--muted); }
-.cal-chip > .tag { justify-self: start; font-size: var(--fs-xs); color: var(--ink); }
+.cal-chip > .tag { font-size: var(--fs-xs); color: var(--ink); }
 .cal-chip.pending { border-left-color: var(--warn); background: var(--warn-soft); }
-.cal-chip .cat-tag { justify-self: start; padding: 0 var(--sp-xs); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: 700; }
+.cal-chip .cat-tag { padding: 0 var(--sp-xs); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: 700; }
 /* 類別色帶：白底不變，只有左側色帶與類別小標籤上色；待確認（.pending）與照常上課（.off）優先 */
 .cal-chip.cat-holiday { border-left-color: var(--holiday); } .cal-chip.cat-holiday .cat-tag { background: var(--holiday-soft); color: var(--holiday); }
 .cal-chip.cat-exam { border-left-color: var(--exam); } .cal-chip.cat-exam .cat-tag { background: var(--exam-soft); color: var(--exam-text); }
 .cal-chip.cat-event { border-left-color: var(--event); } .cal-chip.cat-event .cat-tag { background: var(--event-soft); color: var(--event-text); }
 .cal-chip.cat-makeup { border-left-color: var(--swap); } .cal-chip.cat-makeup .cat-tag { background: var(--swap-soft); color: var(--swap-text); }
 td.cal-all { text-align: start; }
-td.cal-all > .tag { display: inline-block; margin: 0 0 var(--sp-xs); }
-td.cal-all .cal-chip { max-width: 40em; }
+td.cal-all > .tag { display: inline-block; margin: 0 var(--sp-xs) var(--sp-2xs) 0; vertical-align: baseline; }
+td.cal-all .cal-chip { display: inline-flex; width: auto; max-width: 40em; margin-right: var(--sp-xs); vertical-align: baseline; }
 .cal-chip.pending { border-left-color: var(--warn); } .cal-chip.off { border-left-color: var(--line); }
 
 .cal-chip.off { border-left-color: var(--line); opacity: .75; }
@@ -1663,8 +1667,10 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .editable { position: relative; cursor: pointer; }
 .edit-badge { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 700; color: var(--select); white-space: nowrap; }
 .edit-badge .ic { flex: none; }
-.cal-chip.editable, .edit-cell.editable { padding-right: calc(var(--sp-sm) + 3.6em); }
-.cal-chip.editable > .edit-badge, .edit-cell.editable > .edit-badge { position: absolute; top: var(--sp-1h); right: var(--sp-sm); }
+.edit-cell.editable { padding-right: calc(var(--sp-sm) + 3.6em); }
+.edit-cell.editable > .edit-badge { position: absolute; top: var(--sp-1h); right: var(--sp-sm); }
+/* 項目卡的「編輯」排在同一行最右邊，不另外預留右側空白 */
+.cal-chip.editable > .edit-badge { order: 99; margin-left: auto; padding-left: var(--sp-xs); }
 .scope-chip.editable > .edit-badge { margin-left: var(--sp-2xs); }
 .cell.editable > .edit-badge { align-self: flex-end; order: -1; margin-bottom: calc(-1 * var(--sp-2xs)); }
 .edit-cell { display: block; width: 100%; margin: 0; padding: var(--sp-xs) var(--sp-sm); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; text-align: left; }
