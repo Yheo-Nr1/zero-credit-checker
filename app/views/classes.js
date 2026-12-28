@@ -273,7 +273,8 @@ function rosterCard(app, cls) {
       </div>
       <div class="justify-end actions"><span class="mr-auto small muted">按加入前不會改動名單。</span><button class="btn" data-action="paste-clear">取消</button><button class="btn primary" data-action="paste-apply" ${pasteRows?.length ? '' : 'disabled'}>加入名單${pasteRows?.length ? `（${pasteRows.length} 位）` : ''}</button></div>
     </div>` : ''}
-    ${cls.students.length ? html`<div class="scroll"><table class="t roster stack">
+    ${cls.students.length && picking ? html`<div class="toolbar">${pickAll('roster-track', { what: '檢核的學生', unit: '位', lead: '檢核' })}</div>` : ''}
+    ${cls.students.length ? html`<div class="scroll"${picking ? ' data-pick="roster-track"' : ''}><table class="t roster stack">
       <thead><tr>${picking ? html`<th class="w64">檢核</th>` : ''}<th class="w100">座號</th><th>學號</th><th>姓名</th><th></th></tr></thead>
       <tbody>${withVacant(cls).map((s) => s.vacant ? html`<tr class="row-vacant"><td colspan="${picking ? 5 : 4}" class="small muted"><span class="tag">空號</span> ${s.seat} 號：名冊上沒有這位學生，不算人數、不判定</td></tr>` : html`<tr>
         ${picking ? html`<td><input type="checkbox" data-action="track-student" data-id="${s.id}" ${tracked.has(s.id) ? 'checked' : ''} aria-label="檢核 ${s.name}"></td>` : ''}

@@ -31,10 +31,13 @@ test('清單有全選、依類型勾選，勾了才出現採用／刪除', () =>
   const data = setup();
   const app = { data, ui: freshUi(), rev: 1 };
   const page = () => String(calendarView(app, classView(data, data.classes[0])));
-  assert.match(page(), /全選（3）/);
+  assert.match(page(), /data-action="cal-pick-all" data-value="1"[^>]*>全選</);
+  assert.match(page(), /共 3 筆/);
   assert.match(page(), /data-action="cal-pick-type"/);
   assert.doesNotMatch(page(), /data-action="cal-batch-adopt"/);
   app.ui.calPicked = [pickKey(pending(data)[0])];
   assert.match(page(), /採用勾選的 1 筆/);
   assert.match(page(), /刪除勾選的 1 筆/);
+  app.ui.calPicked = pending(data).map(pickKey);
+  assert.match(page(), /data-action="cal-pick-all" data-value=""[^>]*>全不選</);
 });

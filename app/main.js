@@ -1698,7 +1698,6 @@ root.addEventListener('click', async (e) => {
         break;
       }
       case 'cal-pick-all': app.ui.calPicked = d.value ? shownPendingKeys() : []; render(); break;
-      case 'cal-pick-none': app.ui.calPicked = []; render(); break;
       case 'cal-batch-adopt': batchCalendar('adopt'); break;
       case 'cal-batch-del': if (armed('cal-batch-del')) batchCalendar('delete'); break;
       case 'cal-new': app.ui.dedDel = ''; app.ui.calForm = { ref: null, error: '', values: calValues(d.scope === 'class' ? { classes: [c.name] } : undefined) }; render(); break;

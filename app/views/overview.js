@@ -172,8 +172,8 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const pend = students.filter((st) => st.pendingVerify);
   const temp = students.reduce((n, st) => n + (st.pendingVerify ? 0 : st.subjects.filter((sr) => !sr.hold?.length && officialResult(sr, variant, mode).provisionalMissing).length), 0);
 
-  const BUTTON = { crosscheck: (x) => `看 ${x.links?.length || x.lines.length} 處`, elective: () => '對照名單', activity: () => '一次處理', slip: () => '去核對' };
-  const label = (x) => (x.group === 'crosscheck' ? BUTTON.crosscheck(x) : x.id.includes(':elective|') ? BUTTON.elective() : x.id.includes(':activity|') ? BUTTON.activity() : x.group === 'slip' ? BUTTON.slip() : '去處理');
+  const BUTTON = { crosscheck: (x) => `看 ${x.links?.length || x.lines.length} 處`, activity: () => '一次處理', slip: () => '去核對' };
+  const label = (x) => (x.group === 'crosscheck' ? BUTTON.crosscheck(x) : x.id.includes(':activity|') ? BUTTON.activity() : x.group === 'slip' ? BUTTON.slip() : '去處理');
   const reason = (x) => html`<li class="reason ${x.status}">
     <span class="dot ${x.status === 'done' ? 'ok' : 'warn'}" aria-hidden="true">${x.status === 'done' ? '✓' : '●'}</span>
     <span class="what"><b>${x.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small muted one-line" title="${x.detail}">${x.status === 'done' ? '已處理' : x.check?.code === 'moves_imported' ? issueState(x) : x.id.includes(':elective|') || x.check ? x.detail : x.students.size || x.affected?.size || !x.detail ? issueState(x) : x.detail}</span></span>

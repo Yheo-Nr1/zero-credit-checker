@@ -2,7 +2,7 @@
 // 單科明細的算式與清單、第 3 步的全校版清單、新增／修改／刪除對話框、匯入預覽的「日期改了要不要帶過去」。
 // 清單只有一份資料（app/calendar-list.js）；這裡只負責畫面。
 import { computeClass, entryImpact, halfDayPeriods, judge } from '../../src/index.js';
-import { pickAll } from '../pickall.js';
+import { pickAll, pickToggle } from '../pickall.js';
 import { isEnrolled } from '../../src/enrollment.js';
 import { scopeOf } from '../../src/import/calendar.js';
 import { CAL_RULES, calRulesOf } from '../../src/calendar-rules.js';
@@ -373,12 +373,10 @@ export function schoolDeductions(app, cls, scoped = {}) {
   const pickedN = shownPending.filter((e) => picked.has(pickKey(e))).length;
   const armedDel = app.ui.armed === 'cal-batch-del';
   const batchBar = shownPending.length ? html`<div class="toolbar no-print cal-batch" role="group" aria-label="待確認批次處理">
-      <span class="strong">待確認已勾 ${pickedN} 筆</span>
-      <button class="btn sm" data-action="cal-pick-all">全選（${shownPending.length}）</button>
+      ${shownPending.length > 1 ? pickToggle('cal-pick-all', pickedN, shownPending.length, { unit: '筆', what: '待確認的行事曆', lead: '待確認' }) : html`<span class="strong">待確認已勾 ${pickedN} 筆</span>`}
       <label class="field">依類型勾選<select data-action="cal-pick-type">${opt('', '選一類…', '')}${[...new Set(shownPending.map((e) => e.type))].map((k) => opt(k, typeName(types, k), ''))}</select></label>
       ${pickedN ? html`<button class="btn sm primary" data-action="cal-batch-adopt">採用勾選的 ${pickedN} 筆</button>
-        <button class="btn sm row-del ${armedDel ? 'confirm' : ''}" data-action="cal-batch-del">${icon('trash', 16)}${armedDel ? `再按一次刪除 ${pickedN} 筆` : `刪除勾選的 ${pickedN} 筆`}</button>
-        <button class="btn sm ghost" data-action="cal-pick-none">取消勾選</button>` : ''}
+        <button class="btn sm row-del ${armedDel ? 'confirm' : ''}" data-action="cal-batch-del">${icon('trash', 16)}${armedDel ? `再按一次刪除 ${pickedN} 筆` : `刪除勾選的 ${pickedN} 筆`}</button>` : ''}
     </div>` : '';
   const pickBox = (e) => (e.pending ? html`<label class="check no-print"><input type="checkbox" data-action="cal-pick" data-key="${pickKey(e)}" aria-label="勾選 ${e.label}" ${picked.has(pickKey(e)) ? 'checked' : ''}></label> ` : '');
   return html`${ruleBanner(app)}<section class="card sticky-list" id="ded-school">
