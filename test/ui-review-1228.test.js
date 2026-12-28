@@ -159,10 +159,12 @@ test('#208 操作欄固定在右邊；表格右邊還有欄時標出還有幾欄
   const d = demoData();
   assert.match(calPage(d, { calView: 'list' }), /<table class="t cal-list stack" data-freeze-right="1">/);
   const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
-  assert.match(css, /\.scroll\.can-right\[data-more\]::after \{ content: '→ 還有 ' attr\(data-more\) ' 欄'/);
+  assert.match(css, /\.more-cols > span \{ position: absolute; right: 0; bottom:/);
   assert.match(css, /table\[data-freeze-right\][^{]*:last-child \{[^}]*translateX\(var\(--sxr/);
   const js = readFileSync(new URL('../app/widetable.js', import.meta.url), 'utf8');
   assert.match(js, /box\.dataset\.more = String\(more\)/);
+  assert.match(js, /`→ 還有 \$\{box\.dataset\.more\} 欄`/);
+  assert.match(js, /box\.before\(hint\)/);
 });
 
 // ---------- #210 有學分的課：規則可在設定頁改、無學分寫原因、課表預覽對年級標準 ----------

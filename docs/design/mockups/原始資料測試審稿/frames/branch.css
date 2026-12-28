@@ -220,9 +220,12 @@ table.folder-compare td, table.folder-compare th { min-width: 7em; }
 /* 寬表格包裝不當捲動容器（overflow-x: clip），欄名、月份列的 sticky 才會對整頁有效；左右由下方 .hbar 捲軸帶動（widetable.js） */
 .scroll { position: relative; overflow-x: clip; }
 @supports not (overflow-x: clip) { .scroll { overflow-x: hidden; } }
-/* 寬表格：右邊還有欄位時，在表格右上方（表格外、欄名上面）標「→ 還有 N 欄」，不蓋住欄名 */
-.scroll.can-right[data-more]::after { content: '→ 還有 ' attr(data-more) ' 欄'; position: absolute; bottom: 100%; right: 0; margin-bottom: var(--sp-xs); z-index: 7; padding: 0 var(--sp-sm); border-radius: 999px; background: var(--select); color: var(--on-select); font-size: var(--fs-xs); font-weight: 700; line-height: var(--lh-sm); pointer-events: none; }
-@media print { .scroll.can-right[data-more]::after { content: none; } }
+/* 寬表格：右邊還有欄位時，在表格右上方（表格外、欄名上面）標「→ 還有 N 欄」，不蓋住欄名。
+   .more-cols 是 widetable.js 插在 .scroll 前面的高度 0 的列，提示往上浮，不推動版面 */
+.more-cols { position: relative; height: 0; }
+.more-cols[hidden] { display: none; }
+.more-cols > span:empty { display: none; }
+.more-cols > span { position: absolute; right: 0; bottom: var(--sp-xs); z-index: 7; padding: 0 var(--sp-sm); border-radius: 999px; background: var(--select); color: var(--on-select); font-size: var(--fs-xs); font-weight: 700; line-height: var(--lh-sm); pointer-events: none; white-space: nowrap; }
 /* data-freeze-right="1"：最後一欄（操作）固定在右邊，不跟著捲、不被裁掉 */
 @media screen and (min-width: 720px) {
   table[data-freeze-right] :is(thead th, tbody tr:not(.month-row) > td):last-child { position: relative; z-index: 1; transform: translateX(var(--sxr, 0px)); box-shadow: -1px 0 0 var(--line); background: var(--surface); }

@@ -90,6 +90,9 @@ function update(box) {
     const more = cells.slice(0, cells.length - fixedRight).filter((c) => c.offsetLeft + c.offsetWidth - st.x > clientWidth + 1).length;
     if (more) box.dataset.more = String(more); else delete box.dataset.more;
   } else delete box.dataset.more;
+  // 提示放在表格外（表格上方右側）：.scroll 是 overflow-x: clip，放在裡面會被裁掉或蓋住欄名
+  // 寬表格才放這一列（和下方捲軸同時出現），捲到最右邊只是清空文字，版面不跳動
+  if (st.hint) { st.hint.hidden = !s.over; st.hint.firstChild.textContent = box.dataset.more ? `→ 還有 ${box.dataset.more} 欄` : ''; }
   st.bar.hidden = !s.over;
   st.bar.firstChild.style.width = `${scrollWidth}px`;
   st.bar.style.width = `${clientWidth}px`;
@@ -109,7 +112,13 @@ export function enhanceWideTables(root) {
     bar.tabIndex = -1;
     bar.appendChild(document.createElement('div'));
     box.after(bar);
-    state.set(box, { x: 0, bar, frozen });
+    const hint = document.createElement('div');
+    hint.className = 'more-cols no-print';
+    hint.hidden = true;
+    hint.setAttribute('aria-hidden', 'true');
+    hint.appendChild(document.createElement('span'));
+    box.before(hint);
+    state.set(box, { x: 0, bar, frozen, hint });
     bar.addEventListener('scroll', () => { if (bar.scrollLeft !== state.get(box).x) setX(box, bar.scrollLeft); }, { passive: true });
     box.addEventListener('wheel', (e) => {
       if (!box.classList.contains('over')) return;

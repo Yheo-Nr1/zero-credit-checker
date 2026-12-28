@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="main.css"><style>
-.scroll{overflow-x:auto}body{padding:16px}</style></head><body><div id="app"><div class="page"><section class="card sticky-list" id="ded-school">
+body{padding:16px}</style></head><body><div id="app"><div class="page"><section class="card sticky-list" id="ded-school">
     <div class="card-head"><h2>不上課的節次（不算進應出席節數）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
     <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。「各年級不上課」欄依年級列出各班有幾節不上課；同年級各班不同時寫出範圍。</p>
     
@@ -195,4 +195,4 @@
       <td data-label="適用">高三</td><td class="small muted" data-label="為什麼照常上課">「模擬考」照常上課</td><td class="td-full no-print"><button class="btn sm" data-action="cal-take" data-store="day" data-i="5" data-which="" data-class="">改成不上課</button></td></tr></tbody></table></div>
     </details>
     
-  </section></div></div><script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n)b.dataset.more=n;t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script></body></html>
+  </section></div></div><script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n){b.dataset.more=n;const h=document.createElement("div");h.className="more-cols";h.innerHTML="<span>→ 還有 "+n+" 欄</span>";b.before(h)}t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script></body></html>

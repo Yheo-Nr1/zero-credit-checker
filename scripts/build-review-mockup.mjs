@@ -150,7 +150,7 @@ function slipPreview(L) {
 // ---------- 組頁 ----------
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const doc = (css, body, narrow) => `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}
-${narrow ? '.scroll{overflow-x:auto}' : ''}body{padding:16px}</style></head><body><div id="app">${body}</div>${narrow ? '<script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n)b.dataset.more=n;t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script>' : ''}</body></html>`;
+body{padding:16px}</style></head><body><div id="app">${body}</div>${narrow ? '<script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n){b.dataset.more=n;const h=document.createElement("div");h.className="more-cols";h.innerHTML="<span>→ 還有 "+n+" 欄</span>";b.before(h)}t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script>' : ''}</body></html>`;
 
 const main = await load(mainRoot);
 const branch = await load(branchRoot);
