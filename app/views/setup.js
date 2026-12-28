@@ -5,9 +5,9 @@ import { unsavedCount } from '../storage.js';
 // 要先準備的檔案（#145）：名稱、格式、第幾步、多久一次（設計稿 P01：5 張小卡，不收在摺疊裡）
 const FILES = [
   ['學生名單', '第 1 步', '每學期', 'info', html`Excel、CSV、Word、PDF，或貼上「學號、座號、姓名」`],
-  ['全校課表', '第 2 步', '每學期', 'info', html`Word <code>.docx</code> 或文字型 PDF`],
+  ['全校課表', '第 2 步', '每學期', 'info', html`Word <code>.docx</code>、文字型 PDF，或整包 <code>.zip</code>`],
   ['學校行事曆', '第 3 步', '每學期', 'info', html`Google 日曆匯出 <code>.ics</code>`],
-  ['調課單', '第 4 步', '每週', 'warn', html`Word <code>.docx</code> 或文字型 PDF`],
+  ['調課單', '第 4 步', '每週', 'warn', html`Word <code>.docx</code>、文字型 PDF，或整包 <code>.zip</code>`],
   ['缺曠紀錄', '第 5 步', '每週', 'warn', html`學務處匯出 <code>.xls</code>`],
 ];
 

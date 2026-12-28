@@ -124,9 +124,16 @@ export function stripCalendarRules(cal) {
   return out;
 }
 
-/** 給引擎的算法勾選：休業式整天扣開著時，「只算授課」「到校都算」都扣休業式上午 */
+/** 給引擎與畫面的算法勾選：休業式整天扣開著時，「只算授課」「到校都算」都扣休業式；學校活動不扣開著時，三種算法都不扣始業式 */
 export function effectiveModeRules(modeRules, rules) {
-  if (!rules.closingWholeDay) return modeRules;
-  const add = (list) => (list.includes('closing') ? list : [...list, 'closing']);
-  return { ...modeRules, narrow: add(modeRules.narrow), broad: add(modeRules.broad) };
+  let out = modeRules;
+  if (rules.closingWholeDay) {
+    const add = (list) => (list.includes('closing') ? list : [...list, 'closing']);
+    out = { ...out, narrow: add(out.narrow), broad: add(out.broad) };
+  }
+  if (rules.activity) {
+    const drop = (list) => list.filter((k) => k !== 'opening');
+    out = { ...out, narrow: drop(out.narrow), broad: drop(out.broad), loose: drop(out.loose ?? []) };
+  }
+  return out;
 }

@@ -77,13 +77,14 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
   assert.equal(bare.settings.weekRule, 'partialActual');
 });
 
-test('新資料預設：零星週按實際上課日、只算授課扣始業式與休業式、到校都算留在分母', () => {
+test('新資料預設：零星週按實際上課日、只算授課扣休業式（開學典禮依判讀規則不扣）、到校都算留在分母', () => {
   const d = emptyData();
   assert.equal(d.dataVersion, DATA_VERSION);
   assert.equal(d.settings.weekRule, 'partialActual');
   const input = engineInput({ ...d, semester: { startDate: '2026-09-07', endDate: '2026-10-30' } }, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] });
   assert.equal(input.weekRule, 'partialActual');
-  assert.ok(input.modeRules.narrow.includes('opening') && input.modeRules.narrow.includes('closing'));
+  assert.ok(!input.modeRules.narrow.includes('opening') && input.modeRules.narrow.includes('closing'));   // 學校活動一律不扣：開學典禮照常上課
+  assert.ok(d.settings.modeRules.narrow.includes('opening'));   // 存檔裡的勾選不動，關掉判讀規則就恢復
   assert.deepEqual(input.modeRules.broad, ['holiday', 'typhoon', 'exam', 'closing']);   // 休業式依判讀規則整天扣
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);         // 存檔裡的勾選不動
 });
