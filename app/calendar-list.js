@@ -133,9 +133,14 @@ export function listEntries(data) {
     manual: !!m.manual, took: m.took ?? null, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...(dismissNow(data, m) ? { dismiss: true } : {}), ...(m.dismiss == null && dismissNow(data, m) ? { dismissAuto: true } : {}), ...extra,
   });
   const cal = data.school?.calendar ?? {};
-  (cal.dayMarks ?? []).forEach((m, i) => add(m, { store: 'day', i }));
-  (cal.periodMarks ?? []).forEach((m, i) => add(m, { store: 'period', i }));
-  (cal.pending ?? []).forEach((m, i) => add(m, { store: 'pending', i }));
+  // 固定行事表（第 20 項）：手動填的日期蓋過的行事曆項目不列（也不扣）；固定表產生的扣除項目列出來，到固定行事表改
+  const fx = data.school?.fixedMarks ?? {};
+  const off = new Set(fx.off ?? []);
+  const live = (m) => !off.has(`${m.source}|${m.date}`);
+  (cal.dayMarks ?? []).forEach((m, i) => live(m) && add(m, { store: 'day', i }));
+  (cal.periodMarks ?? []).forEach((m, i) => live(m) && add(m, { store: 'period', i }));
+  (cal.pending ?? []).forEach((m, i) => live(m) && add(m, { store: 'pending', i }));
+  [...(fx.dayMarks ?? []), ...(fx.periodMarks ?? [])].forEach((m, i) => add(m, { store: 'fixed', i, which: m.fixed }, { fixedItem: m.fixed }));
   for (const c of data.classes ?? []) {
     (c.dayMarks ?? []).forEach((m, i) => add(m, { store: 'clsDay', i, classId: c.id }, { classes: [c.name] }));
     (c.periodMarks ?? []).forEach((m, i) => add(m, { store: 'clsPeriod', i, classId: c.id }, { classes: [c.name] }));

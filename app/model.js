@@ -10,6 +10,7 @@ import { applyMoveNotices, moveNotices, isMoveProblem } from '../src/move-notice
 import { applyRanges, moveItems } from '../src/uncertainty.js';
 import { overlayOf, rollAbsences, cellKey } from './roll.js';
 import { applyCalendarRules, calRulesOf, effectiveModeRules } from '../src/calendar-rules.js';
+import { emptyFixedSettings, gradeEndDate, syncFixed } from './fixed.js';
 
 // 2：三種節數算法定案（2026-12-11）。新增始業式、休業式扣除類別；「學分×週數」零星週算整週。
 // 3：Issue #9 全校每日正式課表（2026-12-11）。課表、調課、行事曆標記改存全校一份（data.school）；
@@ -60,7 +61,9 @@ export function emptyData() {
       defaultPage: 'overview',     // 第 15 項：打開時先看「檢核結果」或「待處理」
       defaultSort: 'seat',         // 第 15 項：學生名單預設排序（seat 座號｜counted 計入 1/3｜near 接近 1/3）
       listSize: 50,                // 第 15 項：名單一次顯示幾人，其餘按「全部顯示」
+      fixedItems: emptyFixedSettings(),   // 第 20 項：固定行事表刪掉的內建項目、自己新增的項目（開新學期帶過去）
     },
+    fixed: { manual: {} },         // 第 20 項：這學期固定行事手動填的日期 { 項目: [{ date, endDate?, followWeekday? }] }
     school: emptySchool(),
     classes: [],
     currentClassId: null,
@@ -247,6 +250,9 @@ export function normalizeData(d) {
     const ruled = migrateCalendarRules(out);
     if (ruled) note.calRules = ruled;
   }
+  out.fixed = { manual: { ...(d.fixed?.manual ?? {}) } };
+  out.settings.fixedItems = { removed: [...(settings.fixedItems?.removed ?? [])], custom: [...(settings.fixedItems?.custom ?? [])] };
+  syncFixed(out);
   if (Object.keys(note).length) migrationNotes.set(out, note);
   if (!out.classes.some((c) => c.id === out.currentClassId)) out.currentClassId = out.classes[0]?.id ?? null;
   return out;
@@ -390,11 +396,15 @@ export function marksOf(data, cls) {
     if (m.grades?.length) return grade != null && m.grades.map(Number).includes(grade);
     return true;
   };
-  const strip = ({ grades, classes, ...rest }) => rest;
+  const strip = ({ grades, classes, fixed, ...rest }) => rest;
   const cal = data.school?.calendar ?? { dayMarks: [], periodMarks: [] };
+  // 固定行事表（第 20 項）：依規定推算或手動填的日期另外加；手動填蓋過的行事曆項目不再扣
+  const fx = data.school?.fixedMarks ?? {};
+  const off = new Set(fx.off ?? []);
+  const live = (m) => !off.has(`${m.source}|${m.date}`) && applies(m);
   return {
-    dayMarks: [...(cls.dayMarks ?? []), ...cal.dayMarks.filter(applies).map(strip)],
-    periodMarks: [...(cls.periodMarks ?? []), ...cal.periodMarks.filter(applies).map(strip)],
+    dayMarks: [...(cls.dayMarks ?? []), ...cal.dayMarks.filter(live).map(strip), ...(fx.dayMarks ?? []).filter(applies).map(strip)],
+    periodMarks: [...(cls.periodMarks ?? []), ...cal.periodMarks.filter(live).map(strip), ...(fx.periodMarks ?? []).filter(applies).map(strip)],
   };
 }
 
@@ -492,6 +502,9 @@ function buildInput(data, clsOrView) {
   const cls = clsOrView?.isView ? data.classes.find((c) => c.id === clsOrView.id) ?? clsOrView : clsOrView;
   const s = data.settings;
   const semester = { startDate: data.semester.startDate, endDate: data.semester.endDate };
+  // 固定行事表：高三畢業典禮之後不算節數（下學期節數算到這天）
+  const lastDay = gradeEndDate(data, normGrade(cls?.grade ?? schoolClassOf(data, cls)?.grade));
+  if (lastDay) semester.endDate = lastDay;
   if (s.weekRule === 'count' && Number.isInteger(s.weekCount) && s.weekCount > 0) semester.weekCount = s.weekCount;
   const marks = marksOf(data, cls);
   const students = trackedStudents(cls);
@@ -735,7 +748,7 @@ function inputSignature(data, cls) {
   // 只有報告會用、和計算無關的設定不放進來（#178）。用排除的寫法：以後新增設定忘了改這裡，頂多多算一次，不會用到舊結果
   const { schoolName, signers, reportSections, ...settings } = data.settings;
   const real = data.classes.find((c) => c.id === cls.id) ?? cls;
-  return `${JSON.stringify([data.semester, settings, data.school?.calendar, schoolClassOf(data, real), real, [...dismissedNotices(data)]])}\u0003${attendanceSignature(data)}`;
+  return `${JSON.stringify([data.semester, settings, data.school?.calendar, data.school?.fixedMarks, schoolClassOf(data, real), real, [...dismissedNotices(data)]])}\u0003${attendanceSignature(data)}`;
 }
 
 /** 行事曆還沒確認的項目：「這天扣」的另一種可能（目前算的是不扣） */

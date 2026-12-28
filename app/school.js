@@ -6,6 +6,7 @@ import { importers } from '../src/index.js';
 import { classKey, termYearFor, nearestYearDate, ymd, toHalfWidth } from '../src/import/common.js';
 import { leftoverMoves } from '../src/schedule.js';
 import { newClass, ensureSchoolClass, trackedStudents, marksOf, normalizeData, uid as makeId, autoSupersededOf } from './model.js';
+import { semesterSrcAfterImport, syncFixed } from './fixed.js';
 
 /** 課表匯入預覽的「檢核」欄預設：已在檢核的班級勾；尚無任何班級時全不勾（2026-12-11 調度員決定） */
 export function defaultTimetableChoice(data, tt) {
@@ -677,7 +678,10 @@ export function calendarForSemester(cal, startDate, endDate) {
  */
 export function applyCalendarImport(data, parsed, { acceptedSources = [], startDate, endDate, fileName = '', dropMovedActual = [] } = {}) {
   const cal = calendarForSemester(parsed, startDate, endDate);
-  if (startDate && endDate) data.semester = { ...data.semester, startDate, endDate, label: data.semester.label || cal.semester?.label || '' };
+  if (startDate && endDate) {
+    const src = semesterSrcAfterImport(data.semester, { startDate, endDate }, parsed);
+    data.semester = { ...data.semester, startDate, endDate, label: data.semester.label || cal.semester?.label || '', src };
+  }
   fillVersionDates(data);
   data.school.calendar = nextCalendar(data, cal, acceptedSources, dropMovedActual);
   // 舊版留在班級裡的行事曆標記（理論上遷移時已搬走）一併清掉，避免重複
@@ -685,6 +689,7 @@ export function applyCalendarImport(data, parsed, { acceptedSources = [], startD
   data.classes = data.classes.map((c) => ({ ...c, dayMarks: c.dayMarks.filter(keep), periodMarks: c.periodMarks.filter(keep) }));
   const covers = coverageInSemester(cal.coverage, data.semester);
   data.school.sources = [...(data.school.sources ?? []), { kind: 'calendar', fileName, importedAt: new Date().toISOString(), ...(covers ? { covers } : {}) }];
+  syncFixed(data);
 }
 
 /** 取得（必要時建立）某個 classKey 的班級資料；新建的預設「不檢核」，只用來看課表或掛手動標記 */

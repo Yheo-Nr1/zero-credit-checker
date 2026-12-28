@@ -6,6 +6,7 @@ import { schoolDeductions, deductionDialogs } from './deductions.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { calendarLinks } from '../gcal.js';
 import { canStartInDownloads } from '../pickfile.js';
+import { fixedTable, semesterNote, fixedDateDialog, fixedNewDialog } from './fixedtable.js';
 
 const ICS = '.ics,text/calendar';
 
@@ -65,7 +66,8 @@ export function calendarView(app, cls, scoped = {}) {
       )}
       ${onlineCalendar(app)}
       <p><button class="btn ghost" data-action="cal-new">＋ 手動新增行事曆項目</button>${app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`}</p>
-      ${deductionDialogs(app, cls)}
+      ${fixedTable(app)}
+      ${deductionDialogs(app, cls)}${fixedDateDialog(app)}${fixedNewDialog(app)}
     </div>`;
   }
   const weeks = semesterWeeks(sem.startDate, sem.endDate);
@@ -82,11 +84,11 @@ export function calendarView(app, cls, scoped = {}) {
         <label class="field">學期名稱<input type="text" value="${sem.label}" data-action="sem" data-key="label" placeholder="例如：115 學年度第一學期"></label>
         <label class="field">開學日<input type="date" value="${sem.startDate}" data-action="sem" data-key="startDate"></label>
         <label class="field">休業式<input type="date" value="${sem.endDate}" data-action="sem" data-key="endDate"></label>
-        ${ok ? html`<span class="pill info self-end" title="開學週、休業式週按實際上課日算節數">共 ${weeks} 週</span>` : ''}
       </div>
-      ${ok ? '' : html`<div class="note danger">✕ 開學日與休業式還沒填好，或開學日晚於休業式。</div>`}
+      ${ok ? semesterNote(app, weeks) : html`<div class="note danger">✕ 開學日與休業式還沒填好，或開學日晚於休業式。</div>`}
     </section>
+    ${fixedTable(app)}
     ${schoolDeductions(app, cls, scoped)}
-    ${deductionDialogs(app, cls)}
+    ${deductionDialogs(app, cls)}${fixedDateDialog(app)}${fixedNewDialog(app)}
   </div>`;
 }

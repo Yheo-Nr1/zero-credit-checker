@@ -12,10 +12,14 @@ import { ALL_PERIODS, formEntry, quickPressed,
   listEntries, ceremonyEntries, entriesForClass, listTrash, appliesToGrade, byDate, checkValues, saveEntry,
   deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey, takeKey, takenKeys,
 } from '../calendar-list.js';
+import { fixedMatchedKeys } from '../fixed.js';
 
 const WD = ['一', '二', '三', '四', '五'];
 const GRADE = { 1: '高一', 2: '高二', 3: '高三' };
 const typeName = (types, t) => (t === 'makeup' ? '補課' : types[t] ?? t);
+/** 對上固定行事表的項目標「固定行事」（設計稿說明 5） */
+let fxKeys = new Set();
+const fixedTag = (e) => (e.ref?.store === 'fixed' || fxKeys.has(`${e.source}|${e.date}`) ? html` <span class="tag fx">固定行事</span>` : '');
 export const refKey = (r) => `${r.store}:${r.i ?? r.which}:${r.classId ?? ''}`;
 const refAttrs = (r) => raw(`data-store="${esc(r.store)}" data-i="${esc(r.i ?? '')}" data-which="${esc(r.which ?? '')}" data-class="${esc(r.classId ?? '')}"`);
 const scopeText = (e) => (e.classes ? e.classes.join('、') : e.grades ? e.grades.map((g) => GRADE[g]).join('、') : '全校');
@@ -39,13 +43,15 @@ function periodText(periods) {
   return run ? `第 ${periods[0]}～${periods.at(-1)} 節` : `第 ${periods.join('、')} 節`;
 }
 function sourceText(e) {
+  if (e.ref?.store === 'fixed') return '固定行事表（手動填）';
   if (e.auto) return e.type === 'opening' ? '自動：開學日' : '自動：休業式日期';
   if (e.took) return '手動改';
   if (e.source.startsWith('manual:')) return '手動';
   if (e.source.startsWith('ics:')) return e.edited ? '行事曆（已修改／採用）' : '行事曆';
   return e.source;
 }
-const switchable = (e) => !e.pending && e.type !== 'makeup';
+// 固定行事表產生的項目（store fixed）到固定行事表改，不在這裡切上不上課
+const switchable = (e) => !e.pending && e.type !== 'makeup' && e.ref?.store !== 'fixed';
 const realClass = (app, cls) => app.data.classes.find((c) => c.id === cls?.id) ?? null;
 
 /** 這天算不算上課：兩邊都寫白話（DESIGN.md §4〈元件標準〉） */
@@ -59,6 +65,7 @@ const pinnedNote = (data, e) => (switchable(e) && isPinned(data, e)
   ? html`<div><span class="tag own">單筆指定</span> <button type="button" class="link no-print" data-action="ded-follow" ${refAttrs(e.ref)}>改回跟類別</button></div>` : '');
 
 function actions(e) {
+  if (e.ref?.store === 'fixed') return html`<div class="actions"><button class="btn sm" data-action="fx-date" data-id="${e.fixedItem}">${icon('edit', 16)}到固定行事表改</button></div>`;
   return html`<div class="actions">
     ${e.pending ? html`<button class="btn sm" data-action="cal-adopt" ${refAttrs(e.ref)}>採用</button>` : ''}
     ${e.took ? html`<button class="btn sm" data-action="cal-untake" ${refAttrs(e.ref)}>改回照常上課</button>` : ''}
@@ -297,6 +304,7 @@ export function schoolDeductions(app, cls, scoped = {}) {
   const types = allMarkTypes(data);
   // 標題寫「不上課的節次（不算進應出席節數）」：表裡只放至少有一個年級真的扣節數的項目（使用者 2026-12-28 核准）。
   // 每個年級都照常上課的行事（模擬考、活動、開學典禮…）移到表下方預設收合的區塊，要核對再點開。
+  fxKeys = fixedMatchedKeys(data);
   const everything = schoolEntries(data);
   const regular = (e) => switchable(e) && !e.noClass && !deductsActual(data, e);
   const all = everything.filter((e) => !regular(e));
@@ -396,7 +404,7 @@ export function schoolDeductions(app, cls, scoped = {}) {
       <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? `${real.name}不上課` : crossCells ? '各年級不上課' : '不上課'}</th><th>上不上課</th><th class="no-print">操作</th></tr></thead>
       <tbody>${withMonthRows(list, (e) => e.date, 8, (e) => html`<tr class="${e.pending ? 'row-warn' : ''}">
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
-          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改哪些年級、哪些節不上課">${editBadge()}<b>${e.label || typeName(types, e.type)}</b> <span class="small muted">${sourceText(e)}</span></button>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改哪些年級、哪些節不上課">${editBadge()}<b>${e.label || typeName(types, e.type)}</b>${fixedTag(e)} <span class="small muted">${sourceText(e)}</span></button>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
           <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
           <td class="col-scope" data-label="適用">${scopeTag(e)}${affects(e)}</td>
@@ -411,7 +419,7 @@ function gradeGrid(data, rows, types) {
   const byDay = new Map();
   for (const e of rows) { const k = `${e.date}|${e.endDate ?? ''}`; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
   const item = (e) => html`<button type="button" class="cal-chip editable${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}：點一下修改哪些年級、哪些節不上課">
-    ${editBadge()}<b>${e.label}</b><span>${switchable(e) && !deductsActual(data, e) ? '照常上課' : `${entryPeriods(data, e)}不上課`}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
+    ${editBadge()}<b>${e.label}</b>${fixedTag(e)}<span>${switchable(e) && !deductsActual(data, e) ? '照常上課' : `${entryPeriods(data, e)}不上課`}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
   const unsure = rows.filter(gradeUnsure);
   return html`<div class="scroll"><table class="t cal-grid" data-freeze="1">
     <thead><tr><th>日期</th>${[1, 2, 3].map((n) => html`<th>${GRADE[n]}</th>`)}</tr></thead>

@@ -12,6 +12,7 @@ import { wipeCards } from './wipe.js';
 import { attFileButton } from './attendance.js';
 import { REPORT_SECTIONS } from '../../src/report/model.js';
 import { pinnedCount } from './deductions.js';
+import { fixedSettingsCard, fixedNewDialog } from './fixedtable.js';
 import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts } from '../credits.js';
 import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats.js';
 
@@ -283,7 +284,7 @@ export function settingsView(app, cls, result, scoped = {}) {
   const s = app.data.settings;
   const n = changedCount(s, tab);
   const armedKey = `section-reset:${tab}`;
-  const body = tab === 'rules' ? html`${officialCard(app)}${calRulesCard(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}<section class="card" id="scope" tabindex="-1"><h2>檢核範圍（進階）</h2><p class="small muted">全校每班預設整班檢核。個別班不檢核，或只檢核幾位學生時，在這裡改。</p></section>${scopeSettings(app)}`
+  const body = tab === 'rules' ? html`${officialCard(app)}${calRulesCard(app)}${fixedSettingsCard(app)}${fixedNewDialog(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}<section class="card" id="scope" tabindex="-1"><h2>檢核範圍（進階）</h2><p class="small muted">全校每班預設整班檢核。個別班不檢核，或只檢核幾位學生時，在這裡改。</p></section>${scopeSettings(app)}`
     : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${backupTab(app)}${wipeCards(app, {
       calendar: fileButton('ics', '重新匯入行事曆…', '.ics,text/calendar'),
       moves: fileButton('mv', '匯入調課單…', '.docx'),

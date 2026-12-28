@@ -32,6 +32,8 @@ import { settingsView, SECTION_KEYS } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting, rosterIssues } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
+import { syncFixed, fixedRows, setFixedDates, semesterDateEdited, removeFixedItem, restoreFixedItems, addFixedItem, isRange, termOf } from './fixed.js';
+import { termRange } from '../src/fixed-events.js';
 import { refKey, schoolEntries, formPreview } from './views/deductions.js';
 import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending, takeKey, untakeEntry } from './calendar-list.js';
 import { movesView, manualValue, weekdayNote } from './views/moves.js';
@@ -80,6 +82,7 @@ function sch(c) { return ensureSchoolClass(app.data, c.classKey, c.name); }
 function change(fn, { rerender = true } = {}) {
   app.ui.problem = null;
   fn(app.data);
+  syncFixed(app.data);   // 第 20 項：固定行事表產生的扣除項目跟著資料重算
   app.rev++;
   if (app.mode === 'folder' && app.saver) app.saver.schedule(app.data);
   else if (app.mode === 'manual') app.manualDirty++;
@@ -690,7 +693,7 @@ window.addEventListener('hashchange', () => {
   // 第 14 項：進出明細頁（學生頁、單科明細）時保留名單頁的搜尋字
   const detail = (n) => ['student', 'subject'].includes(n);
   const keepQuery = detail(r.name) || detail(lastRoute.split('/')[0]);
-  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; window.scrollTo(0, 0); }
+  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; app.ui.dl = null; app.ui.fxDate = null; app.ui.fxNew = null; app.ui.fxDel = ''; window.scrollTo(0, 0); }
   // 算法比較與重大變故事假切換只在學生頁、科目頁；離開就回到正式判定，不影響其他頁（設計稿第 9 項）
   if (!['student', 'subject'].includes(r.name)) { app.ui.variant = 'noExclusion'; app.ui.allModes = false; }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯
@@ -1423,6 +1426,7 @@ root.addEventListener('click', async (e) => {
       case 'cal-batch-del': if (armed('cal-batch-del')) batchCalendar('delete'); break;
       case 'cal-new': app.ui.dedDel = ''; app.ui.calForm = { ref: null, error: '', values: calValues(d.scope === 'class' ? { classes: [c.name] } : undefined) }; render(); break;
       case 'cal-edit': {
+        if (d.store === 'fixed') { openFxDate(d.which); break; }
         const ref = calRef(d);
         const found = schoolEntries(app.data).find((x) => refKey(x.ref) === refKey(ref));
         if (!found) break;
@@ -1460,7 +1464,35 @@ root.addEventListener('click', async (e) => {
         if (error) { f.values = raw; f.error = error; render(); break; }
         app.ui.calForm = null; render(); toast('已儲存'); break;
       }
-      case 'cal-del': app.ui.dedDel = refKey(calRef(d)); render(); break;
+      case 'cal-del': if (d.store === 'fixed') { openFxDate(d.which); break; } app.ui.dedDel = refKey(calRef(d)); render(); break;
+      // ---------- 固定行事表（第 20 項） ----------
+      case 'fx-filter': app.ui.fxFilter = d.v ?? ''; app.ui.fxDel = ''; render(); break;
+      case 'fx-del': {
+        if (app.ui.fxDel !== d.id) { app.ui.fxDel = d.id; render(); break; }
+        const name = fixedRows(app.data).find((r) => r.item.id === d.id)?.item.name ?? '';
+        app.ui.fxDel = '';
+        change((data) => { removeFixedItem(data, d.id); });
+        toast(`已刪除「${name}」，之後每學期都不再列出；按「還原預設項目」可加回來`); break;
+      }
+      case 'fx-del-cancel': app.ui.fxDel = ''; render(); break;
+      case 'fx-restore': { let n = 0; change((data) => { n = restoreFixedItems(data); }); toast(n ? `已還原 ${n} 項內建項目` : '沒有刪掉的內建項目'); break; }
+      case 'fx-date': openFxDate(d.id); break;
+      case 'fx-date-add': app.ui.fxDate = { ...readFxDate(), error: '' }; app.ui.fxDate.entries.push({}); render(); break;
+      case 'fx-date-rm': { const s0 = readFxDate(); s0.entries.splice(Number(d.i), 1); app.ui.fxDate = { ...s0, error: '' }; render(); break; }
+      case 'fx-date-cancel': app.ui.fxDate = null; render(); break;
+      case 'fx-date-backdrop': if (e.target === t) { app.ui.fxDate = null; render(); } break;
+      case 'fx-date-clear': { const id = app.ui.fxDate?.id; app.ui.fxDate = null; change((data) => { setFixedDates(data, id, []); }); toast('已改回行事曆或規定的日期'); break; }
+      case 'fx-date-save': saveFxDate(); break;
+      case 'fx-new': app.ui.fxNew = { deduct: 'day', grades: [1, 2, 3], term: [1, 2] }; render(); document.getElementById('fx-n-name')?.focus(); break;
+      case 'fx-new-cancel': app.ui.fxNew = null; render(); break;
+      case 'fx-new-backdrop': if (e.target === t) { app.ui.fxNew = null; render(); } break;
+      case 'fx-new-save': {
+        const v = readFxNew();
+        let error = null;
+        change((data) => { error = addFixedItem(data, v, uid); }, { rerender: false });
+        if (error) { app.ui.fxNew = { ...v, error }; render(); break; }
+        app.ui.fxNew = null; render(); toast(`已新增固定項目「${v.name.trim()}」`); break;
+      }
       case 'ded-del-cancel': app.ui.dedDel = ''; render(); break;
       case 'ded-del-backdrop': if (e.target === t) { app.ui.dedDel = ''; render(); } break;
       case 'ded-del-keep': app.ui.dedDel = ''; change((data) => { setActual(data, calRef(d), false); }); toast('已改成照常上課'); break;
@@ -1697,7 +1729,7 @@ root.addEventListener('click', async (e) => {
       case 'sem-save': {
         const startDate = val('sem-start'); const endDate = val('sem-end');
         if (!startDate || !endDate || startDate > endDate) { problem('請填開學日與休業式，開學日要早於休業式'); return; }
-        change((data) => { data.semester = { ...data.semester, startDate, endDate }; fillVersionDates(data); }); toast('已儲存學期日期'); break;
+        change((data) => { data.semester = { ...data.semester, startDate, endDate }; semesterDateEdited(data, 'startDate'); semesterDateEdited(data, 'endDate'); fillVersionDates(data); }); toast('已儲存學期日期'); break;
       }
       case 'ics-apply': applyIcs(); break;
       case 'ics-all': {
@@ -1800,6 +1832,9 @@ document.addEventListener('keydown', (e) => {
   else if (app.ui.folderPop) { app.ui.folderPop = false; render(); document.getElementById('save-status')?.focus(); }
   else if (Object.values(app.ui.imp ?? {}).some(Boolean)) closeImport();
   else if (app.ui.calForm) { app.ui.calForm = null; render(); }
+  else if (app.ui.fxDate) { app.ui.fxDate = null; render(); }
+  else if (app.ui.fxNew) { app.ui.fxNew = null; render(); }
+  else if (app.ui.fxDel) { app.ui.fxDel = ''; render(); }
   else if (app.ui.dedDel) { app.ui.dedDel = ''; render(); }
   else if (app.ui.mvOpen) { app.ui.mvOpen = false; render(); }
   else if (app.ui.pick) { app.ui.pick = null; render(); }
@@ -2227,7 +2262,8 @@ root.addEventListener('change', async (e) => {
         if (t.checked) list.add(d.type); else list.delete(d.type);
         data.settings.modeRules = { ...data.settings.modeRules, [d.mode]: [...list] };
       }); break;
-      case 'sem': change((data) => { data.semester = { ...data.semester, [d.key]: t.value }; fillVersionDates(data); }); break;
+      case 'sem': change((data) => { data.semester = { ...data.semester, [d.key]: t.value }; semesterDateEdited(data, d.key); fillVersionDates(data); }); break;
+      case 'fx-new-deduct': if (app.ui.fxNew) { app.ui.fxNew = readFxNew(); render(); } break;
       case 'set':
         change((data) => { data.settings[d.key] = t.value; }); break;
       case 'set-check': change((data) => { data.settings[d.key] = t.checked; }); break;
@@ -2580,6 +2616,51 @@ function applyIcs() {
   app.ui.imp = {};
   toast(`已套用行事曆（全校一份，依年級、班級套到各班）${removed.length ? `；移除原有標記 ${removed.length} 筆` : ''}`);
   continueImport(next);
+}
+
+// ---------- 固定行事表：改日期、新增項目的表單 ----------
+function openFxDate(id) {
+  const row = fixedRows(app.data).find((r) => r.item.id === id);
+  if (!row) return;
+  const it = row.item;
+  let entries;
+  if (row.source === 'manual' && row.entries?.length) entries = row.entries.map((x) => ({ ...x }));
+  else if (!row.dates.length) entries = [{}];
+  else if (isRange(it)) entries = [{ date: row.dates[0], endDate: row.dates.length > 1 ? row.dates.at(-1) : '' }];
+  else if (it.user || it.holiday || it.custom) entries = row.dates.map((date) => ({ date }));
+  else entries = [{ date: row.dates[0] }];
+  app.ui.fxDel = '';
+  app.ui.fxDate = { id, entries, error: '' };
+  render();
+  document.getElementById('fx-date-title')?.focus();
+}
+function readFxDate() {
+  const s = app.ui.fxDate;
+  const all = (n) => [...document.querySelectorAll(`[name=${n}]`)].map((x) => x.value);
+  const d = all('fx-d'); const e = all('fx-e'); const w = all('fx-w');
+  return { ...s, entries: d.map((date, i) => ({ date, endDate: e[i] || '', followWeekday: w[i] ? Number(w[i]) : null })) };
+}
+function saveFxDate() {
+  const s = readFxDate();
+  const list = s.entries.filter((x) => x.date);
+  const { from, to } = termRange(termOf(app.data));
+  const bad = list.find((x) => x.date < from || x.date > to || (x.endDate && (x.endDate < x.date || x.endDate > to)));
+  let error = bad ? `日期要在這學期（${from}～${to}）之內，最後一天不能早於第一天` : '';
+  if (!error && (s.id === 'start' || s.id === 'end')) {
+    const other = s.id === 'start' ? app.data.semester.endDate : app.data.semester.startDate;
+    const d0 = list[0]?.date;
+    if (!d0) error = `請填${s.id === 'start' ? '開學日' : '休業式'}`;
+    else if (other && (s.id === 'start' ? d0 > other : d0 < other)) error = '開學日要早於休業式';
+  }
+  if (error) { app.ui.fxDate = { ...s, error }; render(); return; }
+  app.ui.fxDate = null;
+  change((data) => { setFixedDates(data, s.id, list); if (s.id === 'start' || s.id === 'end') fillVersionDates(data); });
+  toast(list.length ? '已儲存日期（手動填，重新匯入行事曆不會蓋掉）' : '已清掉日期');
+}
+function readFxNew() {
+  const on = (n) => [...document.querySelectorAll(`[name=${n}]:checked`)].map((x) => Number(x.value));
+  const deduct = document.querySelector('[name=fx-n-deduct]:checked')?.value ?? 'day';
+  return { name: val('fx-n-name'), grades: on('fx-n-grade'), deduct, periods: on('fx-n-period'), term: on('fx-n-term'), keywords: val('fx-n-words') };
 }
 
 /** 生效日要落在學期內（學期還沒設定時只擋明顯打錯的年份），否則當作沒填 */

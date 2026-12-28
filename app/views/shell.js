@@ -211,7 +211,7 @@ export function prevNextBar(flow, current) {
 
 /** 每一步要做到什麼（免學習方案第 2 點） */
 const DONE_WHEN = {
-  classes: '選好要檢核的班級或學生，名單裡有人', timetable: '每班都有課表，學分合計符合規定', calendar: '設定好學期日期，行事曆沒有還沒決定的項目',
+  classes: '選好要檢核的班級或學生，名單裡有人', timetable: '每班都有課表，學分合計符合規定', calendar: '開學日、休業式都填好，固定行事都有日期，行事曆項目沒有待確認',
   moves: '調課單都匯入，沒有待處理的調課', leave: '缺曠紀錄已匯入，而且驗算一致', overview: '影響結論的事都處理完，結果才能定案',
 };
 /** 有資料但還沒完成時，狀態列的標題 */

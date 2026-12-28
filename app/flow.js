@@ -5,6 +5,7 @@ import { creditStats, creditCheck } from './credits.js';
 import { trackedStudents, schoolClassOf } from './model.js';
 import { mergedAttendance } from './attendance.js';
 import { localDate, attendanceCoverage, calendarBasis } from './dashboard.js';
+import { fixedRows } from './fixed.js';
 
 export const STEPS = Object.freeze([
   { key: 'classes', num: 1, label: '班級與學生', route: '#/classes', phase: 'prep' },
@@ -79,8 +80,11 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     : creditMismatch ? { state: 'attn', summary: '學分合計不符' }   // ✓ 只代表完成而且沒有會擋判定的問題
     : { state: 'done', summary: `全校 ${schoolN} 班` };
   const calPending = semOk ? calendarBasis(data).pending : 0;
+  // 固定行事缺日期：只算會影響應出席節數的（模擬考不扣節，只在固定行事表提醒）
+  const fxMissing = semOk ? fixedRows(data).filter((r) => r.source === 'miss' && r.item.deduct !== 'none').length : 0;
   st.calendar = !semOk ? { state: 'todo', summary: '尚未開始' }
     : calPending ? { state: 'attn', summary: `${calPending} 筆待確認` }
+    : fxMissing ? { state: 'attn', summary: `固定行事缺 ${fxMissing} 項日期` }
     : { state: 'done', summary: `${md(sem.startDate)}～${md(sem.endDate)}` };
   st.moves = pending ? { state: 'attn', summary: `${pending} 筆待確認` }
     : moves.length ? { state: 'done', summary: `${moves.length} 筆調課` }
