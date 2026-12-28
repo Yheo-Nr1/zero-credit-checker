@@ -61,7 +61,7 @@ import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, M
 import { daySlots } from '../src/index.js';
 import { creditsInput } from './credits.js';
 import { downloadDialog } from './views/downloaddlg.js';
-import { downloadPrefs, savePrefs, dialogRoster, overKeys, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
+import { downloadPrefs, savePrefs, dialogRoster, overKeys, onlyStudent, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
 
 const root = document.getElementById('app');
 const app = {
@@ -993,13 +993,17 @@ function dlModel() {
   const mode = reportModeOf(app);
   const variant = app.ui.variant;
   const trial = mode !== officialOf(app.data);
+  // 「每科幾位超標」算第 2 區列出的學生：從學生頁打開、其他學生收合時只算這位學生（設計稿改進 C）
+  const only = dl.scope === 'student' && !dl.others ? dl.student : '';
   const key = JSON.stringify([app.rev, dl.scope, dl.cls, app.ui.range, mode, variant]);
   if (dlCache?.key !== key) {
     const roster = dialogRoster(dlParts(dl), mode, variant);
     const orders = roster.map((g) => subjectOrder(timetableOf(app.data, g.cls)));
-    dlCache = { key, roster, stats: subjectStats(roster, (x) => Math.min(999, ...orders.map((f) => f(x)))) };
+    dlCache = { key, roster, rank: (x) => Math.min(999, ...orders.map((f) => f(x))), statsBy: new Map() };
   }
-  const { roster, stats } = dlCache;
+  if (!dlCache.statsBy.has(only)) dlCache.statsBy.set(only, subjectStats(onlyStudent(dlCache.roster, only), dlCache.rank));
+  const stats = dlCache.statsBy.get(only);
+  const { roster } = dlCache;
   const prefs = { ...dl.prefs, reports: trial ? dl.prefs.reports.filter((k) => k !== 'evidence') : dl.prefs.reports };
   const scopeName = dlScopeName(dl, roster);
   const day = todayIso().replace(/-/g, '');

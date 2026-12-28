@@ -59,6 +59,9 @@ export function dialogRoster(parts, mode, variant) {
 /** 預設勾「已超標」的學生（缺曠待驗算的不勾） */
 export const overKeys = (roster) => roster.flatMap((g) => g.students.filter((s) => s.over.length).map((s) => s.key));
 
+/** 只留一位學生的名單（key 空字串＝全部照舊），給「每科幾位超標」計數用 */
+export const onlyStudent = (roster, key) => (key ? roster.map((g) => ({ ...g, students: g.students.filter((s) => s.key === key) })) : roster);
+
 /**
  * 科目清單與每科幾位超標（算範圍內所有學生，不只勾選的）。
  * 有人超標的科目排前面，其餘依課表順序（rankOf：科目 → 課表出現順序，沒給就照計算結果的順序）。
@@ -106,6 +109,7 @@ export function planDownload(roster, selected, prefs, ctx) {
   const people = [];
   const held = [];
   let skipped = 0;
+  let skipExample = null;
   const chosen = prefs.subjectMode === 'pick' ? prefs.subjects : null;
   for (const g of roster) {
     for (const s of g.students) {
@@ -115,7 +119,12 @@ export function planDownload(roster, selected, prefs, ctx) {
       for (const kind of prefs.reports) per[kind] = subjectsFor(s, kind, prefs, mode);
       const any = Object.values(per).some((x) => x.length);
       people.push({ entry: s, cls: g.cls, result: g.result, per, any });
-      if (chosen) skipped += chosen.length - new Set(Object.values(per).flat()).size;
+      if (chosen) {
+        const got = new Set(Object.values(per).flat());
+        const miss = chosen.filter((x) => !got.has(x));
+        skipped += miss.length;
+        if (miss.length && !skipExample) skipExample = { name: s.st.student.name ?? '', subject: miss[0] };
+      }
     }
   }
   for (const kind of prefs.reports) {
@@ -146,7 +155,7 @@ export function planDownload(roster, selected, prefs, ctx) {
     }
   }
   const byKind = Object.fromEntries(prefs.reports.map((k) => [k, units.filter((u) => u.kind === k).length]));
-  return { units, files, people: people.filter((p) => p.any), selectedCount: sel.size, byKind, skipped, chosen, held };
+  return { units, files, people: people.filter((p) => p.any), selectedCount: sel.size, byKind, skipped, skipExample, chosen, held };
 }
 
 /** 視窗下方的一句話：會產生幾份 */
@@ -163,18 +172,18 @@ export function planSummary(plan, prefs) {
   const notes = [];
   if (!plan.files.length) notes.push('勾選的學生和科目沒有超標或缺課紀錄，不會產生檔案。');
   else {
-    if (plan.chosen && plan.people.length >= 2 && plan.people.length <= 6) notes.push(plan.people.map((p) => `${p.entry.st.student.name ?? ''}：${[...new Set(Object.values(p.per).flat())].join('、')}`).join('　'));
-    if (plan.skipped > 0) notes.push('勾了但沒有超標的組合不會產生空白檔。');
-    // 各科總表：勾了但沒有人超標的科目也照實列出（設計稿改進 C）
+    if (plan.chosen && plan.people.length >= 2 && plan.people.length <= 6) notes.push(plan.people.map((p) => `${p.entry.st.student.name ?? ''}：${[...new Set(Object.values(p.per).flat())].join('、')}`).join('　') + '。');
+    if (plan.skipped > 0) notes.push(`勾了但沒有超標的組合不會產生空白檔${plan.skipExample ? `，例如${plan.skipExample.name}的${plan.skipExample.subject}` : ''}。`);
+    if (plan.held.length) notes.push(`${joinShort(plan.held, 3).replace(/ 科$/, ' 項')}暫停判定，不會放進檔案，處理後再下載。`);
+    notes.push(plan.files.length === 1 ? `只有一份時直接下載 ${FORMAT_NAME[plan.files[0].format]} 檔，不壓縮。` : `共 ${plan.files.length} 個檔，下載一個 zip${plan.files.some((f) => f.folder) ? '，每班一個資料夾' : ''}。`);
+    // 各科總表：勾了但沒有人超標的科目也照實列出（設計稿改進 C，接在份數後面）
     if (plan.chosen && prefs.reports.includes('summary')) {
       const overAny = new Set(plan.people.flatMap((p) => p.entry.over));
       const quiet = [...new Set(plan.people.flatMap((p) => p.per.summary ?? []))].filter((x) => !overAny.has(x));
       if (quiet.length) notes.push(`${joinShort(quiet, 3)}沒有超標也可以勾，總表會照實列出缺課節數。`);
     }
-    if (plan.held.length) notes.push(`${joinShort(plan.held, 3).replace(/ 科$/, ' 項')}暫停判定，不會放進檔案，處理後再下載。`);
-    notes.push(plan.files.length === 1 ? `只有一份，直接下載 ${FORMAT_NAME[plan.files[0].format]} 檔，不壓縮。` : `共 ${plan.files.length} 個檔，下載一個 zip${plan.files.some((f) => f.folder) ? '，每班一個資料夾' : ''}。`);
   }
-  return { line, note: notes.join(' ') };
+  return { line, note: notes.join('') };
 }
 
 /**

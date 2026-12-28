@@ -17,7 +17,17 @@ export function matchStudent(st, q) {
 }
 
 /** 這一班要列出的學生（其餘收在「顯示其他」）。回傳 { shown, hidden } */
+// 照設計稿：超標的學生排前面，依嚴重程度（已達 → 預警 → 提醒 → 待驗算），同級依座號；其他學生依座號
+const LEVEL_ORDER = { reached: 0, near: 1, remind: 2, pending: 3 };
+const rowRank = (s) => (s.over.length || s.level === 'pending' ? LEVEL_ORDER[s.level] ?? 4 : 5);
+const bySeverity = (list) => list.map((s, i) => [s, i]).sort((a, b) => rowRank(a[0]) - rowRank(b[0]) || a[1] - b[1]).map(([s]) => s);
+
 export function shownStudents(g, dl, sel) {
+  const r = pickStudents(g, dl, sel);
+  return { ...r, shown: bySeverity(r.shown) };
+}
+
+function pickStudents(g, dl, sel) {
   if (dl.q?.trim()) return { shown: g.students.filter((s) => matchStudent(s.st, dl.q)), hidden: 0, search: true };
   // 從學生頁打開：只列勾選的人，其他學生收合，要加人再展開
   if (dl.scope === 'student' && !dl.others) {

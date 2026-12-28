@@ -7,7 +7,7 @@ import { compute } from '../app/model.js';
 import { officialOf } from '../app/ui.js';
 import { readZip } from '../src/report/index.js';
 import {
-  downloadPrefs, savePrefs, DEFAULT_PREFS, dialogRoster, overKeys, subjectStats, planDownload, planSummary, buildDownload, zipNameOf,
+  downloadPrefs, savePrefs, DEFAULT_PREFS, dialogRoster, overKeys, onlyStudent, subjectStats, planDownload, planSummary, buildDownload, zipNameOf,
 } from '../app/download.js';
 import { downloadDialog, matchStudent, shownStudents, shownSubjects } from '../app/views/downloaddlg.js';
 
@@ -72,8 +72,8 @@ test('指定科目：只輸出勾了又超標的組合，不產生空白檔；�
   assert.deepEqual(plan.files.map((f) => f.name), ['預警單_高一甲班_01_林一帆_數學.docx', '預警單_高一甲班_04_李四方_國文.docx']);
   const s = planSummary(plan, p);
   assert.equal(s.line, '2 位學生・國文、數學・預警單 2 份（Word）');
-  assert.match(s.note, /林一帆：數學　李四方：國文/);
-  assert.match(s.note, /不會產生空白檔/);
+  assert.match(s.note, /林一帆：數學　李四方：國文。/);
+  assert.match(s.note, /勾了但沒有超標的組合不會產生空白檔，例如林一帆的國文。/, '照設計稿 B 舉一個沒產生的組合');
   const one = planDownload(roster, [sel[0]], p, { mode });
   const out = buildDownload(d, one, { mode, variant: 'noExclusion', today: '2026-12-28', zipName: 'x.zip' });
   assert.equal(out.file.fileName, '預警單_高一甲班_01_林一帆_數學.docx');
@@ -196,4 +196,29 @@ test('各頁原本的下載按鈕保留，旁邊多「自訂下載…」；選�
   assert.ok(stu.includes('data-action="dl-open-dialog" data-scope="student"'));
   assert.ok(stu.includes('下載預警單') && stu.includes('下載各科總表'));
   for (const f of ['reportpick.js', 'settings.js', 'downloaddlg.js']) assert.ok(!readFileSync(new URL(`../app/views/${f}`, import.meta.url), 'utf8').includes('全不選'), f);
+});
+
+test('第 22 項：學生名單依嚴重程度排（已達 → 預警 → 提醒），同級依座號', async () => {
+  const { shownStudents } = await import('../app/views/downloaddlg.js');
+  const mk = (seat, level, over) => ({ key: `k${seat}`, level, over, st: { student: { seat, name: `生${seat}` } } });
+  const g = { cls: { id: 'c' }, students: [mk(1, 'reached', ['數學']), mk(2, 'safe', []), mk(4, 'near', ['國文']), mk(6, 'reached', ['物理']), mk(8, 'remind', ['英文'])] };
+  const sel = new Set(['k1', 'k4', 'k6', 'k8']);
+  assert.deepEqual(shownStudents(g, { scope: 'school', open: [] }, sel).shown.map((s) => s.st.student.seat), [1, 6, 4, 8]);
+  assert.deepEqual(shownStudents(g, { scope: 'school', open: ['c'] }, sel).shown.map((s) => s.st.student.seat), [1, 6, 4, 8, 2]);
+});
+
+test('從學生頁打開（其他學生收合）：「每科幾位超標」只算這位學生；摘要先說份數再說沒超標的科目', () => {
+  const { mode, roster } = setup();
+  const lin = keyOf(roster, '林一帆');
+  const stats = subjectStats(onlyStudent(roster, lin));
+  const by = Object.fromEntries(stats.map((x) => [x.subject, x.over]));
+  assert.equal(by['數學'], 1);
+  assert.equal(by['歷史'], 1);
+  assert.equal(by['國文'], 0, '國文是別人超標，學生頁不算進來（設計稿 C：國文 無人超標）');
+  assert.deepEqual(stats.slice(0, 2).map((x) => x.subject), ['數學', '歷史']);
+  assert.equal(onlyStudent(roster, ''), roster, '沒指定學生就照全部算');
+  const p = prefs({ reports: ['summary'], subjectMode: 'pick', subjects: ['數學', '歷史', '國文'] });
+  const s = planSummary(planDownload(roster, [lin], p, { mode }), p);
+  assert.equal(s.line, '1 位學生・數學、歷史、國文・各科總表 1 份（Word）');
+  assert.equal(s.note, '只有一份時直接下載 Word 檔，不壓縮。國文沒有超標也可以勾，總表會照實列出缺課節數。');
 });
