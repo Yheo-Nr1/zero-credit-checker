@@ -97,7 +97,10 @@ export function buildWarningSlip(result, opts) {
   const st = result.students.find((s) => s.student.id === studentId);
   if (!st) throw new Error('找不到這位學生');
   if (st.pendingVerify) throw new Error('缺曠驗算不一致，請先處理後再下載');
-  const held = st.subjects.filter((s) => s.hold?.length);
+  // 自訂下載可只挑幾科（opts.subjects）；沒給＝全部科目
+  const pick = Array.isArray(opts.subjects) ? new Set(opts.subjects) : null;
+  const mySubjects = pick ? st.subjects.filter((s) => pick.has(s.subject)) : st.subjects;
+  const held = mySubjects.filter((s) => s.hold?.length);
   if (held.length && !opts.skipHeld) throw new Error(`${held.map((s) => s.subject).join('、')}暫停判定（${held[0].hold[0].message}），請先處理後再下載`);
   const excludeMajor = variant === 'majorExcluded';
   const isCounted = (a) => a.status === 'counted' && a.counted?.[mode] && !(excludeMajor && a.majorEvent);
@@ -117,7 +120,7 @@ export function buildWarningSlip(result, opts) {
   const subjects = [];
   const detail = [];
   const creditsOf = new Map(result.subjects.map((x) => [x.subject, x.credits]));   // 學分在全班科目表上
-  for (const s of st.subjects) {
+  for (const s of mySubjects) {
     if (s.hold?.length) continue;
     const m = s.modes[mode][variant];
     const records = st.absences.filter((a) => a.subject === s.subject && isCounted(a));
@@ -144,7 +147,7 @@ export function buildWarningSlip(result, opts) {
   }
   const other = new Map();
   for (const a of [...st.absences, ...(st.otherRecords ?? [])]) {
-    if (isCounted(a) || a.status === 'duplicate') continue;
+    if (isCounted(a) || a.status === 'duplicate' || (pick && a.subject && !pick.has(a.subject))) continue;
     const type = a.typeLabel ?? LEAVE_TYPES[a.type] ?? a.type;
     other.set(type, (other.get(type) ?? 0) + 1);
   }
@@ -163,7 +166,7 @@ export function buildWarningSlip(result, opts) {
       : subjects.length ? `貴子弟目前各科缺課都未達${nearText}，請留意出席。` : '目前沒有計入缺課的紀錄。';
 
   // 有缺課列在表上的科目若有調課待處理，預警單上寫明（不擋下載）
-  const moveNotices = [...new Map(st.subjects.flatMap((s) => s.notices ?? []).map((n) => [n.key, n])).values()];
+  const moveNotices = [...new Map(mySubjects.flatMap((s) => s.notices ?? []).map((n) => [n.key, n])).values()];
 
   return {
     student: { name: st.student.name ?? '', seat: st.student.seat ?? '' },
@@ -177,7 +180,7 @@ export function buildWarningSlip(result, opts) {
     headline: trial ? `【參考試算，非正式判定】${headline}` : headline, subjects, detail: detail.map((d) => ({ ...d, dates: monthLines(d.items).map(([mm, t]) => `${mm} ${t}`).join('\n') })),
     other: [...other].map(([type, n]) => `${type} ${n} 節`).join('、'),
     notes: [
-      ...st.subjects.filter((s) => s.notices?.length).map((s) => `「${s.subject}」${noticeSummary(s.notices)}；確認前節數可能再調整。`),
+      ...mySubjects.filter((s) => s.notices?.length).map((s) => `「${s.subject}」${noticeSummary(s.notices)}；確認前節數可能再調整。`),
       `節數算法：${MODE_LABELS[mode]}${trial ? `（參考試算，非正式判定；本校正式判定依「${MODE_LABELS[officialMode]}」）` : ''}。計入${COUNTED_TEXT}，只算${periodText}${excludeMajor ? '；重大變故事假不計' : ''}${pins.size ? `；扣除事項有 ${pins.size} 筆由使用者指定扣除與否` : ''}。`,
       ...(pendingMissing ? [`上表含暫定的「缺」${pendingMissing} 節：返校日起超過一個月仍未請假才轉曠課（本校學生請假規則第十三點），完成請假後節數會減少。`] : []),
       ...(enrolledText ? [`在校期間：${enrolledText}；應出席節數與缺課只算在校期間。`] : []),

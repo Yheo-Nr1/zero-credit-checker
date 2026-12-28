@@ -41,7 +41,7 @@ export function reportPickView(app) {
           <label class="pick-item fixed"><input type="checkbox" checked disabled>基本資料<span class="pill info pick-tag">一定包含</span></label>
           ${REPORT_SECTIONS.map((x) => html`<label class="pick-item"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${on.has(x.key) ? 'checked' : ''}>${x.label}</label>`)}
         </div>
-        <div class="pick-row"><span class="actions"><button class="btn sm" data-action="pick-all" data-value="1">全選</button><button class="btn sm" data-action="pick-all" data-value="0">全不選</button></span>
+        <div class="pick-row"><span class="actions"><button class="btn sm" data-action="pick-all" data-value="1">全選</button><button class="btn sm" data-action="pick-all" data-value="0">取消選取</button></span>
           <span class="small muted">已選 ${on.size}／${REPORT_SECTIONS.length} 項</span></div>`
         : html`<p class="note info">● 完整版包含全部 ${REPORT_SECTIONS.length} 個項目，與「下載 Word／Excel」按鈕相同。</p>`}
       ${custom && !full ? html`<p class="note warn">! 檔名與報告首頁會標示「選擇版」；未選的工作表，Excel 公式改存數值。</p>` : ''}

@@ -31,6 +31,8 @@ export function buildSummary(result, opts = {}) {
     .sort((a, b) => (a.student.seat ?? 999) - (b.student.seat ?? 999));
   if (opts.studentId && !students.length) throw new Error(`找不到學生：${opts.studentId}`);
   const order = result.subjects.map((s) => s.subject);
+  // 自訂下載可只挑幾科（opts.subjects）：只列這幾科；勾了但未達預警、有缺課的科目也照實列在缺席明細
+  const pick = Array.isArray(opts.subjects) ? new Set(opts.subjects) : null;
 
   const rows = [];
   const warned = [];    // 預警名單：達預警門檻、未達 1/3
@@ -39,10 +41,11 @@ export function buildSummary(result, opts = {}) {
   for (const st of students) {
     const who = { studentId: st.student.id, seat: st.student.seat ?? '', name: st.student.name ?? '' };
     if (st.pendingVerify) { skipped.push({ ...who, subject: '全部科目', reason: '缺曠待驗算' }); continue; }
-    for (const sr of [...st.subjects].sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject))) {
+    for (const sr of [...st.subjects].filter((x) => !pick || pick.has(x.subject)).sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject))) {
       if (sr.hold?.length) { skipped.push({ ...who, subject: sr.subject, reason: `暫停判定（${sr.hold[0].message}）` }); continue; }
       const r = sr.modes[mode].noExclusion;
-      if (!r.reached && r.level !== 'near') continue;
+      const chosenOther = pick && !r.reached && r.level !== 'near' && r.numerator > 0;
+      if (!r.reached && r.level !== 'near' && !chosenOther) continue;
       const used = new Set(r.absenceIds);
       const marks = [
         r.provisionalMissing ? `含${r.awaitingLeave ? '待補假' : '暫定'}的缺 ${r.provisionalMissing} 節` : '',
@@ -51,10 +54,11 @@ export function buildSummary(result, opts = {}) {
         noticeSummary(sr.notices),
       ].filter(Boolean).join('；');
       details.push({
-        ...who, subject: sr.subject, list: r.reached ? 'reached' : 'near',
+        ...who, subject: sr.subject, list: r.reached ? 'reached' : chosenOther ? (r.level === 'remind' ? 'remind' : 'other') : 'near',
         numerator: r.numerator, total: r.total,
         dates: dateItems(st.absences.filter((a) => used.has(a.id))).join('、'), marks,
       });
+      if (chosenOther) continue;
       if (!r.reached) { warned.push({ ...who, subject: sr.subject, numerator: r.numerator, total: r.total }); continue; }
       const counted = r.absent + r.personal + (r.missing ?? 0);
       if (counted !== r.numerator || r.absenceIds.length !== r.numerator) {
@@ -118,8 +122,8 @@ function columns(m) {
 }
 const cellOf = (r, key) => (key === 'ratio' ? r.ratioText : key === 'still' ? (r.stillReached ? '仍達標' : '未達') : r[key]);
 /** 名單下方的缺席明細：先列已達 1/3，再列預警 */
-const detailLines = (m) => ['reached', 'near'].flatMap((list) => m.details.filter((d) => d.list === list).map((d) => [
-  list === 'reached' ? '已達 1/3' : '預警',
+const detailLines = (m) => ['reached', 'near', 'remind', 'other'].flatMap((list) => m.details.filter((d) => d.list === list).map((d) => [
+  ({ reached: '已達 1/3', near: '預警', remind: '提醒', other: '未達預警' })[list],
   m.scope === 'class' ? `${d.seat} ${d.name}` : d.name,
   d.subject,
   `${d.numerator}／${d.total}`,
@@ -153,7 +157,7 @@ export function renderSummaryDocx(m) {
       ...(m.rows.length ? m.rows.map((r) => cols.map((c) => td(cellOf(r, c.key), c))) : [[{ content: emptyText(m), span: cols.length, align: 'center', sz: 18 }]]),
     ], widths, { headerRows: 1 }),
     ...(m.details.length ? [
-      para({ text: `缺席明細（已達 1/3 與預警，括號為節次）`, b: true, sz: 20 }, { before: 160, after: 60 }),
+      para({ text: `缺席明細（已達 1/3、預警${m.details.some((d) => d.list === 'other' || d.list === 'remind') ? '與勾選的其他科目' : ''}，括號為節次）`, b: true, sz: 20 }, { before: 160, after: 60 }),
       table([DETAIL_HEAD.map(th), ...detailLines(m).map((d) => d.map((v, i) => ({ content: v, sz: 17, align: i === 3 ? 'center' : undefined })))],
         [0.09, 0.13, 0.13, 0.11].map((k) => Math.floor(W * k)).concat(W - [0.09, 0.13, 0.13, 0.11].reduce((a, k) => a + Math.floor(W * k), 0)), { headerRows: 1 }),
     ] : []),
@@ -192,7 +196,7 @@ export function renderSummaryXlsx(m) {
   if (!m.details.length) return buildXlsx([sh], { title: m.title, created: m.generatedAt });
   const d = new Sheet('缺席明細');
   [10, 16, 16, 14, 80].forEach((w, i) => d.width(i + 1, w));
-  d.merge(1, 1, 1, 5, { v: '缺席明細（已達 1/3 與預警，括號為節次）', s: 'title' });
+  d.merge(1, 1, 1, 5, { v: `缺席明細（已達 1/3、預警${m.details.some((x) => x.list === 'other' || x.list === 'remind') ? '與勾選的其他科目' : ''}，括號為節次）`, s: 'title' });
   d.row(3, DETAIL_HEAD, 'th');
   d.freeze = { row: 4, col: 1 };
   d.printTitleRows = [3, 3];

@@ -6,7 +6,7 @@ import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolde
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
-import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf, syncCalendar } from './model.js';
+import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf, syncCalendar, subjectOrder, timetableOf } from './model.js';
 import { CAL_RULES } from '../src/calendar-rules.js';
 import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, cancelPendingSheet, fixPendingMove, toggleKeepMove, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
 import { demoData } from './demo.js';
@@ -60,6 +60,8 @@ import { REPORT_SECTIONS } from '../src/report/index.js';
 import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip, renderTodoXlsx } from '../src/report/index.js';
 import { daySlots } from '../src/index.js';
 import { creditsInput } from './credits.js';
+import { downloadDialog } from './views/downloaddlg.js';
+import { downloadPrefs, savePrefs, dialogRoster, overKeys, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
 
 const root = document.getElementById('app');
 const app = {
@@ -538,7 +540,7 @@ function render() {
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
   root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
-    + String(reportPickView(app)) + String(movesAskDialog(app)) + String(openAskDialog(app))
+    + String(reportPickView(app)) + String(dlView()) + String(movesAskDialog(app)) + String(openAskDialog(app))
     + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '')
     + (app.ui.helpSide ? String(helpSide(app.ui.helpSide)) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : ''));
@@ -561,6 +563,7 @@ function render() {
   const dlg = document.querySelector('.dialog > .body');
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
   keepRollList(rollScroll);
+  for (const box of root.querySelectorAll('input.dl-mixed')) box.indeterminate = true;
   enhanceWideTables(root);
   watchWideTables(() => root);
   measureSticky(root);
@@ -972,6 +975,120 @@ function downloadSchoolSummaries() {
   if (!files.length) { problem(`無法產生全班總表：${failed.join('、') || '這個範圍沒有可以計算的班級'}`); return; }
   downloadFile({ bytes: createZip(files), mime: 'application/zip', fileName: `全班總表_${fileNamePart(rangeName(app.data, app.ui))}_${todayIso().replace(/-/g, '')}.zip` });
   (failed.length ? problem : toast)(`已打包 ${files.length / 2} 班的全班總表，每班一個資料夾${failed.length ? `；${failed.join('、')} 無法產生` : ''}`);
+}
+
+// ---------- 自訂下載（清單第 22 項，設計稿「下載報表」） ----------
+const REPORT_ORDER = ['slip', 'evidence', 'summary'];
+const FORMAT_ORDER = ['docx', 'xlsx'];
+/** 視窗的範圍：全校（或年級）、這一班、這位學生（只列這位學生的班） */
+function dlParts(dl) {
+  const classes = dl.scope === 'school' ? rangeClasses(app.data, app.ui.range) : [app.data.classes.find((x) => x.id === dl.cls) ?? cls()].filter(Boolean);
+  return classes.filter((k) => canCompute(app.data, k)).map((k) => ({ cls: k, result: compute(app.data, k, app.rev) }));
+}
+let dlCache = null;
+/** 名單、科目、規劃與一句話摘要（同一份資料、同一組選擇只算一次） */
+function dlModel() {
+  const dl = app.ui.dl;
+  if (!dl) return null;
+  const mode = reportModeOf(app);
+  const variant = app.ui.variant;
+  const trial = mode !== officialOf(app.data);
+  const key = JSON.stringify([app.rev, dl.scope, dl.cls, app.ui.range, mode, variant]);
+  if (dlCache?.key !== key) {
+    const roster = dialogRoster(dlParts(dl), mode, variant);
+    const orders = roster.map((g) => subjectOrder(timetableOf(app.data, g.cls)));
+    dlCache = { key, roster, stats: subjectStats(roster, (x) => Math.min(999, ...orders.map((f) => f(x)))) };
+  }
+  const { roster, stats } = dlCache;
+  const prefs = { ...dl.prefs, reports: trial ? dl.prefs.reports.filter((k) => k !== 'evidence') : dl.prefs.reports };
+  const scopeName = dlScopeName(dl, roster);
+  const day = todayIso().replace(/-/g, '');
+  const plan = planDownload(roster, dl.selected, prefs, { mode, scopeName, day, trial });
+  const st = dl.scope === 'student' ? roster.flatMap((g) => g.students).find((x) => x.key === dl.student) : null;
+  const title = st ? `下載報表・${roster[0]?.cls.name ?? ''} ${st.st.student.seat ?? ''} 號 ${st.st.student.name ?? ''}` : dl.scope === 'school' ? `下載報表・${rangeName(app.data, app.ui)}` : `下載報表・${roster[0]?.cls.name ?? ''}`;
+  return { roster, stats, plan, prefs, summary: planSummary(plan, prefs), title, trial, mode, variant, scopeName, day };
+}
+function dlScopeName(dl, roster) {
+  if (dl.scope === 'school') return rangeName(app.data, app.ui);
+  const k = roster[0]?.cls;
+  const st = dl.scope === 'student' ? roster.flatMap((g) => g.students).find((x) => x.key === dl.student)?.st.student : null;
+  return st ? `${k?.name ?? ''}_${String(st.seat ?? '').padStart(2, '0')}_${st.name ?? ''}` : k?.name ?? '';
+}
+function dlView() {
+  if (!app.ui.dl) return '';
+  return downloadDialog(app.ui.dl, dlModel());
+}
+/** 只重畫下載視窗：全校名單很長，整頁重畫一次要一兩秒，勾一個學生不該等那麼久 */
+function renderDl() {
+  const old = root.querySelector('.dialog-back[data-action="dl-backdrop"]');
+  if (app.ui.dl && !old && root.querySelector('[role=dialog][aria-modal="true"]')) { render(); return; }
+  const markup = String(dlView());
+  if (old && markup) {
+    // 視窗開著時只換視窗本身；焦點只在視窗裡找，不掃整頁
+    const active = document.activeElement;
+    const saved = old.contains(active) ? saveFocus(old, active) : null;
+    const caret = saved && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
+    const top = old.querySelector('.body')?.scrollTop ?? 0;
+    old.insertAdjacentHTML('afterend', markup); old.remove();
+    const now = root.querySelector('.dialog-back[data-action="dl-backdrop"]');
+    now.querySelector('.body').scrollTop = top;
+    for (const box of now.querySelectorAll('input.dl-mixed')) box.indeterminate = true;
+    const el = findFocus(now, saved) ?? now.querySelector('h2');
+    el?.focus({ preventScroll: true });
+    if (caret) try { el.setSelectionRange(caret[0], caret[1]); } catch { /* 不支援選取範圍的欄位 */ }
+    return;
+  }
+  const focus = captureFocus();
+  const top = 0;
+  if (old) { if (markup) old.insertAdjacentHTML('afterend', markup); old.remove(); } else if (markup) root.insertAdjacentHTML('beforeend', markup);
+  const now = root.querySelector('.dialog-back[data-action="dl-backdrop"]');
+  if (now) {
+    now.querySelector('.body').scrollTop = top;
+    for (const box of now.querySelectorAll('input.dl-mixed')) box.indeterminate = true;
+  }
+  restoreFocus(focus);
+}
+function openDl(scope, clsId, studentId) {
+  const dl = { scope: scope || 'class', cls: clsId || app.data.currentClassId, student: '', selected: [], prefs: downloadPrefs(app.data), q: '', open: [], others: false, moreSubj: false };
+  app.ui.dl = dl;
+  const m = dlModel();
+  if (scope === 'student') {
+    const k = m.roster[0]?.cls;
+    const st = k && m.roster[0].students.find((x) => x.st.student.id === studentId);
+    dl.student = st ? studentKey(k, st.st) : '';
+    dl.selected = dl.student ? [dl.student] : [];
+  } else dl.selected = overKeys(m.roster);
+  if (m.trial && !dl.prefs.reports.some((k) => k !== 'evidence')) dl.prefs.reports = ['slip'];
+  renderDl();
+  document.getElementById('dl-title')?.focus();
+}
+function closeDl() { app.ui.dl = null; dlCache = null; renderDl(); }
+function dlSelect(test) {
+  const m = dlModel();
+  app.ui.dl.selected = m.roster.flatMap((g) => g.students.filter(test).map((x) => x.key));
+  renderDl();
+}
+function dlPrefs(fn) {
+  const m = dlModel();
+  const p = { ...app.ui.dl.prefs, reports: [...app.ui.dl.prefs.reports], formats: [...app.ui.dl.prefs.formats], subjects: [...app.ui.dl.prefs.subjects] };
+  fn(p, m);
+  const order = m.stats.map((x) => x.subject);
+  p.subjects = [...new Set(p.subjects)].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  app.ui.dl.prefs = p;
+  renderDl();
+}
+/** 按「下載」：證據報告、各科總表是正式文件，先確認調課單與待處理事項（和各頁直接下載一樣） */
+function dlDownload(t) {
+  const m = dlModel();
+  if (!m?.plan.files.length) return;
+  if (m.prefs.reports.some((k) => k !== 'slip') && (!confirmMoves(t) || !confirmOpen(t))) return;
+  const out = buildDownload(app.data, m.plan, { mode: m.mode, variant: m.variant, today: todayIso(), zipName: zipNameOf(app.data.semester.label ?? '', m.scopeName, m.day, m.trial) });
+  const prefs = app.ui.dl.prefs;
+  app.ui.dl = null; dlCache = null;
+  change((data) => savePrefs(data, prefs));
+  if (out.file) downloadFile(out.file);
+  const failed = out.failed.length ? `；${out.failed.length} 份沒有產生：${out.failed.slice(0, 3).map((f) => `${f.name}（${f.message}）`).join('、')}${out.failed.length > 3 ? '…' : ''}` : '';
+  (out.failed.length || !out.made ? problem : toast)(out.made ? `已下載 ${out.made} 份${out.made > 1 ? '（一個 zip）' : ''}${failed}` : `沒有產生檔案${failed}`);
 }
 
 /** 待處理清單（設計稿 P02）：和待處理頁同一份事項，列成 Excel */
@@ -1495,6 +1612,20 @@ root.addEventListener('click', async (e) => {
         break;
       }
 
+      // 自訂下載（清單第 22 項）
+      case 'dl-open-dialog': openDl(d.scope, d.cls, d.student); break;
+      case 'dl-backdrop': if (e.target === t) closeDl(); break;
+      case 'dl-close': closeDl(); break;
+      case 'dl-all': dlSelect(() => true); break;
+      case 'dl-none': dlSelect(() => false); break;
+      case 'dl-over': dlSelect((s) => s.over.length > 0); break;
+      case 'dl-open': { const open = new Set(app.ui.dl.open ?? []); if (open.has(d.cls)) open.delete(d.cls); else open.add(d.cls); app.ui.dl.open = [...open]; renderDl(); break; }
+      case 'dl-others': app.ui.dl.others = true; renderDl(); break;
+      case 'dl-moresubj': app.ui.dl.moreSubj = true; renderDl(); break;
+      case 'dl-sall': dlPrefs((p, m) => { p.subjects = m.stats.map((x) => x.subject); }); break;
+      case 'dl-snone': dlPrefs((p) => { p.subjects = []; }); break;
+      case 'dl-go': dlDownload(t); break;
+
       // 證據報告：選擇項目面板
       case 'pick-open': app.ui.pick = { scope: d.scope, student: d.student ?? '', subject: d.subject ?? '' };
         if (!app.ui.pickModeSet) { app.ui.pickMode = Array.isArray(app.data.settings.reportSections) ? 'custom' : 'full'; }
@@ -1659,6 +1790,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (app.ui.rollMenu || app.ui.rollAnchor) { app.ui.rollMenu = null; app.ui.rollAnchor = null; render(); return; }
   if (app.ui.movesAsk) { app.ui.movesAsk = null; render(); }
+  else if (app.ui.openAsk) { app.ui.openAsk = null; render(); }
+  else if (app.ui.dl) closeDl();
   else if (app.ui.folderAsk) closeFolderAsk();
   else if (app.ui.folderPop) { app.ui.folderPop = false; render(); document.getElementById('save-status')?.focus(); }
   else if (Object.values(app.ui.imp ?? {}).some(Boolean)) closeImport();
@@ -1953,6 +2086,12 @@ root.addEventListener('input', (e) => {
     previewTimer = setTimeout(render, 250);
     return;
   }
+  if (a === 'dl-q') {
+    if (app.ui.dl) app.ui.dl.q = t.value;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderDl, 150);
+    return;
+  }
   if (a === 'cls-search') {
     app.ui.clsQuery = t.value;
     clearTimeout(previewTimer);
@@ -2013,6 +2152,28 @@ root.addEventListener('change', async (e) => {
       }
       // 日期還在輸入中就重畫會打斷：離開欄位後才更新預覽（稍等一下，讓同時按下的按鈕先生效）
       case 'ics-sem': t.addEventListener('blur', () => setTimeout(() => { if (syncIcsSemester()) render(); }, 250), { once: true }); break;
+      case 'dl-st': case 'dl-cls': {
+        const m = dlModel();
+        const keys = a === 'dl-st' ? [d.key] : (m.roster.find((g) => g.cls.id === d.cls)?.students ?? []).map((x) => x.key);
+        const sel = new Set(app.ui.dl.selected);
+        for (const k of keys) { if (t.checked) sel.add(k); else sel.delete(k); }
+        app.ui.dl.selected = [...sel]; renderDl(); break;
+      }
+      case 'dl-rep': case 'dl-fmt': case 'dl-subj': dlPrefs((p) => {
+        const field = { 'dl-rep': 'reports', 'dl-fmt': 'formats', 'dl-subj': 'subjects' }[a];
+        const set = new Set(p[field]); const k = a === 'dl-subj' ? d.subj : d.key;
+        if (t.checked) set.add(k); else set.delete(k);
+        p[field] = a === 'dl-subj' ? [...set] : ({ reports: REPORT_ORDER, formats: FORMAT_ORDER })[field].filter((x) => set.has(x));
+      }); break;
+      // 改「指定科目」又還沒勾過：先勾已選學生超標的科目（沒有就勾全部有人超標的）
+      case 'dl-smode': dlPrefs((p, m) => {
+        p.subjectMode = t.value;
+        if (t.value !== 'pick' || p.subjects.length) return;
+        const sel = new Set(app.ui.dl.selected);
+        const mine = m.roster.flatMap((g) => g.students.filter((x) => sel.has(x.key)).flatMap((x) => x.over));
+        p.subjects = mine.length ? mine : m.stats.filter((x) => x.over).map((x) => x.subject);
+      }); break;
+      case 'dl-split': dlPrefs((p) => { p.split = t.value; }); break;
       case 'pick-format': app.ui[d.key] = t.checked; render(); break;
       case 'pick-sec': change((data) => {
         const on = new Set(customSections(data));

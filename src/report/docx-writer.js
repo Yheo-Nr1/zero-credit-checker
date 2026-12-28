@@ -104,25 +104,67 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
  * @param {{ body: string[], header?: string, footer?: string, margins?: {top,bottom,left,right}, title?: string, created?: string, landscape?: boolean }} doc
  * @returns {Uint8Array}
  */
-export function buildDocx(doc) {
+let capture = false;
+/** 合併下載用：fn 裡呼叫 buildDocx 時不打包，回傳版面規格（body、頁首頁尾、邊界），交給 buildDocxSections 合成一份 */
+export function captureDocx(fn) {
+  const was = capture;
+  capture = true;
+  try { return fn(); } finally { capture = was; }
+}
+
+function sectPr(doc, i = '') {
   const m = doc.margins ?? { top: 1000, bottom: 1000, left: 1020, right: 1020 };
-  const sect = `<w:sectPr>${doc.header ? '<w:headerReference w:type="default" r:id="rIdHeader"/>' : ''}${doc.footer ? '<w:footerReference w:type="default" r:id="rIdFooter"/>' : ''}<w:pgSz w:w="${doc.landscape ? A4.h : A4.w}" w:h="${doc.landscape ? A4.w : A4.h}"${doc.landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${m.top}" w:right="${m.right}" w:bottom="${m.bottom}" w:left="${m.left}" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
+  return `<w:sectPr>${doc.header ? `<w:headerReference w:type="default" r:id="rIdHeader${i}"/>` : ''}${doc.footer ? `<w:footerReference w:type="default" r:id="rIdFooter${i}"/>` : ''}<w:pgSz w:w="${doc.landscape ? A4.h : A4.w}" w:h="${doc.landscape ? A4.w : A4.h}"${doc.landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${m.top}" w:right="${m.right}" w:bottom="${m.bottom}" w:left="${m.left}" w:header="500" w:footer="500" w:gutter="0"/>${i !== '' ? '<w:pgNumType w:start="1"/>' : ''}</w:sectPr>`;
+}
+
+/**
+ * 多份文件合成一份：每份一節（新頁開始、頁碼從 1 起算、各自的頁首頁尾與直橫向）。
+ * 頁尾「共 N 頁」改成本節頁數，合併後每份仍寫自己的頁數。
+ * @param {Array<object>} docs captureDocx 拿到的規格
+ */
+export function buildDocxSections(docs, props = {}) {
+  if (!docs.length) throw new Error('沒有要合併的文件');
+  const body = docs.map((d, i) => (i < docs.length - 1 ? `${d.body.join('')}<w:p><w:pPr>${sectPr(d, i + 1)}</w:pPr></w:p>` : `${d.body.join('')}${sectPr(d, i + 1)}`)).join('');
+  const fix = (x) => x.replace(/ NUMPAGES /g, ' SECTIONPAGES ');
+  const parts = [];
+  const rels = [];
+  const types = [];
+  docs.forEach((d, i) => {
+    if (d.header) { parts.push({ name: `word/header${i + 1}.xml`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}>${fix(d.header)}</w:hdr>` }); rels.push(`<Relationship Id="rIdHeader${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header${i + 1}.xml"/>`); types.push(`<Override PartName="/word/header${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>`); }
+    if (d.footer) { parts.push({ name: `word/footer${i + 1}.xml`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ${NS}>${fix(d.footer)}</w:ftr>` }); rels.push(`<Relationship Id="rIdFooter${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer${i + 1}.xml"/>`); types.push(`<Override PartName="/word/footer${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>`); }
+  });
+  return packDocx({ title: props.title ?? docs[0].title, created: props.created ?? docs[0].created }, body, rels.join(''), types.join(''), parts);
+}
+
+function packDocx(doc, bodyXml, relsXml, typesXml, extra) {
   const files = [
     { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>${doc.header ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${doc.footer ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>${typesXml}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
     { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
     { name: 'docProps/core.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.title ?? '')}</dc:title><dc:creator>zero-credit-checker</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${esc((doc.created ?? new Date().toISOString()).replace(/\.\d+Z$/, 'Z'))}</dcterms:created></cp:coreProperties>` },
     { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${doc.header ? '<Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>' : ''}${doc.footer ? '<Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ''}</Relationships>` },
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${relsXml}</Relationships>` },
     { name: 'word/styles.xml', data: stylesXml() },
     { name: 'word/settings.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="480"/><w:characterSpacingControl w:val="compressPunctuation"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
     { name: 'word/document.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document ${NS}><w:body>${doc.body.join('')}${sect}</w:body></w:document>` },
+<w:document ${NS}><w:body>${bodyXml}</w:body></w:document>` },
+    ...extra,
   ];
-  if (doc.header) files.push({ name: 'word/header1.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}>${doc.header}</w:hdr>` });
-  if (doc.footer) files.push({ name: 'word/footer1.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ${NS}>${doc.footer}</w:ftr>` });
   return createZip(files);
+}
+
+export function buildDocx(doc) {
+  if (capture) return { __docxSpec: true, ...doc };
+  const m = doc.margins ?? { top: 1000, bottom: 1000, left: 1020, right: 1020 };
+  const sect = `<w:sectPr>${doc.header ? '<w:headerReference w:type="default" r:id="rIdHeader"/>' : ''}${doc.footer ? '<w:footerReference w:type="default" r:id="rIdFooter"/>' : ''}<w:pgSz w:w="${doc.landscape ? A4.h : A4.w}" w:h="${doc.landscape ? A4.w : A4.h}"${doc.landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${m.top}" w:right="${m.right}" w:bottom="${m.bottom}" w:left="${m.left}" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>`;
+  const extra = [];
+  if (doc.header) extra.push({ name: 'word/header1.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}>${doc.header}</w:hdr>` });
+  if (doc.footer) extra.push({ name: 'word/footer1.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ${NS}>${doc.footer}</w:ftr>` });
+  return packDocx(doc, `${doc.body.join('')}${sect}`,
+    `${doc.header ? '<Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>' : ''}${doc.footer ? '<Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ''}`,
+    `${doc.header ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${doc.footer ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}`,
+    extra);
 }

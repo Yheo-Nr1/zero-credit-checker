@@ -315,7 +315,49 @@ function cellXml(r, c, cell) {
  * @param {{ title?: string, creator?: string, created?: string }} props
  * @returns {Uint8Array}
  */
+let capture = false;
+/** 合併下載用：fn 裡呼叫 buildXlsx 時不打包，回傳 { sheets, props }，交給 mergeXlsx 合成一本 */
+export function captureXlsx(fn) {
+  const was = capture;
+  capture = true;
+  try { return fn(); } finally { capture = was; }
+}
+
+/**
+ * 多本活頁簿合成一本：每本的工作表名稱前面加上這份的名稱（例如「數學・結論」），
+ * 公式裡引用其他工作表的名稱一起改，Excel 重算結果不變。名稱超過 31 字就截短、重複就加編號。
+ * @param {Array<{ label: string, book: { sheets: Sheet[] } }>} parts
+ */
+export function mergeXlsx(parts, props = {}) {
+  const used = new Set();
+  const all = [];
+  for (const { label, book } of parts) {
+    const rename = new Map();
+    for (const sh of book.sheets) {
+      const clean = String(label).replace(/[\\/?*[\]:']/g, '').trim();
+      let base = `${clean}・${sh.name}`;
+      if (base.length > 31) base = `${clean.slice(0, Math.max(1, 30 - sh.name.length))}・${sh.name}`.slice(0, 31);
+      let name = base;
+      for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base.slice(0, 31 - String(n).length - 2)}(${n})`;
+      used.add(name.toLowerCase());
+      rename.set(sh.name, name);
+    }
+    for (const sh of book.sheets) {
+      for (const row of sh.cells.values()) for (const cell of row.values()) {
+        if (cell.f == null) continue;
+        let f = cell.f;
+        for (const [from, to] of rename) f = f.split(`${quoteSheet(from)}!`).join(`${quoteSheet(to)}!`);
+        cell.f = f;
+      }
+      sh.name = validateSheetName(rename.get(sh.name));
+      all.push(sh);
+    }
+  }
+  return buildXlsx(all, props);
+}
+
 export function buildXlsx(sheets, props = {}) {
+  if (capture) return { __xlsxSpec: true, sheets, props };
   const created = props.created ?? new Date().toISOString();
   const seen = new Set();
   for (const sh of sheets) {

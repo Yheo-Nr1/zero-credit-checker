@@ -10,6 +10,8 @@ export { buildWarningSlip, renderWarningDocx, renderWarningXlsx } from './warnin
 export { renderXlsx } from './xlsx.js';
 export { buildSummary, renderSummaryDocx, renderSummaryXlsx } from './summary.js';
 export { createZip, readZip, crc32 } from './zip.js';
+export { captureDocx, buildDocxSections } from './docx-writer.js';
+export { captureXlsx, mergeXlsx } from './xlsx-writer.js';
 export { sha256Hex, stableStringify } from './sha256.js';
 
 export const MIME = {

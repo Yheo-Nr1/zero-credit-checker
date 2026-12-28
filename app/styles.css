@@ -485,6 +485,43 @@ span.num.blocked { border-style: dashed; }
 .dialog > footer { padding: var(--sp-md) var(--sp-5); border-top: 1px solid var(--line); display: flex; align-items: center; gap: var(--sp-sm); flex-wrap: wrap; justify-content: flex-end; }
 .dialog > footer .small { margin-right: auto; }
 
+/* 自訂下載視窗（清單第 22 項，設計稿「下載報表」）：四區左標題右內容，底下灰底說明會產生幾份 */
+.dialog.dl-dialog { width: min(960px, 100%); }
+.dl-dialog > header { padding: var(--sp-lg) var(--sp-xl); }
+.dl-dialog > header .row { align-items: center; }
+.dl-dialog > .body { padding: 0; gap: 0; }
+.dl-sec { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--sp-lg); padding: var(--sp-lg) var(--sp-xl); border-bottom: 1px solid var(--line); }
+.dl-sec:last-child { border-bottom: 0; }
+/* 長名單捲到中段仍看得到是哪一區、哪一班（和其他長清單一樣，標題固定） */
+.dl-lab { font-weight: 700; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; align-self: start; }
+.dl-lab small { font-weight: 400; color: var(--muted); font-size: var(--fs-sm); }
+.dl-body { display: flex; flex-direction: column; gap: var(--sp-sm); min-width: 0; }
+.dl-line { display: flex; flex-wrap: wrap; gap: var(--sp-sm); align-items: center; }
+.dl-key { width: 3em; }
+.dl-q { flex: 1 1 200px; min-width: 0; }
+.dl-chk { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--control-border); border-radius: var(--radius-md); padding: 6px 12px; font-size: var(--fs-sm); min-height: 36px; cursor: pointer; }
+.dl-chk.off { color: var(--muted); cursor: not-allowed; }
+.dl-list { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px var(--sp-md); }
+.dl-2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--sp-lg); }
+.dl-2 .dl-more { grid-column: 1 / -1; }
+.dl-row { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); padding: 4px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.dl-row.quiet { color: var(--muted); }
+.dl-sp { flex: 1; }
+.dl-grp { font-weight: 700; font-size: var(--fs-sm); color: var(--muted); margin-top: 4px; padding: 6px 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line); }
+.dl-grp-lab { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); cursor: pointer; }
+.dl-hint { font-weight: 400; }
+.dl-more { display: block; padding: 4px 0 4px 24px; text-align: left; min-height: 32px; }
+.dl-empty { margin: var(--sp-sm) 0; }
+.dialog > footer.dl-foot { justify-content: space-between; gap: var(--sp-lg); padding: var(--sp-lg) var(--sp-xl); background: var(--surface-sunk); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.dl-foot .dl-sum { flex: 1 1 320px; min-width: 0; }
+.dl-foot .dl-sum .small { margin-right: 0; }
+.dl-btns { display: flex; gap: var(--sp-sm); }
+@media screen and (max-width: 720px) {
+  .dl-sec { grid-template-columns: 1fr; gap: var(--sp-sm); padding: var(--sp-md) var(--sp-lg); }
+  .dl-lab { position: static; }
+  .dl-2 { grid-template-columns: 1fr; }
+}
+
 /* 貼上即預覽：貼上區與預覽左右並排（手機上下） */
 .paste-pair { display: flex; flex-wrap: wrap; gap: var(--sp-lg); align-items: flex-start; }
 .paste-pair > :first-child { flex: 1 1 320px; display: flex; flex-direction: column; gap: var(--sp-sm); min-width: 0; }
