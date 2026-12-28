@@ -5,7 +5,7 @@ import { demoData } from './helpers/demo-fixture.js';
 import { emptyData, newClass, compute, classView } from '../app/model.js';
 import { freshUi } from '../app/ui.js';
 import { flowStatus } from '../app/flow.js';
-import { prevNextBar } from '../app/views/shell.js';
+import { prevNextBar, statusBar } from '../app/views/shell.js';
 import { rollView } from '../app/views/roll.js';
 import { overviewView, isClassHold, pendingItems } from '../app/views/overview.js';
 import { moveName } from '../src/schedule.js';
@@ -57,8 +57,27 @@ test('F12：有手動請假、沒有缺曠檔 → 一行提示，不放空白大
   cls.attendanceImports = [];
   cls.absences = [{ id: 'm1', studentId: cls.students[0].id, date: d.semester.startDate, period: 1, type: '事假', source: '手動' }];
   const html = String(leaveView({ data: d, rev: 1, ui: freshUi() }, classView(d, cls), compute(d, cls, 1)));
-  assert.match(html, /還沒匯入缺曠檔/);
   assert.ok(!html.includes('還沒有缺曠紀錄'));
+  // 狀態列寫「● 還沒匯入缺曠檔」與資料來源，不能寫「已完成、驗算一致」（線上 1.21.0 曾矛盾）
+  const bar = String(statusBar(flowStatus(d), 'leave'));
+  assert.match(bar, /● 還沒匯入缺曠檔/);
+  assert.match(bar, /手動登記與補登的資料，登記到/);
+  assert.ok(!bar.includes('已完成'));
+  assert.ok(!bar.includes('驗算一致'));
+});
+
+test('F12b：有資料（info）的步驟，狀態列一律不寫「已完成」', () => {
+  const d = demoData();
+  for (const c of d.classes) { c.attendanceImports = []; c.absences = []; }
+  if (d.attendance) d.attendance.imports = [];
+  const cls = d.classes[0];
+  cls.absences = [{ id: 'm1', studentId: cls.students[0].id, date: d.semester.startDate, period: 1, type: '事假', source: '手動' }];
+  const f = flowStatus(d);
+  for (const s of f.steps.filter((x) => x.state === 'info' && x.key !== 'overview')) {
+    const bar = String(statusBar(f, s.key));
+    assert.ok(!bar.includes('已完成'), s.key);
+    assert.match(bar, /status-bar info/);
+  }
 });
 
 test('F11：科目頁分開寫缺曠匯入與手動登記；沒調課寫「本科」', () => {

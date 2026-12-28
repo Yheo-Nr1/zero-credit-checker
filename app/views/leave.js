@@ -24,7 +24,7 @@ export function leaveView(app, cls, result, scoped = {}) {
   const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠檔，看每位學生計入 1/3 的節數。', classes.length ? acts : '');
   if (!classes.length) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步匯入名冊。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   return html`<div class="page">${head}
-    ${emptyShown ? attendanceEmpty() : !imports.length && hasManual ? html`<p class="note info">● 還沒匯入缺曠檔；下面是手動登記、貼上與補登的請假。</p>` : ''}
+    ${emptyShown ? attendanceEmpty() : ''}
     ${pasteOpen ? pasteCard(app, cls, result, scoped) : ''}
     ${leaveTable(app, classes, scoped.cross)}
   </div>`;

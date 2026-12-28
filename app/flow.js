@@ -93,8 +93,8 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
   st.leave = attBad ? { state: 'attn', summary: '缺曠驗算不一致' }
     : imports.length ? { state: 'done', summary: `缺曠匯入 ${md(localDate(lastImp))}` }
     // 只有手動資料：不打 ✓，寫明來源與日期（第三批回饋規則 20）
-    : absences.length ? { state: 'info', summary: `缺曠檔未匯入，手動登記到 ${md(lastAbs)}` }
-    : rolled ? { state: 'info', summary: `缺曠檔未匯入，週課表補登 ${rolled} 節` } : { state: 'todo', summary: '尚未開始' };
+    : absences.length ? { state: 'info', summary: `缺曠檔未匯入，手動登記到 ${md(lastAbs)}`, detail: `目前是手動登記與補登的資料，登記到 ${md(lastAbs)}` }
+    : rolled ? { state: 'info', summary: `缺曠檔未匯入，週課表補登 ${rolled} 節`, detail: `目前是週課表補登的資料，共 ${rolled} 節` } : { state: 'todo', summary: '尚未開始' };
   const missing = !trackedN ? '需要 0 學分檢核對象' : !semOk ? '需要學期日期' : !schoolN ? '需要課表' : '';
   const hasAtt = hasAbsenceData(data, active);
   st.overview = missing ? { state: 'blocked', summary: missing }

@@ -117,6 +117,8 @@ export function statusBar(flow, key, pageWarn = '') {
     const w = typeof pageWarn === 'string' ? { text: pageWarn } : pageWarn;
     return html`<div class="status-bar warn" role="status"><b>! 還差${w.count ? ` ${w.count} 件` : ''}</b><span>${w.text}</span>${w.action ?? ''}</div>`;
   }
+  // 「有資料」不是完成：寫明缺什麼、目前用的是哪些資料，不能說「已完成」（設計稿 P07：● 還沒匯入缺曠檔）
+  if (s.state === 'info') return html`<div class="status-bar info" role="status"><b>● ${INFO_TITLE[key] ?? STATE_WORD.info}</b><span>${s.detail ?? s.summary}</span></div>`;
   if (complete(s)) return html`<div class="status-bar ok" role="status"><b>✓ 已完成</b><span>${DONE_WHEN[key]}</span></div>`;
   if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
   const href = fixRoute(s);
@@ -210,6 +212,8 @@ const DONE_WHEN = {
   classes: '選好要檢核的班級或學生，名單裡有人', timetable: '每班都有課表，學分合計符合規定', calendar: '設定好學期日期，行事曆沒有還沒決定的項目',
   moves: '調課單都匯入，沒有待處理的調課', leave: '缺曠紀錄已匯入，而且驗算一致', overview: '影響結論的事都處理完，結果才能定案',
 };
+/** 有資料但還沒完成時，狀態列的標題 */
+const INFO_TITLE = { leave: '還沒匯入缺曠檔' };
 /** 還沒開始時，「現在該做什麼」寫的那一句 */
 const NOT_YET = {
   classes: ['還沒選要檢核的班級或學生', '選班級或學生'], timetable: ['還沒有課表', '匯入全校課表'], calendar: ['還沒設定學期日期', '設定學期與行事曆'],
