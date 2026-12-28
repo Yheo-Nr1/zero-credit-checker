@@ -212,7 +212,11 @@ test('行事曆判讀規則自動套用（不列要決定）：判讀結果卡�
   assert.match(page, /依行事曆判讀規則整理 \d+ 筆/);
   assert.match(page, /<h3 class="rule-h">期中考、期末考整天扣/);
   assert.match(page, /<h3 class="rule-h">學校活動一律不扣[\s\S]*校慶預演[\s\S]*不扣，照常上課/);
-  assert.match(page, /<h3 class="rule-h">休業式整天扣[\s\S]*全校<\/span><\/span><span class="small">整天第 1～7 節/);
+  assert.match(page, /<h3 class="rule-h">休業式整天扣[\s\S]*全校<\/span><\/span><span class="small">整天（第 1～7 節）/);
+  // 沒考的年級扣下午那筆只寫一次「第」；休業式在清單也寫整天（上午依類別扣、下午固定沒課）
+  assert.doesNotMatch(page, /第第/);
+  const grid = String(calendarView({ data: d, rev: 7499, ui: { ...freshUi(), calView: 'grade' } }, c));
+  assert.match(grid, /<b>休業式<\/b><span>整天/);
   assert.match(page, /href="#\/settings\?tab=rules">改規則/);
   const before = compute(d, c, 7501).subjects.map((s) => s.totals.broad);
   assert.equal(examsToPeriods(d, [1, 2, 3, 4]), n);
