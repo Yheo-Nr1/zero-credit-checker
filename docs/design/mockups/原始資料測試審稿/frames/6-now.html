@@ -1,0 +1,198 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="main.css"><style>
+.scroll{overflow-x:auto}body{padding:16px}</style></head><body><div id="app"><div class="page"><section class="card sticky-list" id="ded-school">
+    <div class="card-head"><h2>不上課的節次（不算進應出席節數）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
+    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。「各年級不上課」欄依年級列出各班有幾節不上課；同年級各班不同時寫出範圍。</p>
+    
+    <div class="toolbar">
+      <label class="field">年級<select data-action="cal-filter" data-key="calGrade"><option value="" selected>全部</option><option value="1" >高一</option><option value="2" >高二</option><option value="3" >高三</option></select></label>
+      <label class="field">類別<select data-action="cal-filter" data-key="calType"><option value="" selected>全部</option><option value="pending" >只看待確認</option><option value="holiday" >假日</option><option value="typhoon" >天災停課</option><option value="exam" >考試</option><option value="closing" >休業式</option></select></label>
+      <span class="seg" role="group" aria-label="呈現方式"><button type="button" class="btn sm" data-action="cal-view" data-value="grade" aria-pressed="false">年級並排</button><button type="button" class="btn sm" data-action="cal-view" data-value="list" aria-pressed="true">逐筆清單</button></span>
+      <span class="small muted">顯示 13／13 筆</span>
+    </div>
+    
+    
+    <div class="scroll"><table class="t cal-list stack">
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>各年級不上課</th><th>上不上課</th><th class="no-print">操作</th></tr></thead>
+      <tbody><tr class="month-row"><th colspan="8" scope="colgroup">9 月</th></tr><tr class="">
+          <td class="td-head nw">9/28（一）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="0" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>教師節</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button></td>
+          <td class="nw" data-label="類別">假日</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="0" data-which="" data-class="" title="點一下修改適用哪些年級、班級">全校<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 6 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="9/28（一） 教師節：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="0" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="0" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="0" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="0" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="month-row"><th colspan="8" scope="colgroup">10 月</th></tr><tr class="">
+          <td class="td-head nw">10/8（四）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="fixed" data-i="0" data-which="typhoon" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>停課日（颱風、天災）</b> <span class="tag fx">固定行事</span> <span class="small muted">固定行事表（手動填）</span></button></td>
+          <td class="nw" data-label="類別">天災停課</td>
+          <td data-label="節次">整天</td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="fixed" data-i="0" data-which="typhoon" data-class="" title="點一下修改適用哪些年級、班級">全校<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button></td>
+          <td class="nw" data-label="不上課"><span class="muted">—</span></td>
+          <td data-label="上不上課"><span class="muted">—</span></td>
+          <td class="td-full no-print"><div class="actions"><button class="btn sm" data-action="fx-date" data-id="typhoon"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>到固定行事表改</button></div></td></tr><tr class="">
+          <td class="td-head nw">10/9（五）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="1" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>國慶日補假</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button></td>
+          <td class="nw" data-label="類別">假日</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="1" data-which="" data-class="" title="點一下修改適用哪些年級、班級">全校<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 7 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="10/9（五） 國慶日補假：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="1" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="1" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="1" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="1" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">10/14（三）～10/15（四）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="2" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>第一次期中考</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="2" data-which="" data-class="" title="點一下修改適用哪些年級、班級">全校<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 12 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="10/14（三）～10/15（四） 第一次期中考：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="2" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="2" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="2" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="2" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="month-row"><th colspan="8" scope="colgroup">11 月</th></tr><tr class="">
+          <td class="td-head nw">11/19（四）～11/20（五）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="6" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高三第二次期中考</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="6" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高三<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 0 班</div></td>
+          <td class="nw" data-label="不上課"><span class="muted">不適用</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="11/19（四）～11/20（五） 高三第二次期中考：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="6" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="6" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="6" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="6" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="month-row"><th colspan="8" scope="colgroup">12 月</th></tr><tr class="">
+          <td class="td-head nw">12/2（三）～12/3（四）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="7" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高一二第二次期中考</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="7" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高一、高二<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 12 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="12/2（三）～12/3（四） 高一二第二次期中考：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="7" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="7" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="7" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="7" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">12/21（一）～12/22（二）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="8" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高三期末考</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="8" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高三<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 0 班</div></td>
+          <td class="nw" data-label="不上課"><span class="muted">不適用</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="12/21（一）～12/22（二） 高三期末考：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="8" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="8" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="8" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="8" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="month-row"><th colspan="8" scope="colgroup">1 月</th></tr><tr class="">
+          <td class="td-head nw">1/1（五）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="9" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>元旦</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button></td>
+          <td class="nw" data-label="類別">假日</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="9" data-which="" data-class="" title="點一下修改適用哪些年級、班級">全校<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 7 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="1/1（五） 元旦：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="9" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="9" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="9" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="9" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">1/15（五）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="10" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高一二期末考(Day1/3)</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="10" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高一、高二<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 7 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="1/15（五） 高一二期末考(Day1/3)：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="10" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="10" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="10" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="10" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">1/18（一）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="11" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高一二期末考(Day2/3)</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="11" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高一、高二<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 6 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="1/18（一） 高一二期末考(Day2/3)：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="11" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="11" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="11" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="11" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">1/19（二）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="day" data-i="12" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高一二期末考(Day3/3)</b> <span class="tag fx">固定行事</span> <span class="small muted">行事曆</span></button><div class="small muted">有考的年級整天不上課。</div></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="day" data-i="12" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高一、高二<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 6 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="1/19（二） 高一二期末考(Day3/3)：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="day" data-i="12" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="day" data-i="12" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="day" data-i="12" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="day" data-i="12" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">1/19（二）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="period" data-i="0" data-which="" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>高一二期末考最後一天全校中午放學（沒考的年級下午不上課）</b> <span class="small muted">rule:finalDismiss:2027-01-19</span></button></td>
+          <td class="nw" data-label="類別">考試</td>
+          <td data-label="節次">第 5～7 節<div class="small muted mode-effect"><span>到校都算（正式）：第 5～7 節不上課</span><span>只算授課：第 5～7 節不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="period" data-i="0" data-which="" data-class="" title="點一下修改適用哪些年級、班級">高三<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 0 班</div></td>
+          <td class="nw" data-label="不上課"><span class="muted">不適用</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="1/19（二） 高一二期末考最後一天全校中午放學（沒考的年級下午不上課）：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="period" data-i="0" data-which="" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="period" data-i="0" data-which="" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="period" data-i="0" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="period" data-i="0" data-which="" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>刪除</button>
+  </div></td></tr><tr class="">
+          <td class="td-head nw">1/20（三）</td>
+          <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" data-store="ceremony" data-i="" data-which="closing" data-class="" title="點一下修改哪些年級、哪些節不上課"><span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span><b>休業式</b> <span class="small muted">自動：休業式日期</span></button></td>
+          <td class="nw" data-label="類別">休業式</td>
+          <td data-label="節次">整天<div class="small muted mode-effect"><span>到校都算（正式）：整天不上課</span><span>只算授課：整天不上課</span></div></td>
+          <td class="col-scope" data-label="適用"><button type="button" class="scope-chip editable" data-action="cal-edit" data-store="ceremony" data-i="" data-which="closing" data-class="" title="點一下修改適用哪些年級、班級">全校<span class="edit-badge"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>編輯</span></button><div class="small muted">影響 3 班</div></td>
+          <td class="nw" data-label="不上課"><span class="small">高一 4 節</span></td>
+          <td data-label="上不上課"><span class="seg sm deduct-seg" role="group" aria-label="1/20（三） 休業式：這天上不上課"><button type="button" data-action="ded-set" data-v="off" aria-pressed="true" data-store="ceremony" data-i="" data-which="closing" data-class="">不上課</button><button type="button" data-action="ded-set" data-v="on" aria-pressed="false" data-store="ceremony" data-i="" data-which="closing" data-class="">照常上課</button></span></td>
+          <td class="td-full no-print"><div class="actions">
+    
+    
+    <button class="btn sm" data-action="cal-edit" data-store="ceremony" data-i="" data-which="closing" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"></path></svg>修改</button>
+    <button class="btn sm row-del" data-action="cal-del" data-store="ceremony" data-i="" data-which="closing" data-class=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>停用</button>
+  </div></td></tr></tbody></table></div>
+    
+    <details class="cal-normal no-print" >
+      <summary data-action="ui-toggle" data-key="calNormal">照常上課的行事（4 筆）</summary>
+      <p class="small muted">這些行事當天每個年級都照常上課，所以不列在上面的表裡。其實有哪些年級、哪些節不上課的話，按「改成不上課」選年級與節次，存成手動設定（重新匯入行事曆不會蓋掉）。</p>
+      <div class="scroll"><table class="t cal-normal-list stack">
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>適用</th><th>為什麼照常上課</th><th class="no-print">操作</th></tr></thead>
+      <tbody><tr class="month-row"><th colspan="6" scope="colgroup">9 月</th></tr><tr>
+      <td class="td-head nw">9/23（三）</td><td class="td-full l">高三第二次模擬考</td><td class="nw" data-label="類別">模擬考</td>
+      <td data-label="適用">高三</td><td class="small muted" data-label="為什麼照常上課">「模擬考」照常上課</td><td class="td-full no-print"><button class="btn sm" data-action="cal-take" data-store="day" data-i="3" data-which="" data-class="">改成不上課</button></td></tr><tr class="month-row"><th colspan="6" scope="colgroup">11 月</th></tr><tr>
+      <td class="td-head nw">11/5（四）</td><td class="td-full l">學測模擬考</td><td class="nw" data-label="類別">模擬考</td>
+      <td data-label="適用">高三</td><td class="small muted" data-label="為什麼照常上課">「模擬考」照常上課</td><td class="td-full no-print"><button class="btn sm" data-action="cal-take" data-store="day" data-i="4" data-which="" data-class="">改成不上課</button></td></tr><tr>
+      <td class="td-head nw">11/25（三）</td><td class="td-full l">校慶預演</td><td class="nw" data-label="類別">活動停課</td>
+      <td data-label="適用">全校</td><td class="small muted" data-label="為什麼照常上課">判讀規則「學校活動一律照常上課」 <a href="#/settings?tab=rules">改規則</a></td><td class="td-full no-print"><button class="btn sm" data-action="cal-take" data-ruled="0">改成不上課</button></td></tr><tr class="month-row"><th colspan="6" scope="colgroup">12 月</th></tr><tr>
+      <td class="td-head nw">12/9（三）</td><td class="td-full l">高三第四次模擬考</td><td class="nw" data-label="類別">模擬考</td>
+      <td data-label="適用">高三</td><td class="small muted" data-label="為什麼照常上課">「模擬考」照常上課</td><td class="td-full no-print"><button class="btn sm" data-action="cal-take" data-store="day" data-i="5" data-which="" data-class="">改成不上課</button></td></tr></tbody></table></div>
+    </details>
+    
+  </section></div></div><script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n)b.dataset.more=n;t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script></body></html>

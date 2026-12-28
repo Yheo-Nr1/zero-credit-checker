@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="main.css"><style>
+body{padding:16px}</style></head><body><div id="app"><div class="dialog-back" data-action="fx-date-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="fx-date-title">
+    <header><h2 id="fx-date-title" tabindex="-1">改日期：停課日（颱風、天災）</h2>
+      <span class="small muted">手動填的日期優先，重新匯入行事曆不會蓋掉。</span></header>
+    <div class="body">
+      
+      <div class="toolbar fx-entry">
+    <label class="field">日期<input type="date" name="fx-d" value="2026-09-15"></label>
+    <label class="field">到（連續多天才填）<input type="date" name="fx-e" value=""></label>
+    <input type="hidden" name="fx-w" value="">
+    <button type="button" class="btn sm ghost self-end" data-action="fx-date-rm" data-i="0">移除</button>
+  </div><div class="toolbar fx-entry">
+    <label class="field">日期<input type="date" name="fx-d" value="2026-10-06"></label>
+    <label class="field">到（連續多天才填）<input type="date" name="fx-e" value="2026-10-07"></label>
+    <input type="hidden" name="fx-w" value="">
+    <button type="button" class="btn sm ghost self-end" data-action="fx-date-rm" data-i="1">移除</button>
+  </div>
+      <p><button type="button" class="btn sm" data-action="fx-date-add">＋ 再加一個日期</button></p>
+      
+    </div>
+    <footer class="actions">
+      <button type="button" class="btn ghost" data-action="fx-date-clear">清掉手動填，改回規定的日期</button>
+      <button type="button" class="btn" data-action="fx-date-cancel">取消</button>
+      <button type="button" class="btn primary" data-action="fx-date-save">儲存</button>
+    </footer>
+  </section></div></div></body></html>

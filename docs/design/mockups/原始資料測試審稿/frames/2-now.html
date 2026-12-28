@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="main.css"><style>
+body{padding:16px}</style></head><body><div id="app"><div class="page">
+    <div class="page-head" data-step="classes">
+    <div class="ph-main"><h1>班級與學生 <span class="scope-tag" title="範圍由頁首「目前查看」決定">範圍：高一甲班</span></h1><p class="sub">匯入學生名冊，確認每班都有人。</p></div>
+    <div class="actions no-print"><label class="btn primary"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg> 匯入名單檔…<input type="file" class="hidden" accept=".xlsx,.xls,.csv,.tsv,.txt,.docx,.pdf" data-action="import-file" data-kind="roster" ></label><button class="btn" data-action="roster-open" data-id="c_my7bca31bvpk1">貼上高一甲班名單…</button><button type="button" class="btn sm help-btn" data-action="help-open" data-v="classes" aria-haspopup="dialog"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"></path></svg> 這頁怎麼用</button></div>
+  </div>
+    
+    <div class="note info scope-only no-print" role="status">● 只顯示高一甲班相關，共 1 班／全校 1 班。<button type="button" class="btn sm" data-action="view-school">改看全校</button></div>
+    
+    
+    <section class="card cls-check flush" aria-labelledby="cls-check-h">
+      <div class="card-head"><h2 id="cls-check-h">全校名冊</h2><span class="small muted">1 班・檢核 3 人</span>
+        <a class="link small no-print" href="#/settings?tab=rules#scope">改檢核範圍</a></div>
+      <div class="scroll"><table class="t stack">
+        <thead><tr><th>班級</th><th class="num">名冊人數</th><th>檢核</th><th>狀態</th><th class="no-print"><span class="sr-only">動作</span></th></tr></thead>
+        <tbody><tr class="row-warn row-cur">
+          <td class="td-head"><button type="button" class="link strong" data-action="pick-class" data-id="c_my7bca31bvpk1">高一甲班</button></td>
+          <td class="num" data-label="名冊人數">3</td><td data-label="檢核">整班 3 人</td>
+          <td data-label="狀態"><span class="pill warn">! 沒有課表</span></td>
+          <td class="td-end no-print"><div class="actions"><button class="btn sm" data-action="pick-class" data-id="c_my7bca31bvpk1">看名單</button><a class="btn sm" href="#/timetable">匯入課表</a></div></td></tr></tbody>
+      </table></div>
+    </section>
+    <section class="card" id="roster">
+    <div class="card-head"><h2>高一甲班的名單與設定・3 人</h2>
+      <div class="actions">
+        <label class="check"><input type="checkbox" data-action="set-check" data-key="autoSeat" checked> 座號自動編號</label>
+        <button class="btn" data-action="student-add">＋ 新增一位</button>
+      </div></div>
+    <div class="toolbar">
+      <label class="field">班級名稱<input type="text" value="高一甲班" data-action="class-field" data-key="name"></label>
+      <label class="field">年級<select data-action="class-field" data-key="grade"><option value="" selected>—</option><option value="10" >高一</option><option value="11" >高二</option><option value="12" >高三</option></select></label>
+      <label class="field">導師<input type="text" value="" data-action="class-field" data-key="homeroomTeacher"></label>
+    </div>
+    
+    
+    <div class="scroll"><table class="t roster stack">
+      <thead><tr><th class="w100">座號</th><th>學號</th><th>姓名</th><th></th></tr></thead>
+      <tbody><tr>
+        
+        <td data-label="座號"><input class="w80" type="number" min="1" value="1" aria-label="座號" data-action="student-field" data-id="s_my7bca31fbkh2" data-key="seat"></td>
+        <td class="td-no" data-label="學號"><input type="text" value="9150101" aria-label="學號" data-action="student-field" data-id="s_my7bca31fbkh2" data-key="studentNo"></td>
+        <td class="td-name" data-label="姓名"><input type="text" value="王小明" aria-label="姓名" data-action="student-field" data-id="s_my7bca31fbkh2" data-key="name"></td>
+        <td class="td-end"><button class="btn sm row-del " data-action="student-del" data-id="s_my7bca31fbkh2">刪除</button></td></tr><tr>
+        
+        <td data-label="座號"><input class="w80" type="number" min="1" value="3" aria-label="座號" data-action="student-field" data-id="s_my7bca31qrvl3" data-key="seat"></td>
+        <td class="td-no" data-label="學號"><input type="text" value="9150103" aria-label="學號" data-action="student-field" data-id="s_my7bca31qrvl3" data-key="studentNo"></td>
+        <td class="td-name" data-label="姓名"><input type="text" value="李小華" aria-label="姓名" data-action="student-field" data-id="s_my7bca31qrvl3" data-key="name"></td>
+        <td class="td-end"><button class="btn sm row-del " data-action="student-del" data-id="s_my7bca31qrvl3">刪除</button></td></tr><tr>
+        
+        <td data-label="座號"><input class="w80" type="number" min="1" value="5" aria-label="座號" data-action="student-field" data-id="s_my7bca31tkt84" data-key="seat"></td>
+        <td class="td-no" data-label="學號"><input type="text" value="9150105" aria-label="學號" data-action="student-field" data-id="s_my7bca31tkt84" data-key="studentNo"></td>
+        <td class="td-name" data-label="姓名"><input type="text" value="陳小美" aria-label="姓名" data-action="student-field" data-id="s_my7bca31tkt84" data-key="name"></td>
+        <td class="td-end"><button class="btn sm row-del " data-action="student-del" data-id="s_my7bca31tkt84">刪除</button></td></tr></tbody>
+    </table></div>
+    <div class="manage"><h3 class="small">管理這一班</h3>
+      <div class="manage-row"><button class="btn sm" data-action="seat-renumber" >依目前順序重編座號</button><span class="small muted">全班座號照現在的排列順序改成 1、2、3…；姓名、學號、請假紀錄不變。</span></div>
+      <div class="manage-row"><button class="btn sm danger" data-action="class-del">刪除班級</button><span class="small muted">刪掉「高一甲班」的名單與請假紀錄；刪除前會先備份到資料夾。</span></div>
+    </div>
+  </section>
+    <section class="card cls-add"><h2>新增課表裡沒有的班級</h2>
+      <div class="toolbar"><label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label><button class="self-end btn" data-action="class-add">＋ 新增班級</button></div>
+    </section>
+  </div></div></body></html>
