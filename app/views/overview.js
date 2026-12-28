@@ -1,4 +1,5 @@
 // 檢核結果（清單 27）：結論、三張名單卡、原因清單（讀 app/issues.js，和待處理頁同一份）、預設收起的全班矩陣、明細抽屜。
+import { setListOrder } from '../listorder.js';
 import { doubtLookup } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
@@ -88,6 +89,9 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const zero = (n, some, none) => (n ? some : none);
   // 結論句的「要預警」不含已達的人（設計稿第二份第 31 項）：同一人不重複算
   const warnOnly = warn.filter((x) => !reached.some((r) => r.st === x.st));
+  // 第 14 項：學生頁的上一位／下一位照這頁的順序（先已達、再預警，最後全班名單）
+  const who = (st) => ({ id: st.student.id, cls: st.classId ?? cls.id, name: `${cross ? `${st.className} ` : ''}${seatName(st.student)}` });
+  setListOrder(app, [...reached.map((x) => who(x.st)), ...warnOnly.map((x) => who(x.st)), ...(app.ui.ovMatrix ? students.map(who) : [])]);
   const sentence = unknown
     ? `—　${unknown}${unknown === '整班暫停判定' ? '' : '，不代表沒有缺課'}`
     : `${lastDate ? `截至 ${fmtDate(lastDate, false)}：` : ''}${zero(reached.length, `${reached.length} 人已達 1/3`, '沒有人達 1/3')}、${zero(warnOnly.length, `${reached.length ? '另 ' : ''}${warnOnly.length} 人要預警`, reached.length ? '沒有其他人要預警' : '沒有人要預警')}、${zero(heldNames.length, `${heldNames.length} 科暫停判定`, '沒有科目暫停判定')}`;

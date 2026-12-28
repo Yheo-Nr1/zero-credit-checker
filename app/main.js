@@ -301,7 +301,8 @@ function setTheme(v) {
 /** 頂部（DESIGN.md §3）：第一列品牌、目前班級、0 學分檢核對象、儲存狀態、配色、計算設定；第二列流程導覽列（手機改成步驟選單按鈕） */
 function nav(route, flow, issues) {
   // 學生頁、單科頁的步驟標在進來的那一步（第 5 步點進來就還在第 5 步）
-  const cur = ['student', 'subject'].includes(route) && stepOfRoute(app.ui.from?.name) === 'leave' ? 'leave' : stepOfRoute(route);
+  // 第 14 項：明細頁不屬於任何一步，步驟列停在點進來的那一步（從待處理、設定進來就不標）
+  const cur = ['student', 'subject'].includes(route) ? (app.ui.from ? stepOfRoute(app.ui.from.name) : 'overview') : stepOfRoute(route);
   const viewing = app.ui.cross && crossRoute(route) ? rangeName(app.data, app.ui) : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
   const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '設定' : '');
   return html`<header class="nav no-print">
@@ -638,7 +639,10 @@ window.addEventListener('hashchange', () => {
   const moved = nextTrail(app.ui.trail ?? [], { from: app.ui.here ? { ...app.ui.here, y: window.scrollY } : null, to: location.hash, kind: navKind });
   navKind = '';
   app.ui.trail = moved.trail;
-  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; window.scrollTo(0, 0); }
+  // 第 14 項：進出明細頁（學生頁、單科明細）時保留名單頁的搜尋字
+  const detail = (n) => ['student', 'subject'].includes(n);
+  const keepQuery = detail(r.name) || detail(lastRoute.split('/')[0]);
+  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; window.scrollTo(0, 0); }
   // 算法比較與重大變故事假切換只在學生頁、科目頁；離開就回到正式判定，不影響其他頁（設計稿第 9 項）
   if (!['student', 'subject'].includes(r.name)) { app.ui.variant = 'noExclusion'; app.ui.allModes = false; }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯

@@ -1,5 +1,6 @@
 // 第 5 步 請假與缺曠（DESIGN.md §5「學生缺曠清單」、mockups/學生缺曠.html）
 // 主畫面＝學生缺曠清單（缺曠 .xls 匯入）；從 Excel 貼上（貼上即預覽）與手動登記的請假放在下面。
+import { setListOrder } from '../listorder.js';
 import { html, officialResult, fmtDate } from '../ui.js';
 import { seatName } from './overview.js';
 import { trackedStudents, attendanceOf, compute } from '../model.js';
@@ -116,7 +117,7 @@ function leaveTable(app, classes, multi) {
   const bad = rows.filter((r) => r.pend);
   const last = (app.data.attendance?.imports ?? []).at(-1);
   // 返回時回到這張名單、保留排序與捲動（第 14 項）；上一位／下一位照這個順序
-  app.ui.leaveOrder = rows.map((r) => ({ id: r.s.id, cls: r.c.id }));
+  setListOrder(app, rows.map((r) => ({ id: r.s.id, cls: r.c.id, name: `${multi ? `${r.c.name} ` : ''}${seatName(r.s)}` })));
   const head = (k, label = SORTS[k]) => html`<th class="${k === 'seat' ? '' : 'num'}"><button class="btn ghost sm" data-action="att-sort" data-value="${k}" aria-sort="${sort === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${label} ${sort === k ? (dir > 0 ? '▲' : '▼') : '⇅'}</button></th>`;
   const go = (r, tab) => `#/student/${encodeURIComponent(r.s.id)}?class=${encodeURIComponent(r.c.id)}&tab=${tab}`;
   return html`

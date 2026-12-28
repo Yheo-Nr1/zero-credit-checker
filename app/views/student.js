@@ -1,4 +1,5 @@
 // 單一學生（DESIGN.md §5「學生」、mockups/學生.html）：三個分頁——各科判定、缺曠檢核、請假紀錄
+import { listNeighbours } from '../listorder.js';
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { leaveCounts, countsText } from '../leavecounts.js';
@@ -79,7 +80,12 @@ export function studentView(app, cls, result, studentId) {
   const date = app.ui.absDate || todayIso();
   const slots = result.schedule ? daySlots(result.schedule, date) : [];
   const idx = result.students.findIndex((s) => s.student.id === studentId);
-  const prev = result.students[idx - 1], next = result.students[idx + 1];
+  // 第 14 項：從名單點進來的，上一位／下一位照那張名單（可以跨班）；否則照班級座號
+  const fromList = listNeighbours(app, studentId, cls.id);
+  const step = (x) => (x ? { id: x.student.id, cls: cls.id, name: seatName(x.student) } : null);
+  const prev = fromList ? fromList.prev : step(result.students[idx - 1]);
+  const next = fromList ? fromList.next : step(result.students[idx + 1]);
+  const stuLink = (x) => `#/student/${encodeURIComponent(x.id)}${x.cls && x.cls !== cls.id ? `?class=${encodeURIComponent(x.cls)}` : ''}`;
   const att = attendanceOf(app.data, cls, result);
   const row = att.students.find((r) => r.student.id === studentId);
   const arow = effectiveAttendance(row, st.student, cls)?.att ?? row?.att;   // 含週課表補登
@@ -106,8 +112,9 @@ export function studentView(app, cls, result, studentId) {
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${tabName}</h1></div>
       <div class="actions no-print">
         ${tab === 'subjects' ? html`<button type="button" class="btn export-jump" data-action="export-jump">${icon('download', 18)}匯出資料</button>` : ''}
-        ${prev ? html`<a class="btn" href="#/student/${encodeURIComponent(prev.student.id)}" data-nav="same" aria-label="上一位：${seatName(prev.student)}">${icon('left', 18)}${seatName(prev.student)}</a>` : ''}
-        ${next ? html`<a class="btn" href="#/student/${encodeURIComponent(next.student.id)}" data-nav="same" aria-label="下一位：${seatName(next.student)}">${seatName(next.student)}${icon('right', 18)}</a>` : ''}
+        ${prev ? html`<a class="btn" href="${stuLink(prev)}" data-nav="same" aria-label="上一位：${prev.name}">${icon('left', 18)}${prev.name}</a>` : ''}
+        ${fromList ? html`<span class="small muted list-pos">名單第 ${fromList.index + 1}／${fromList.total} 位</span>` : ''}
+        ${next ? html`<a class="btn" href="${stuLink(next)}" data-nav="same" aria-label="下一位：${next.name}">${next.name}${icon('right', 18)}</a>` : ''}
       </div>
     </div>
     <div class="tabs no-print" role="tablist" aria-label="學生資料">${TABS.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="stuTab" data-value="${k}">${l}</button>`)}</div>
