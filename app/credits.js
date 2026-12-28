@@ -1,6 +1,6 @@
 // 每週節數與學分檢核、學期應有學分驗算（使用者 2026-12-26）。純函式，不碰畫面。
 import { isCredited, resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS } from '../src/index.js';
-import { normGrade, schoolClassOf } from './model.js';
+import { normGrade, schoolClassOf, countedPeriodsOf } from './model.js';
 
 /** 每學期應有學分：高一 31、高二與高三 30（三年 182） */
 export const SEMESTER_CREDITS = Object.freeze({ 1: 31, 2: 30, 3: 30 });
@@ -39,7 +39,7 @@ export function creditStats(data, cls, version) {
   const school = schoolClassOf(data, cls);
   const versions = school?.timetableVersions ?? cls.timetableVersions ?? [];
   const v = version ?? versionsByDate(versions).at(-1);
-  const counted = new Set((data.settings.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(periodKey));
+  const counted = new Set(countedPeriodsOf(data.settings).map(periodKey));
   const settings = cls.subjectSettings ?? {};
   const weekly = weeklyCounts(v, counted);
   const names = new Set(weekly.keys());

@@ -33,10 +33,21 @@ export const ATTENDANCE_TYPE_LABELS = Object.freeze({
   wellbeing: '身心調適假', maternity: '產假／育嬰假', bereavement: '喜喪假', disaster: '天災假', late: '遲到', early: '早退', self: '自', other: '其他',
 });
 
+/**
+ * 學校自訂的設定（設定頁「缺曠代碼對照」「計入節次範圍」，使用者 2026-12-28 第 15 項）：由畫面在讀檔前設定，兩條驗算路徑共用。
+ * 自訂代碼只能對到既有假別（ATTENDANCE_TYPE_LABELS）；哪些假別計入 1/3 固定不變。
+ */
+let customCodes = {};
+let configured = {};
+export function configureAttendance({ codes = {}, countedPeriods = null } = {}) {
+  customCodes = Object.fromEntries(Object.entries(codes ?? {}).map(([k, v]) => [String(k).trim(), v]).filter(([k, v]) => k && ATTENDANCE_TYPE_LABELS[v]));
+  configured = Array.isArray(countedPeriods) && countedPeriods.length ? { countedPeriods: countedPeriods.map(Number).filter(Number.isInteger) } : {};
+}
+
 /** 格內文字 → { type, label }；無法辨識回傳 { type: null, label: 原字 } */
 export function classifyCode(raw) {
   const code = String(raw ?? '').trim();
-  const type = ATTENDANCE_CODES[code] ?? normalizeLeaveType(code);
+  const type = customCodes[code] ?? ATTENDANCE_CODES[code] ?? normalizeLeaveType(code);
   return type ? { type, label: ATTENDANCE_TYPE_LABELS[type] ?? LEAVE_TYPES[type] ?? code } : { type: null, label: code };
 }
 
@@ -53,7 +64,7 @@ export function typeKeyOf(rec) {
 }
 
 export function normalizeRules(rules = {}) {
-  const r = { ...DEFAULT_ATTENDANCE_RULES, ...rules };
+  const r = { ...DEFAULT_ATTENDANCE_RULES, ...configured, ...rules };
   return {
     periods: [...r.periods].map(Number).sort((a, b) => a - b),
     countedPeriods: [...r.countedPeriods].map(Number).sort((a, b) => a - b),

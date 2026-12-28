@@ -447,7 +447,7 @@ export function computeClass(input) {
 
   const ctx = {
     wholeTerm: new Map(),   // 科目 → 全學期在校學生共用的分母（#177）
-    knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, subjectIndex, subjectList, modeRules, near, remind, officialMode, otherEnrolled,
+    customCounted: !!input.countedPeriods, knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, subjectIndex, subjectList, modeRules, near, remind, officialMode, otherEnrolled,
     weekOneMonday: schedule.weekOneMonday, otherLeaves: input.otherLeaves ?? [], coverage: input.attendanceCoverage ?? {},
   };
   const studentResults = students.map((st) => computeStudent(st, absencesByStudent.get(st.id), ctx));
@@ -595,7 +595,9 @@ function computeStudent(student, rawAbsences, ctx) {
 
   // 曠課累計（曠課＋缺：使用者 2026-12-11「缺就是曠」；第 1～7 節、全部科目含沒對到科目的節次，去重後、學期內。
   // 第 0、8、9 節不算（使用者 2026-12-27；第 0 節不排課）
-  const absentTotal = mapped.filter((r) => ABSENT_TALLY_TYPES.includes(r.type) && !ABSENT_TALLY_EXCLUDED_PERIODS.includes(String(r.period))
+  // 學校自訂計入節次（設定頁「計入節次範圍」）時，曠課累計也只算那幾節（數字節次以外的照舊算）
+  const tallyOut = ctx.customCounted ? (p) => /^\d+$/.test(String(p)) && !countedPeriods.has(periodKey(p)) : (p) => ABSENT_TALLY_EXCLUDED_PERIODS.includes(String(p));
+  const absentTotal = mapped.filter((r) => ABSENT_TALLY_TYPES.includes(r.type) && !tallyOut(r.period)
     && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled', 'activity_skipped'].includes(r.status)
     && !r.deductions.some((d) => d.noClass)).length;
 

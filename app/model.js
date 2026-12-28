@@ -2,7 +2,7 @@
 import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES, computeClass, dates, importers, officialModeOf, MODE_LABELS } from '../src/index.js';
 import { attachOtherRecords, attendanceFor, attendanceSignature, importStamps, reconcileAttendance } from './attendance.js';
 import { inRange } from '../src/attendance/merge.js';
-import { normalizeLeaveType } from '../src/constants.js';
+import { normalizeLeaveType, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
 import { issuedDateOf, autoSupersede } from '../src/schedule.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
@@ -402,6 +402,18 @@ export function engineInput(data, clsOrView) {
   return buildInput(data, clsOrView).input;
 }
 
+/**
+ * 設定頁「計入節次範圍」：學校改過才回傳（排序好的節次陣列），和預設第 1～7 節相同或設定不合法回傳 null。
+ * 會改變判定：總節數、分子與曠課累計都只算這幾節。
+ */
+export function customCountedPeriods(settings) {
+  const list = [...new Set((settings?.countedPeriods ?? []).map(Number).filter((p) => Number.isInteger(p) && p >= 0 && p <= 9))].sort((a, b) => a - b);
+  if (!list.length || list.join() === DEFAULT_COUNTED_PERIODS.join()) return null;
+  return list;
+}
+/** 目前計入的節次（畫面顯示用） */
+export const countedPeriodsOf = (settings) => customCountedPeriods(settings) ?? [...DEFAULT_COUNTED_PERIODS];
+
 /** 組引擎輸入，同時回傳這班的缺曠匯入狀態（compute 共用，不必再合併一次全校缺曠） */
 function buildInput(data, clsOrView) {
   // 檢視用物件的標記已合併過，改用原始班級資料，避免重複
@@ -435,6 +447,9 @@ function buildInput(data, clsOrView) {
   }
   // 沒動過就不帶：引擎照開學日、休業式日期自動扣，舊資料的輸入（與報告指紋）也不變
   if (Object.keys(s.ceremonies ?? {}).length) input.ceremonies = s.ceremonies;
+  // 計入節次範圍（第 15 項）：改過才帶，沒改過的資料報告指紋不變
+  const counted = customCountedPeriods(s);
+  if (counted) input.countedPeriods = counted;
   // 上下午分界（休業式下午沒有課）：改過才帶
   if (s.amLast !== DEFAULT_AM_LAST) input.amLast = s.amLast;
   // 預設值不帶，同上：沒改過正式算法的資料，報告指紋不變

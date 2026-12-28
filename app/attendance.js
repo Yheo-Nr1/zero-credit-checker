@@ -6,7 +6,7 @@
 //   不把計入節數交給每科計算，也不出報告。
 // - 同一節手動登記和匯入檔都有：以匯入檔為準，手動那筆不送進計算（畫面會列出筆數）。
 import {
-  parseAttendanceXls, parseAttendanceRows, analyzeAttendance, buildAttendance, toEngineAbsences, reconcileWithEngine, normalizeRules,
+  parseAttendanceXls, parseAttendanceRows, analyzeAttendance, buildAttendance, toEngineAbsences, reconcileWithEngine, normalizeRules, configureAttendance,
   mergeSources, coverRanges, inRange, rawCellKey, verifyMerged,
 } from '../src/attendance/index.js';
 import { eachDay } from '../src/date.js';
@@ -20,7 +20,21 @@ export function readAttendanceFile(buffer, fileName = '') {
   return { imp, analysis: analyzeAttendance(parsed) };
 }
 
-const memo = new WeakMap();
+let memo = new WeakMap();
+/**
+ * 設定頁的「缺曠代碼對照」「計入節次範圍」（第 15 項）：設定變了就重新解析已存的缺曠檔（原始格子都留著）。
+ * 計算快取（attendanceSignature）會先呼叫這裡。
+ */
+let configSig = '';
+export function applyAttendanceConfig(settings = {}) {
+  const sig = JSON.stringify([settings.attendanceCodes ?? {}, settings.countedPeriods ?? null]);
+  if (sig === configSig) return sig;
+  configSig = sig;
+  configureAttendance({ codes: settings.attendanceCodes, countedPeriods: settings.countedPeriods });
+  memo = new WeakMap();
+  mergedMemo = new WeakMap();
+  return sig;
+}
 /** 已存的一份匯入 → analyzeAttendance 的結果（同一份只算一次；重新開檔後再算一次） */
 export function analysisOf(imp) {
   let a = memo.get(imp);
@@ -173,7 +187,7 @@ function sourceOf(data, imp, analysis) {
 // 以匯入清單陣列為鍵；另核對「每份匯入的物件」與「名單上影響對名單的欄位（班 id、班名、班級代號、是否檢核、學生 id、座號、學號、姓名）」，
 // 任何一項變了（換掉陣列、陣列內增刪、改名單）就重算。每份匯入的原始格子視為存入後不再改（analysisOf 同樣假設）。
 // 結果是共用的：呼叫端只能讀，不能改。
-const mergedMemo = new WeakMap();   // imports 陣列 → { sig, result }
+let mergedMemo = new WeakMap();   // imports 陣列 → { sig, result }
 const impSerial = new WeakMap();
 let impSeq = 0;
 const impId = (imp) => impSerial.get(imp) ?? (impSerial.set(imp, ++impSeq), impSeq);
@@ -184,12 +198,14 @@ function mergeSignature(data, imports) {
 
 /** 缺曠匯入有沒有變（計算快取用）：匯入清單與全校名單上影響對名單的欄位 */
 export function attendanceSignature(data) {
+  applyAttendanceConfig(data.settings);
   const imports = data.attendance?.imports ?? [];
   return imports.length ? mergeSignature(data, imports) : '';
 }
 
 /** 全部匯入合併後的結果＋合併驗算（同一份資料只算一次，見上方快取說明） */
 export function mergedAttendance(data) {
+  applyAttendanceConfig(data.settings);
   const imports = data.attendance?.imports ?? [];
   const sig = mergeSignature(data, imports);
   const hit = mergedMemo.get(imports);

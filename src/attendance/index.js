@@ -4,7 +4,7 @@ export { openCfb, isCfb } from './cfb.js';
 export { readXls, excelSerialToIso } from './xls.js';
 export { parseAttendanceXls, parseAttendanceRows, analyzeAttendance, parseAttendanceDate, periodFromHeader, findHeader, weekdayOf } from './import.js';
 export {
-  DEFAULT_ATTENDANCE_RULES, ATTENDANCE_CODES, ATTENDANCE_TYPE_LABELS, classifyCode, typeKeyOf, countReason, normalizeRules,
+  DEFAULT_ATTENDANCE_RULES, ATTENDANCE_CODES, ATTENDANCE_TYPE_LABELS, classifyCode, configureAttendance, typeKeyOf, countReason, normalizeRules,
   buildAttendance, attendanceDetails, toEngineStudents, toEngineAbsences, engineSupport, reconcileWithEngine,
   NO_STAT_PERIODS, isStatPeriod, statRecords, statTotal,
 } from './engine.js';
