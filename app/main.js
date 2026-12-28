@@ -524,7 +524,31 @@ function lockForReadOnly() {
       el.disabled = true;
       el.classList.add('ro-off');
       el.closest('label.btn')?.classList.add('ro-off');
+      // 設計稿 D：表格每列的動作按鈕（改日期、編輯、刪除…）不出現，只灰掉其他地方的按鈕
+      if (el.closest('td') && el.closest('.btn')) (el.closest('label.btn') ?? el).classList.add('ro-hide');
     }
+    for (const table of box.querySelectorAll('table')) hideEmptyColumns(table);
+  }
+}
+
+/** 唯讀時動作按鈕藏起來後，整欄都空的欄（例如「操作」）連標題一起藏 */
+function hideEmptyColumns(table) {
+  const head = table.tHead?.rows[0];
+  if (!head) return;
+  const n = head.cells.length;
+  const rows = [...table.tBodies].flatMap((b) => [...b.rows]).filter((r) => r.cells.length === n);
+  if (!rows.length) return;
+  const shown = (cell) => {
+    if (!cell.querySelector('.ro-hide')) return cell.textContent.trim() !== '';
+    const c = cell.cloneNode(true);
+    for (const x of c.querySelectorAll('.ro-hide')) x.remove();
+    return c.textContent.trim() !== '' || !!c.querySelector('input, select, img, svg');
+  };
+  for (let i = 0; i < n; i++) {
+    if (!rows.some((r) => r.cells[i].querySelector('.ro-hide'))) continue;
+    if (rows.some((r) => shown(r.cells[i]))) continue;
+    head.cells[i].classList.add('ro-hide');
+    for (const r of rows) r.cells[i].classList.add('ro-hide');
   }
 }
 
