@@ -5,7 +5,7 @@ import { noticeSummary } from '../move-notices.js';
 import { buildDocx, para, table } from './docx-writer.js';
 import { INK, MUTE, HEAD, STATUS, SZ } from './palette.js';
 import { Sheet, buildXlsx, colName } from './xlsx-writer.js';
-import { MODES, MODE_LABELS, officialModeOf, deductionText } from '../constants.js';
+import { MODES, MODE_LABELS, officialModeOf, deductionText, ELECTIVE_NOTE, ELECTIVE_REACHED } from '../constants.js';
 import { formatDate, formatDateTime, TRIAL_TEXT, COUNTED_LEAVE_TEXT, dataFingerprint } from './model.js';
 import { dateItems } from './warning.js';
 import { enrollmentText } from '../enrollment.js';
@@ -50,7 +50,7 @@ export function buildSummary(result, opts = {}) {
       const marks = [
         r.provisionalMissing ? `含${r.awaitingLeave ? '待補假' : '暫定'}的缺 ${r.provisionalMissing} 節` : '',
         enrollmentText(st.student),
-        result.subjects.find((s) => s.subject === sr.subject)?.elective ? '請人工對照修課名單' : '',
+        result.subjects.find((s) => s.subject === sr.subject)?.elective ? (r.reached ? `${ELECTIVE_REACHED}，${ELECTIVE_NOTE}` : ELECTIVE_NOTE) : '',
         noticeSummary(sr.notices),
       ].filter(Boolean).join('；');
       details.push({

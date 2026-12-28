@@ -1510,7 +1510,6 @@ root.addEventListener('click', async (e) => {
         toast('已復原');
         break;
       }
-      case 'elective-ok': change((data) => { const all = { ...data.electiveChecked }; if (all[d.key]) delete all[d.key]; else all[d.key] = true; data.electiveChecked = all; }); break;
       case 'pend-open': app.ui.pendOpen = app.ui.pendOpen === d.key ? '' : d.key; render(); break;
       case 'pend-ack': { const a = pendAt(d.key); if (!a) break; change((data) => { for (const x of a.members ?? [a]) ackPending(data, x); }); toast('已確認，可在清單下方取回'); break; }
       case 'pend-del': {

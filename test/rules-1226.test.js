@@ -284,3 +284,28 @@ test('原本選照學分算的保留；已是新版的存檔不再改', () => {
   assert.equal(now.settings.officialMode, 'narrow');
   assert.equal(now.settings.denomNotice, undefined);
 });
+
+test('多元選修、跑班課：明細頁不再有「已對照名單」按鈕；達 1/3 才寫「該時段的課表名稱已達 1/3」（使用者 2026-12-28）', async () => {
+  const { subjectView } = await import('../app/views/subject.js');
+  const { ELECTIVE_REACHED, ELECTIVE_NOTE } = await import('../src/constants.js');
+  const d = demoData();
+  const cls = d.classes[0];
+  const result = compute(d, cls, 'elective-note');
+  const app = { data: d, rev: 1, ui: freshUi() };
+  const sr0 = result.students[0].subjects[0];
+  result.subjects.find((x) => x.subject === sr0.subject).elective = 'cross';
+  const page = () => String(subjectView(app, cls, result, result.students[0].student.id, sr0.subject));
+  // 沒達：只說照課表名稱算
+  sr0.hold = [];
+  const setVerdict = (status) => { for (const v of Object.values(sr0.verdict)) v.status = status; };
+  setVerdict('safe');
+  let out = page();
+  assert.ok(out.includes(ELECTIVE_NOTE));
+  assert.ok(!out.includes(ELECTIVE_REACHED));
+  assert.ok(!out.includes('elective-ok') && !out.includes('修課名單'));
+  // 達到：寫該時段的課表名稱已達 1/3
+  setVerdict('reached');
+  out = page();
+  assert.ok(out.includes(ELECTIVE_REACHED));
+  assert.ok(!out.includes('elective-ok'));
+});

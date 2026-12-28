@@ -124,7 +124,8 @@ export function halfDayPeriods(amLast = DEFAULT_AM_LAST) {
 }
 
 /**
- * 跨班選修、分組上課（使用者 2026-12-26）：照算，結果附提醒「請人工對照修課名單」。
+ * 跨班選修、分組上課（使用者 2026-12-26；2026-12-28 改）：每位學生選的不同，不請使用者核對名單。
+ * 照課表上該時段的名稱算 1/3；達到就寫「該時段的課表名稱已達 1/3」，學生實際修的課由使用者自行對照。
  * 依科目名稱認：含「跨班」「多元選修」＝跨班選修；含「分組」或課表匯入的分組寫法「／」＝分組上課。
  */
 export function electiveKind(subject) {
@@ -134,7 +135,8 @@ export function electiveKind(subject) {
   return null;
 }
 export const ELECTIVE_NAMES = Object.freeze({ cross: '跨班選修', group: '分組上課' });
-export const ELECTIVE_NOTE = '請人工對照修課名單';
+export const ELECTIVE_NOTE = '照該時段的課表名稱計算，學生該時段實際修的課請自行對照';
+export const ELECTIVE_REACHED = '該時段的課表名稱已達 1/3';
 
 /** 曠課累計提示門檻 */
 export const ABSENT_ALERT_THRESHOLD = 42;
