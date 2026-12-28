@@ -1435,8 +1435,8 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .help-side .help-item p { color: var(--muted); margin-top: var(--sp-xs); }
 .help-side > .small { margin-top: var(--sp-lg); }
 /* 考試扣法確認卡 */
-:is(.exam-card, .rule-info) .exam-list { list-style: none; margin: var(--sp-md) 0 0; padding: 0; display: grid; gap: var(--sp-sm); }
-:is(.exam-card, .rule-info) .exam-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunk); }
+.exam-card .exam-list { list-style: none; margin: var(--sp-md) 0 0; padding: 0; display: grid; gap: var(--sp-sm); }
+.exam-card .exam-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunk); }
 :is(.exam-card, .rule-info) .exam-what { display: flex; flex-direction: column; }
 .exam-card .seg .btn { white-space: nowrap; }
 /* 寬表格（設計系統「表格」）：提示列＋邊緣淡出＋左側固定欄 */
