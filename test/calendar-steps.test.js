@@ -25,12 +25,17 @@ test('匯入預覽：待確認項目有全選／全部不選與已勾筆數；�
   data.settings.calRules = { ...(data.settings.calRules ?? {}), activity: false };
   const app = { data, ui: { ...freshUi(), imp: { ics: c }, impIcsAccept: [] } };
   const html = String(importDialog(app));
-  assert.match(html, /data-action="ics-all" data-value="1"/);
-  assert.match(html, new RegExp(`已勾 0／${c.reviewItems.length} 筆`));
+  const n = c.reviewItems.length;
+  // 全站原則：兩項以上才有「全選」按鈕；只有一項時只寫已勾幾筆
+  if (n >= 2) { assert.match(html, /data-action="ics-all" data-value="1"/); assert.match(html, new RegExp(`共 ${n} 筆`)); }
+  else assert.match(html, new RegExp(`已勾 0／${n} 筆`));
   assert.match(html, /略過的項目（\d+）：都算照常上課/);
   assert.match(html, /另有 1 個事件不在學期起訖內/);
   app.ui.impIcsAccept = c.reviewItems.map((i) => i.source);
-  assert.match(String(importDialog(app)), /data-value="1" disabled/);
+  // 全部勾了：兩項以上時按鈕變「全不選」（data-value 空字串＝全部取消）
+  const all = String(importDialog(app));
+  if (n >= 2) { assert.match(all, /data-action="ics-all" data-value="" aria-pressed="true"/); assert.match(all, />全不選<\/button>/); }
+  else assert.match(all, new RegExp(`已勾 ${n}／${n} 筆`));
 });
 
 test('記住網址後：直接有下載連結和選檔按鈕，不必先展開', () => {

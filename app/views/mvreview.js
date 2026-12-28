@@ -1,4 +1,5 @@
 // 調課匯入預覽的「要你看的」區塊（清單 14、16、17、19）：依原因分組、整張一起勾、新舊單並排、改用前一版課表。
+import { pickToggle } from '../pickall.js';
 import { readableDates } from '../ui.js';
 import { html, fmtDate, periodLabel } from '../ui.js';
 import { sheetLabel } from '../../src/schedule.js';
@@ -67,9 +68,7 @@ export function reviewBlock(mv, need, total, confirmed, previous = []) {
     if (!rows.length) return '';
     const can = rows.filter(askable);
     return html`<section class="mv-group" aria-label="${title}">
-      <div class="mv-group-head"><h3>${title}（${rows.length} 筆）</h3>${can.length ? html`<span class="actions">
-        <button type="button" class="btn sm" data-action="mv-group" data-cause="${cause}" data-value="1">這組全部套用</button>
-        <button type="button" class="btn sm" data-action="mv-group" data-cause="${cause}" data-value="">這組全部不套用</button></span>` : ''}</div>
+      <div class="mv-group-head"><h3>${title}（${rows.length} 筆）</h3>${can.length ? pickToggle('mv-group', can.filter((r) => confirmed.has(r.key)).length, can.length, { unit: '筆', what: `${title}這組套用`, lead: '這組套用', data: { cause } }) : ''}</div>
       <ul>${bySheet(rows).map((list) => { const keys = list.filter(askable).map((r) => r.key); const on = keys.length && keys.every((k) => confirmed.has(k)); return html`<li class="note ${keys.length ? 'warn' : 'danger'}">
         <b>${mv.many ? `${list[0].fileName}：` : ''}${nameOf(list[0])}</b>（${list.length} 列${keys.length ? on ? '，已勾套用' : '，未勾＝存成待確認' : '，無法套用'}）
         ${keys.length ? html`<label class="check small"><input type="checkbox" data-action="mv-confirm" data-id="${keys.join(',')}" ${on ? 'checked' : ''}> 這張套用</label>` : ''}

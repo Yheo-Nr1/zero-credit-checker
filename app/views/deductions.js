@@ -442,8 +442,8 @@ function gradeGrid(data, rows, types, only = 0) {
   const grades = only ? [only] : [1, 2, 3];
   const byDay = new Map();
   for (const e of rows) { const k = `${e.date}|${e.endDate ?? ''}`; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
-  const item = (e) => html`<button type="button" class="cal-chip editable cat-${categoryOf(e.type)}${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}：點一下修改哪些年級、哪些節不上課">
-    ${editBadge()}<b>${e.label}</b>${fixedTag(e)}<span>${switchable(e) && !deductsActual(data, e) ? '照常上課' : `${entryPeriods(data, e)}不上課`}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : ''}</span><span class="cat-tag">${typeName(types, e.type)}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
+  const item = (e, whole = false) => html`<button type="button" class="cal-chip editable cat-${categoryOf(e.type)}${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}：點一下修改哪些年級、哪些節不上課">
+    <span class="cat-tag">${typeName(types, e.type)}</span><span class="chip-main"><b>${e.label}</b>${fixedTag(e)}<span>${switchable(e) && !deductsActual(data, e) ? '照常上課' : `${entryPeriods(data, e)}不上課`}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : ''}${whole ? '・全校' : ''}</span>${e.classes ? html`<span>只有 ${e.classes.join('、')}</span>` : ''}</span>${editBadge()}</button>`;
   const unsure = rows.filter(gradeUnsure);
   const cellsOf = (list) => grades.map((n) => list.filter((e) => !gradeUnsure(e) && appliesToGrade(data, e, n)));
   const same = (cols) => cols.length > 1 && cols[0].length && cols.every((c) => c.length === cols[0].length && c.every((e, i) => e === cols[0][i]));
@@ -453,8 +453,8 @@ function gradeGrid(data, rows, types, only = 0) {
       const cols = cellsOf(list);
       return html`<tr class="${list.some((e) => e.pending) ? 'row-warn' : ''}">
       <th scope="row" class="nw">${dateText(list[0])}</th>
-      ${same(cols) ? html`<td colspan="${grades.length}" class="cal-all"><span class="tag">全校</span>${cols[0].map(item)}</td>`
-        : cols.map((here) => html`<td>${here.length ? here.map(item) : html`<span class="muted">—</span>`}</td>`)}
+      ${same(cols) ? html`<td colspan="${grades.length}" class="cal-all">${cols[0].map((e) => item(e, true))}</td>`
+        : cols.map((here) => html`<td>${here.length ? here.map((e) => item(e)) : html`<span class="muted">—</span>`}</td>`)}
     </tr>`; })}</tbody></table></div>
     ${unsure.length ? html`<div class="note warn">! ${unsure.length} 筆看不出適用哪些年級，先當全校計算：${unsure.map((e) => html`<button type="button" class="scope-chip editable unsure" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改適用哪些年級">${fmtDate(e.date)} ${e.label}${editBadge()}</button> `)}</div>` : ''}`;
 }

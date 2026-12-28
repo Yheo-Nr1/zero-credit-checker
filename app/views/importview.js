@@ -1,5 +1,6 @@
 // 匯入預覽對話框（DESIGN.md §4，Issue #10）：行事曆 ICS、Word 課表、Word 調課單、缺曠 .xls、備份檔。
 // 選好檔案就開對話框；按「套用」前不改動任何資料，Esc 或取消＝放棄。
+import { pickAll, pickToggle } from '../pickall.js';
 import { html, raw, fmtDate, periodLabel, readableDates, modeLabel, officialOf, splitText } from '../ui.js';
 import { LEAVE_TYPES as LEAVE } from '../../src/index.js';
 import { SCOPES, normalizeData, normGrade } from '../model.js';
@@ -78,7 +79,7 @@ function rosterFilePreview(app, roster) {
       ${problems.length ? html`<h3>讀不準、沒有匯入的列</h3><div class="scroll"><table class="t"><thead><tr><th>位置</th><th>原因</th></tr></thead>
         <tbody>${problems.map((p) => html`<tr class="row-warn"><td class="nw">${p.where}</td><td>${p.reason}</td></tr>`)}</tbody></table></div>` : ''}
       ${vacant.length ? html`<details><summary class="pick-row small">${vacant.length} 個空號（只有座號、沒有姓名）：會在名單上保留座號，不算人數、不判定</summary><ul class="plain-list small">${vacant.map((p) => html`<li>${p.where}</li>`)}</ul></details>` : ''}
-      ${groups.length ? html`<div class="toolbar"><button class="btn sm" data-action="roster-all" data-value="1" ${picked.length === groups.length ? 'disabled' : ''}>全選</button><button class="btn sm" data-action="roster-all" data-value="" ${picked.length ? '' : 'disabled'}>全部不選</button><span class="small muted">已勾 ${picked.length}／${groups.length} 班</span></div>` : html`<div class="note info">● 沒有可以加入的學生。</div>`}
+      ${groups.length ? html`<div class="toolbar">${pickToggle('roster-all', picked.length, groups.length, { unit: '班', what: '要加入名單的班級' })}${groups.length < 2 ? html`<span class="small muted">已勾 ${picked.length}／${groups.length} 班</span>` : ''}</div>` : html`<div class="note info">● 沒有可以加入的學生。</div>`}
       ${groups.map((g) => html`<div>
         <label class="check"><input type="checkbox" data-action="roster-choose" data-key="${g.key}" ${chosen.has(g.key) ? 'checked' : ''}> <span class="strong">${g.name}</span> <span class="small muted">加入 ${g.students.length} 人${g.classId ? '' : '（新增班級）'}${g.unnamed ? '（檔案沒寫班名，加到目前的班級）' : ''}</span></label>
         <details><summary class="pick-row small">看 ${g.name} 的 ${g.students.length} 位</summary>
@@ -105,7 +106,7 @@ function folderPreview(app, folder) {
     pills: html`<span class="pill ok">✓ 認得 ${usable.length} 個</span>${unknown.length ? html`<span class="pill warn">! 不匯入 ${unknown.length} 個</span>` : ''}`,
     body: html`
       <p class="small muted">勾選的檔案會依「課表 → 行事曆 → 名單 → 調課單 → 缺曠檔」的順序，一個一個開預覽；每一步按套用才寫入。檔案只在這台電腦讀取，不會傳到任何地方。</p>
-      ${usable.length ? html`<div class="toolbar"><button class="btn sm" data-action="folder-all" data-value="1" ${chosen.size === usable.length ? 'disabled' : ''}>全選</button><button class="btn sm" data-action="folder-all" data-value="" ${chosen.size ? '' : 'disabled'}>全部不選</button><span class="small muted">已勾 ${chosen.size}／${usable.length} 個</span></div>
+      ${usable.length ? html`<div class="toolbar">${pickToggle('folder-all', chosen.size, usable.length, { unit: '個', what: '要匯入的檔案' })}</div>
         <div class="scroll"><table class="t"><thead><tr><th>匯入</th><th>檔案</th><th>種類</th><th>內容</th></tr></thead>
         <tbody>${usable.map((i) => html`<tr><td><input type="checkbox" data-action="folder-choose" data-key="${i.id}" ${chosen.has(i.id) ? 'checked' : ''} aria-label="匯入 ${i.path}"></td><td>${i.path}</td><td class="nw">${KIND_NAME[i.kind]}</td><td class="small">${i.detail ?? ''}</td></tr>`)}</tbody></table></div>`
     : html`<div class="note warn">! 這個資料夾裡沒有認得出的檔案。</div>`}
@@ -181,7 +182,7 @@ function icsPreview(app, cal) {
       ${warnList(sem ? cal.warnings : cal.warnings.filter((w) => w.code !== 'calendar_no_semester'))}
       ${review.length ? html`<h3>待確認（勾選要採用的項目）</h3>
         <p class="small muted">目前採用中的項目已先勾好；取消勾選就算照常上課。</p>
-        <div class="toolbar"><button class="btn sm" data-action="ics-all" data-value="1" ${picked === review.length ? 'disabled' : ''}>全選</button><button class="btn sm" data-action="ics-all" data-value="" ${picked ? '' : 'disabled'}>全部不選</button><span class="small muted">已勾 ${picked}／${review.length} 筆</span></div>
+        <div class="toolbar">${pickToggle('ics-all', picked, review.length, { unit: '筆', what: '要採用的行事曆項目' })}${review.length < 2 ? html`<span class="small muted">已勾 ${picked}／${review.length} 筆</span>` : ''}</div>
         <div class="scroll"><table class="t"><thead><tr><th>採用</th><th>日期</th><th>判讀</th><th>名稱</th><th>理由</th><th>適用</th><th>節次</th></tr></thead>
         <tbody>${review.map((i) => { const src = srcOf(i); return html`<tr class="row-warn"><td><input type="checkbox" data-action="ics-accept" data-src="${src}" ${accepted.has(src) ? 'checked' : ''} aria-label="採用 ${i.event.summary}"></td>
           <td class="nw">${fmtDate(i.startDate)}</td><td class="nw">${DEC[i.decision] ?? i.decision}</td><td>${i.event.summary}</td><td class="small">${i.reason ?? ''}</td><td class="small">${scope(i)}</td><td class="small">${i.periods?.length ? i.periods.join('、') : '整天'}</td></tr>`; })}</tbody></table></div>` : ''}
@@ -262,7 +263,8 @@ function ttPreview(app, tt) {
       ${warnList(tt.warnings.filter((w) => !w.className))}
       ${fromField}
       ${ask}
-      <div class="scroll"><table class="t"><thead><tr><th>班級</th><th>導師</th><th>生效</th><th>整班檢核</th><th>檢查</th></tr></thead>
+      <div class="toolbar">${pickAll('tt-one', { what: '整班檢核的班級', unit: '班', only: '[data-action="tt-choose"]' })}</div>
+      <div class="scroll" data-pick="tt-one"><table class="t"><thead><tr><th>班級</th><th>導師</th><th>生效</th><th>整班檢核</th><th>檢查</th></tr></thead>
         <tbody>${plan.map((p) => { const c = p.tc; const exist = app.data.classes.find((x) => x.classKey === c.classKey);
           const ws = (c.warnings ?? []).filter((w) => w.severity !== 'info');
           const cls = ws.some((w) => w.severity === 'error') ? 'row-danger' : ws.length ? 'row-warn' : '';
@@ -340,8 +342,9 @@ function ttListPreview(app, tts) {
           <td class="small l">${result(i)}${typed[i] && !inSem(typed[i]) ? html`<div>! ${typed[i]} 不在學期內，沒有採用</div>` : ''}</td></tr>`)}</tbody></table></div>
       ${conflicts ? html`<div class="note warn tt-same" role="radiogroup" aria-label="同一發布日的舊版本"><span class="strong">! ${conflicts} 班次同一發布日已有內容不同的課表，要取代舊版本嗎？</span>
         ${option('replace', '取代舊版本（照發布日順序，後面的蓋掉前面的）')}${option('keep', '兩份都保留（日期重疊，相關班級會暫停判定）')}</div>` : ''}
-      <fieldset><legend class="strong">整班檢核的班級（已勾 ${chosen.size}／${classes.length} 班）</legend>
+      <fieldset data-pick="tt-many"><legend class="strong">整班檢核的班級（已勾 ${chosen.size}／${classes.length} 班）</legend>
         <p class="small muted">預設全校每班都檢核；不想檢核的班取消勾選，之後也能在「設定」改。</p>
+        <div class="toolbar">${pickAll('tt-many', { what: '整班檢核的班級', unit: '班' })}</div>
         <div class="chips">${classes.map((c) => html`<label class="check small"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''}> ${c.className}</label>`)}</div></fieldset>`,
     note: needDate ? '請先填缺的發布日。按套用前不會改動任何資料。' : conflicts && !choice ? '請先選擇要不要取代舊版本。按套用前不會改動任何資料。' : '按套用前不會改動任何資料。',
     apply: html`<button class="btn primary" data-action="tt-apply-many" ${ready ? '' : 'disabled'}>套用 ${useful} 份課表${chosen.size ? `（檢核 ${chosen.size} 班）` : ''}</button>`,
@@ -425,7 +428,8 @@ function mvPreview(app, mv) {
       ${reviewBlock(mv, need, moveN, confirmed, app.ui.impMvPrev ?? [])}
       ${mvWarnings(mv)}
       <p class="small muted">點上方的標籤只列那一類。沒有 0 學分檢核對象的班排在後面，一樣會存進全校調課。</p>
-      <div class="scroll"><table class="minw760 t"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
+      <div class="toolbar">${pickAll('mv-rows', { what: '要確認套用的調課', lead: '確認套用', unit: '筆', only: '[data-action="mv-confirm"]' })}${pickAll('mv-rows', { what: '仍要加回的調課', lead: '仍要加回', unit: '筆', only: '[data-action="mv-restore"]' })}</div>
+      <div class="scroll" data-pick="mv-rows"><table class="minw760 t"><thead><tr>${mv.many ? html`<th>檔案</th>` : ''}<th>班級</th><th>單據科目</th><th>原訂</th><th>改訂</th><th>課表上這節</th><th>檢核</th><th>確認</th></tr></thead>
         <tbody>${rows.map((r) => { const [c, t, message] = st(r); const more = [message, r.targetWarning, r.weekdayWarning].filter(Boolean); const tone = c === 'danger' ? 'danger' : 'warn'; const bg = c === 'danger' ? 'row-danger' : c === 'warn' ? 'row-warn' : ''; return html`<tr class="${bg} ${more.length ? 'has-msg' : ''}">
           ${mv.many ? html`<td class="small">${r.fileName}</td>` : ''}<td class="nw">${r.className}</td><td class="strong">${r.subject ?? ''}</td><td class="nw">${r.from ? `${fmtDate(r.from.date)} ${periodLabel(r.from.period)}` : '—'}</td><td class="nw">${r.to ? `${fmtDate(r.to.date)} ${periodLabel(r.to.period)}` : '—'}</td>
           <td>${r.timetableSubject ?? '—'}</td><td class="small nw">${t}</td>
@@ -487,7 +491,7 @@ export function leavePreviewView(pv) {
   const fulls = [...new Map(pv.rows.filter((r) => r.full && r.student && r.date).map((r) => [`${r.line}`, r])).values()]
     .map((r) => `${who(r)} ${fmtDate(r.date)} 全天 → 第 ${pv.rows.filter((x) => x.line === r.line).map((x) => x.period).join('、')} 節`);
   const addBtn = (r) => html`<button class="btn sm" data-action="leave-track" data-class="${r.cls.id}" data-id="${r.student.id}">加入並設為檢核對象</button>`;
-  const table = (rows, extra) => html`<div class="scroll"><table class="t stack leave-prev">
+  const table = (rows, extra) => html`${extra ? html`<div class="toolbar">${pickAll('leave-rep', { what: '要取代原紀錄的請假', unit: '筆', only: '[data-action="leave-replace"]' })}</div>` : ''}<div class="scroll" ${extra ? raw('data-pick="leave-rep"') : ''}><table class="t stack leave-prev">
     <thead><tr>${multi ? html`<th>班級</th>` : ''}<th>學生</th><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>影響</th><th>${extra ? '原紀錄' : '備註'}</th></tr></thead>
     <tbody>${rows.map((r) => html`<tr class="${r.level === 'warn' || r.effect?.warn ? 'row-warn' : r.level === 'skip' ? 'row-skip' : ''}">
       ${multi ? html`<td>${r.cls?.name ?? '—'}</td>` : ''}<td class="td-head">${who(r)}</td><td class="nw">${fmtDate(r.date)}</td><td class="nw">${periodLabel(r.period)}</td><td data-label="科目">${r.subject ?? '—'}</td>

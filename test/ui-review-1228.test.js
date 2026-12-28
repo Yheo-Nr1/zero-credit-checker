@@ -124,7 +124,9 @@ test('#204 年級篩選：只選高三時，年級並排只畫高三一欄，標
 test('#205 三個年級套到的項目完全一樣的日子合併成一格「全校」；類別各有色帶', () => {
   const d = demoData();
   const page = calPage(d, { calView: 'grade' });
-  assert.match(page, /<td colspan="3" class="cal-all"><span class="tag">全校<\/span>/);
+  // 審稿意見（12/28）：一律靠左對齊。「全校」改寫在每項的說明裡，不再放一顆標籤把第一項擠歪
+  assert.match(page, /<td colspan="3" class="cal-all"><(?:span|button)[^>]*class="cal-chip/);
+  assert.match(page, /不上課・全校/);
   assert.match(page, /cal-chip editable cat-(holiday|exam|event)/);
   assert.deepEqual(['holiday', 'typhoon', 'exam', 'mock', 'activity', 'closing', 'makeup', 'custom'].map(categoryOf),
     ['holiday', 'holiday', 'exam', 'exam', 'event', 'event', 'makeup', 'event']);
@@ -280,9 +282,10 @@ test('審稿回饋：只看一個年級時呈現方式不寫「年級並排」�
 
 test('審稿回饋：行事曆項目卡精簡成一行（flex 換行、不是一項一行的 grid），兩種算法結果相同時不重複列出', () => {
   const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
-  assert.match(css, /\.cal-chip \{ display: flex; flex-wrap: wrap;/);
-  assert.doesNotMatch(css, /\.cal-chip \{ display: grid/);
-  assert.match(css, /td\.cal-all \.cal-chip \{ display: inline-flex;/);
+  // 一項仍只佔一行；類別標籤固定寬、說明一律靠左（審稿意見 12/28「應該要一律向左對齊」）
+  assert.match(css, /\.cal-chip \{ display: grid; grid-template-columns: 4\.5em minmax\(0, ?1fr\) auto;/);
+  assert.match(css, /\.cal-chip > \.chip-main \{ display: flex; flex-wrap: wrap;/);
+  assert.match(css, /\.cal-grid :is\(th, td\) \{ text-align: left; \}/);
   const d = demoData();
   const list = calPage(d, { calView: 'list' });
   for (const m of list.matchAll(/<div class="small muted mode-effect">([\s\S]*?)<\/div>/g)) {

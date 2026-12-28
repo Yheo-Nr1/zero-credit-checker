@@ -2,6 +2,7 @@
 // - 匯入預覽對話框：摘要格、假別分布、異常清單、對名單結果；有衝突的格要勾選處理方式才能匯入。
 // - 學生缺曠清單（#/leave 主畫面）：全部缺曠、計入 1/3、驗算；欄頭可排序；不一致的學生列 danger、計入欄「✕ 不一致」。
 // - 學生頁「缺曠檢核」分頁：假別 × 節次檢核表、點格看明細、驗算結果、計入的缺席交給各科。
+import { pickAll, pickToggle } from '../pickall.js';
 import { html, fmtDate, verdictView, readableDates, officialResult, withMonthRows } from '../ui.js';
 import { ATTENDANCE_TYPE_LABELS, attendanceDetails, isStatPeriod, statRecords, statTotal } from '../../src/attendance/index.js';
 import { subjectOrder } from '../model.js';
@@ -86,9 +87,8 @@ function nameDiffTable(app, diffs) {
   const same = new Set(app.ui.impAttSame ?? []);
   const typed = app.ui.impAttDiffNames ?? {};
   const keys = diffs.map((x) => x.fixKey).filter(Boolean);
-  const all = keys.length && keys.every((k) => same.has(k));
   return html`<div class="note warn att-diff">! ${diffs.length} 人學號或座號對到了，但姓名不同。勾「同一人」再匯入就記住、以後不再提醒；姓名有錯字可直接改，名單會一併更正。
-    <label class="check"><input type="checkbox" data-action="att-name-keep" data-keys="${keys.join(' ')}" ${all ? 'checked' : ''}> 全部都是同一人（以名單姓名為準）</label>
+    <div class="toolbar">${pickToggle('att-name-keep', keys.filter((k) => same.has(k)).length, keys.length, { unit: '人', what: '同一人（以名單姓名為準）', lead: '同一人（以名單姓名為準）', data: { keys: keys.join(' ') } })}</div>
     <div class="scroll"><table class="t"><thead><tr><th scope="col">座號</th><th scope="col">缺曠檔姓名</th><th scope="col">名單姓名</th><th scope="col">正確姓名</th><th scope="col">同一人</th></tr></thead>
       <tbody>${diffs.map((x) => html`<tr><td>${x.seat ?? '—'}</td><td>${x.file}</td><td>${x.roster}</td>
         <td><input class="w8em" type="text" data-action="att-diff-name" data-key="${x.fixKey}" value="${typed[x.fixKey] ?? x.roster}" aria-label="${x.seat ?? ''} 號正確姓名"></td>
@@ -106,7 +106,7 @@ function rosterAsk(app, roster) {
     return g.scope === 'students' ? `${g.name}：加入 ${n} 人並列入檢核` : g.scope === 'none' ? `${g.name}：加入 ${n} 人（這班目前不檢核）` : `${g.name}：加入 ${n} 人`;
   };
   return html`<div class="note info att-roster"><span class="strong">名單上沒有的學生，可以直接用缺曠檔建名單</span>
-    ${roster.groups.length ? html`<ul class="att-list">${roster.groups.map((g) => html`<li><label class="check"><input type="checkbox" data-action="att-roster" data-key="${g.key}" ${on.has(g.key) ? 'checked' : ''}> ${label(g)}</label><div class="small muted">${who(g)}</div>${on.has(g.key) ? nameEditor(app, g) : ''}</li>`)}</ul>
+    ${roster.groups.length ? html`<div class="toolbar">${pickAll('att-roster', { what: '要建名單的班級', unit: '班', only: '[data-action="att-roster"]' })}</div><ul class="att-list" data-pick="att-roster">${roster.groups.map((g) => html`<li><label class="check"><input type="checkbox" data-action="att-roster" data-key="${g.key}" ${on.has(g.key) ? 'checked' : ''}> ${label(g)}</label><div class="small muted">${who(g)}</div>${on.has(g.key) ? nameEditor(app, g) : ''}</li>`)}</ul>
       <p class="small"><span class="strong">缺曠檔只列有缺曠紀錄的學生，全勤的學生不在檔案裡。</span>加完請到「班級與學生」把名單補齊。</p>` : ''}
     ${roster.skipped.length ? html`<p class="small">另有 ${roster.skipped.length} 人不自動加入（怕同一人建兩次），請到「班級與學生」處理：${roster.skipped.slice(0, 8).map((s) => `${`${s.className} ${s.seat ?? ''} ${s.name}`.replace(/\s+/g, ' ').trim()}（${SKIP_REASON[s.reason]}）`).join('、')}${roster.skipped.length > 8 ? '⋯' : ''}</p>` : ''}</div>`;
 }

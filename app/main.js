@@ -65,6 +65,7 @@ import { REPORT_SECTIONS } from '../src/report/index.js';
 import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip, renderTodoXlsx } from '../src/report/index.js';
 import { daySlots } from '../src/index.js';
 import { creditsInput, setCreditKeywords } from './credits.js';
+import { pickState, pickCountText } from './pickall.js';
 import { downloadDialog } from './views/downloaddlg.js';
 import { downloadPrefs, savePrefs, dialogRoster, overKeys, onlyStudent, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
 
@@ -608,7 +609,47 @@ function parseRoute() {
   return { name: parts[0] || 'overview', args: parts.slice(1), query: new URLSearchParams(query ?? '') };
 }
 
+// ---------- 全選／全不選（全站原則，app/pickall.js）----------
+// 整批勾選時，每個方塊照它自己的處理方式改資料，但畫面只在最後重畫一次
+let batch = null;
+/** 整批進行中先記下、最後做一次（重算預覽等比較重的動作） */
+const later = (fn) => { if (batch) batch.fns.add(fn); else fn(); };
+const pickBoxesOf = (group, only = '') => [...root.querySelectorAll(`[data-pick="${CSS.escape(group)}"] input[type="checkbox"]${only}:not([data-pick-skip])`)]
+  .map((el) => ({ el, checked: el.checked, disabled: el.disabled, hidden: !!el.closest('[hidden]') || (el.getClientRects().length === 0 && !el.closest('details:not([open])')) }));
+/** 重畫後：每個全選按鈕依畫面上那組方塊寫字（全選／全不選）、半選狀態、已選幾項；不到兩項就不出現 */
+function syncPickAll() {
+  for (const btn of root.querySelectorAll('[data-action="pick-group"]')) {
+    const st = pickState(pickBoxesOf(btn.dataset.group, btn.dataset.only));
+    const unit = btn.dataset.unit || '項';
+    const wrap = btn.closest('.pick-all-wrap');
+    if (wrap) wrap.hidden = !st.show;
+    btn.textContent = st.label;
+    btn.setAttribute('aria-pressed', st.pressed);
+    btn.setAttribute('aria-label', `${st.label}${btn.dataset.what ? `（${btn.dataset.what}）` : ''}，${pickCountText(st, unit)}`);
+    const n = wrap?.querySelector('.pick-count');
+    if (n) n.textContent = pickCountText(st, unit);
+  }
+}
+async function pickAllOf(btn) {
+  const boxes = pickBoxesOf(btn.dataset.group, btn.dataset.only);
+  const { next } = pickState(boxes);
+  batch = { render: false, dl: false, fns: new Set() };
+  try {
+    for (const b of boxes) if (!b.disabled && !b.hidden && b.el.checked !== next) { b.el.checked = next; await applyChange(b.el); }
+  } finally {
+    const done = batch; batch = null;
+    for (const fn of done.fns) fn();
+    lastAnchor = saveFocus(root, btn);
+    if (done.render) render(); else if (done.dl) renderDl(); else syncPickAll();
+  }
+}
+
 function render() {
+  if (batch) { batch.render = true; return; }
+  renderPage();
+  syncPickAll();
+}
+function renderPage() {
   useSchoolClassOrder(app.data);   // 班序照全校課表（學校自己的順序）
   if (app.data && app.ui.cross === undefined) openingView();
   const r = parseRoute();
@@ -1234,6 +1275,11 @@ function dlView() {
 }
 /** 只重畫下載視窗：全校名單很長，整頁重畫一次要一兩秒，勾一個學生不該等那麼久 */
 function renderDl() {
+  if (batch) { batch.dl = true; return; }
+  renderDlNow();
+  syncPickAll();
+}
+function renderDlNow() {
   const old = root.querySelector('.dialog-back[data-action="dl-backdrop"]');
   if (app.ui.dl && !old && root.querySelector('[role=dialog][aria-modal="true"]')) { render(); return; }
   const markup = String(dlView());
@@ -1358,6 +1404,13 @@ root.addEventListener('click', async (e) => {
   const c = cls();
   try {
     switch (a) {
+      case 'pick-group': await pickAllOf(t); break;
+      // 姓名不同的學生：一次全部當同一人／全部取消（全選按鈕，data-value＝'1' 全選）
+      case 'att-name-keep': {
+        const s = new Set(app.ui.impAttSame ?? []);
+        for (const k of (d.keys ?? '').split(' ').filter(Boolean)) if (d.value) s.add(k); else s.delete(k);
+        app.ui.impAttSame = [...s]; render(); break;
+      }
       case 'credit-rules-reset': change((data) => { data.settings.creditRules = null; }); toast('「哪些課沒有學分」已還原預設'); break;
       case 'ui': app.ui[d.key] = d.value; if (d.key === 'ttTool') app.ui.ttSel = ''; if (d.key.startsWith('roll')) { app.ui.rollMenu = null; app.ui.rollAnchor = null; } render(); break;
       case 'ui-toggle': app.ui[d.key] = !app.ui[d.key]; render(); break;
@@ -1645,7 +1698,7 @@ root.addEventListener('click', async (e) => {
         if (out.links && !out.secret) change((data) => { data.school ??= emptySchool(); data.school.calendarUrl = url; }); else render();
         break;
       }
-      case 'cal-pick-all': app.ui.calPicked = shownPendingKeys(); render(); break;
+      case 'cal-pick-all': app.ui.calPicked = d.value ? shownPendingKeys() : []; render(); break;
       case 'cal-pick-none': app.ui.calPicked = []; render(); break;
       case 'cal-batch-adopt': batchCalendar('adopt'); break;
       case 'cal-batch-del': if (armed('cal-batch-del')) batchCalendar('delete'); break;
@@ -1877,13 +1930,13 @@ root.addEventListener('click', async (e) => {
       case 'dl-open-dialog': openDl(d.scope, d.cls, d.student); break;
       case 'dl-backdrop': if (e.target === t) closeDl(); break;
       case 'dl-close': closeDl(); break;
-      case 'dl-all': dlSelect(() => true); break;
+      case 'dl-all': dlSelect(() => !!d.value); break;
       case 'dl-none': dlSelect(() => false); break;
       case 'dl-over': dlSelect((s) => s.over.length > 0); break;
       case 'dl-open': { const open = new Set(app.ui.dl.open ?? []); if (open.has(d.cls)) open.delete(d.cls); else open.add(d.cls); app.ui.dl.open = [...open]; renderDl(); break; }
       case 'dl-others': app.ui.dl.others = true; renderDl(); break;
       case 'dl-moresubj': app.ui.dl.moreSubj = true; renderDl(); break;
-      case 'dl-sall': dlPrefs((p, m) => { p.subjects = m.stats.map((x) => x.subject); }); break;
+      case 'dl-sall': dlPrefs((p, m) => { p.subjects = d.value ? m.stats.map((x) => x.subject) : []; }); break;
       case 'dl-snone': dlPrefs((p) => { p.subjects = []; }); break;
       case 'dl-go': dlDownload(t); break;
 
@@ -2393,8 +2446,9 @@ root.addEventListener('input', (e) => {
   }, 250);
 });
 
-root.addEventListener('change', async (e) => {
-  const t = e.target;
+root.addEventListener('change', (e) => applyChange(e.target));
+/** 一個方塊或欄位改了：照它的 data-action 處理（全選時也逐個走這裡） */
+async function applyChange(t) {
   const a = t.dataset?.action;
   if (!a) return;
   lastAnchor = saveFocus(root, t);
@@ -2423,7 +2477,7 @@ root.addEventListener('change', async (e) => {
       }
       case 'ics-carry': {
         const drop = new Set(app.ui.impIcsDrop ?? []); if (t.checked) drop.delete(d.key); else drop.add(d.key); app.ui.impIcsDrop = [...drop];
-        syncIcsSemester();
+        later(syncIcsSemester);
         render(); break;
       }
       // 日期還在輸入中就重畫會打斷：離開欄位後才更新預覽（稍等一下，讓同時按下的按鈕先生效）
@@ -2578,17 +2632,12 @@ root.addEventListener('change', async (e) => {
       }
       case 'tt-choose': { const tts = app.ui.imp.tts; const s = new Set(app.ui.impTtClasses ?? (tts ? tts.flatMap((x) => defaultTimetableChoice(app.data, x)) : defaultTimetableChoice(app.data, app.ui.imp.tt))); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impTtClasses = [...s]; render(); break; }
       case 'wipe-manual': { if (app.ui.wipe) app.ui.wipe.manual = t.checked; render(); break; }
-      case 'att-clear': { app.ui.impAttClear = t.checked; reprepareAttendance(); render(); break; }
+      case 'att-clear': { app.ui.impAttClear = t.checked; later(reprepareAttendance); render(); break; }
       case 'att-name': { app.ui.impAttNames = { ...app.ui.impAttNames, [d.key]: t.value }; break; }
-      case 'att-name-keep': {
-        const s = new Set(app.ui.impAttSame ?? []);
-        for (const k of (d.keys ?? '').split(' ').filter(Boolean)) if (t.checked) s.add(k); else s.delete(k);
-        app.ui.impAttSame = [...s]; render(); break;
-      }
       case 'att-same': { const s = new Set(app.ui.impAttSame ?? []); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impAttSame = [...s]; render(); break; }
       case 'att-diff-name': { app.ui.impAttDiffNames = { ...app.ui.impAttDiffNames, [d.key]: t.value }; break; }
       case 'att-roster': { const s = new Set(app.ui.impAttRoster ?? []); if (t.checked) s.add(d.key); else s.delete(d.key); app.ui.impAttRoster = [...s]; reprepareAttendance(); render(); break; }
-      case 'leave-replace': { const set = new Set(app.ui.leaveReplace ?? []); if (t.checked) set.add(d.key); else set.delete(d.key); app.ui.leaveReplace = [...set]; refreshLeavePreview(); render(); break; }
+      case 'leave-replace': { const set = new Set(app.ui.leaveReplace ?? []); if (t.checked) set.add(d.key); else set.delete(d.key); app.ui.leaveReplace = [...set]; later(refreshLeavePreview); render(); break; }
       case 'mv-confirm': { const s = new Set(app.ui.impMvConfirm ?? []); for (const k of d.id.split(',').flatMap((id) => sheetKeys(app.ui.imp.mv, id))) if (t.checked) s.add(k); else s.delete(k); app.ui.impMvConfirm = [...s]; render(); break; }
       case 'mv-restore': { const s = new Set(app.ui.impMvRestore ?? []); if (t.checked) s.add(d.id); else s.delete(d.id); app.ui.impMvRestore = [...s]; render(); break; }
       default: break;
@@ -2598,7 +2647,7 @@ root.addEventListener('change', async (e) => {
     console.error(err);
     problem(`發生錯誤：${err.message}`);
   }
-});
+}
 
 // ---------- 標記工具 ----------
 function removeDate(marks, date) {
