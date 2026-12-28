@@ -8,6 +8,7 @@ import { trackedStudents, attendanceOf, addDays, mondayOf, weekdayOf } from '../
 import { dayMarksOn, periodMarksOn } from './timetable.js';
 import { stepHead } from './shell.js';
 import { seatName } from './overview.js';
+import { scopeTag, scopeLabel, classPicker } from './scope.js';
 import { BRUSHES, PRESENT, overlayOf, baseCodes, effectiveCode, cellKey, diffRows, codeLabel, codeClass, sameCode } from '../roll.js';
 
 const PERIODS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -69,8 +70,13 @@ function badge(w) {
   return html`<span class="pill ${cls}" title="${w.subject}：已缺 ${w.n} 節，1/3 門檻 ${w.th} 節">${mark}${w.subject} ${w.n} 節（門檻 ${w.th}）</span>`;
 }
 
-export function rollView(app, cls, result) {
-  const head = (acts = '') => stepHead('roll', '週課表補登', '點名不確實時，在這裡直接補登學生出缺。補登疊在學務處的缺曠檔上，不會改到匯入的原始資料。', acts);
+export function rollView(app, cls, result, scoped = {}) {
+  const head = (acts = '') => stepHead('roll', html`週課表補登 ${scopeTag(scopeLabel(app, cls, scoped))}`, '點名不確實時，在這裡直接補登學生出缺。補登疊在學務處的缺曠檔上，不會改到匯入的原始資料。', acts);
+  // 第 1 項：全校時先選班（補登是在一班的週課表上點）
+  if (scoped.cross) {
+    const list = (scoped.members ?? []).filter((c) => trackedStudents(c).length);
+    return html`<div class="page">${head()}${classPicker(list, { title: '要補登哪一班？', hint: '週課表補登一次看一班的課表；也可以從「請假與缺曠」名單上每位學生的「補登」直接進來。' }) || html`<div class="card empty-state">還沒有 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div>`}</div>`;
+  }
   if (!cls) return html`<div class="page">${head()}<div class="card empty-state">請先到第 1 步建立班級、設定 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   if (!result || result.error || !result.schedule) {
     return html`<div class="page">${head()}<div class="card empty-state">還不能排出實際課表：需要學期日期與課表。<div class="actions"><a class="btn" href="#/calendar">設定學期與行事曆</a><a class="btn" href="#/timetable">匯入課表</a></div></div></div>`;

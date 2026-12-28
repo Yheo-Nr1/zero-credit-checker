@@ -200,14 +200,16 @@ test('全校課表匯入：未勾選的班也存進全校；勾選的建立整�
   const tt = await threeClasses();
   assert.equal(tt.classes.length, 3);
   const d = base();
-  assert.deepEqual(defaultTimetableChoice(d, tt), [], '尚無任何班級時全不勾');
+  assert.deepEqual(defaultTimetableChoice(d, tt).sort(), ['高一丙', '高一乙', '高一甲'].sort(), '第 1 項：預設檢核全校，尚無班級時全勾');
   const out = applyTimetableImport(d, tt, ['高一甲'], { semester: SEM });
   assert.deepEqual(out, { added: 1, stored: 3, versions: 3, unchanged: 0 });
   assert.deepEqual(Object.keys(d.school.classes).sort(), ['高一丙', '高一乙', '高一甲'].sort());
   assert.equal(d.classes.length, 1);
   assert.equal(d.classes[0].scope, 'class');
   assert.equal(d.classes[0].grade, 10);
-  assert.deepEqual(defaultTimetableChoice(d, tt), ['高一甲'], '已在檢核的班級預設勾');
+  assert.deepEqual(defaultTimetableChoice(d, tt).sort(), ['高一丙', '高一乙', '高一甲'].sort(), '仍是全勾');
+  setScope(d, '高一丙', 'none');
+  assert.deepEqual(defaultTimetableChoice(d, tt).sort(), ['高一乙', '高一甲'].sort(), '進階設定設為不檢核的班不勾');
   // 之後新增同名班級：自動帶入全校課表
   const c = newClass('高一乙班');
   d.classes.push(c);
@@ -255,8 +257,9 @@ test('調課：用全校課表核對；不在檢核的班簡稱不符存成待�
   assert.deepEqual(check.results.map((r) => r.status), ['ok', 'ok', 'mismatch', 'mismatch'], '其他班也能核對（不是 no_timetable）；有一列不符整張暫緩');
   const n = applyMovesImport(d, mv, check, { fileName: '調課單.docx' });
   assert.deepEqual(n, { applied: 2, pending: 2, cancelled: 0, cleaned: 0 });
-  const bing = ensureClassRecord(d, '高一丙');
+  const bing = ensureClassRecord(d, '高一丙', 'none');
   assert.equal(bing.scope, 'none');
+  assert.equal(ensureClassRecord(structuredClone(d), '高一丁').scope, 'class', '第 1 項：新班級預設整班');
   assert.equal(movesOf(d, bing).length, 0, '待確認的不給引擎');
   assert.equal(movesOf(d, bing, { withPending: true }).length, 2);
   assert.equal(engineInput(d, bing).moves.length, 0);

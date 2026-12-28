@@ -1315,3 +1315,35 @@ table.t.moves-t td .actions { gap: 6px; }
 .pill-lg { font-size: 16px; line-height: 24px; padding: 6px 14px; }
 .unit { font-size: 15px; line-height: 24px; font-weight: 400; }
 .btn-icon { justify-content: center; min-width: 44px; min-height: 44px; }
+
+/* ===== v1.19 全校版（第 1、6～8、11、15 項） ===== */
+/* 標題旁的範圍標籤：範圍只由頁首「目前查看」決定 */
+.scope-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: 13px; line-height: 20px; vertical-align: middle; background: var(--select-soft); color: var(--select); border: 1px solid var(--line-strong); }
+.scope-only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* 只能一班一班看的頁：全校時的選班格 */
+.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin-top: 8px; }
+.class-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; padding: 8px 12px; text-align: left; }
+.class-cell small { color: var(--muted); font-size: 12px; }
+.class-pick-card .card-head { margin-bottom: 0; }
+/* 名冊檢查、請假名單 */
+.cls-check .row-cur > td, .leave-t .row-cur > td { background: var(--select-soft); }
+.leave-t td.td-type.zero { color: var(--faint); }
+.leave-t td.td-counted { font-weight: 700; }
+.leave-t .actions { flex-wrap: nowrap; }
+/* 調課：待確認卡（依單據分組，真正有問題的在前） */
+.pending-card { border-left: 4px solid var(--warn); }
+.pend-sheet { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px; margin-top: 10px; background: var(--surface); }
+.pend-sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px; }
+.pend-sheet-head .actions { margin-left: auto; }
+.pend-t td { vertical-align: top; }
+.pend-linked > td { color: var(--muted); }
+.diff-mark { background: var(--warn-soft); color: var(--warn-text); border-radius: 4px; padding: 0 4px; font-weight: 700; box-shadow: inset 0 -2px 0 var(--warn); }
+.ver-cmp { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.fix-row > td { background: var(--surface-sunk); }
+.fix-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.auto-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mv-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.sheet-t .sheet-detail > td { background: var(--surface-sunk); padding: 0 8px 8px; }
+.leftover, .move-other { margin-top: 8px; }
+/* 設定：計入節次 */
+.period-pick { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 12px; }

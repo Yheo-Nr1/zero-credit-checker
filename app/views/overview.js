@@ -279,7 +279,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
         ${subjects.map((s) => cell(st, s))}
       </tr>`)}</tbody></table></div>` : html`<p class="muted">沒有「${filter.label}」的學生。</p>`}
     </div>
-    ${result.nonCreditSubjects?.length ? html`<p class="small muted">不列入檢核：${result.nonCreditSubjects.map((s) => s.subject ?? s).join('、')}（可在「計算設定」修改）。</p>` : ''}`;
+    ${result.nonCreditSubjects?.length ? html`<p class="small muted">不列入檢核：${result.nonCreditSubjects.map((s) => s.subject ?? s).join('、')}（可在「設定」修改）。</p>` : ''}`;
 }
 
 /** 待人工確認的清單：使用者確認過的調課不列；連續缺課表的日子併成一筆日期區間 */

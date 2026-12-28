@@ -1,38 +1,34 @@
 // 第 5 步 請假與缺曠（DESIGN.md §5「學生缺曠清單」、mockups/學生缺曠.html）
 // 主畫面＝學生缺曠清單（缺曠 .xls 匯入）；從 Excel 貼上（貼上即預覽）與手動登記的請假放在下面。
-import { html, officialResult } from '../ui.js';
+import { html, officialResult, fmtDate } from '../ui.js';
 import { seatName } from './overview.js';
-import { trackedStudents, trackedClasses, attendanceOf, compute } from '../model.js';
+import { trackedStudents, attendanceOf, compute } from '../model.js';
 import { stepHead } from './shell.js';
 import { leavePreviewView } from './importview.js';
-import { attendanceList, attendanceEmpty, attFileButton } from './attendance.js';
+import { attendanceEmpty, attFileButton } from './attendance.js';
+import { scopeTag, scopeLabel } from './scope.js';
 import { leaveCounts, sortTypes, typeLabel } from '../leavecounts.js';
 
-export function leaveView(app, cls, result) {
+export function leaveView(app, cls, result, scoped = {}) {
   const pasteOpen = !!app.ui.leavePaste || !!app.ui.leaveText;
-  const att = cls ? attendanceOf(app.data, cls, result) : null;
-  // 空白卡自己有主要按鈕時，頁首那顆改次要（一個畫面只有一顆主要按鈕）
-  const tracked = cls ? trackedStudents(cls) : [];
-  // 已有手動登記或貼上的請假：不放整張空白卡，請假清單直接看得到
-  const ids = new Set(tracked.map((s) => s.id));
-  const hasManual = (cls?.absences ?? []).some((a) => ids.has(a.studentId));
-  const emptyShown = !!att && !att.imports.length && !pasteOpen && !hasManual;
-  // 主要動作只有一個：匯入缺曠檔；其餘收起來（第三批回饋第 15 項）
-  const more = [html`<a class="btn ghost" href="#/roll">週課表補登</a>`,
-    html`<button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>`,
-    html`<span class="small muted">逐筆登記：按下面名單的「請假紀錄」。</span>`];
-  const head = stepHead('leave', '請假與缺曠', '從學校系統匯出的缺曠 .xls 匯入，點學生看假別與節次檢核。點名不確實時，用「週課表補登」直接在課表上標出缺。也可以從 Excel 貼上請假，或在學生頁逐筆登記。在電腦上也可以把缺曠檔直接拖進視窗。', cls ? attFileButton(!emptyShown) : '', cls ? more : []);
-  if (!cls) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步建立班級、設定 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
-  const main = att.imports.length ? attendanceList(app, cls, att, tracked) : pasteOpen ? ''
-    : hasManual ? html`<p class="note info">● 還沒匯入缺曠檔；下面是手動登記與貼上的請假。</p>` : attendanceEmpty();
+  // 第 1、8 項：範圍只看頁首；全校時一張表列全部檢核對象（含班級欄）
+  const classes = scoped.cross ? scoped.members ?? [] : cls ? [cls] : [];
+  const imports = app.data.attendance?.imports ?? [];
+  const hasManual = classes.some((c) => { const ids = new Set(trackedStudents(c).map((s) => s.id)); return (c.absences ?? []).some((a) => ids.has(a.studentId)); });
+  const emptyShown = !imports.length && !pasteOpen && !hasManual;
+  // 第 12、13 項：匯入缺曠、週課表補登、從 Excel 貼上都是看得到的按鈕，不收在下拉裡
+  const rollHref = scoped.cross ? '#/roll' : `#/roll?class=${encodeURIComponent(cls?.id ?? '')}`;
+  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>`;
+  const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠 .xls；點名不確實時用「週課表補登」直接在課表上標出缺。', classes.length ? acts : '');
+  if (!classes.length) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步匯入名冊。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   return html`<div class="page">${head}
-    ${main}
-    ${pasteOpen ? pasteCard(app, cls, result) : ''}
-    ${trackedCard(app)}
+    ${emptyShown ? attendanceEmpty() : !imports.length && hasManual ? html`<p class="note info">● 還沒匯入缺曠檔；下面是手動登記、貼上與補登的請假。</p>` : ''}
+    ${pasteOpen ? pasteCard(app, cls, result, scoped) : ''}
+    ${leaveTable(app, classes, scoped.cross)}
   </div>`;
 }
 
-function pasteCard(app, cls, result) {
+function pasteCard(app, cls, result, scoped = {}) {
   if (!result || result.error) {
     return html`<section class="card"><div class="card-head"><h2>從 Excel 貼上</h2></div>
       <div class="note warn">! 還不能對到科目：需要學期日期與課表。缺曠 .xls 可以先匯入。</div>
@@ -42,7 +38,7 @@ function pasteCard(app, cls, result) {
   const n = pv ? pv.ok + pv.warn : 0;
   return html`<section class="card">
       <div class="card-head"><h2>從 Excel 貼上</h2><span class="small muted">每列一筆：學生（座號、學號或姓名）・日期・節次・假別・備註</span></div>
-      <p class="small muted">只寫座號時是指「${cls.name}」；其他班的學生寫學號、姓名，或在前面加班級，例如「高一乙班 7」。</p>
+      <p class="small muted">${scoped.cross ? '目前看全校：每列請寫學號、姓名，或在座號前加班級（例如「高一乙班 7」）；認不出班級的列會列出來請你補上。' : `只寫座號時是指「${cls.name}」；其他班的學生寫學號、姓名，或在前面加班級，例如「高一乙班 7」。`}</p>
       <div class="paste-pair">
         <div>
           <label for="leave-paste" class="small">貼在這裡，右邊立刻預覽</label>
@@ -67,28 +63,76 @@ export function checkCell(st) {
   return pending ? html`<span class="small st-warn">! ${pending} 節「缺」待確認</span>` : html`<span class="small">✓ 一致</span>`;
 }
 
-/** 全部檢核對象（含跨班挑選的），每位都有「請假紀錄」入口；各假別分欄 */
-function trackedCard(app) {
-  const rows = trackedClasses(app.data).flatMap((c) => {
-    const result = compute(app.data, c, app.rev);
-    const byId = new Map((result?.error ? [] : result?.students ?? []).map((s) => [s.student.id, s]));
-    const rowOf = new Map((result?.error ? [] : result?.attendance?.students ?? []).map((r) => [r.student.id, r]));
-    return trackedStudents(c).sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999)).map((s) => {
+const COUNTED_TYPES = new Set(['absent', 'personal', 'missing']);
+const SORTS = { seat: '座號', counted: '計入 1/3', near: '接近 1/3' };
+
+/**
+ * 第 11 項：請假與缺曠只留一張名單（原本上方缺曠清單＋下方「全部檢核對象」兩張表合併）。
+ * 每位：班級（全校時）、座號、姓名、各假別節數、計入 1/3、核對（驗算與「缺」待確認）、缺曠檢核／請假紀錄／補登。
+ */
+export function leaveRows(app, classes) {
+  return classes.flatMap((c) => {
+    const r = compute(app.data, c, app.rev);
+    const ok = r && !r.error;
+    const att = attendanceOf(app.data, c, ok ? r : null);
+    const byId = new Map((ok ? r.students : []).map((s) => [s.student.id, s]));
+    const rowOf = new Map((att?.students ?? []).map((x) => [x.student.id, x]));
+    return trackedStudents(c).map((s) => {
       const st = byId.get(s.id);
+      const row = rowOf.get(s.id);
       const manual = st?.absences ?? (c.absences ?? []).filter((a) => a.studentId === s.id);
-      return { c, s, st, counts: leaveCounts({ row: rowOf.get(s.id), student: s, cls: c, manual }) };
+      const counts = leaveCounts({ row, student: s, cls: c, manual });
+      const pend = !!(st?.pendingVerify || att?.pending?.has(s.id));
+      // 計入 1/3：和各科判定同一把尺（引擎算過的缺席，跟著計入節次與行事曆）
+      const counted = st ? new Set((st.absences ?? []).filter((a) => a.status === 'counted').map((a) => `${a.date}#${a.period}`)).size
+        : [...counts].filter(([k]) => COUNTED_TYPES.has(k)).reduce((n, [, v]) => n + v, 0);
+      return { c, s, st, counts, pend, counted, near: nearRatio(st, app.ui.variant) };
     });
   });
-  if (!rows.length) return '';
+}
+
+/** 接近 1/3 的程度：各科缺課占門檻比例的最大值 */
+function nearRatio(st, variant) {
+  let best = 0;
+  for (const sr of st?.subjects ?? []) {
+    const m = sr.modes && officialResult(sr, variant);
+    if (m?.total > 0) best = Math.max(best, (m.numerator ?? 0) / Math.ceil(m.total / 3));
+  }
+  return best;
+}
+
+function leaveTable(app, classes, multi) {
+  const rows = leaveRows(app, classes);
+  if (!rows.length) return html`<section class="card empty-state">${classes.length > 1 ? '這個範圍' : '這班'}還沒有 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步匯入名冊</a></div></section>`;
   const types = sortTypes(['absent', 'personal', ...rows.flatMap((r) => [...r.counts.keys()])]);
-  return html`<section class="card">
-      <div class="card-head"><h2>全部檢核對象（${rows.length} 人）</h2><span class="small muted">節數含缺曠檔、貼上、手動登記與補登；不含第 8、9 節</span></div>
-      <div class="scroll"><table class="t stack">
-        <thead><tr><th>班級・座號</th><th>姓名</th>${types.map((t) => html`<th class="num">${typeLabel(t)}</th>`)}<th>核對</th><th></th></tr></thead>
-        <tbody>${rows.map(({ c, s, st, counts }) => html`<tr>
-          <td class="nw" data-label="班級・座號">${c.name} ${s.seat ?? ''}</td><td class="td-head">${s.name}</td>
-          ${types.map((t) => html`<td class="num" data-label="${typeLabel(t)}">${counts.get(t) ?? 0}</td>`)}
-          <td data-label="核對">${checkCell(st)}</td>
-          <td class="td-end no-print"><a class="btn sm" href="#/student/${encodeURIComponent(s.id)}?class=${encodeURIComponent(c.id)}&tab=leave" aria-label="${seatName(s)} 請假紀錄">請假紀錄</a></td></tr>`)}</tbody></table></div>
+  const sort = SORTS[app.ui.attSort] || String(app.ui.attSort ?? '').startsWith('t:') ? app.ui.attSort : app.data.settings.defaultSort ?? 'seat';
+  const dir = app.ui.attDir ?? (sort === 'seat' ? 1 : -1);
+  const num = (r, t) => r.counts.get(t) ?? 0;
+  const key = (r) => (sort.startsWith('t:') ? num(r, sort.slice(2)) : sort === 'counted' ? (r.pend ? -1 : r.counted) : sort === 'near' ? r.near : r.s.seat ?? 999);
+  const byClass = (a, b) => (multi && sort === 'seat' ? a.c.name.localeCompare(b.c.name, 'zh-Hant') : 0);
+  rows.sort((a, b) => byClass(a, b) || (key(a) - key(b)) * dir || a.c.name.localeCompare(b.c.name, 'zh-Hant') || (a.s.seat ?? 999) - (b.s.seat ?? 999));
+  const size = Number(app.data.settings.listSize) || 50;
+  const showAll = app.ui.attAll || rows.length <= size;
+  const bad = rows.filter((r) => r.pend);
+  const last = (app.data.attendance?.imports ?? []).at(-1);
+  // 返回時回到這張名單、保留排序與捲動（第 14 項）；上一位／下一位照這個順序
+  app.ui.leaveOrder = rows.map((r) => ({ id: r.s.id, cls: r.c.id }));
+  const head = (k, label = SORTS[k]) => html`<th class="${k === 'seat' ? '' : 'num'}"><button class="btn ghost sm" data-action="att-sort" data-value="${k}" aria-sort="${sort === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${label} ${sort === k ? (dir > 0 ? '▲' : '▼') : '⇅'}</button></th>`;
+  const go = (r, tab) => `#/student/${encodeURIComponent(r.s.id)}?class=${encodeURIComponent(r.c.id)}&tab=${tab}`;
+  return html`
+    ${bad.length ? html`<div class="note danger">✕ 驗算：${rows.length} 人中 ${rows.length - bad.length} 人通過、${bad.length} 人不一致（${bad.slice(0, 5).map((r) => r.s.name).join('、')}${bad.length > 5 ? '⋯' : ''}）。不一致的學生不顯示計入數字，也不出報告。</div>` : ''}
+    <section class="card">
+      <div class="card-head"><h2>0 學分檢核對象 ${rows.length} 人</h2><span class="small muted">${last ? `缺曠檔最後匯入 ${fmtDate(String(last.importedAt ?? '').slice(0, 10), false)}・` : ''}計入 1/3 的假別：曠課、事假、缺</span></div>
+      <div class="scroll"><table class="t stack leave-t">
+        <thead><tr>${multi ? html`<th>班級</th>` : ''}${head('seat')}<th>姓名</th>${types.map((t) => head(`t:${t}`, typeLabel(t)))}${head('counted')}<th>核對</th><th class="no-print"></th></tr></thead>
+        <tbody>${rows.map((r, i) => html`<tr class="${r.pend ? 'row-danger' : ''}${!showAll && i >= size ? ' att-more' : ''}">
+          ${multi ? html`<td class="nw" data-label="班級">${r.c.name}</td>` : ''}<td data-label="座號">${r.s.seat ?? ''}</td><td class="td-head"><a class="strong" href="${go(r, 'subjects')}">${r.s.name}</a></td>
+          ${types.map((t) => html`<td class="num td-type ${num(r, t) ? '' : 'zero'}" data-label="${typeLabel(t)}">${num(r, t)}</td>`)}
+          <td class="num td-counted" data-label="計入 1/3">${r.pend ? html`<span class="t-danger strong">✕ 不一致</span>` : r.counted}</td>
+          <td data-label="核對">${checkCell(r.st)}</td>
+          <td class="td-end no-print"><div class="actions"><a class="btn sm" href="${go(r, 'att')}" aria-label="${seatName(r.s)} 缺曠檢核">缺曠檢核</a><a class="btn sm" href="${go(r, 'leave')}" aria-label="${seatName(r.s)} 請假紀錄">請假紀錄</a><a class="btn sm" href="#/roll?class=${encodeURIComponent(r.c.id)}&student=${encodeURIComponent(r.s.id)}" aria-label="${seatName(r.s)} 週課表補登">補登</a></div></td></tr>`)}
+        ${showAll ? '' : html`<tr class="no-print"><td colspan="${types.length + (multi ? 6 : 5)}" class="small muted td-all">⋯ 另外 ${rows.length - size} 人　<button class="btn ghost sm" data-action="ui-toggle" data-key="attAll">全部顯示</button></td></tr>`}</tbody>
+      </table></div>
+      <p class="small muted">節數含缺曠檔、貼上、手動登記與週課表補登；不含第 8、9 節。</p>
     </section>`;
 }

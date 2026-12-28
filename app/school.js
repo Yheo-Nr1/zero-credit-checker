@@ -8,8 +8,9 @@ import { newClass, ensureSchoolClass, trackedStudents, marksOf, normalizeData, u
 
 /** 課表匯入預覽的「檢核」欄預設：已在檢核的班級勾；尚無任何班級時全不勾（2026-12-11 調度員決定） */
 export function defaultTimetableChoice(data, tt) {
-  const tracked = new Set(data.classes.filter((c) => trackedStudents(c).length || c.scope === 'class').map((c) => c.classKey));
-  return tt.classes.map((c) => c.classKey).filter((k) => tracked.has(k));
+  // 第 1 項：預設全校；只有使用者在進階設定設為「不檢核」的班不勾
+  const off = new Set(data.classes.filter((c) => c.scope === 'none' && !trackedStudents(c).length).map((c) => c.classKey));
+  return tt.classes.map((c) => c.classKey).filter((k) => !off.has(k));
 }
 
 const sameCells = (a, b) => JSON.stringify(a.cells ?? {}) === JSON.stringify(b.cells ?? {});
@@ -521,13 +522,13 @@ export function movesContext(data) {
 }
 
 /** 確認一筆「待確認」的調課（之後就會套用），或已套用但科目與課表不符的調課（之後不再擋判定） */
-export function confirmPendingMove(data, ck, moveId) {
+export function confirmPendingMove(data, ck, moveId, { only = false } = {}) {
   const sc = data.school?.classes?.[ck];
   if (!sc) return false;
   let hit = false;
   const target = sc.moves.find((m) => m.id === moveId);
-  // 一張單是一個整體：確認其中一筆待確認的，同一張其他待確認的一起套用
-  const together = (m) => m.id === moveId || (!!target?.pending && !!m.pending && m.sheetId === target.sheetId && m.source === target.source);
+  // 一張單是一個整體：確認其中一筆待確認的，同一張其他待確認的一起套用；only＝只放行這一筆（第 7 項）
+  const together = (m) => m.id === moveId || (!only && !!target?.pending && !!m.pending && m.sheetId === target.sheetId && m.source === target.source);
   sc.moves = sc.moves.map((m) => {
     if (!together(m) || m.confirmed) return m;
     hit = true;
@@ -568,6 +569,39 @@ export function rejectPendingMoves(data, ck, ids) {
 }
 
 /** 取消指定的幾筆調課（和畫面上按「取消調課」相同，可按「恢復」改回來） */
+/** 同一張單的待確認調課整張取消（第 7 項「整張一起處理」） */
+export function cancelPendingSheet(data, ck, moveId) {
+  const sc = data.school?.classes?.[ck];
+  const target = sc?.moves.find((m) => m.id === moveId);
+  if (!target) return 0;
+  const ids = sc.moves.filter((m) => m.pending && m.sheetId === target.sheetId && m.source === target.source).map((m) => m.id);
+  sc.moves = sc.moves.map((m) => { if (!ids.includes(m.id)) return m; const { pending, pendingReason, seen, ...rest } = m; return { ...rest, cancelled: true }; });
+  return ids.length;
+}
+
+/** 修正後套用（第 7 項）：改正科目、日期、節次，再當成已確認的調課 */
+export function fixPendingMove(data, ck, moveId, { subject, from, to }) {
+  const sc = data.school?.classes?.[ck];
+  if (!sc) return false;
+  let hit = false;
+  sc.moves = sc.moves.map((m) => {
+    if (m.id !== moveId) return m;
+    hit = true;
+    const { pending, pendingReason, seen, ...rest } = m;
+    return { ...rest, subject: subject || m.subject, from: { date: from.date, period: Number(from.period) }, to: { date: to.date, period: Number(to.period) }, confirmed: true, fixed: true };
+  });
+  return hit;
+}
+
+/** 被後發的單自動取代的調課改回自己算（keep），或取消 keep 回到自動取代（第 9 項） */
+export function toggleKeepMove(data, ck, moveId) {
+  const sc = data.school?.classes?.[ck];
+  if (!sc) return null;
+  let now = null;
+  sc.moves = sc.moves.map((m) => { if (m.id !== moveId) return m; now = !m.keep; const { keep, ...rest } = m; return now ? { ...rest, keep: true } : rest; });
+  return now;
+}
+
 export function cancelMoves(data, ck, ids) {
   const sc = data.school?.classes?.[ck];
   if (!sc) return 0;
@@ -652,11 +686,11 @@ export function applyCalendarImport(data, parsed, { acceptedSources = [], startD
 }
 
 /** 取得（必要時建立）某個 classKey 的班級資料；新建的預設「不檢核」，只用來看課表或掛手動標記 */
-export function ensureClassRecord(data, ck) {
+export function ensureClassRecord(data, ck, scope = 'class') {
   let c = data.classes.find((x) => x.classKey === ck);
   if (c) return c;
   const sc = data.school?.classes?.[ck];
-  c = newClass(sc?.className ?? ck, 'none');
+  c = newClass(sc?.className ?? ck, scope);   // 第 1 項：預設檢核全校，新班級預設整班
   c.classKey = ck;
   c.grade = sc?.grade != null ? sc.grade + 9 : null;
   c.homeroomTeacher = sc?.homeroomTeacher ?? '';

@@ -2,6 +2,7 @@
 import { html } from '../ui.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { SCOPES, trackedStudents, duplicateMessages } from '../model.js';
+import { scopeTag, scopeLabel, onlyNote } from './scope.js';
 
 const ID_RE = /^[A-Za-z]?\d{3,}$/;
 const ROSTER_FILES = '.xlsx,.xls,.csv,.tsv,.txt,.docx,.pdf';
@@ -86,7 +87,8 @@ export function trackedFirst(rows, first) {
 
 const hit = (q, ...xs) => xs.some((x) => String(x ?? '').toLowerCase().includes(q));
 
-function scopeSection(app) {
+/** 第 1 項：「不檢核」「只挑幾位」改為進階設定（設定頁「計算規則」） */
+export function scopeSettings(app) {
   const d = app.data;
   const all = scopeRows(app);
   if (!all.length) return '';
@@ -169,28 +171,66 @@ function pickList(app, rec, q) {
   </div>`;
 }
 
-export function classesView(app) {
+export function classesView(app, scoped = {}) {
   if (!app.data.classes.length && !Object.keys(app.data.school?.classes ?? {}).length) {
-    return html`<div class="page">${stepHead('classes', '先決定要檢核誰', '新增要檢核的班級並放入名單；課表在第 2 步匯入。')}
+    return html`<div class="page">${stepHead('classes', '先匯入名冊', '匯入學生名冊後，全校每班預設整班檢核；課表在第 2 步匯入。')}
       ${choiceCards(
         { title: '新增班級', desc: '輸入班名，再貼上學生名單。班名和課表檔一致時，第 2 步匯入後會自動對上。', body: html`<label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label>`, action: html`<button class="btn primary" data-action="class-add">新增</button>` },
-        { title: '從課表挑班級', desc: '先到第 2 步匯入課表：匯入時可直接勾選要檢核的班，全校班級也會列回這一頁。', action: html`<a class="btn" href="#/timetable">到第 2 步匯入課表</a>` },
+        { title: '從課表帶入班級', desc: '先到第 2 步匯入課表：全校班級會列回這一頁，每班預設整班檢核。', action: html`<a class="btn" href="#/timetable">到第 2 步匯入課表</a>` },
       )}
       <p class="no-print">${fileButton('roster', '匯入名單檔…', ROSTER_FILES)} <span class="small muted">手上只有學生名冊時，從名冊建立班級與名單。</span></p>
     </div>`;
   }
-  const cls = app.data.classes.find((c) => c.id === app.data.currentClassId);
-  const hasSchool = Object.keys(app.data.school?.classes ?? {}).length > 0;
+  const cls = scoped.cross ? null : app.data.classes.find((c) => c.id === app.data.currentClassId);
+  // 第 1 項：第 1 步只匯入名冊、檢查名單；檢核範圍（不檢核／只挑幾位）在設定頁
   return html`<div class="page">
-    ${stepHead('classes', '班級與學生', html`${hasSchool ? '全校課表的每一班都列在這裡。' : '全校班級要到第 2 步匯入課表後才會列出。'}每班選「不檢核」「整班」或「只挑幾位」；只挑幾位時名單可以只放被挑的人。課表、調課、行事曆全校共用一份；每班有自己的名單、請假紀錄與學分設定。<a href="#/settings?tab=credits">到計算設定改學分 ›</a>`,
-      html`<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'}>貼上學生名單…</button>${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}`)}
+    ${stepHead('classes', html`班級與學生 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學生名冊、檢查各班名單。全校每班預設整班檢核。',
+      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'} title="${cls ? '' : '先在下面點一班'}">貼上學生名單…</button><a class="btn ghost" href="#/settings?tab=rules#scope">改檢核範圍（進階）</a>`)}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
-    ${scopeSection(app)}
+    ${cls ? onlyNote(cls.name, 1, rosterRows(app).length, '班') : ''}
+    ${rosterCheck(app, cls)}
     ${cls ? rosterCard(app, cls) : ''}
-    <details class="card cls-add"><summary class="strong">新增課表裡沒有的班級</summary>
+    <section class="card cls-add"><h2>新增課表裡沒有的班級</h2>
       <div class="toolbar"><label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label><button class="self-end btn" data-action="class-add">＋ 新增班級</button></div>
-    </details>
+    </section>
   </div>`;
+}
+
+/** 全校名冊檢查的每一列：課表與班級資料合併 */
+function rosterRows(app) {
+  const d = app.data;
+  const keys = [...new Set([...Object.keys(d.school?.classes ?? {}), ...d.classes.map((c) => c.classKey)])];
+  return keys.map((k) => ({ k, rec: d.classes.find((c) => c.classKey === k), sc: d.school?.classes?.[k] }))
+    .map((r) => ({ ...r, name: r.rec?.name ?? r.sc?.className ?? r.k, scope: r.rec?.scope ?? 'class' }));
+}
+
+/** 全校名冊檢查：各班人數、檢核人數、缺名單或缺課表的班標出來；點班名把頁首切到那一班 */
+function rosterCheck(app, cls) {
+  const d = app.data;
+  const rows = rosterRows(app);
+  if (!rows.length) return '';
+  const issue = (r) => (!r.rec?.students?.length ? '名單是空的' : !r.sc?.timetableVersions?.length ? '沒有課表' : r.scope === 'students' && !trackedStudents(r.rec).length ? '只挑幾位但沒勾人' : '');
+  const bad = rows.filter((r) => r.scope !== 'none' && issue(r));
+  rows.sort((a, b) => (a.scope === 'none') - (b.scope === 'none') || !!issue(b) - !!issue(a));
+  const total = d.classes.reduce((n, c) => n + trackedStudents(c).length, 0);
+  const shown = rows.filter((r) => r.scope !== 'none').length;
+  const status = (r) => (r.scope === 'none' ? html`<span class="small muted">不檢核（進階設定）</span>`
+    : issue(r) ? html`<span class="pill warn">! ${issue(r)}</span>`
+      : html`<span class="pill ok">✓ ${r.scope === 'students' ? `只挑 ${trackedStudents(r.rec).length} 位` : '整班'}</span>`);
+  return html`
+    ${duplicateMessages(d).map((m) => html`<div class="note warn">! ${m}</div>`)}
+    ${bad.length ? html`<div class="note warn">! ${bad.length} 班要補：${bad.slice(0, 6).map((r) => `${r.name}${issue(r)}`).join('、')}${bad.length > 6 ? '⋯' : ''}。</div>` : ''}
+    <section class="card cls-check" aria-label="全校名冊檢查">
+      <div class="card-head"><h2>全校名冊檢查</h2><span class="small muted">檢核 ${shown} 班、${total} 人</span></div>
+      <div class="scroll"><table class="t stack">
+        <thead><tr><th>班級</th><th class="num">名冊人數</th><th class="num">檢核人數</th><th>狀態</th><th class="no-print"></th></tr></thead>
+        <tbody>${rows.map((r) => html`<tr class="${r.scope !== 'none' && issue(r) ? 'row-warn' : ''}${r.rec && r.rec.id === cls?.id ? ' row-cur' : ''}">
+          <td class="td-head">${r.rec ? html`<button type="button" class="link strong" data-action="pick-class" data-id="${r.rec.id}">${r.name}</button>` : html`<span class="strong">${r.name}</span>`}</td>
+          <td class="num" data-label="名冊人數">${r.rec?.students?.length ?? 0}</td><td class="num" data-label="檢核人數">${r.rec && r.scope !== 'none' ? trackedStudents(r.rec).length : '—'}</td>
+          <td data-label="狀態">${status(r)}</td>
+          <td class="td-end no-print"><div class="actions">${r.rec ? html`<button class="btn sm" data-action="pick-class" data-id="${r.rec.id}">看名單</button>` : ''}${!r.rec?.students?.length ? html`<button class="btn sm" data-action="roster-open" data-id="${r.rec?.id ?? ''}" data-key="${r.k}">貼上名單…</button>` : ''}${!r.sc?.timetableVersions?.length ? html`<a class="btn sm" href="#/timetable">匯入課表</a>` : ''}</div></td></tr>`)}</tbody>
+      </table></div>
+    </section>`;
 }
 
 /** 目前班級的名單與設定（名稱、年級、導師、整批貼上、逐一編輯、刪除班級） */
@@ -211,7 +251,7 @@ function rosterCard(app, cls) {
       <label class="field">導師<input type="text" value="${cls.homeroomTeacher ?? ''}" data-action="class-field" data-key="homeroomTeacher"></label>
     </div>
     ${picking ? html`<div class="note info">● 這班「挑學生」：只檢核勾選的學生。新增或貼上的學生預設勾選。</div>`
-      : cls.scope === 'none' ? html`<div class="note warn">! 這班不檢核。名單與請假紀錄保留，但不計算。到上方改成整班或挑學生。</div>` : ''}
+      : cls.scope === 'none' ? html`<div class="note warn">! 這班設為不檢核。名單與請假紀錄保留，但不計算。<a href="#/settings?tab=rules#scope">到進階設定改回整班 ›</a></div>` : ''}
     ${pasteOpen ? html`<div class="paste-box">
       <h3>整批貼上</h3>
       <div class="paste-pair">

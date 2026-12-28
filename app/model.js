@@ -49,7 +49,13 @@ export function emptyData() {
       noMoves: false,              // 使用者按了「本學期沒有調課」：調課單這一步算完成
       movesConfirmed: null,        // 「調課單都已匯入」的確認 { sig, at }；調課單或缺曠有新匯入就要再確認
       amLast: DEFAULT_AM_LAST,     // 停課半天：上午＝第 1～amLast 節，下午＝之後到第 7 節
-      ceremonies: {},              // 始業式、休業式（扣除清單的「自動」兩列）：false＝停用，或 { date, periods, actual, actualAt }
+      ceremonies: {},              // 始業式、休業式（不計入總節數的節次「自動」兩列）：false＝停用，或 { date, periods, actual, actualAt }
+      countedPeriods: null,        // 第 15 項：計入節次範圍；null＝第 1～7 節
+      attendanceCodes: {},         // 第 15 項：缺曠代碼對照（學校自訂代碼 → 既有假別）
+      defaultScope: 'school',      // 第 15 項：打開時看「全校」或「上次看的班」（'school' | 'last'）
+      defaultPage: 'overview',     // 第 15 項：打開時先看「檢核結果」或「待處理」
+      defaultSort: 'seat',         // 第 15 項：學生名單預設排序（seat 座號｜counted 計入 1/3｜near 接近 1/3）
+      listSize: 50,                // 第 15 項：名單一次顯示幾人，其餘按「全部顯示」
     },
     school: emptySchool(),
     classes: [],

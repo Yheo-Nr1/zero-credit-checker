@@ -2,7 +2,8 @@
 // 調課紀錄在第 4 步（moves.js），行事曆標記清單在第 3 步（calendar.js）。
 import { daySlots } from '../../src/index.js';
 import { html, fmtDate, periodLabel, wdName, icon, todayIso } from '../ui.js';
-import { allMarkTypes, addDays, mondayOf } from '../model.js';
+import { allMarkTypes, addDays, mondayOf, schoolClassOf } from '../model.js';
+import { scopeTag, scopeLabel, classPicker } from './scope.js';
 import { moveNote } from './movenote.js';
 import { seatName } from './overview.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
@@ -20,10 +21,17 @@ export function periodMarksOn(cls, date, period) {
   return cls.periodMarks.filter((m) => m.date === date && m.periods.map(Number).includes(Number(period)));
 }
 
-export function timetableView(app, cls, result) {
+export function timetableView(app, cls, result, scoped = {}) {
   const desc = '課表與調課全校共用一份。看任一週套用調課與行事曆後的實際課表；選一種標示工具後點格子或星期，就能標示放假、考試、活動停課。';
   const schoolN = Object.values(app.data.school?.classes ?? {}).filter((x) => x.timetableVersions?.length).length;
   const anySchool = schoolN > 0;
+  // 第 1、8 項：頁首選全校時列出各班，點一班就切過去看那一班的課表
+  if (scoped.cross && anySchool) {
+    const list = app.data.classes.filter((c) => schoolClassOf(app.data, c));
+    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, `全校課表已匯入 ${schoolN} 班。點一班看實際課表與課表版本。`, fileButton('tt', '新增班級課表…', '.docx'))}
+      ${classPicker(list, { title: '各班課表', hint: '點一班，頁首「目前查看」會切到那一班；要回全校，在頁首選「全校」。', note: (c) => { const n = schoolClassOf(app.data, c)?.timetableVersions?.length ?? 0; return n ? `${n} 個版本` : '! 沒有課表'; } })}
+    </div>`;
+  }
   // 課表已匯入但還沒選任何班：不能再顯示「匯入」空白頁，看起來像沒匯進去
   if (!cls && anySchool) {
     return html`<div class="page">${stepHead('timetable', '課表', `全校課表已匯入 ${schoolN} 班。`, fileButton('tt', '新增班級課表…', '.docx'))}
@@ -41,7 +49,7 @@ export function timetableView(app, cls, result) {
   const tab = cls.timetableVersions.length ? app.ui.ttTab : 'versions';
   const tabs = [['actual', '實際課表（含調課）'], ['versions', `課表版本（共 ${cls.timetableVersions.length} 版本）`]];
   return html`<div class="page">
-    ${stepHead('timetable', '課表', html`${cls.name}${cls.scope === 'none' ? '（不檢核，只看課表）' : ''}・${desc}`, fileButton('tt', anySchool ? '新增班級課表…' : '匯入課表檔…', '.docx'))}
+    ${stepHead('timetable', html`課表 ${scopeTag(cls.name)}`, html`${cls.name}${cls.scope === 'none' ? '（不檢核，只看課表）' : ''}・${desc}`, fileButton('tt', anySchool ? '新增班級課表…' : '匯入課表檔…', '.docx'))}
     ${cls.timetableVersions.length ? '' : html`<div class="note warn">! 全校課表裡沒有「${cls.name}」。檢查班級名稱是否和課表檔一致，或在「課表版本」手動建立。</div>`}
     ${moveNote(app, cls)}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="ttTab" data-value="${k}">${l}</button>`)}</div>

@@ -137,7 +137,7 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
   const zero = entries.length - entries.filter((e) => impacts.get(e).sessions.length || e.actual != null).length;
   const list = html`<section class="card">
     <div class="card-head"><h2>扣除的日期與事項</h2><a class="btn no-print" href="#/calendar">到行事曆修改 ›</a></div>
-    <p class="small muted">這裡只顯示，改不到任何設定。清單是全校共用的一份，要改到第 3 步「學期與行事曆」（單筆）或「計算設定」（整類）。「本科扣」是依「${modeLabel(mode)}」算的。</p>
+    <p class="small muted">這裡只顯示，改不到任何設定。清單是全校共用的一份，要改到第 3 步「學期與行事曆」（單筆）或「設定」（整類）。「本科扣」是依「${modeLabel(mode)}」算的。</p>
     ${shown.length ? html`<div class="scroll"><table class="t stack ded-list">
       <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th>本科扣（${modeLabel(mode)}）</th><th>這事件列入上課節數嗎</th></tr></thead>
       <tbody>${shown.map((e) => {

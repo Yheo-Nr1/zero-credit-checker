@@ -64,7 +64,7 @@ test('名單上的樣式在 CSS 裡真的有框線、底色、底線或 ›', ()
 test('頂端列：計算設定是圖示＋文字的按鈕，配色切換在最右邊；缺曠儀表板已併入檢核結果，不再有按鈕', () => {
   const top = main.slice(main.indexOf('<div class="top">'), main.indexOf('${flowNav(flow, cur)}'));
   assert.doesNotMatch(main, /href="#\/dashboard"|缺曠儀表板<\/a>/);
-  assert.match(top, /class="btn sm top-settings [^>]*>\$\{icon\('gear', 16\)\} 計算設定<\/a>/);
+  assert.match(top, /class="btn sm top-settings [^>]*>\$\{icon\('gear', 16\)\} 設定<\/a>/);
   assert.match(top, /\$\{themeSwitch\(app\.theme\)\}\n\s*<\/div>/);
 });
 

@@ -4,6 +4,7 @@
 // 解析結果逐節列出。每一列只有三種下場（第三批回饋規則 14）：套用、待修正（error／untracked，套用後留在貼上框）、略過（skip／conflict，附原因）。
 // 自動判讀（假別改名、全天展開）一律讓使用者看得到原文（規則 28）；同一節已有別的假別時，由使用者選取代或保留。
 import { normalizeLeaveType, LEAVE_TYPES, COUNTED_LEAVE_TYPES } from '../src/index.js';
+import { DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
 
 const FULL_DAY = /^(全天|整天|全日|1-7|1~7)$/;
 
@@ -152,7 +153,7 @@ export function parseLeavePaste(text, ctx) {
     const subj = new Map(slots.map((s) => [Number(s.period), s.subject]));
     const full = periods === 'full';
     if (full) {
-      periods = [1, 2, 3, 4, 5, 6, 7].filter((p) => subj.has(p));
+      periods = (ctx.countedPeriods ?? DEFAULT_COUNTED_PERIODS).filter((p) => subj.has(p));
       if (!periods.length) { rows.push({ ...base, ...who2, level: 'error', message: st.tracked ? '這天沒有課，「全天」展不開。請確認日期，或直接寫節次' : '不在 0 學分檢核對象，無法展開「全天」；加入後再看', date, type, period: null, untracked: !st.tracked }); continue; }
     }
     const majorEvent = type === 'personal' && /重大變故/.test(note);
@@ -188,7 +189,9 @@ export function parseLeavePaste(text, ctx) {
  */
 export function rowEffect(row, { result, mode, covered } = {}) {
   if (covered?.(row)) return { text: '缺曠檔已有這一節，以缺曠檔為準', warn: true };
-  if (![1, 2, 3, 4, 5, 6, 7].includes(Number(row.period))) return { text: `第 ${row.period} 節不列入計算`, warn: true };
+  // 第 15 項：計入節次跟著設定（計算結果記在 meta.countedPeriods）
+  const counted = result?.meta?.countedPeriods ?? DEFAULT_COUNTED_PERIODS;
+  if (!counted.map(Number).includes(Number(row.period))) return { text: `第 ${row.period} 節不列入計算`, warn: true };
   if (!row.subject) return { text: '沒有課，請確認日期', warn: true };
   const subject = result?.subjects?.find((x) => x.subject === row.subject);
   if (!subject) return { text: '不計學分的課，不計入 1/3', warn: false };

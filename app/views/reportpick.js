@@ -36,7 +36,7 @@ export function reportPickView(app) {
           <button data-action="pick-mode" data-value="full" aria-pressed="${!custom}">完整版</button>
           <button data-action="pick-mode" data-value="custom" aria-pressed="${custom}">自選</button>
         </div></div>
-      <p class="small muted">依「${modeLabel(officialOf(app.data))}」（正式）。要改算法，到計算設定。</p>
+      <p class="small muted">依「${modeLabel(officialOf(app.data))}」（正式）。要改算法，到「設定」。</p>
       ${custom ? html`<div class="pick-list">
           <label class="pick-item fixed"><input type="checkbox" checked disabled>基本資料<span class="pill info pick-tag">一定包含</span></label>
           ${REPORT_SECTIONS.map((x) => html`<label class="pick-item"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${on.has(x.key) ? 'checked' : ''}>${x.label}</label>`)}

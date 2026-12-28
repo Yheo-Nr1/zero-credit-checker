@@ -1,13 +1,13 @@
 // 0 學分檢核小幫手：網頁介面入口（純前端，資料只存在使用者電腦）
 import { errorHelp } from './errorhelp.js';
-import { remindFor } from '../src/constants.js';
+import { remindFor, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
 import { importers, ENGINE_VERSION, DEFAULT_MODE_RULES, halfDayPeriods, normalizeLeaveType } from '../src/index.js';
 import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolder, recallFolder, forgetFolder, downloadData, readDataFile, unwrap, unsavedCount, needsSwitchConfirm } from './storage.js';
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
-import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature } from './model.js';
-import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
+import { emptyData, normalizeData, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf } from './model.js';
+import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, cancelPendingSheet, fixPendingMove, toggleKeepMove, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
@@ -26,7 +26,7 @@ import { calendarLinks } from './gcal.js';
 import { canStartInDownloads, pickFromDownloads } from './pickfile.js';
 import { scanFolder, defaultFolderChoice, folderQueue, filesFromEntries } from './folderimport.js';
 import { pendKey, pendSource, ackPending, deletePending, restorePending, dismissMoveNotice } from './pending.js';
-import { settingsView } from './views/settings.js';
+import { settingsView, SECTION_KEYS } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
@@ -302,8 +302,8 @@ function setTheme(v) {
 function nav(route, flow) {
   // 學生頁、單科頁的步驟標在進來的那一步（第 5 步點進來就還在第 5 步）
   const cur = ['student', 'subject'].includes(route) && stepOfRoute(app.ui.from?.name) === 'leave' ? 'leave' : stepOfRoute(route);
-  const viewing = app.ui.cross && ['overview', 'todo'].includes(route) ? rangeName(app.data, app.ui) : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
-  const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '計算設定與備份' : '');
+  const viewing = app.ui.cross && crossRoute(route) ? rangeName(app.data, app.ui) : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
+  const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '設定' : '');
   return html`<header class="nav no-print">
     <div class="top">
       <a class="brand" href="#/overview" data-nav="root" title="回到檢核結果"><span class="brand-mark">${icon('cal', 24)}</span> <span class="brand-text">0 學分檢核小幫手</span><span class="brand-page">${title}${viewing ? html` <small>${viewing}</small>` : ''}</span></a>
@@ -312,23 +312,36 @@ function nav(route, flow) {
       <span class="spacer"></span>
       <span class="save-wrap ${saveQuiet() ? 'quiet' : ''}">${saveStatus()}${app.ui.folderPop && app.mode === 'folder' ? folderPopover(app, lastSavedAt()) : ''}</span>
       ${app.mode === 'demo' ? html`<button class="btn sm leave-demo" data-action="goto-setup">${icon('exit', 16)} 離開範例，回開始頁</button>` : ''}
-      <a href="#/settings" data-nav="root" class="btn sm top-settings ${route === 'settings' ? 'on' : ''}" aria-current="${route === 'settings' ? 'page' : 'false'}">${icon('gear', 16)} 計算設定</a>
+      <a href="#/settings" data-nav="root" class="btn sm top-settings ${route === 'settings' ? 'on' : ''}" aria-current="${route === 'settings' ? 'page' : 'false'}">${icon('gear', 16)} 設定</a>
       <span class="top-menu">${flowMobileButton(flow, cur, app.ui.stepMenu)}</span>
       ${themeSwitch(app.theme)}
     </div>
     ${flowNav(flow, cur)}
     ${datesLine()}
   </header>
-  ${app.data.settings.denomNotice ? html`<div class="banner note info no-print" role="status">● 分母規則已更新：「到校都算」只扣假日、天災停課、考試節次（始業式、休業式上午改回計入），正式判定改依「到校都算」，總節數與判定會跟著變。可到<a href="#/settings">計算設定</a>查看或改選。<button class="u-ml8 btn sm" data-action="denom-notice-ok">知道了</button></div>` : ''}
+  ${app.data.settings.denomNotice ? html`<div class="banner note info no-print" role="status">● 分母規則已更新：「到校都算」只扣假日、天災停課、考試節次（始業式、休業式上午改回計入），正式判定改依「到校都算」，總節數與判定會跟著變。可到<a href="#/settings">設定</a>查看或改選。<button class="u-ml8 btn sm" data-action="denom-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.weekNotice ? html`<div class="banner note info no-print" role="status">● 節數算法已更新：開學週、休業式週改按實際上課日算（不再算整週），休業式中午以後不列入。總節數通常變少、門檻跟著變嚴，判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="week-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.closingNotice ? html`<div class="banner note info no-print" role="status">● 休業式只上半天：休業式當天下午放學、沒有課，「到校都算」「只算授課」的總節數與缺課不再計入下午的節次，總節數與判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="closing-notice-ok">知道了</button></div>` : ''}
-  ${app.data.settings.mockNotice ? html`<div class="banner note info no-print" role="status">● 模擬考已改為預設「列為上課」（原本不列上課），這份資料的總節數與判定會跟著變。要改回，到<a href="#/settings">計算設定</a>勾回「模擬考」。<button class="u-ml8 btn sm" data-action="mock-notice-ok">知道了</button></div>` : ''}
+  ${app.data.settings.mockNotice ? html`<div class="banner note info no-print" role="status">● 模擬考已改為預設「列為上課」（原本不列上課），這份資料的總節數與判定會跟著變。要改回，到<a href="#/settings">設定</a>勾回「模擬考」。<button class="u-ml8 btn sm" data-action="mock-notice-ok">知道了</button></div>` : ''}
   ${app.mode === 'demo' && !app.ui.demoNoteOff ? html`<div class="flat note warn no-print demo-note">! 虛構範例資料，修改不會存檔。<button type="button" class="btn sm ghost" data-action="demo-note-off" aria-label="關閉這則提示">✕</button></div>` : ''}`;
+}
+
+/** 第 1、8 項：頁首「目前查看」在每一頁都能選全校；學生頁、單科明細只屬一班（點進來自動切到該生班級，返回時仍是全校） */
+const crossRoute = (route) => !['student', 'subject'].includes(route);
+
+/** 第 1、15 項：開啟資料時的預設畫面（設定頁「開啟時預設畫面」）：預設全校；也可記住上次的班級 */
+function openingView() {
+  const s = app.data.settings ?? {};
+  const last = s.defaultScope === 'last' && app.data.classes.some((c) => c.id === app.data.currentClassId);
+  app.ui.cross = !last;
+  if (app.ui.cross) app.ui.range = null;
+  const h = location.hash;
+  if (s.defaultPage === 'todo' && (!h || h === '#' || h === '#/' || h === '#/overview')) history.replaceState(null, '', '#/todo');
 }
 
 /** 目前查看哪一班：全站唯一的班級選單，每一頁、每個寬度都在同一個位置（窄螢幕收在選單裡） */
 function focusedClass(route, id = 'class-switch') {
-  const select = classSelect(app.data, { label: '目前查看', allowCross: ['overview', 'todo'].includes(route), cross: app.ui.cross, range: app.ui.range, id });
+  const select = classSelect(app.data, { label: '目前查看', allowCross: crossRoute(route), cross: app.ui.cross, range: app.ui.range, id });
   return select ? html`<span class="class-focus"><span class="lbl" aria-hidden="true">目前查看</span>${select}</span>` : '';
 }
 
@@ -347,6 +360,7 @@ function parseRoute() {
 }
 
 function render() {
+  if (app.data && app.ui.cross === undefined) openingView();
   const r = parseRoute();
   if (!app.data || r.name === 'setup') {
     const f = captureFocus();
@@ -365,24 +379,33 @@ function render() {
     if (app.data.classes.some((x) => x.id === id)) app.data.currentClassId = id;
   }
   // 「前往處理」連結帶 ?class= 到其他頁：切一次班就把參數拿掉，之後換班級選單才不會被網址蓋回去
-  if (['classes', 'moves', 'leave', 'settings', 'timetable'].includes(r.name) && r.query.get('class')) {
+  if (['classes', 'moves', 'leave', 'settings', 'timetable', 'roll', 'calendar'].includes(r.name) && r.query.get('class')) {
     const id = r.query.get('class');
-    if (app.data.classes.some((x) => x.id === id)) app.data.currentClassId = id;
+    if (app.data.classes.some((x) => x.id === id)) { app.data.currentClassId = id; app.ui.cross = false; }
     r.query.delete('class');
     const qs = String(r.query);
     history.replaceState(null, '', `#/${r.name}${qs ? `?${qs}` : ''}`);
   }
-  // 計算設定：?tab= 指定分頁籤（「前往處理」連結用）
+  // 學生頁「新增請假」：直接開週課表補登，選好該生、跳到最近一週（第 12 項）
+  if (r.name === 'roll' && r.query.get('student')) {
+    app.ui.rollSid = r.query.get('student'); app.ui.rollMode = 'student'; app.ui.rollDate = ''; app.ui.rollMenu = null; app.ui.rollAnchor = null;
+    history.replaceState(null, '', '#/roll');
+  }
+  // 設定：?tab= 指定分區（「前往處理」連結用）；#錨點 捲到那張卡（例如 ?tab=rules#scope 檢核範圍）
   if (r.name === 'settings' && r.query.get('tab')) {
-    app.ui.setTab = r.query.get('tab');
+    const [tab, anchor] = r.query.get('tab').split('#');
+    app.ui.setTab = tab;
     history.replaceState(null, '', '#/settings');
+    if (anchor) setTimeout(() => { const el = document.getElementById(anchor); el?.scrollIntoView?.({ block: 'start' }); el?.focus?.({ preventScroll: true }); }, 0);
   }
   // ?move=單號,單號 或 pending：標出那幾筆；目前班級沒有就切到全校
   if (r.name === 'moves' && r.query.get('move')) {
     const want = r.query.get('move');
     app.ui.moveAt = want === 'pending' ? 'pending' : want.split(',');
+    // 頁首選的那一班沒有這幾筆：頁首改看全校（第 8 項：範圍只看頁首）
     const own = classView(app.data, cls())?.moves ?? [];
-    app.ui.movesAll = !own.some((m) => (want === 'pending' ? m.pending : app.ui.moveAt.includes(m.id)));
+    if (!app.ui.cross && !own.some((m) => (want === 'pending' ? m.pending : app.ui.moveAt.includes(m.id)))) { app.ui.cross = true; app.ui.range = null; }
+    app.ui.mvView = app.ui.mvView === 'date' ? 'sheet' : app.ui.mvView;
     history.replaceState(null, '', '#/moves');
   }
   // 舊的缺曠儀表板網址（已併入檢核結果，設計稿第 11 項）：轉到對應的範圍
@@ -425,47 +448,46 @@ function render() {
       history.replaceState(null, '', `#/student/${r.args.map(encodeURIComponent).join('/')}${qs ? `?${qs}` : ''}`);
     }
   }
+  // 第 1、8 項：全校（或某年級）時每一頁都算整個範圍的待處理與步驟狀態
+  const crossOn = !!app.ui.cross && crossRoute(r.name);
+  const members = crossOn ? rangeClasses(app.data, app.ui.range) : [];
+  const all = crossOn && members.length && canCompute(app.data, members[0]) ? computeAll(app.data, app.rev, members) : null;
+  const pseudo = crossOn ? { id: '__all__', name: rangeName(app.data, app.ui, c), members, timetableVersions: members.flatMap((x) => classView(app.data, x).timetableVersions) } : null;
   let body;
   const needs = (what, head = '') => html`<div class="page">${head}<div class="card empty-state"><h2>${what}</h2>
     <div class="actions">${!trackedClasses(app.data).length ? html`<a class="btn primary" href="#/classes">到第 1 步設定 0 學分檢核對象</a>` : ''}
     ${!canCompute(app.data, c) ? html`<a class="btn" href="#/calendar">到第 3 步設定學期</a>` : ''}</div></div></div>`;
   const ready = c && result && !result.error;
   let verdicts = null;
+  const scoped = { cross: crossOn, members, all, pseudo };
   switch (r.name) {
     case 'todo': {
       app.ui.showAnomalies = true;
       app.ui.issueAt = r.query.get('item') ?? '';
-      if (app.ui.cross) {
-        const members = rangeClasses(app.data, app.ui.range);
-        const all = canCompute(app.data, c) ? computeAll(app.data, app.rev, members) : null;
-        body = all ? todoView(app, { id: '__all__', name: rangeName(app.data, app.ui, c), members }, all, { cross: true }) : needs('還沒有可處理的資料');
-      } else body = ready ? todoView(app, view, result) : needs(result?.error ? `計算發生錯誤：${result.error.message}` : '還沒有可處理的資料');
+      if (crossOn) body = all ? todoView(app, pseudo, all, { cross: true }) : needs('還沒有可處理的資料');
+      else body = ready ? todoView(app, view, result) : needs(result?.error ? `計算發生錯誤：${result.error.message}` : '還沒有可處理的資料');
       break;
     }
     case 'overview': {
-      if (app.ui.cross) {
-        const members = rangeClasses(app.data, app.ui.range);
-        const all = canCompute(app.data, c) ? computeAll(app.data, app.rev, members) : null;
-        const pseudo = { id: '__all__', name: rangeName(app.data, app.ui, c), members, timetableVersions: members.flatMap((x) => classView(app.data, x).timetableVersions) };
+      if (crossOn) {
         body = all ? overviewView(app, pseudo, all, { cross: true }) : needs('還不能檢核：需要 0 學分檢核對象與學期日期', stepHead('overview', '檢核結果'));
-        if (all) verdicts = countVerdicts(all);
       } else body = ready ? overviewView(app, view, result) : needs(result?.error ? `計算發生錯誤：${result.error.message}` : '還不能檢核：需要 0 學分檢核對象與學期日期', stepHead('overview', '檢核結果'));
       break;
     }
     case 'student': body = ready ? studentView(app, view, result, r.args[0]) : needs('還不能計算'); break;
     case 'subject': body = ready ? subjectView(app, view, result, r.args[0], r.args[1]) : needs('還不能計算'); break;
-    case 'timetable': body = timetableView(app, view, ready ? result : null); break;
-    case 'calendar': body = calendarView(app, view); break;
-    case 'moves': body = movesView(app, view, ready ? result : null); break;
-    case 'leave': body = leaveView(app, view, result); break;
-    case 'roll': body = rollView(app, view, ready ? result : null); break;
-    case 'settings': body = settingsView(app, view, ready ? result : null); break;
-    case 'classes': body = classesView(app); break;
+    case 'timetable': body = timetableView(app, view, ready ? result : null, scoped); break;
+    case 'calendar': body = calendarView(app, view, scoped); break;
+    case 'moves': body = movesView(app, view, ready ? result : null, scoped); break;
+    case 'leave': body = leaveView(app, view, result, scoped); break;
+    case 'roll': body = rollView(app, view, ready ? result : null, scoped); break;
+    case 'settings': body = settingsView(app, view, ready ? result : null, scoped); break;
+    case 'classes': body = classesView(app, scoped); break;
     default: body = notFound(backTo(app));
   }
-  if (!verdicts && ready && !app.ui.cross) verdicts = countVerdicts(result);
-  const issues = ready && !app.ui.cross ? issuesFor(app, view, result) : null;
-  const final = issues ? finalStatus(result, issues) : null;
+  if (crossOn ? all : ready) verdicts = countVerdicts(crossOn ? all : result);
+  const issues = crossOn ? (all ? issuesFor(app, pseudo, all) : null) : ready ? issuesFor(app, view, result) : null;
+  const final = issues ? finalStatus(crossOn ? all : result, issues) : null;
   const flow = flowStatus(app.data, verdicts, issues, final);
   const cur = stepOfRoute(r.name);
   const y = window.scrollY;
@@ -492,11 +514,11 @@ function render() {
   keepRollList(rollScroll);
   restoreFocus(focus);
   paintProblem();
-  const page = !KNOWN_ROUTES.includes(r.name) ? '找不到這個頁面' : ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
+  const page = !KNOWN_ROUTES.includes(r.name) ? '找不到這個頁面' : ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', settings: '設定', classes: '班級與學生' })[r.name] ?? '';
   document.title = `${page}・0 學分檢核小幫手`;
 }
 
-const PAGE_NAMES = { todo: '待處理', overview: '檢核結果', roll: '週課表補登', settings: '計算設定與備份' };
+const PAGE_NAMES = { todo: '待處理', overview: '檢核結果', roll: '週課表補登', settings: '設定' };
 const KNOWN_ROUTES = ['todo', 'overview', 'student', 'subject', 'timetable', 'calendar', 'moves', 'leave', 'roll', 'settings', 'classes'];
 const ROUTE_ALIAS = { semester: 'calendar', term: 'calendar', absences: 'leave', attendance: 'leave', results: 'overview', check: 'overview' };
 /** 不存在的網址：有名字的頁面、回得去的按鈕（設計稿第二份第 24 項） */
@@ -618,7 +640,7 @@ window.addEventListener('hashchange', () => {
   if (!['student', 'subject'].includes(r.name)) { app.ui.variant = 'noExclusion'; app.ui.allModes = false; }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯
   lastRoute = key;
-  if (r.name === 'settings' && r.query.get('backup')) { app.ui.setTab = 'backup'; history.replaceState(null, '', '#/settings'); render(); document.getElementById('backup')?.focus(); return; }
+  if (r.name === 'settings' && r.query.get('backup')) { app.ui.setTab = 'data'; history.replaceState(null, '', '#/settings'); render(); document.getElementById('backup')?.focus(); return; }
   render();
   if (moved.restoreY != null) {
     // 頂端在捲動後會收成一行：先套上收起的版面再捲，否則頂端變矮時畫面會往上跑
@@ -1062,7 +1084,7 @@ root.addEventListener('click', async (e) => {
       case 'move-add-no': app.ui.mv = { ...app.ui.mv, ask: false }; refreshMoveCheck(); break;
       case 'move-cancel': change(() => { const s = d.ck ? app.data.school.classes[d.ck] : sch(c); s.moves = s.moves.map((m) => (m.id === d.id ? { ...m, cancelled: !m.cancelled } : m)); }); break;
       case 'move-cancel-leftover': { let n = 0; change((data) => { n = cancelMoves(data, d.ck, JSON.parse(d.ids)); }); toast(`已取消 ${n} 筆舊調課；要改回來在調課紀錄按「恢復」`); break; }
-      case 'move-del': if (!armed(`move-del:${d.id}`)) break; change((data) => { deleteMove(data, c.classKey, d.id); }); break;
+      case 'move-del': if (!armed(`move-del:${d.id}`)) break; change((data) => { deleteMove(data, d.ck ?? c.classKey, d.id); }); break;
       case 'mv-filter-clear': app.ui.mvf = {}; render(); break;
       case 'issue-ack': {
         const item = issuesFor(app, app.ui.cross ? { id: '__all__', name: '', members: rangeClasses(app.data, app.ui.range) } : classView(app.data, c), app.ui.cross ? computeAll(app.data, app.rev, rangeClasses(app.data, app.ui.range)) : compute(app.data, c, app.rev)).items.find((x) => x.id === d.id);
@@ -1080,6 +1102,30 @@ root.addEventListener('click', async (e) => {
       }
       case 'alias-delete': change((data) => { forgetAlias(data, Number(d.i)); }); toast('已刪除這筆對應'); break;
       case 'move-confirm': change((data) => { confirmPendingMove(data, d.ck ?? c.classKey, d.id); }); toast('已確認，這筆調課開始套用'); break;
+      // 第 7 項：待確認的四種處理
+      case 'move-confirm-one': change((data) => { confirmPendingMove(data, d.ck ?? c.classKey, d.id, { only: true }); }); toast('只套用這一筆；同一張單其他待確認的不變'); break;
+      case 'move-sheet': {
+        let n = 0;
+        if (d.do === 'confirm') change((data) => { confirmPendingMove(data, d.ck, d.id); });
+        else change((data) => { n = cancelPendingSheet(data, d.ck, d.id); });
+        toast(d.do === 'confirm' ? '整張調課單已套用' : `整張取消 ${n} 筆；要改回來在調課紀錄按「恢復」`);
+        break;
+      }
+      case 'move-fix': {
+        const m = app.data.school.classes[d.ck]?.moves.find((x) => x.id === d.id);
+        if (!m) break;
+        app.ui.mvFix = { ck: d.ck, id: d.id, subject: m.subject ?? '', fromDate: m.from?.date ?? '', fromPeriod: m.from?.period ?? 1, toDate: m.to?.date ?? '', toPeriod: m.to?.period ?? 1 };
+        render(); break;
+      }
+      case 'move-fix-close': app.ui.mvFix = null; render(); break;
+      case 'move-fix-apply': {
+        const f = app.ui.mvFix;
+        if (!f?.fromDate || !f?.toDate) { toast('請填原訂與改訂日期'); break; }
+        change((data) => { fixPendingMove(data, f.ck, f.id, { subject: f.subject.trim(), from: { date: f.fromDate, period: f.fromPeriod }, to: { date: f.toDate, period: f.toPeriod } }); });
+        app.ui.mvFix = null; toast('已改正並套用這筆調課'); break;
+      }
+      case 'move-keep': { let now = null; change((data) => { now = toggleKeepMove(data, d.ck, d.id); }); toast(now ? '已恢復：這筆不再由後發的單自動取代（同一節若有兩筆會列為同節多課）' : '已改回由後發的單自動取代'); break; }
+      case 'mv-sheet-toggle': { const s0 = new Set(app.ui.mvSheets ?? []); if (s0.has(d.key)) s0.delete(d.key); else s0.add(d.key); app.ui.mvSheets = [...s0]; render(); break; }
       // 學生缺曠預警單
       case 'slip-dl': downloadSlip(app.data.classes.find((x) => x.id === d.cls) ?? c, d.student, d.kind, d.mode); break;
 
@@ -1154,6 +1200,21 @@ root.addEventListener('click', async (e) => {
 
       // 設定
       case 'default-restore': change((data) => { data.settings[d.key] = structuredClone(emptyData().settings[d.key]); }); toast('已還原預設'); break;
+      case 'section-reset': {
+        // 第 15 項：整區還原預設（按兩次確認）
+        if (!armed(`section-reset:${d.value}`)) break;
+        const keys = SECTION_KEYS[d.value] ?? [];
+        change((data) => { for (const k of keys) data.settings[k] = structuredClone(emptyData().settings[k]); });
+        toast('這區已還原預設'); break;
+      }
+      case 'attcode-add': {
+        const code = document.getElementById('new-attcode')?.value.trim();
+        const type = document.getElementById('new-atttype')?.value;
+        if (!code) { toast('請先填代碼'); break; }
+        change((data) => { data.settings.attendanceCodes = { ...(data.settings.attendanceCodes ?? {}), [code]: type }; });
+        toast(`已加入：${code}`); break;
+      }
+      case 'attcode-del': change((data) => { const m = { ...(data.settings.attendanceCodes ?? {}) }; delete m[d.code]; data.settings.attendanceCodes = m; }); break;
       case 'settings-reset': if (!armed('settings-reset')) break; change((data) => { data.settings.modeRules = { narrow: [...DEFAULT_MODE_RULES.narrow], broad: [...DEFAULT_MODE_RULES.broad], loose: [] }; }); break;
       case 'marktype-add': {
         const name = val('new-marktype').trim();
@@ -1188,6 +1249,8 @@ root.addEventListener('click', async (e) => {
         break;
       case 'cls-open': { const s = new Set(app.ui.clsOpen ?? app.data.classes.filter((x) => x.scope === 'students' && x.id === app.data.currentClassId).map((x) => x.classKey)); if (s.has(d.key)) s.delete(d.key); else s.add(d.key); app.ui.clsOpen = [...s]; render(); break; }
       case 'roster-open':
+        // 課表裡有、還沒有名冊的班：先建班級資料（預設整班）再貼名單
+        if (!d.id && d.key) { let id = ''; change((data) => { id = ensureClassRecord(data, d.key).id; }); d.id = id; }
         if (!d.id) break;
         if (app.data.currentClassId !== d.id) { app.ui.pastePreview = null; app.ui.pasteText = ''; }
         app.data.currentClassId = d.id; app.ui.cross = false; app.ui.rosterOpen = true; render();
@@ -1315,6 +1378,9 @@ root.addEventListener('click', async (e) => {
       // 頂部 0 學分檢核對象：先開摘要浮層
       case 'page-top': window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'demo-note-off': app.ui.demoNoteOff = true; render(); break;
+      // 第 1、8 項：頁內的班級清單點一班＝把頁首「目前查看」切到那一班；「改看全校」切回全校
+      case 'pick-class': if (app.data.classes.some((x) => x.id === d.id)) { app.data.currentClassId = d.id; app.ui.cross = false; app.ui.range = null; app.ui.ttVersion = ''; app.ui.ttSel = ''; } render(); break;
+      case 'view-school': app.ui.cross = true; app.ui.range = null; render(); break;
       case 'close-menu': app.ui.stepMenu = false; if (t.tagName !== 'A' || t.getAttribute('href') === location.hash) render(); break;
       case 'no-moves': change((data) => { data.settings.noMoves = d.value === '1'; }); toast(d.value === '1' ? '已標記本學期沒有調課' : '已取消標記'); break;
       case 'sem-save': {
@@ -1447,7 +1513,7 @@ function refreshLeavePreview() {
     return rowEffect(row, { result: r, mode: officialOf(app.data), covered });
   };
   app.ui.leavePreview = parseLeavePaste(app.ui.leaveText, {
-    resolve: makeResolver(classes, c.id), absences: withRoster.flatMap((x) => x.absences ?? []), semester: app.data.semester, slotsOf, effectOf, replace: app.ui.leaveReplace,
+    countedPeriods: countedPeriodsOf(app.data.settings), resolve: makeResolver(classes, app.ui.cross ? null : c.id), absences: withRoster.flatMap((x) => x.absences ?? []), semester: app.data.semester, slotsOf, effectOf, replace: app.ui.leaveReplace,
   });
   app.ui.leavePreview.multi = trackedClasses(app.data).length > 1 || app.ui.leavePreview.classes > 1 || app.ui.leavePreview.untracked > 0;
 }
@@ -1698,6 +1764,7 @@ root.addEventListener('input', (e) => {
   const a = t.dataset?.action;
   if (a === 'roll-until') { app.ui.rollUntil = t.value; return; }
   if (a === 'mv-field') { keepMoveField(t); return; }
+  if (a === 'mvfix-field') { if (app.ui.mvFix) app.ui.mvFix[t.dataset.key] = t.value; return; }
   if (a === 'mv-filter') {
     if (t.type !== 'search') return;   // 下拉與日期在 change 處理
     app.ui.mvf = { ...app.ui.mvf, subj: t.value };
@@ -1744,6 +1811,7 @@ root.addEventListener('change', async (e) => {
     switch (a) {
       case 'ui-check': app.ui[d.key] = t.checked; render(); break;
       case 'mv-field': keepMoveField(t); break;
+      case 'mvfix-field': if (app.ui.mvFix) app.ui.mvFix[d.key] = t.value; break;
       case 'mv-filter': if (t.type !== 'search') { app.ui.mvf = { ...app.ui.mvf, [d.key]: t.value }; app.ui.moveAt = null; render(); } break;
       case 'cal-filter': app.ui[d.key] = t.value; render(); break;
       case 'cal-field': {
@@ -1779,8 +1847,8 @@ root.addEventListener('change', async (e) => {
         if (t.value === '__all__' || t.value.startsWith('__grade:')) {
           app.ui.cross = true;
           app.ui.range = t.value === '__all__' ? null : { grade: Number(t.value.slice(8)) };
-          if (!['overview', 'todo'].includes(parseRoute().name)) location.hash = '#/overview';
-          render(); break;
+          if (['student', 'subject'].includes(parseRoute().name)) location.hash = '#/overview'; else render();
+          break;
         }
         app.ui.cross = false;
         if (t.value.startsWith('school:')) {
@@ -1817,6 +1885,13 @@ root.addEventListener('change', async (e) => {
       case 'set':
         change((data) => { data.settings[d.key] = t.value; }); break;
       case 'set-check': change((data) => { data.settings[d.key] = t.checked; }); break;
+      case 'counted-period': change((data) => {
+        // 第 15 項：計入節次；和預設（第 1～7 節）相同時存 null
+        const on = new Set(countedPeriodsOf(data.settings));
+        if (t.checked) on.add(Number(d.p)); else on.delete(Number(d.p));
+        const list = [...on].sort((a, b) => a - b);
+        data.settings.countedPeriods = list.length && JSON.stringify(list) !== JSON.stringify([...DEFAULT_COUNTED_PERIODS]) ? list : null;
+      }); break;
       case 'set-num': change((data) => { const n = parseInt(t.value, 10); data.settings[d.key] = Number.isFinite(n) && n > 0 ? n : null; }); break;
       case 'am-last': change((data) => { data.settings.amLast = Number(t.value); }); break;
       case 'near': { const [n, den] = t.value.split('/').map(Number); change((data) => { data.settings.near = { numerator: n, denominator: den }; }); toast(`「預警」改成 ${n}/${den}，「提醒」跟著調成 ${n}/${den + 1}`); break; }

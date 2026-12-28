@@ -35,7 +35,7 @@ export function flowNav(flow, current) {
 export function flowMobileButton(flow, current, open, here = false) {
   const s = flow.steps.find((x) => x.key === current);
   const right = flow.attention ? `! ${flow.attention} 項待處理` : !flow.prepDone ? `準備 ${flow.prepCount}／3` : '';
-  return html`<button class="btn sm flow-m" data-action="ui-toggle" data-key="stepMenu" aria-expanded="${!!open}" aria-haspopup="dialog">${here ? '工作流程' : s ? html`第 ${s.num} 步／6<span class="m-label">・${s.label}</span>` : '計算設定與備份'}<span class="small">${right ? html`<span class="right">${right}</span> ` : ''}${open ? '▴' : '▾'}</span></button>`;
+  return html`<button class="btn sm flow-m" data-action="ui-toggle" data-key="stepMenu" aria-expanded="${!!open}" aria-haspopup="dialog">${here ? '工作流程' : s ? html`第 ${s.num} 步／6<span class="m-label">・${s.label}</span>` : '設定'}<span class="small">${right ? html`<span class="right">${right}</span> ` : ''}${open ? '▴' : '▾'}</span></button>`;
 }
 
 /** 配色：淺色／深色／跟隨系統（DESIGN.md §2） */
@@ -56,7 +56,7 @@ export function stepMenu(flow, current, scope = '', theme = 'system', folder = f
     <div class="lbl">每週例行</div>${weekly.map(row)}
     ${extra}
     <div class="sheet-theme"><span class="small muted">配色</span>${themeSwitch(theme)}</div>
-    <div class="actions"><a class="btn" href="#/settings" data-nav="root" data-action="close-menu">計算設定</a><a class="btn" href="#/settings?backup=1" data-nav="root" data-action="close-menu">備份與還原</a>${folder ? html`<button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>` : ''}</div>
+    <div class="actions"><a class="btn" href="#/settings" data-nav="root" data-action="close-menu">設定</a><a class="btn" href="#/settings?backup=1" data-nav="root" data-action="close-menu">備份與還原</a>${folder ? html`<button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>` : ''}</div>
   </section>`;
 }
 
@@ -162,7 +162,7 @@ export function nextTask(flow, open = 0, final = null) {
   if (step?.state === 'todo') return { text: NOT_YET[step.key][0], label: NOT_YET[step.key][1], href: step.route };
   if (step) {
     const href = fixRoute(step);
-    return { text: `第 ${step.num} 步${step.label}：${step.summary}`, label: href === '#/todo' ? '去處理' : href === '#/settings' ? '到計算設定修正' : `到第 ${step.num} 步`, href };
+    return { text: `第 ${step.num} 步${step.label}：${step.summary}`, label: href === '#/todo' ? '去處理' : href === '#/settings' ? '到設定修正' : `到第 ${step.num} 步`, href };
   }
   if (open) return { text: `有 ${open} 件待處理`, label: '去處理', href: '#/todo' };
   return { text: '資料都到齊了', label: '看檢核結果', href: '#/overview' };
