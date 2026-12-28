@@ -102,7 +102,12 @@ test('改扣除勾選，各頁說明跟著變', () => {
   assert.ok(subject.includes('只算授課（扣 假日）'));
   assert.ok(!subject.includes('扣考試'));
   s.app.ui.setTab = 'rules';
-  assert.match(String(settingsView(s.app, s.cls, s.result)), /<b>只算授課<\/b><br><span class="small muted">扣 假日<\/span>/);
+  // 設計稿 P09：三種算法並排卡片，照目前勾選列 ✓／—
+  const set = String(settingsView(s.app, s.cls, s.result));
+  const card = set.slice(set.indexOf('<b>只算授課</b>'), set.indexOf('</label>', set.indexOf('<b>只算授課</b>')));
+  assert.match(card, /✓ 假日/);
+  assert.match(card, /— 考試/);
+  assert.match(card, /<span class="sr-only">扣 假日<\/span>/);
 });
 
 test('預警單：預設用正式算法；用別的算法標「參考試算」', () => {

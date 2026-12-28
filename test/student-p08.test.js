@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src = readFileSync(new URL('../app/views/student.js', import.meta.url), 'utf8');
+
+test('學生頁照設計稿 P08：結論列放在姓名下，已達用紅色狀態列寫科數與分數', () => {
+  assert.match(src, /status-bar danger[\s\S]*科已達 1\/3（要 0 分）/);
+  assert.match(src, /status-bar warn[\s\S]*科要預警/);
+  assert.match(src, /各科都沒達預警/);
+});
+
+test('學生頁照設計稿 P08：右上兩顆下載按鈕，各科有缺課長條和 1/3 虛線', () => {
+  assert.match(src, /data-action="slip-dl"[^>]*>\$\{icon\('download', 18\)\}下載預警單/);
+  assert.match(src, /data-action="report-summary"[^>]*>\$\{icon\('download', 18\)\}下載各科總表/);
+  assert.match(src, /gap-third/);
+  assert.match(src, /缺課／總節數<span class="small muted">（虛線＝1\/3）<\/span>/);
+  assert.doesNotMatch(src, /cols stu-main/);   // 匯出卡不再佔右側三分之一
+});

@@ -11,7 +11,7 @@ import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialO
 import { subjectOrder, attendanceOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
-import { coverageNote, moveAlerts } from './movenote.js';
+import { coverageNote, moveAlerts, coverageThrough } from './movenote.js';
 import { effectiveAttendance, cellKey } from '../roll.js';
 import { rowEffect } from '../leavepaste.js';
 import { halfStudentNote } from '../half.js';
@@ -37,7 +37,7 @@ function exportCard(app, st, subs, variant, pend, gate) {
   const repOff = pend ? '缺曠驗算不一致' : gate.reason;
   const row = (title, text, off, buttons) => html`<div class="export-row"><div><b>${title}</b><p class="small muted">${text}</p>${off ? html`<p class="small st-warn">! 現在不能下載：${off}</p>` : ''}</div><div class="actions">${buttons}</div></div>`;
   const two = (action, off, extra) => ['docx', 'xlsx'].map((k) => html`<button class="btn sm" data-action="${action}" ${extra} data-kind="${k}" data-student="${id}" ${off ? 'disabled' : ''}>${icon('download', 16)} ${k === 'docx' ? 'Word' : 'Excel'}</button>`);
-  return html`<section class="card side no-print export-card" aria-label="匯出資料">
+  return html`<section class="card no-print export-card" aria-label="匯出資料">
     <h2>匯出這位學生的資料</h2>
     <p class="small muted">依「${modeLabel(mode)}」${mode === officialOf(app.data) ? '（正式）' : '（參考）'}計算；算法在「各科判定」上方切換。</p>
     ${row('預警單', '通知用：列出達預警與已達 1/3 的科目。', slipOff, two('slip-dl', slipOff, ''))}
@@ -45,6 +45,27 @@ function exportCard(app, st, subs, variant, pend, gate) {
     ${row('證據報告', '每科一份逐節明細，含簽核欄。', repOff, html`<button class="btn sm primary" data-action="report-bundle" data-scope="student" data-student="${id}" ${repOff ? 'disabled' : ''}>${icon('download', 16)} 下載各科（zip）</button><button class="btn sm" data-action="pick-open" data-scope="student" data-student="${id}" ${repOff ? 'disabled' : ''}>挑選科目…</button>`)}
     ${held.length && !pend ? html`<a class="fix-link small" href="#/todo">到「待處理」看暫停原因與處理 ›</a>` : ''}
   </section>`;
+}
+
+/** 設計稿 P08：缺課長條＋1/3 虛線刻度；長條以 1/2 總節數為滿格，虛線落在 2/3 處 */
+function gapBar(m, level) {
+  const full = Math.max(1, m.total / 2);
+  const w = Math.min(100, Math.round((m.numerator / full) * 100));
+  const tone = level === 'reached' ? 'danger' : level === 'near' ? 'warn' : level === 'watch' ? 'info' : '';
+  return html`<div class="gap-bar ${tone}" aria-hidden="true"><i style="width:${w}%"></i><b class="gap-third"></b></div>`;
+}
+
+/** 設計稿 P08：結論放大在姓名下（已達／預警／都未達） */
+function verdictBar(st, mode, variant, pend) {
+  if (pend) return '';
+  const live = st.subjects.filter((s) => !s.hold?.length);
+  const at = (lv) => live.filter((s) => s.modes[mode][variant].level === lv);
+  const reached = at('reached');
+  const near = at('near');
+  const nums = (list) => list.map((s) => `${s.subject} ${s.modes[mode][variant].numerator}／${s.modes[mode][variant].total}`).join('、');
+  if (reached.length) return html`<div class="status-bar danger" role="status"><b>✕ ${reached.length} 科已達 1/3（要 0 分）</b><span>${nums(reached)}</span><span class="small">${near.length ? `另有 ${near.length} 科預警` : '沒有其他科預警'}</span></div>`;
+  if (near.length) return html`<div class="status-bar warn" role="status"><b>! ${near.length} 科要預警（缺課達 1/4）</b><span>${nums(near)}</span></div>`;
+  return html`<div class="status-bar ok" role="status"><b>✓ 各科都沒達預警</b><span>目前沒有要通知的科目。</span></div>`;
 }
 
 /** 學期中轉入、休學、復學（使用者 2026-12-26）：分母與分子都只算在校期間；都沒填＝全學期 */
@@ -99,50 +120,55 @@ export function studentView(app, cls, result, studentId) {
   const trial = mode !== official;
   const gate = reportGate(app, movesConfirmed(app.data));
   const on = (k) => (k === mode ? ' on' : '');
-  const ref = (k) => (k === official || k === mode ? '' : ' ref-col');   // 參考算法預設收起
+  const ref = () => ' ref-col';   // 設計稿 P08：預設只看長條；「看其他算法比較」才展開三種算法
   const TABS = [['subjects', '各科判定'], ['att', '缺曠檢核'], ['leave', `請假紀錄（${st.absences.length}）`]];
   const tabName = { att: '缺曠檢核', leave: '請假紀錄' }[tab] ?? '各科判定';
   const from = backTo(app);
-  const warned = pend ? [] : warnedSubjects(st, mode, variant).filter((s) => !s.hold?.length);
+  const asOf = coverageThrough(app.data, [cls]).map((x) => x.through).filter(Boolean).sort().at(-1)
+    ?? st.absences.map((a) => a.date).sort().at(-1) ?? '';
+  const heldList = st.subjects.filter((s) => s.hold?.length);
+  const slipOff = pend ? '缺曠驗算不一致' : heldList.length ? `${heldList.map((s) => s.subject).join('、')}暫停判定` : '';
+  const sumOff = pend ? '缺曠驗算不一致' : subs.some((sr) => !sr.hold?.length && sr.modes[mode].noExclusion.reached) ? '' : '依所選算法沒有達 1/3 的科目';
   const absences = [...st.absences].sort((a, b) => (b.date + String(b.period).padStart(2, '0')).localeCompare(a.date + String(a.period).padStart(2, '0')));
 
   return html`<div class="page">
-    ${locBar(from, [seatName(st.student), tabName])}
+    <div class="stu-nav no-print">${locBar(from, [seatName(st.student), tabName])}<span class="spacer"></span>
+      ${prev ? html`<a class="btn sm" href="${stuLink(prev)}" data-nav="same" aria-label="上一位：${prev.name}">${icon('left', 16)}上一位：${prev.name}</a>` : ''}
+      ${fromList ? html`<span class="small muted list-pos">第 ${fromList.index + 1}／${fromList.total} 位</span>` : ''}
+      ${next ? html`<a class="btn sm" href="${stuLink(next)}" data-nav="same" aria-label="下一位：${next.name}">下一位：${next.name}${icon('right', 16)}</a>` : ''}
+    </div>
     <div class="page-head">
-      <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${tabName}</h1></div>
+      <div class="ph-main"><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${tabName}</h1><p class="sub">依「${modeLabel(mode)}」${trial ? '（參考試算）' : '（正式）'}${asOf ? `・資料截至 ${fmtDate(asOf, false)}` : ''}</p></div>
       <div class="actions no-print">
-        ${tab === 'subjects' ? html`<button type="button" class="btn export-jump" data-action="export-jump">${icon('download', 18)}匯出資料</button>` : ''}
-        ${prev ? html`<a class="btn" href="${stuLink(prev)}" data-nav="same" aria-label="上一位：${prev.name}">${icon('left', 18)}${prev.name}</a>` : ''}
-        ${fromList ? html`<span class="small muted list-pos">名單第 ${fromList.index + 1}／${fromList.total} 位</span>` : ''}
-        ${next ? html`<a class="btn" href="${stuLink(next)}" data-nav="same" aria-label="下一位：${next.name}">${next.name}${icon('right', 18)}</a>` : ''}
+        ${tab === 'subjects' ? html`<button type="button" class="btn" data-action="slip-dl" data-kind="docx" data-student="${studentId}" ${slipOff ? 'disabled' : ''} title="${slipOff ? `現在不能下載：${slipOff}` : 'Word 檔；Excel 與證據報告在頁面下方'}">${icon('download', 18)}下載預警單</button>
+        <button type="button" class="btn" data-action="report-summary" data-scope="student" data-kind="docx" data-student="${studentId}" ${sumOff ? 'disabled' : ''} title="${sumOff ? `現在不能下載：${sumOff}` : 'Word 檔；Excel 與證據報告在頁面下方'}">${icon('download', 18)}下載各科總表</button>
+        <button type="button" class="btn ghost export-jump" data-action="export-jump">更多下載</button>` : ''}
       </div>
     </div>
     <div class="tabs no-print" role="tablist" aria-label="學生資料">${TABS.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="stuTab" data-value="${k}">${l}</button>`)}</div>
     ${tab === 'att' ? attendanceTab(app, cls, st, att) : ''}
     ${tab === 'subjects' ? html`
-    ${warned.length ? html`<div class="note warn">! ${warned.length} 科缺課達預警門檻以上（${warned.map((s) => `${s.subject}${s.modes[mode][variant].level === 'reached' ? '已達 1/3' : '達預警門檻'}`).join('、')}）。</div>` : ''}
+    ${verdictBar(st, mode, variant, pend)}
     ${gate.note}
     ${pend ? html`<div class="note danger">✕ 這位學生的缺曠驗算不一致（${pend}），各科判定先標「待驗算」，不出報告。<button class="btn ghost sm" data-action="ui" data-key="stuTab" data-value="att">看缺曠檢核</button></div>` : ''}
     ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}
-    <div class="cols stu-main">
-    <section class="card main">
+    <section class="card stu-judge">
       <div class="card-head"><h2>各科判定</h2>${modeTag(app)}</div>
       <div class="scroll ${app.ui.allModes ? '' : 'ref-hidden'}"><table class="t stack stu-subj" data-freeze="1">
-        <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">${GAP_HEAD}（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
+        <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th><th class="gap-col">缺課／總節數<span class="small muted">（虛線＝1/3）</span></th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">${GAP_HEAD}（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
         <tbody>${subs.map((sr) => { const v = verdictView(sr, variant, mode); const m = (k) => sr.modes[k][variant];
-          if (pend) return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 待驗算</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td><td></td></tr>`;
-          if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td>
+          if (pend) return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 待驗算</span></td><td class="muted" data-label="缺課">—</td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td><td></td></tr>`;
+          if (v.cls === 'held') return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 暫停判定</span> <span class="small">${v.text}</span></td><td class="muted" data-label="缺課">—</td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`;
           const elective = result.subjects.find((x) => x.subject === sr.subject)?.elective;
           return html`<tr><td class="td-head">${sr.subject}${elective ? html` <span class="tag">${ELECTIVE_NAMES[elective]}</span><div class="small muted">${ELECTIVE_NOTE}</div>` : ''}</td><td class="td-verdict"><span class="badge v-${v.cls}">${v.badge}</span> <span class="small">${v.text}</span>${uncertainNote(sr, officialOf(app.data), variant) ? html`<div class="small move-mark">▲ ${uncertainNote(sr, officialOf(app.data), variant)}</div>` : sr.notices?.length ? html`<div class="small move-mark">! 調課待處理</div>` : ''}${doubtMark(doubts.get(sr.subject))}</td>
+            <td class="gap-col" data-label="缺課">${gapBar(m(mode), m(mode).level)}<span class="small muted">${m(mode).numerator}／${m(mode).total}${m(mode).numerator ? `・${splitText(m(mode))}` : ''}</span></td>
             ${MODES.map((k) => html`<td class="num td-num${on(k)}${ref(k)}${k !== official ? ' muted' : m(k).reached ? ' t-danger strong' : ''}" data-label="${MODE_SHORT[k]}">${m(k).numerator}／${m(k).total}${m(k).numerator ? html`<div class="small muted td-split">${splitText(m(k))}</div>` : ''}</td>`)}
             <td class="num td-rest" data-label="${GAP_HEAD}">${officialResult(sr, variant, mode).reached ? '已達' : gapCell(officialResult(sr, variant, mode).remaining)}</td>
             <td class="td-end"><a class="btn sm" href="#/subject/${encodeURIComponent(studentId)}/${encodeURIComponent(sr.subject)}">明細</a></td></tr>`; })}</tbody>
       </table></div>
       <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button>${app.ui.allModes ? variantSeg(app.ui) : ''}</div>
     </section>
-    ${exportCard(app, st, subs, variant, pend, gate)}
-    </div>
     <section class="card stu-summary" aria-label="摘要">
       <dl>
         <div><dt>學號</dt><dd>${st.student.studentNo || '—'}</dd></div>
@@ -155,6 +181,7 @@ export function studentView(app, cls, result, studentId) {
     </section>
     ${halfStudentNote(app.data, cls, result, studentId)}
     ${enrollmentCard(app, st)}
+    ${exportCard(app, st, subs, variant, pend, gate)}
     ${coverageNote(app, [cls])}` : ''}
 
     ${tab === 'leave' ? html`<section class="cols">

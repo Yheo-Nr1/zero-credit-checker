@@ -16,6 +16,8 @@ import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats
 
 const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
 export const SETTINGS_TABS = [['rules', '計算規則'], ['remind', '提醒與顯示'], ['school', '學校與報表'], ['import', '匯入與對應'], ['data', '資料與備份']];
+/** 設計稿 P09：左側分頁各附一句用途 */
+export const TAB_DESC = { rules: '算法、扣除、節次', remind: '預警門檻、預設畫面', school: '校名、簽核欄、報表內容', import: '座號、缺曠代碼、科目名稱', data: '備份、整批刪除' };
 /** 舊連結的分頁籤名稱 → 新的五區 */
 export const TAB_ALIAS = { credits: 'rules', report: 'school', backup: 'data' };
 /** 每區有哪些設定（算「已改過」與「本區還原預設」） */
@@ -62,10 +64,18 @@ const changed = (s, key) => (!isChanged(s, key) ? ''
 function officialCard(app) {
   const rules = app.data.settings.modeRules;
   const official = officialOf(app.data);
+  const types = allMarkTypes(app.data);
+  const SPAN = ['分母最小、最嚴格', '分母居中', '分母最大、最寬鬆'];
+  // 設計稿 P09：三種算法並排卡片，扣除項目用 ✓／— 對照（照目前勾選，改勾選跟著變）
   return html`<section class="card">
-      <h2>正式判定依哪一種算法 ${changed(app.data.settings, 'officialMode')}</h2>
-      <p class="small">總覽、各頁、預警單、證據報告與缺課二分之一提示都依這一項。下面寫的扣除內容是目前的勾選，改勾選會跟著變。</p>
-      <div class="rule-summary" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(rules, allMarkTypes(app.data)).map((x) => html`<label class="items-start check"><input class="mt4" type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${x.key}" ${x.key === official ? 'checked' : ''}><span><b>${x.mode}</b><br><span class="small muted">${x.text}</span></span></label>`)}</div>
+      <h2>正式判定用哪一種算法 ${changed(app.data.settings, 'officialMode')}</h2>
+      <div class="mode-pick" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(rules, types).map((x, i) => html`<label class="mode-opt${x.key === official ? ' on' : ''}">
+        <span class="mode-opt-head"><input type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${x.key}" ${x.key === official ? 'checked' : ''}><b>${x.mode}</b>${x.key === official ? html`<span class="pill ok">目前正式</span>` : ''}</span>
+        <span class="small muted">${SPAN[i]}</span>
+        <span class="mode-opt-list small">${Object.entries(types).map(([k, l]) => (rules[x.key].includes(k) ? html`<span>✓ ${l}</span>` : html`<span class="muted">— ${l}</span>`))}</span>
+        <span class="sr-only">${x.text}</span>
+      </label>`)}</div>
+      <p class="small muted">總覽、各頁、預警單與證據報告都依這一項。各類別扣不扣，在下面「不計入總節數的節次」逐項勾選。</p>
     </section>`;
 }
 
@@ -121,6 +131,11 @@ function creditsTab(app, cls, result, scoped = {}) {
 function periodsCard(app) {
   const s = app.data.settings;
   const on = new Set(countedPeriodsOf(s));
+  const list = [...on].sort((a, b) => a - b);
+  const text = list.length && list.every((p, i) => i === 0 || p === list[i - 1] + 1) ? `第 ${list[0]}～${list.at(-1)} 節` : list.map((p) => `第 ${p} 節`).join('、');
+  const open = app.ui.periodsEdit || isChanged(s, 'countedPeriods') || isChanged(s, 'amLast');
+  // 設計稿 P09：平常只一行「計入的節次　第 1～7 節　［修改］」；按修改（或改過）才展開
+  if (!open) return html`<section class="card period-row"><h2>計入的節次</h2><span>${text}・上午到第 ${s.amLast ?? 4} 節</span><button type="button" class="btn sm" data-action="ui" data-key="periodsEdit" data-value="1">修改</button></section>`;
   return html`<section class="card">
       <h2>計入的節次 ${changed(s, 'countedPeriods')}</h2>
       <p class="small muted">勾選的節次才算進總節數與缺課節數（分子分母同一把尺）。預設第 1～7 節；第 0 節、輔導課、課後營隊通常不計。</p>
@@ -247,9 +262,12 @@ export function settingsView(app, cls, result, scoped = {}) {
       attendance: attFileButton(false, '匯入缺曠…'),
     })}`;
   return html`<div class="page">
-    ${stepHead(null, '設定', '修改後所有判定立即重算，報表會記下使用的規則。改過的項目標「已改過」，可以單項或整區還原。')}
-    <div class="tabs big no-print" role="tablist" aria-label="設定">${SETTINGS_TABS.map(([k, l]) => { const c = changedCount(s, k); return html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}">${l}${c ? html` <span class="pill info" title="這區有 ${c} 項改過">● ${c}</span>` : ''}</button>`; })}</div>
+    ${stepHead(null, '設定', '改了會立即重算，報表會記下用的規則；改過的項目可以單項或整區還原。')}
+    <div class="set-layout">
+    <div class="set-nav no-print" role="tablist" aria-label="設定" aria-orientation="vertical">${SETTINGS_TABS.map(([k, l]) => { const c = changedCount(s, k); return html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}"><b>${l}${c ? html` <span class="pill info" title="這區有 ${c} 項改過">● ${c}</span>` : ''}</b><span class="small">${TAB_DESC[k]}</span></button>`; })}</div>
+    <div class="set-body">
     ${n ? html`<div class="note info no-print">● 這區有 ${n} 項不是預設值。<button class="btn sm" data-action="section-reset" data-value="${tab}">${app.ui.armed === armedKey ? '再按一次確定還原' : '這區全部還原預設'}</button></div>` : ''}
     ${body}
+    </div></div>
   </div>`;
 }
