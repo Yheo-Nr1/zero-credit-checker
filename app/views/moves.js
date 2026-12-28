@@ -7,7 +7,7 @@ import { stepHead, choiceCards, fileButton, noteStack } from './shell.js';
 import { trackedKeys, leftoverMovesOf } from '../school.js';
 import { autoSupersededOf } from '../model.js';
 import { scopeTag, scopeLabel, onlyNote } from './scope.js';
-import { resolveMoves, issuedDateOf, sheetLabel } from '../../src/schedule.js';
+import { resolveMoves, issuedDateOf, sheetLabel, buildActualSchedule, daySlots } from '../../src/schedule.js';
 import { noticeKey } from '../../src/move-notices.js';
 import { dates } from '../../src/index.js';
 
@@ -306,9 +306,15 @@ function pendingCard(app, rows) {
   for (const r of list) { const key = `${r.k}|${r.m.sheetId}|${r.m.source ?? ''}`; if (!sheets.has(key)) sheets.set(key, []); sheets.get(key).push(r); }
   const multi = new Set(list.map((r) => r.k)).size > 1 || rows.some((r) => r.k !== list[0].k);
   const fix = app.ui.mvFix;
+  // 問題類型標籤可以篩選（第 7 項）
+  const kindOf = (r) => (r.m.pending ? pendingKind(r.m) : 'conflict');
+  const kinds = [...new Set(list.map(kindOf))];
+  const pick = kinds.includes(app.ui.mvKind) ? app.ui.mvKind : '';
+  const kindName = (k) => (k === 'conflict' ? '同節多課' : k === 'linked' ? '同張單其他筆有問題' : KIND_NAMES[k]);
   return html`<section class="card pending-card" aria-label="待確認的調課">
-    <div class="card-head"><h2 class="title-bar">待確認 ${list.length} 筆</h2><span class="small muted">確認前照原課表計算</span></div>
-    ${[...sheets.values()].map((g) => {
+    <div class="card-head"><h2 class="title-bar">待確認 ${list.length} 筆</h2><span class="small muted">確認前照原課表計算；點一列看那天的課表</span></div>
+    ${kinds.length > 1 ? html`<div class="actions kind-filter no-print" role="group" aria-label="依問題類型篩選"><button type="button" class="chip" data-action="mv-kind" data-value="" aria-pressed="${!pick}">全部 ${list.length}</button>${kinds.map((k) => html`<button type="button" class="chip" data-action="mv-kind" data-value="${k}" aria-pressed="${pick === k}">${kindName(k)} ${list.filter((r) => kindOf(r) === k).length}</button>`)}</div>` : ''}
+    ${[...sheets.values()].filter((g) => !pick || g.some((r) => kindOf(r) === pick)).map((g) => {
       const order = [...g].sort((a, b) => (pendingKind(a.m) === 'linked') - (pendingKind(b.m) === 'linked'));
       const pend = g.filter((r) => r.m.pending);
       return html`<div class="pend-sheet">
@@ -319,23 +325,56 @@ function pendingCard(app, rows) {
             const p = pendingPair(r.m);
             const linked = r.m.pending && pendingKind(r.m) === 'linked';
             const editing = fix?.ck === r.k && fix?.id === r.m.id;
-            return html`<tr class="${isAt(app, r.m) ? 'row-focus' : ''} ${linked ? 'pend-linked' : ''}" ${isAt(app, r.m) ? raw('tabindex="-1"') : ''}><td class="td-full" data-label="原訂 → 改訂">${moveSpan(r.m)}</td>
+            const dayOpen = app.ui.mvDay === `${r.k}|${r.m.id}`;
+            const verOpen = app.ui.mvVer === `${r.k}|${r.m.id}`;
+            return html`<tr class="${isAt(app, r.m) ? 'row-focus' : ''} ${linked ? 'pend-linked' : ''} ${pick && kindOf(r) !== pick ? 'kind-dim' : ''}" ${isAt(app, r.m) ? raw('tabindex="-1"') : ''}><td class="td-full" data-label="原訂 → 改訂"><button type="button" class="link day-toggle" data-action="mv-day" data-value="${r.k}|${r.m.id}" aria-expanded="${dayOpen}">${moveSpan(r.m)} ${dayOpen ? '▴' : '▾'}</button></td>
               <td data-label="單據寫"><span class="${p.table && p.slip !== p.table ? 'diff-mark' : ''}">${p.slip || '—'}</span></td><td data-label="課表是"><span class="${p.table && p.slip !== p.table ? 'diff-mark' : ''}">${p.table || '—'}</span></td>
-              <td data-label="問題">${r.m.pending ? html`<span class="tag">${linked ? '同張單其他筆有問題' : KIND_NAMES[pendingKind(r.m)]}</span>${versionCompare(r)}` : html`<span class="tag">同節多課</span>`}</td>
-              <td class="td-full"><div class="actions no-print">${r.m.pending ? html`<button class="btn sm primary" data-action="move-confirm-one" data-ck="${r.k}" data-id="${r.m.id}">只套用這一筆</button><button class="btn sm" data-action="move-fix" data-ck="${r.k}" data-id="${r.m.id}">修正後套用…</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${r.k}" data-id="${r.m.id}">取消調課</button></div></td></tr>
-              ${editing ? fixRow(fix) : ''}`;
+              <td data-label="問題"><span class="tag">${kindName(kindOf(r))}</span></td>
+              <td class="td-full"><div class="actions no-print">${r.m.pending ? html`<button class="btn sm primary" data-action="move-fix" data-ck="${r.k}" data-id="${r.m.id}">修正後套用…</button><button class="btn sm" data-action="move-confirm-one" data-ck="${r.k}" data-id="${r.m.id}">只套用這一筆</button>${(r.sc.timetableVersions ?? []).length > 1 ? html`<button class="btn sm" data-action="mv-ver" data-value="${r.k}|${r.m.id}" aria-expanded="${verOpen}">換一版課表比對</button>` : ''}` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${r.k}" data-id="${r.m.id}">取消調課</button></div></td></tr>
+              ${editing ? fixRow(fix) : ''}${verOpen ? html`<tr class="sub-row"><td colspan="5">${versionCompare(r)}</td></tr>` : ''}${dayOpen ? html`<tr class="sub-row"><td colspan="5">${dayTables(app, r, rows)}</td></tr>` : ''}`;
           })}</tbody></table></div></div>`;
     })}
   </section>`;
 }
 
-/** 換一版課表比對（第 7 項）：列出各版課表這一節是什麼科目，對得上的打勾 */
+/** 換一版課表比對（第 7 項）：列出各版課表在原訂、改訂兩節是什麼科目，和單據對得上的那一版可以直接照它套用 */
 function versionCompare(r) {
   const vs = r.sc.timetableVersions ?? [];
   if (vs.length < 2 || !r.m.from?.date) return '';
-  const wd = new Date(`${r.m.from.date}T00:00:00Z`).getUTCDay();
-  const at = vs.map((v) => { const c = v.cells?.[wd]?.[r.m.from.period]; return { label: v.label, subject: c?.subject ?? c?.odd?.subject ?? c?.even?.subject ?? '' }; });
-  return html`<div class="small ver-cmp">各版課表這一節：${at.map((x) => html`<span class="${x.subject && String(r.m.subject ?? '').length && x.subject.includes(r.m.subject) ? 'strong' : 'muted'}">${x.label} ${x.subject || '沒課'}</span> `)}</div>`;
+  const subjectAt = (v, slot) => {
+    if (!slot?.date) return '';
+    const wd = new Date(`${slot.date}T00:00:00Z`).getUTCDay();
+    const c = v.cells?.[wd]?.[slot.period];
+    return c?.subject ?? c?.odd?.subject ?? c?.even?.subject ?? '';
+  };
+  const want = String(r.m.subject ?? '');
+  const fits = (x) => !!want && !!x && (x.includes(want) || want.includes(x));
+  return html`<div class="ver-cmp"><table class="t compact"><thead><tr><th>課表版本</th><th>原訂那節</th><th>改訂那節</th><th></th></tr></thead><tbody>
+    ${vs.map((v) => { const a = subjectAt(v, r.m.from); const b = subjectAt(v, r.m.to); const ok = fits(a);
+      return html`<tr class="${ok ? 'ver-fit' : ''}"><td>${v.label ?? v.id}<div class="small muted">${fmtDate(v.startDate, false)}～${fmtDate(v.endDate, false)}</div></td><td>${ok ? '✓ ' : ''}${a || '沒課'}</td><td>${b || '沒課'}</td>
+        <td>${ok ? html`<button class="btn sm" data-action="move-confirm-one" data-ck="${r.k}" data-id="${r.m.id}">照這版套用</button>` : ''}</td></tr>`; })}
+  </tbody></table><p class="small muted">單據寫「${want || '（沒寫科目）'}」；打勾的版本和單據對得上，可能是照舊課表開的單。</p></div>`;
+}
+
+/** 點一列看那天的小課表（第 7 項）：這班當天套用前、套用後各節，標出移走與移入的位置 */
+function dayTables(app, r, rows) {
+  const sc = r.sc;
+  if (!sc?.timetableVersions?.length || !app.data.semester?.startDate) return html`<p class="small muted">這班沒有課表，看不到那天的課。</p>`;
+  const applied = autoSupersededOf(app.data, sc).moves.filter((m) => !m.pending && !m.cancelled && m.id !== r.m.id);
+  const dayMarks = app.data.school.calendar?.dayMarks ?? [];
+  const build = (moves) => buildActualSchedule({ semester: app.data.semester, timetableVersions: sc.timetableVersions, moves, dayMarks });
+  let before, after;
+  try { before = build(applied); after = build([...applied, { ...r.m, pending: false }]); } catch { return ''; }
+  const days = [...new Set([r.m.from?.date, r.m.to?.date].filter(Boolean))];
+  const mark = (date, p) => (r.m.from?.date === date && String(r.m.from.period) === String(p) ? 'out' : r.m.to?.date === date && String(r.m.to.period) === String(p) ? 'in' : '');
+  return html`<div class="day-pair">${days.map((date) => {
+    const b = new Map(daySlots(before, date).map((x) => [String(x.period), x]));
+    const a = new Map(daySlots(after, date).map((x) => [String(x.period), x]));
+    const periods = [...new Set([...b.keys(), ...a.keys()])].sort((x, y) => Number(x) - Number(y));
+    return html`<table class="t compact day-t"><caption>${r.name ?? ''} ${fmtDate(date)}</caption><thead><tr><th>節</th><th>套用前</th><th>套用後</th></tr></thead><tbody>
+      ${periods.map((p) => { const k = mark(date, p); return html`<tr class="${k ? `slot-${k}` : ''}"><th scope="row">${periodLabel(p)}</th><td>${b.get(p)?.subject ?? '—'}</td><td>${a.get(p)?.subject ?? '—'}${k === 'out' ? html` <span class="small">（移走）</span>` : k === 'in' ? html` <span class="small">（移入）</span>` : ''}</td></tr>`; })}
+    </tbody></table>`;
+  })}</div>`;
 }
 
 /** 修正後套用：就地改科目、日期、節次 */

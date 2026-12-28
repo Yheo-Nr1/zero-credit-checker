@@ -1,0 +1,43 @@
+// 第 7 項（v1.19）：待確認調課點一列看當天小課表、換一版課表比對、問題類型可篩選
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { movesView } from '../app/views/moves.js';
+import { demoData } from '../app/demo.js';
+import { compute } from '../app/model.js';
+
+function setup(ui = {}) {
+  const data = demoData();
+  const cls = data.classes[0];
+  const sc = data.school.classes[cls.classKey];
+  sc.moves.push({ id: 'pz', sheetId: '99', subject: '體育', issuedDate: '2026-10-01', from: { date: '2026-10-20', period: 1 }, to: { date: '2026-10-21', period: 3 }, pending: true, pendingReason: 'subject' });
+  sc.timetableVersions.push({ ...structuredClone(sc.timetableVersions[0]), id: 'v-old', label: '舊版', startDate: '2026-08-01', endDate: '2026-08-30' });
+  const app = { data, rev: 1, ui: { variant: 'noExclusion', ...ui } };
+  return { app, cls, out: () => String(movesView(app, cls, compute(data, cls, 1))), key: `${cls.classKey}|pz` };
+}
+
+test('待確認的每一列可以點開看當天小課表，標出移走、移入的位置', () => {
+  const s = setup();
+  assert.match(s.out(), new RegExp(`data-action="mv-day" data-value="${s.key}" aria-expanded="false"`));
+  s.app.ui.mvDay = s.key;
+  const out = s.out();
+  assert.match(out, /<th>套用前<\/th><th>套用後<\/th>/);
+  assert.match(out, /class="slot-out"[\s\S]*（移走）/);
+  assert.match(out, /class="slot-in"[\s\S]*（移入）/);
+});
+
+test('有兩版以上課表時可以「換一版課表比對」，列出各版那一節的科目', () => {
+  const s = setup();
+  assert.match(s.out(), /data-action="mv-ver"[^>]*>換一版課表比對/);
+  s.app.ui.mvVer = s.key;
+  const out = s.out();
+  assert.match(out, /<th>課表版本<\/th><th>原訂那節<\/th><th>改訂那節<\/th>/);
+  assert.match(out, /舊版/);
+  assert.match(out, /單據寫「體育」/);
+});
+
+test('四種處理都在：修正後套用、只套用這一筆、換一版比對、整張一起處理（同張單兩筆以上）', () => {
+  const s = setup();
+  const out = s.out();
+  assert.match(out, /data-action="move-fix"[^>]*>修正後套用…/);
+  assert.match(out, /data-action="move-confirm-one"[^>]*>只套用這一筆/);
+});

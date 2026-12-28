@@ -1382,3 +1382,13 @@ table.t.moves-t td .actions { gap: 6px; }
 .cal-chip.pending { border-left-color: var(--warn); background: var(--warn-soft); }
 .cal-chip.off { border-left-color: var(--line); opacity: .75; }
 .cal-chip:hover, .cal-chip:focus-visible { border-color: var(--select); }
+
+/* 第 7 項：待確認調課的當天小課表、換版比對、問題類型篩選 */
+.kind-filter { margin: 4px 0 8px; }
+.pend-t tr.kind-dim { opacity: .5; }
+.pend-t .sub-row > td { background: var(--surface-sunk); }
+.day-pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.day-t caption { text-align: left; font-weight: 700; padding: 4px 0; }
+.day-t tr.slot-out td:last-child { background: var(--warn-soft); color: var(--warn-text); }
+.day-t tr.slot-in td:last-child { background: var(--select-soft); font-weight: 700; }
+.ver-cmp tr.ver-fit td { background: var(--select-soft); }
