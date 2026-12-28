@@ -3,7 +3,7 @@ import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES,
 import { attachOtherRecords, attendanceFor, attendanceSignature, importStamps, reconcileAttendance } from './attendance.js';
 import { inRange } from '../src/attendance/merge.js';
 import { normalizeLeaveType } from '../src/constants.js';
-import { issuedDateOf } from '../src/schedule.js';
+import { issuedDateOf, autoSupersede } from '../src/schedule.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
 import { applyMoveNotices, moveNotices, isMoveProblem } from '../src/move-notices.js';
@@ -257,8 +257,35 @@ export function timetableOf(data, cls) {
 
 /** 調課：預設排除「待確認」的（pending），引擎不套用；withPending 給檢視用 */
 export function movesOf(data, cls, { withPending = false } = {}) {
-  const list = schoolClassOf(data, cls)?.moves ?? [];
+  const list = autoSupersededOf(data, schoolClassOf(data, cls)).moves;
   return withPending ? list : list.filter((m) => !m.pending);
+}
+
+/**
+ * 後發的調課自動取代先前不一致的調課（第 9 項，src/schedule.js autoSupersede）。
+ * 回傳的 moves 和原本一筆對一筆：被取代的是複本（cancelled、autoReplacedBy），原存檔不動；按「恢復」設 keep 後就不再自動取代。
+ * 資料沒變就用上次的結果（每次重畫都會問）。
+ */
+const autoMemo = new WeakMap();   // 全校課表的一班 → { sig, value }
+export function autoSupersededOf(data, sc) {
+  const list = sc?.moves ?? [];
+  if (!list.length || !data.semester?.startDate || !data.semester?.endDate) return { moves: list, replaced: [] };
+  const live = list.filter((m) => !m.pending);
+  const dayMarks = (data.school?.calendar?.dayMarks ?? []).filter((m) => m.type === 'makeup');
+  const semester = { startDate: data.semester.startDate, endDate: data.semester.endDate };
+  const sig = JSON.stringify([semester, sc.timetableVersions, list, dayMarks]);
+  const hit = autoMemo.get(sc);
+  if (hit?.sig === sig) return hit.value;
+  let value = { moves: list, replaced: [] };
+  try {
+    const r = autoSupersede({ semester, timetableVersions: sc.timetableVersions ?? [], moves: live, dayMarks });
+    if (r.replaced.length) {
+      const swap = new Map(live.map((m, i) => [m, r.moves[i]]));
+      value = { moves: list.map((m) => swap.get(m) ?? m), replaced: r.replaced };
+    }
+  } catch { /* 算不出來就照原樣，引擎會另外列出錯誤 */ }
+  autoMemo.set(sc, { sig, value });
+  return value;
 }
 
 export { issuedDateOf };

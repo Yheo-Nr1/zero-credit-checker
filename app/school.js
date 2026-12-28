@@ -4,7 +4,7 @@ import { mergeImport, markKey, isImported } from './calendar-list.js';
 import { importers } from '../src/index.js';
 import { classKey, termYearFor, nearestYearDate, ymd, toHalfWidth } from '../src/import/common.js';
 import { leftoverMoves } from '../src/schedule.js';
-import { newClass, ensureSchoolClass, trackedStudents, marksOf, normalizeData, uid as makeId } from './model.js';
+import { newClass, ensureSchoolClass, trackedStudents, marksOf, normalizeData, uid as makeId, autoSupersededOf } from './model.js';
 
 /** 課表匯入預覽的「檢核」欄預設：已在檢核的班級勾；尚無任何班級時全不勾（2026-12-11 調度員決定） */
 export function defaultTimetableChoice(data, tt) {
@@ -548,7 +548,8 @@ export function leftoverMovesOf(data, ck) {
   if (!sc?.moves?.length || !sc.timetableVersions?.length || !startDate || !endDate || startDate > endDate) return [];
   const cls = data.classes.find((c) => c.classKey === ck) ?? { classKey: ck, name: sc.className, grade: null };
   const { dayMarks } = marksOf(data, cls);
-  return leftoverMoves({ semester: { startDate, endDate }, timetableVersions: sc.timetableVersions, moves: sc.moves.filter((m) => !m.pending), dayMarks });
+  // 已被後發的單自動取代的（第 9 項）不再提示
+  return leftoverMoves({ semester: { startDate, endDate }, timetableVersions: sc.timetableVersions, moves: autoSupersededOf(data, sc).moves.filter((m) => !m.pending), dayMarks });
 }
 
 /** 「整張不套用」：待確認的幾筆記成取消（之後可在調課紀錄按「恢復」） */

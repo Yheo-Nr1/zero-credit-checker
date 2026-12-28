@@ -1,7 +1,7 @@
 // 實際課表還原：課表版本 → 單雙週 → 補課日 → 調課（逐筆）
 import { weekdayOf, eachDay, weekIndex, mondayOf, isValidDate } from './date.js';
 import { toHalfWidth } from './import/common.js';
-import { pairSheets, groupSheets, orderDateOf, issuedDateOf, rowCancelled } from './slips.js';
+import { pairSheets, groupSheets, orderDateOf, issuedDateOf, rowCancelled, sheetOrderOf } from './slips.js';
 
 export { issuedDateOf };
 
@@ -189,6 +189,8 @@ export function buildActualSchedule(input) {
       entry.replacedBy = { id: r.by.id, sheetId: r.by.sheetId, to: r.by.to, issuedDate: issuedDateOf(r.by), cancelled: !!r.by.cancelled };
       return;
     }
+    // 後發的單自動取代先前不一致的調課（2026-12-28 第 9 項，見 autoSupersede）：不計算，紀錄保留、可恢復
+    if (mv.autoReplacedBy) { entry.status = 'superseded'; entry.auto = true; entry.replacedBy = mv.autoReplacedBy; return; }
     if (mv.cancelled) { entry.status = 'cancelled'; return; }
     const bad = [mv.from?.date, mv.to?.date].filter((d) => !isValidDate(d ?? ''));
     if (bad.length || mv.from?.period == null || mv.to?.period == null) {
@@ -490,6 +492,74 @@ export function leftoverMoves(input) {
     }
   }
   return out;
+}
+
+/** 調課的先後：發單日 → 張次 → 匯入列序（第 9 項）。沒有日期的（手動登記）不參與自動取代 */
+const rankOf = (m, i) => [orderDateOf(m) ?? '', sheetOrderOf(m), i];
+const laterThan = (a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || a[2] - b[2];
+
+/**
+ * 後來的調課跟先前的不一致，就是調課有變動（使用者 2026-12-28 第 9 項通案規則）：
+ * 兩張不同的單把課調進同一節（同節多課）時，用較晚的單取代較早的那一筆，不論單據有沒有註明原因。
+ * - 先後：發單日 → 張次 → 匯入列序。
+ * - 被取代的舊調課不計算（回傳的複本標 cancelled、autoReplacedBy），新的那筆標 autoReplaces；原資料不動，畫面可「恢復」（keep）。
+ * - 同一張單內部自己衝突（沒有先後）、牽涉沒有日期的手動登記，或取代後會生出新的錯誤（換課鏈斷掉）：都不自動處理，照舊列待確認。
+ *   取消一筆會讓同一張舊單的其他列出錯時，把那些列一起取代（整條換課鏈一起作廢）。
+ * @returns {{ moves: object[], replaced: Array<{ loser: object, winner: object }> }}
+ */
+export function autoSupersede(input) {
+  const moves = input.moves ?? [];
+  const index = new Map(moves.map((m, i) => [m, i]));
+  const byId = new Map(moves.map((m) => [m.id, m]));
+  const sheetOf = (m) => (m.sheetId && m.sheetId !== '人工' ? `${m.source ?? ''}|${m.sheetId}|${m.className ?? ''}` : null);
+  const eligible = (m) => m && !m.keep && !m.pending && !m.cancelled && !!orderDateOf(m) && !!sheetOf(m);
+  const losers = new Map();   // 舊調課 → 取代它的新調課
+  const apply = (set) => moves.map((m) => (set.has(m) ? { ...m, cancelled: true } : m));
+  const errorsOf = (s) => s.anomalies.filter((a) => a.severity === 'error');
+  const keyOf = (a) => `${a.code}|${a.date ?? ''}|${a.period ?? ''}|${a.code === 'move_target_conflict' ? '' : a.moveId ?? ''}`;
+  for (let round = 0; round < 8; round++) {
+    const sched = buildActualSchedule({ ...input, moves: apply(losers) });
+    const had = new Set(errorsOf(sched).map(keyOf));
+    let changed = false;
+    for (const c of sched.anomalies.filter((a) => a.code === 'move_target_conflict')) {
+      const occ = [...new Set(c.relatedIds ?? [])].map((id) => byId.get(id)).filter((m) => m && !losers.has(m));
+      if (occ.length < 2 || !occ.every(eligible)) continue;
+      const winner = occ.reduce((a, b) => (laterThan(rankOf(b, index.get(b)), rankOf(a, index.get(a))) > 0 ? b : a));
+      const older = occ.filter((m) => m !== winner && sheetOf(m) !== sheetOf(winner));
+      // 撞在一起的有同一張單的兩列：沒有先後，留待確認
+      if (older.length !== occ.length - 1) continue;
+      // 取代後不能生出新的錯誤；會的話把同一張舊單牽連到的列一起取代，還是不行就不動
+      const set = new Set(older);
+      let ok = false;
+      for (let k = 0; k < 6; k++) {
+        const trial = new Set([...losers.keys(), ...set]);
+        const fresh = errorsOf(buildActualSchedule({ ...input, moves: apply(trial) })).filter((a) => !had.has(keyOf(a)));
+        if (!fresh.length) { ok = true; break; }
+        const oldSheets = new Set([...set].map(sheetOf));
+        const touched = (m) => fresh.some((a) => a.moveId === m.id || a.moveIds?.includes(m.id) || a.relatedIds?.includes(m.id)
+          || (a.date === m.to?.date && a.period === periodKey(m.to?.period)) || (a.date === m.from?.date && a.period === periodKey(m.from?.period)));
+        const more = moves.filter((m) => !set.has(m) && !losers.has(m) && eligible(m) && oldSheets.has(sheetOf(m)) && touched(m)
+          && laterThan(rankOf(winner, index.get(winner)), rankOf(m, index.get(m))) > 0);
+        if (!more.length) break;
+        for (const m of more) set.add(m);
+      }
+      if (!ok) continue;
+      for (const m of set) losers.set(m, winner);
+      changed = true;
+      break;   // 課表變了，重新找衝突
+    }
+    if (!changed) break;
+  }
+  if (!losers.size) return { moves, replaced: [] };
+  const tag = (m) => ({ id: m.id, sheetId: m.sheetId ?? null, issuedDate: orderDateOf(m), label: sheetLabel(m) });
+  const replacesOf = new Map();
+  for (const [loser, winner] of losers) {
+    if (!replacesOf.has(winner)) replacesOf.set(winner, []);
+    replacesOf.get(winner).push(tag(loser));
+  }
+  const out = moves.map((m) => (losers.has(m) ? { ...m, cancelled: true, autoReplacedBy: tag(losers.get(m)) }
+    : replacesOf.has(m) ? { ...m, autoReplaces: replacesOf.get(m) } : m));
+  return { moves: out, replaced: [...losers].map(([loser, winner]) => ({ loser, winner })) };
 }
 
 /** 取出某一天的實際課表（依節次排序） */

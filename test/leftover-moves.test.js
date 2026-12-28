@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leftoverMoves, buildActualSchedule } from '../src/schedule.js';
-import { leftoverMovesOf, cancelMoves, applyMovesImport } from '../app/school.js';
+import { leftoverMovesOf, applyMovesImport } from '../app/school.js';
 import { emptyData, newClass, classView, compute } from '../app/model.js';
 import { movesView } from '../app/views/moves.js';
 import { freshUi } from '../app/ui.js';
@@ -59,21 +59,17 @@ function data() {
 }
 const conflicts = (d, c) => compute(d, c, Math.random()).anomalies.filter((a) => a.code === 'move_target_conflict').length;
 
-test('畫面提示一鍵取消；取消後判定不再暫停，重匯舊單不會復活', () => {
+test('第 9 項起：舊單剩下的列由後發的單自動取代，不再要使用者一鍵取消；重匯舊單也不會復活', () => {
   const { d, c } = data();
-  assert.equal(conflicts(d, c), 1);
-  const html = String(movesView({ data: d, ui: freshUi(), rev: 1 }, classView(d, c), null));
-  assert.match(html, /data-action="move-cancel-leftover"/);
-  assert.match(html, /取消這 1 筆舊調課/);
-  const [g] = leftoverMovesOf(d, c.classKey);
-  assert.equal(cancelMoves(d, c.classKey, g.moves.map((m) => m.id)), 1);
-  assert.equal(conflicts(d, c), 0);
+  assert.equal(conflicts(d, c), 0, '後發的單自動取代，不再同節多課');
   assert.deepEqual(leftoverMovesOf(d, c.classKey), []);
-  assert.doesNotMatch(String(movesView({ data: d, ui: freshUi(), rev: 2 }, classView(d, c), null)), /move-cancel-leftover/);
+  const html = String(movesView({ data: d, ui: freshUi(), rev: 1 }, classView(d, c), null));
+  assert.doesNotMatch(html, /move-cancel-leftover/);
+  assert.equal(d.school.classes[c.classKey].moves.find((m) => m.id === 'a1').cancelled, undefined, '原存檔不動');
 
   const preview = { sheets: [{ classKey: c.classKey, className: '甲班', id: '甲1@2026-09-01', issuedDate: '2026-09-01', moves: SWAP.map(({ id, subject, from, to }) => ({ id, subject, from, to })) }] };
   applyMovesImport(d, preview, { results: SWAP.map((m) => ({ moveId: m.id, status: 'ok', accepted: true })) }, { fileName: 'x.docx' });
-  assert.equal(d.school.classes[c.classKey].moves.find((m) => m.id === 'a1').cancelled, true);
+  assert.equal(conflicts(d, c), 0);
 });
 
 test('沒設定學期或沒有課表時不提示也不出錯', () => {

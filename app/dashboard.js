@@ -7,7 +7,7 @@ import { buildWarningSlip } from '../src/report/warning.js';
 import { coverRanges } from '../src/attendance/index.js';
 import { officialModeOf } from '../src/constants.js';
 import { monthDay as md } from '../src/date.js';
-import { compute, canCompute, readableDates, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
+import { compute, canCompute, readableDates, trackedClasses, trackedStudents, schoolClassOf, timetableOf, marksOf, movesOf, autoSupersededOf, moveSummary, normGrade, addDays, weekdayOf, eachDay } from './model.js';
 import { overlayOf, rollAbsences } from './roll.js';
 import { mergedAttendance } from './attendance.js';
 import { listEntries, gradeOfName, isImported } from './calendar-list.js';
@@ -232,7 +232,7 @@ function unappliedMoveIds(data) {
   for (const sc of Object.values(data.school?.classes ?? {})) {
     if (!sc.moves?.length) continue;
     try {
-      const s = buildActualSchedule({ semester: data.semester, timetableVersions: sc.timetableVersions, moves: sc.moves.filter((m) => !m.pending), dayMarks: data.school.calendar?.dayMarks ?? [] });
+      const s = buildActualSchedule({ semester: data.semester, timetableVersions: sc.timetableVersions, moves: autoSupersededOf(data, sc).moves.filter((m) => !m.pending), dayMarks: data.school.calendar?.dayMarks ?? [] });
       for (const x of s.moveLog) if (UNAPPLIED_MOVES.has(x.status)) out.add(x.id);
     } catch { /* 沒有學期起訖：分不出套不套得上 */ }
   }
