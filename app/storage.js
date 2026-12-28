@@ -2,7 +2,20 @@
 // 不支援的瀏覽器改用「手動存檔」：開啟／下載 JSON 檔。
 // 瀏覽器內部儲存（IndexedDB）只記住「是哪個資料夾」的授權代號，不放任何資料。
 
-export const DATA_FILE = '0學分資料.json';
+export const DATA_FILE = '0學分資料.json';   // 舊版：一個資料夾一份（第 21 項起改成一學期一份，打開時自動轉換）
+/** 第 21 項：學期檔名 0學分資料-115-1.json */
+export const termFileName = (key) => `0學分資料-${key}.json`;
+const TERM_FILE_RE = /^0學分資料-(\d{2,3}-[12])\.json$/;
+/** 檔名是學期檔就回傳學期代號（115-1），否則 null */
+export function termOfFile(name) {
+  const m = TERM_FILE_RE.exec(String(name ?? ''));
+  return m ? m[1] : null;
+}
+/** 學期代號由新到舊排序（115-2 在 115-1 前面） */
+export function sortTermKeys(keys) {
+  const n = (k) => { const [y, t] = k.split('-').map(Number); return y * 10 + t; };
+  return [...new Set(keys)].sort((a, b) => n(b) - n(a));
+}
 export const BACKUP_DIR = '備份';
 export const FORMAT = 'zero-credit-checker';
 export const SCHEMA_VERSION = 1;
@@ -39,11 +52,18 @@ export function serialize(data, opts) {
 }
 
 function pad(n) { return String(n).padStart(2, '0'); }
-/** 備份檔名：0學分資料-20261205-160233.json（本地時間） */
-export function backupName(d) {
-  return `0學分資料-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.json`;
+/** 備份檔名：0學分資料-20261205-160233.json（本地時間）；學期檔的備份帶學期：0學分資料-115-1-20261205-160233.json */
+export function backupName(d, term = null) {
+  return `0學分資料-${term ? `${term}-` : ''}${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.json`;
 }
-const BACKUP_RE = /^0學分資料-\d{8}-\d{6}\.json$/;
+const BACKUP_RE = /^0學分資料-(?:(\d{2,3}-[12])-)?\d{8}-\d{6}\.json$/;
+/** 備份檔屬於哪個學期；舊版（不帶學期）回傳 null，不是備份檔回傳 undefined */
+export function termOfBackup(name) {
+  const m = BACKUP_RE.exec(String(name ?? ''));
+  return m ? m[1] ?? null : undefined;
+}
+/** 舊版存檔轉成學期檔時，原檔留在備份資料夾的檔名（不會被自動清掉） */
+export const legacyBackupName = (d) => `0學分資料-轉換前-${backupName(d).slice(6)}`;
 
 async function writeText(dir, name, text) {
   const fh = await dir.getFileHandle(name, { create: true });
@@ -61,8 +81,10 @@ async function readText(dir, name) {
 
 /** 資料夾存放：讀、寫、備份 */
 export class FolderStore {
-  constructor(dirHandle, { keepBackups = DEFAULT_KEEP_BACKUPS, backupIntervalMs = DEFAULT_BACKUP_INTERVAL_MS, now = () => new Date(), appVersion = '' } = {}) {
+  constructor(dirHandle, { file = DATA_FILE, keepBackups = DEFAULT_KEEP_BACKUPS, backupIntervalMs = DEFAULT_BACKUP_INTERVAL_MS, now = () => new Date(), appVersion = '' } = {}) {
     this.dir = dirHandle;
+    this.file = file;                      // 這個存放讀寫的檔名（學期檔或舊版單一檔）
+    this.term = termOfFile(file);          // 學期代號；舊版單一檔為 null
     this.keepBackups = keepBackups;
     this.backupIntervalMs = backupIntervalMs;
     this.now = now;
@@ -91,7 +113,7 @@ export class FolderStore {
 
   /** 磁碟上目前的資料檔內容；沒有檔案時回傳 null */
   async readCurrent() {
-    try { return await readText(this.dir, DATA_FILE); } catch (e) {
+    try { return await readText(this.dir, this.file); } catch (e) {
       if (e && e.name === 'NotFoundError') return null;
       throw e;
     }
@@ -110,8 +132,8 @@ export class FolderStore {
     const due = this.lastBackupAt === null || now - this.lastBackupAt >= this.backupIntervalMs;
     const name = disk && (due || changed) ? await this.backup(disk, now) : null;
     const text = serialize(data, { now, appVersion: this.appVersion });
-    await writeText(this.dir, DATA_FILE, text);
-    const back = await readText(this.dir, DATA_FILE);
+    await writeText(this.dir, this.file, text);
+    const back = await readText(this.dir, this.file);
     this.lastText = back;
     if (back !== text) throw new Error('存檔後讀回的內容不一致，請改用「匯出備份檔」。');
     return { savedAt: now, ...(changed ? { conflict: name } : {}) };
@@ -132,8 +154,8 @@ export class FolderStore {
     // 同一秒內備份兩次（兩個分頁輪流存）：往後找沒用過的時間，不蓋掉前一份
     const used = new Set(await this.listBackups());
     let at = now;
-    while (used.has(backupName(at))) at = new Date(at.getTime() + 1000);
-    const name = backupName(at);
+    while (used.has(backupName(at, this.term))) at = new Date(at.getTime() + 1000);
+    const name = backupName(at, this.term);
     await writeText(bdir, name, text);
     this.lastBackupAt = now;
     await this.pruneBackups(bdir);
@@ -144,14 +166,15 @@ export class FolderStore {
     let bdir;
     try { bdir = await this.dir.getDirectoryHandle(BACKUP_DIR); } catch { return []; }
     const names = [];
-    for await (const [name, h] of bdir.entries()) if (h.kind === 'file' && BACKUP_RE.test(name)) names.push(name);
+    // 只列這個學期的備份（舊版單一檔就列不帶學期的）：清理時不會刪到別學期的備份
+    for await (const [name, h] of bdir.entries()) if (h.kind === 'file' && termOfBackup(name) === this.term) names.push(name);
     return names.sort().reverse();   // 新的在前（檔名即時間）
   }
 
   /** 留最近 keepBackups 份；更早的每天留第一份，保留 DAILY_BACKUP_DAYS 天（連續操作一兩小時就會用完最近幾份） */
   async pruneBackups(bdir) {
     const names = await this.listBackups();
-    const dayOf = (n) => n.slice(6, 14);   // 0學分資料-20261205-…
+    const dayOf = (n) => n.slice(-20, -12);   // …-20261205-160233.json
     const limit = new Date(this.now());
     limit.setDate(limit.getDate() - DAILY_BACKUP_DAYS);
     const oldest = dayOf(backupName(limit));
@@ -163,10 +186,46 @@ export class FolderStore {
   }
 
   async loadBackup(name) {
-    if (!BACKUP_RE.test(name)) throw new Error('備份檔名不正確。');
+    if (termOfBackup(name) === undefined) throw new Error('備份檔名不正確。');
     const bdir = await this.dir.getDirectoryHandle(BACKUP_DIR);
     return unwrap(await readText(bdir, name)).data;
   }
+}
+
+// ---- 學期檔（第 21 項）----
+
+/** 資料夾裡有哪些學期檔（新的在前），以及有沒有舊版單一檔 */
+export async function listTermFiles(dir) {
+  const keys = [];
+  let legacy = false;
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind !== 'file') continue;
+    if (name === DATA_FILE) legacy = true;
+    const k = termOfFile(name);
+    if (k) keys.push(k);
+  }
+  return { keys: sortTermKeys(keys), legacy };
+}
+
+/**
+ * 舊版單一檔轉成學期檔：原檔先複製到「備份／0學分資料-轉換前-….json」，寫入學期檔並讀回確認，最後才刪掉原檔。
+ * 那個學期的檔已經存在就不覆蓋，只把舊檔移到備份（避免兩份打架）。任何一步失敗就丟錯，原檔不動。
+ */
+export async function migrateLegacyFile(dir, key, { now = new Date() } = {}) {
+  const text = await readText(dir, DATA_FILE);
+  unwrap(text);   // 壞掉的檔不轉
+  const bdir = await dir.getDirectoryHandle(BACKUP_DIR, { create: true });
+  await writeText(bdir, legacyBackupName(now), text);
+  if ((await readText(bdir, legacyBackupName(now))) !== text) throw new Error('舊存檔備份後讀回不一致');
+  const file = termFileName(key);
+  let exists = true;
+  try { await dir.getFileHandle(file); } catch { exists = false; }
+  if (!exists) {
+    await writeText(dir, file, text);
+    if ((await readText(dir, file)) !== text) throw new Error('轉成學期檔後讀回不一致');
+  }
+  await dir.removeEntry(DATA_FILE);
+  return { file, existed: exists };
 }
 
 /**

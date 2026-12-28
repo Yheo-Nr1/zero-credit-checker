@@ -48,9 +48,9 @@ export function setupView(app, { folderAccess }) {
       : '這個瀏覽器不能直接存到資料夾，改完按右上角「下載存檔」。要自動存檔請用電腦版 Chrome 或 Edge。',
     newBtn, !recalled);
   const resume = entry('resume', '用過了', 'info', '接著之前的工作',
-    !fs ? html`開啟之前下載的 <code>0學分資料.json</code>。`
+    !fs ? html`開啟之前下載的存檔（例如 <code>0學分資料-115-1.json</code>）。`
       : recalled ? '瀏覽器詢問能否存取時按「允許」。兩台電腦不要同時開同一份。'
-      : html`開啟放有 <code>0學分資料.json</code> 的資料夾。兩台電腦不要同時開同一份。`,
+      : html`開啟放有學期檔（例如 <code>0學分資料-115-1.json</code>）的資料夾；舊版的 <code>0學分資料.json</code> 會自動改成學期檔。兩台電腦不要同時開同一份。`,
     !fs ? openBtn : recalled
       ? html`<button class="btn primary" data-action="use-recalled">開啟上次的資料夾（${app.recalled.name}）</button><button class="btn" data-action="pick-folder" data-intent="open">${icon('folder')} 開啟其他資料夾…</button>`
       : html`<button class="btn" data-action="pick-folder" data-intent="open">${icon('folder')} 開啟資料夾…</button>`,

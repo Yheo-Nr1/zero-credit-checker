@@ -1657,7 +1657,7 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .sticky-list > .card-head > :is(h2, h3, span:first-child) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sticky-list > .card-head > :not(:first-child) { flex: none; }
 .sticky-list table { --sl-thead-h: 0px; }
-.sticky-list tr.month-row > :is(th, td) { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h) + var(--sl-thead-h) - 1px); z-index: 4; background: var(--surface-sunk); color: var(--ink); text-align: left; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 700; padding: var(--sp-2xs) var(--sp-md); border-top: 1px solid var(--line-strong); }
+.sticky-list tr.month-row > :is(th, td) { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h) + var(--sl-thead-h) - 1px); z-index: 4; background: var(--surface-sunk); color: var(--ink); text-align: left; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 700; padding: var(--sp-2xs) var(--sp-md); border-top: 1px solid var(--line-strong); box-shadow: 0 -2px 0 var(--surface-sunk); /* 欄名列下緣與月份列上緣都落在小數像素時，中間會透出捲過去的內容；往上補 2px 底色蓋住（欄名列 z-index 較高，蓋在這 2px 上面） */ }
 @media screen and (max-height: 700px) {   /* 矮畫面只黏欄名 */
   .sticky-list > .card-head { position: static; box-shadow: none; }
   .sticky-list .scroll > table > thead > tr > th { top: calc(var(--nav-h) + var(--th-y, 0px)); }
@@ -1688,3 +1688,49 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .fx-set-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .fx-set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-md); padding: var(--sp-xs) var(--sp-sm); border-bottom: 1px solid var(--line); }
 .fx-set-row.row-warn { background: var(--warn-soft); }
+
+/* 第 21 項：學期切換（DESIGN.md §22） */
+.term-wrap { position: relative; display: inline-flex; flex: none; }
+.term-btn { display: inline-flex; align-items: center; gap: var(--sp-sm); min-height: 44px; padding: 0 var(--sp-3h); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-md); cursor: pointer; white-space: nowrap; }
+.term-btn:hover { background: var(--select-soft); }
+.term-btn .lbl { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); }
+.term-btn .term-key { font-weight: 700; font-variant-numeric: tabular-nums; }
+.scope-pop.term-pop { width: 300px; padding: var(--sp-sm); gap: 2px; }
+.term-pop .term-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-md); width: 100%; min-height: 42px; padding: 0 var(--sp-2h); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.term-pop .term-item:hover, .term-pop .term-item:focus-visible { background: var(--select-soft); }
+.term-pop .term-item.on { background: var(--surface-sunk); }
+.term-pop .term-item .small { white-space: nowrap; }
+.term-pop hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: var(--sp-xs) 0; }
+.term-pop > p { margin: 0; padding: var(--sp-sm) var(--sp-2h); }
+.banner.term-prompt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-sm) var(--sp-md); text-align: left; width: min(1344px, calc(100% - 2 * var(--sp-xl))); margin: var(--sp-lg) auto 0; padding: var(--sp-2h) var(--sp-lg); border-radius: var(--radius-md); }
+.term-prompt .tp-text { flex: 1 1 360px; }
+.term-prompt .tp-act { display: flex; gap: var(--sp-sm); flex: none; }
+.banner.ro-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-sm) var(--sp-lg); text-align: left; padding: var(--sp-2h) max(var(--sp-xl), calc((100% - 1392px) / 2 + var(--sp-xl))); background: var(--surface-sunk); color: var(--ink); border-bottom: 1px solid var(--line); }
+.dialog.tw { width: min(820px, 100%); }
+.tw-pills { display: flex; flex-wrap: wrap; gap: var(--sp-sm); margin-top: var(--sp-2h); }
+.tw-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 0 var(--sp-2h); border-radius: var(--radius-pill); background: var(--surface-sunk); color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.tw-pill.on { background: var(--select); color: var(--on-select); }
+.tw-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-md) var(--sp-lg); }
+.tw-pick .field { display: flex; flex-direction: column; gap: var(--sp-xs); font-size: var(--fs-sm); }
+.tw-pick input { width: 7em; }
+.tw-pick .tw-hint { flex: 1 1 240px; padding-bottom: var(--sp-2h); }
+.tw-note { margin: var(--sp-md) 0 0; background: var(--surface-sunk); }
+.tw-table { margin-top: var(--sp-md); }
+table.t.tw-table :is(th, td) { text-align: left; }
+table.t.tw-table :is(th, td):nth-child(2) { text-align: center; white-space: nowrap; }
+.tw-how.keep { color: var(--ok-text); font-weight: 700; }
+.tw-how.clear { color: var(--muted); }
+.tw-check { display: inline-flex; align-items: center; gap: var(--sp-xs); cursor: pointer; }
+.tw .actions .tw-where { flex: 1 1 auto; margin-right: auto; }
+/* 舊學期唯讀：會改資料的按鈕、欄位灰掉；表格的刪除、編輯不出現 */
+.read-only .ro-off { opacity: .45; cursor: not-allowed; }
+.read-only .row-del, .read-only .edit-badge, .read-only .wipe-zone { display: none !important; }
+.read-only .editable.ro-off { opacity: 1; cursor: default; padding-right: var(--sp-sm); }
+.read-only .editable.ro-off:hover { background: transparent; box-shadow: none; }
+.sheet-terms { display: flex; flex-direction: column; gap: 2px; }
+.sheet-terms .term-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-md); min-height: 44px; padding: 0 var(--sp-2h); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.sheet-terms .term-item.on { background: var(--surface-sunk); }
+/* 窄螢幕頁首放不下：學期改在右上角的步驟選單裡切換（和「目前查看」一樣） */
+@media screen and (max-width: 719px) {
+  .top .term-wrap { display: none; }
+}
