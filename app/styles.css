@@ -1468,3 +1468,5 @@ table td.frz.absent-alert { background: var(--danger-soft); }
 .dash-excluded > summary .link { margin-left: var(--sp-xs); }
 div.manage { border-top: 1px solid var(--line); padding-top: var(--sp-md); display: flex; flex-direction: column; gap: var(--sp-sm); }
 div.manage h3 { margin: 0; color: var(--muted); }
+.field-inline input { min-height: 36px; width: min(280px, 60vw); padding: 0 var(--sp-sm); border: 1px solid var(--control-border); border-radius: var(--radius-md); font: inherit; }
+.cross-panel .card-head { align-items: center; }

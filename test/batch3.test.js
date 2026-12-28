@@ -126,7 +126,8 @@ test('範例：學分合計相符、沒有單雙週；只留刻意放的問題�
     assert.equal(creditCheck(creditStats(d, c)).state, 'ok', c.name);
     const issues = issuesFor({ data: d, rev: 1, ui: {} }, classView(d, c), compute(d, c, 7000 + d.classes.indexOf(c)));
     // 第一班的刻意問題原本是「考試日的曠課」：1.19 起照節次規則自動處理，不再列待處理
-    assert.equal(issues.open.length, c === d.classes[0] ? 0 : 1, `${c.name}：${issues.open.map((x) => x.title).join('／')}`);
+    // 高一丙班設為不檢核（示範排除某班），不算待處理
+    assert.equal(issues.open.length, c.name === '高一乙班' ? 1 : 0, `${c.name}：${issues.open.map((x) => x.title).join('／')}`);
   }
   assert.ok(d.school.classes.高一乙.moves.some((m) => m.pendingReason?.includes(DEMO_NOTE)));
 });

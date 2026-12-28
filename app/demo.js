@@ -100,7 +100,10 @@ export function demoData() {
     { id: 'b3', seat: 22, studentNo: '915222', name: '施明遠' },
   ];
   b.trackedStudentIds = ['b1', 'b2'];
-  d.classes = [a, b];
+  // 高一丙班：設為不檢核（示範進階設定裡排除某班；頁首選單照樣列出，標「不檢核」）
+  const c = newClass('高一丙班', 'none');
+  c.grade = 10; c.homeroomTeacher = '丙班導師';
+  d.classes = [a, b, c];
   a.absences = demoAbsences(d, a);
   b.absences = demoAbsencesB(d, b);
   d.currentClassId = a.id;
