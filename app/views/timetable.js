@@ -23,7 +23,7 @@ export function periodMarksOn(cls, date, period) {
 }
 
 export function timetableView(app, cls, result, scoped = {}) {
-  const desc = '課表與調課全校共用一份。看任一週套用調課與行事曆後的實際課表；選一種標示工具後點格子或星期，就能標示放假、考試、活動停課。';
+  const desc = '課表與調課全校共用一份。看任一週套用調課與行事曆後的實際課表；選一種標示工具後點格子或星期，就能標示放假、考試、學校活動。';
   const schoolN = Object.values(app.data.school?.classes ?? {}).filter((x) => x.timetableVersions?.length).length;
   const anySchool = schoolN > 0;
   // 第 1、8 項：頁首選全校時列出各班，點一班就切過去看那一班的課表
@@ -175,7 +175,7 @@ function actual(app, cls, result) {
       </div></div>
       <div class="legend-row small">
         <span><b class="t-swap">⇄ 調來</b>：實線框</span><span><s>已調走</s>：劃掉</span>
-        <span class="key key-holiday">放假</span><span class="key key-exam">考試／模擬考</span><span class="key key-event">活動停課</span>
+        <span class="key key-holiday">放假</span><span class="key key-exam">考試／模擬考</span><span class="key key-event">學校活動</span>
         <span class="t-alt">單週／雙週</span><span class="muted">灰底節次不計入（第 0 節、課後）</span>
       </div>
     </section>

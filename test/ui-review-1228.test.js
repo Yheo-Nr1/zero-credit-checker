@@ -94,3 +94,73 @@ test('#203 停課日每筆可帶說明：存下來、出現在日期欄與不上
   assert.match(dlg, /說明（選填）/);
   assert.match(dlg, /value="虛構颱風甲"/);
 });
+
+// ---------- 第 3 步行事曆清單（#204、#205、#207、#208、#209），虛構範例資料 ----------
+import { demoData } from '../app/demo.js';
+import { classView, trackedClasses } from '../app/model.js';
+import { calendarView } from '../app/views/calendar.js';
+import { categoryOf } from '../app/views/deductions.js';
+import { readFileSync } from 'node:fs';
+
+const calPage = (d, ui, cross = true) => {
+  const cur = d.classes.find((c) => c.id === d.currentClassId);
+  return String(calendarView({ data: d, rev: Math.random(), ui: { variant: 'noExclusion', ...ui } }, classView(d, cur), cross ? { cross: true, members: trackedClasses(d) } : { cross: false }));
+};
+const gridHead = (page) => page.match(/<table class="t cal-grid"[\s\S]*?<\/thead>/)?.[0] ?? '';
+
+test('#204 年級篩選：只選高三時，年級並排只畫高三一欄，標題與筆數寫高三', () => {
+  const d = demoData();
+  const all = calPage(d, { calView: 'grade' });
+  assert.match(gridHead(all), /高一[\s\S]*高二[\s\S]*高三/);
+  assert.match(all, /・全校<\/h2>/);
+  const g3 = calPage(d, { calView: 'grade', calGrade: '3' });
+  const head = gridHead(g3);
+  assert.match(head, /高三/);
+  assert.doesNotMatch(head, /高一|高二/);
+  assert.match(g3, /・高三<\/h2>/);
+  assert.match(g3, /高三適用 \d+ 筆（全校共 \d+ 筆）/);
+});
+
+test('#205 三個年級套到的項目完全一樣的日子合併成一格「全校」；類別各有色帶', () => {
+  const d = demoData();
+  const page = calPage(d, { calView: 'grade' });
+  assert.match(page, /<td colspan="3" class="cal-all"><span class="tag">全校<\/span>/);
+  assert.match(page, /cal-chip editable cat-(holiday|exam|event)/);
+  assert.deepEqual(['holiday', 'typhoon', 'exam', 'mock', 'activity', 'closing', 'makeup', 'custom'].map(categoryOf),
+    ['holiday', 'holiday', 'exam', 'exam', 'event', 'event', 'makeup', 'event']);
+  const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
+  for (const c of ['holiday', 'exam', 'event', 'makeup']) assert.match(css, new RegExp(`\\.cal-chip\\.cat-${c} \\{ border-left-color: var\\(--`));
+  // 待確認與照常上課的狀態色寫在類別色之後，才會蓋過去
+  assert.ok(css.lastIndexOf('.cal-chip.pending {') > css.indexOf('.cal-chip.cat-makeup'));
+});
+
+test('#207 清單欄名寫「扣掉幾節」；整天的項目標「整天＝」', () => {
+  const d = demoData();
+  const page = calPage(d, { calView: 'list' });
+  assert.match(page, /<th>各班扣掉幾節（有學分的課）<\/th>/);
+  assert.doesNotMatch(page, /各年級不上課/);
+  assert.match(page, /整天＝當天全部：/);
+  const one = calPage(d, { calView: 'list' }, false);
+  assert.match(one, /扣掉幾節<\/th>/);
+});
+
+test('#209 固定行事表的停課日：清單照樣顯示扣幾節，操作欄寫「依固定行事表」', () => {
+  const d = demoData();
+  setFixedDates(d, 'typhoon', [{ date: '2026-10-08', note: '虛構颱風' }]);
+  syncFixed(d);
+  const page = calPage(d, { calView: 'list' });
+  const row = page.match(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*固定行事表（手動填）(?:(?!<\/tr>)[\s\S])*<\/tr>/)?.[0] ?? '';
+  assert.ok(row, '清單要有固定行事表的那一列');
+  assert.match(row, /高[一二三] \d+(～\d+)? 節/);
+  assert.match(row, /不上課・依固定行事表/);
+});
+
+test('#208 操作欄固定在右邊；表格右邊還有欄時標出還有幾欄', () => {
+  const d = demoData();
+  assert.match(calPage(d, { calView: 'list' }), /<table class="t cal-list stack" data-freeze-right="1">/);
+  const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.scroll\.can-right\[data-more\]::after \{ content: '→ 還有 ' attr\(data-more\) ' 欄'/);
+  assert.match(css, /table\[data-freeze-right\][^{]*:last-child \{[^}]*translateX\(var\(--sxr/);
+  const js = readFileSync(new URL('../app/widetable.js', import.meta.url), 'utf8');
+  assert.match(js, /box\.dataset\.more = String\(more\)/);
+});

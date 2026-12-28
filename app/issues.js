@@ -181,7 +181,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const lines = impact.rows.map((r) => `${r.seat} 號 ${r.name}・${r.subject}：缺課 ${r.before.numerator} → ${r.after.numerator} 節${r.before.level !== r.after.level ? `（${LEVEL_WORD[r.before.level] ?? r.before.level} → ${LEVEL_WORD[r.after.level] ?? r.after.level}）` : ''}`);
     const item = make('attendance', 'activity-legacy', {
       title: impact.rows.length ? `活動上的曠課改照節次規則計算：${impact.rows.length} 個學生科目缺課節數改變${impact.levelChanged ? `，其中 ${impact.levelChanged} 個判定改變` : ''}` : '活動上的曠課改照節次規則計算：這班的結果沒有改變',
-      detail: '以前設為「全部改為不計」的活動，現在跟著行事曆：該節照常上課，缺曠就算；活動那天其實不上課的話，請到學期與行事曆把它改成不上課。',
+      detail: '以前設為「全部改為不計」的活動，現在跟著行事曆：該節照常上課，缺曠就算；活動那天其實不上課的話，請到學期與行事曆把它改為不列入教學節數。',
       lines, href: '#/calendar',
     });
     item.actions.push({ label: '知道了', action: 'activity-legacy-ok', data: { class: cls.id }, primary: true });

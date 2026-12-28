@@ -82,6 +82,14 @@ function update(box) {
   box.classList.toggle('can-right', s.right);
   box.classList.toggle('fits', !s.over);
   box.classList.toggle('over', s.over);
+  // 右邊還藏著幾欄（Issue #208）：欄名格右緣超出可見範圍的欄數；固定在右邊的操作欄不算
+  const head = box.querySelector(':scope > table')?.tHead?.rows[0];
+  if (head && s.right) {
+    const cells = [...head.cells];
+    const fixedRight = box.querySelector(':scope > table')?.dataset.freezeRight ? 1 : 0;
+    const more = cells.slice(0, cells.length - fixedRight).filter((c) => c.offsetLeft + c.offsetWidth - st.x > clientWidth + 1).length;
+    if (more) box.dataset.more = String(more); else delete box.dataset.more;
+  } else delete box.dataset.more;
   st.bar.hidden = !s.over;
   st.bar.firstChild.style.width = `${scrollWidth}px`;
   st.bar.style.width = `${clientWidth}px`;

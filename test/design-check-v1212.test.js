@@ -120,7 +120,7 @@ test('照常上課的行事每一筆都能改成不上課：存成手動項目�
   const before = normalPart();
   const rows = (before.match(/<tr>[\s\S]*?<\/tr>/g) ?? []).filter((x) => !x.includes('<th>'));
   assert.ok(rows.length >= 2, '至少兩筆（模擬考、校慶預演）');
-  for (const r of rows) assert.match(r, /data-action="cal-take"[^>]*>改成不上課</);
+  for (const r of rows) assert.match(r, /data-action="cal-take"[^>]*>改為不列入教學節數</);
   assert.match(before, /data-ruled="\d+"/);
   // 一般行事（模擬考）：存成手動項目，預設整天、原本的年級
   const mock = schoolEntries(d).find((e) => /模擬考/.test(e.label) && !deductsActual(d, e));
@@ -131,7 +131,7 @@ test('照常上課的行事每一筆都能改成不上課：存成手動項目�
   assert.ok(takenKeys(d).has(takeKey(mock)));
   assert.doesNotMatch(normalPart(), new RegExp(mock.label), '原本那筆不再列在照常上課');
   assert.match(mainPart(), /手動改/);
-  assert.match(mainPart(), /data-action="cal-untake"[^>]*>改回照常上課</);
+  assert.match(mainPart(), /data-action="cal-untake"[^>]*>改回列入教學節數</);
   // 重新匯入行事曆（同一份）：手動項目保留，原本那筆照樣是照常上課
   const prev = d.school.calendar;
   const imported = (list) => (list ?? []).filter((m) => String(m.source).startsWith('ics:') && !m.edited);

@@ -1669,7 +1669,7 @@ root.addEventListener('click', async (e) => {
         let ok = false;
         app.ui.calForm = null;
         change((data) => { ok = untakeEntry(data, calRef(d)); });
-        if (ok) toast('已改回照常上課'); break;
+        if (ok) toast('已改回列入教學節數'); break;
       }
       case 'cal-half': {   // 整天／上午／下午：改勾節次後只重算試算
         const half = halfDayPeriods(app.data.settings.amLast);

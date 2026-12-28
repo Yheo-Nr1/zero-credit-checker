@@ -14,7 +14,7 @@ import { calRulesOf, ruleDecidingItem } from '../../src/calendar-rules.js';
 import { KIND_NAME, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, heldText } from '../importbatch.js';
 
 const SEV = { error: 'danger', warning: 'warn', info: 'info' };
-const DEC = { holiday: '放假', typhoon: '天災停課', exam: '考試', mock: '模擬考', activity: '活動停課', makeup: '補課', ignore: '略過', semesterStart: '開學日', semesterEnd: '休業式', opening: '始業式' };
+const DEC = { holiday: '放假', typhoon: '天災停課', exam: '考試', mock: '模擬考', activity: '學校活動', makeup: '補課', ignore: '略過', semesterStart: '開學日', semesterEnd: '休業式', opening: '始業式' };
 
 /** 目前開著的匯入對話框（同時只有一個）；沒有就回傳空字串 */
 /** 直接選 .zip 時：解開了幾個壓縮檔、略過與重複的檔（列出檔名，摺起來） */

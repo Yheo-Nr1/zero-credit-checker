@@ -67,7 +67,7 @@ export const MARK_TYPES = Object.freeze({
   typhoon: '天災停課',
   exam: '考試',
   mock: '模擬考',
-  activity: '活動停課',
+  activity: '學校活動',
   opening: '始業式',
   closing: '休業式',
 });

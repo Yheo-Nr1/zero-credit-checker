@@ -92,8 +92,8 @@ test('第 3 步全校清單：含自動的休業式（開學典禮依判讀規�
   out = String(calendarView(s.app, s.cls));
   assert.match(out, /自動：開學日/);
   assert.match(out, /data-store="ceremony" data-i="" data-which="opening"/);
-  assert.match(out, /高一甲班不上課/);
-  assert.match(out, /<details class="ded-by"><summary>\d+ 節<\/summary>/);
+  assert.match(out, /高一甲班扣掉幾節/);
+  assert.match(out, /<details class="ded-by"><summary>(整天＝)?\d+ 節<\/summary>/);
 });
 
 test('刪除的項目列在「已刪除」可復原；刪除前的對話框提供「只改成照常上課」', () => {

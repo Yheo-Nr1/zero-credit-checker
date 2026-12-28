@@ -107,7 +107,7 @@ test('跨過 1/3 的時間點依日期節次排序，與輸入順序無關', () 
 });
 
 // ───────────── 三種模式 ─────────────
-test('三模式：假日、期中考、模擬考、活動停課的扣除差異', () => {
+test('三模式：假日、期中考、模擬考、學校活動的扣除差異', () => {
   const input = baseInput({
     dayMarks: [
       { date: '2026-09-28', type: 'holiday', label: '虛構紀念日' },
@@ -147,7 +147,7 @@ test('三模式：假日、期中考、模擬考、活動停課的扣除差異',
   );
 });
 
-test('模式規則可由使用者覆寫（例：活動停課在扣除假日也扣）', () => {
+test('模式規則可由使用者覆寫（例：學校活動在扣除假日也扣）', () => {
   const input = baseInput({
     periodMarks: [{ date: '2026-10-26', periods: [2], kind: 'activity' }],
     modeRules: { broad: ['holiday', 'activity'] },

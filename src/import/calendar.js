@@ -1,4 +1,4 @@
-// 行事曆事件 → 學期起訖、不上課日（假日／考試／模擬考／活動停課）的待確認預覽。
+// 行事曆事件 → 學期起訖、不上課日（假日／考試／模擬考／學校活動）的待確認預覽。
 // 每一筆判讀都附來源事件、理由與信心度；信心度不是 high 的，預設不採用（標黃待確認）。
 import { parseIcs } from './ics.js';
 import { toHalfWidth, classKey, classKeyBoundaryOk, warn, addDaysIso } from './common.js';

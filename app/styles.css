@@ -220,6 +220,15 @@ table.folder-compare td, table.folder-compare th { min-width: 7em; }
 /* 寬表格包裝不當捲動容器（overflow-x: clip），欄名、月份列的 sticky 才會對整頁有效；左右由下方 .hbar 捲軸帶動（widetable.js） */
 .scroll { position: relative; overflow-x: clip; }
 @supports not (overflow-x: clip) { .scroll { overflow-x: hidden; } }
+/* 寬表格：右邊還有欄位時，右上角標「→ 還有 N 欄」 */
+.scroll.can-right[data-more]::after { content: '→ 還有 ' attr(data-more) ' 欄'; position: absolute; top: var(--sp-xs); right: var(--sp-xs); z-index: 7; padding: 0 var(--sp-sm); border-radius: 999px; background: var(--select); color: var(--on-select); font-size: var(--fs-xs); font-weight: 700; line-height: var(--lh-sm); pointer-events: none; }
+@media print { .scroll.can-right[data-more]::after { content: none; } }
+/* data-freeze-right="1"：最後一欄（操作）固定在右邊，不跟著捲、不被裁掉 */
+@media screen and (min-width: 720px) {
+  table[data-freeze-right] :is(thead th, tbody tr:not(.month-row) > td):last-child { position: relative; z-index: 1; transform: translateX(var(--sxr, 0px)); box-shadow: -1px 0 0 var(--line); background: var(--surface); }
+  .scroll > table[data-freeze-right] > thead > tr > th:last-child { position: sticky; z-index: 6; background: var(--surface-sunk); }
+  table[data-freeze-right] tbody tr.row-warn > td:last-child { background: var(--warn-soft); }
+}
 .scroll.over { touch-action: pan-y pinch-zoom; }
 .scroll > table { will-change: transform; }
 /* 欄名列：每張表都黏在頁首（與長清單標題）下方，多列欄名依序往下疊（stickylist.js 量 --th-y） */
@@ -1459,6 +1468,16 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .cal-chip span { font-size: var(--fs-sm); color: var(--muted); }
 .cal-chip > .tag { justify-self: start; font-size: var(--fs-xs); color: var(--ink); }
 .cal-chip.pending { border-left-color: var(--warn); background: var(--warn-soft); }
+.cal-chip .cat-tag { justify-self: start; padding: 0 var(--sp-xs); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: 700; }
+/* 類別色帶：白底不變，只有左側色帶與類別小標籤上色；待確認（.pending）與照常上課（.off）優先 */
+.cal-chip.cat-holiday { border-left-color: var(--holiday); } .cal-chip.cat-holiday .cat-tag { background: var(--holiday-soft); color: var(--holiday); }
+.cal-chip.cat-exam { border-left-color: var(--exam); } .cal-chip.cat-exam .cat-tag { background: var(--exam-soft); color: var(--exam-text); }
+.cal-chip.cat-event { border-left-color: var(--event); } .cal-chip.cat-event .cat-tag { background: var(--event-soft); color: var(--event-text); }
+.cal-chip.cat-makeup { border-left-color: var(--swap); } .cal-chip.cat-makeup .cat-tag { background: var(--swap-soft); color: var(--swap-text); }
+td.cal-all > .tag { margin: 0 0 var(--sp-xs); }
+td.cal-all .cal-chip { max-width: 40em; }
+.cal-chip.pending { border-left-color: var(--warn); } .cal-chip.off { border-left-color: var(--line); }
+
 .cal-chip.off { border-left-color: var(--line); opacity: .75; }
 .cal-chip:hover, .cal-chip:focus-visible { border-color: var(--select); }
 

@@ -25,7 +25,7 @@ export function weekModel(app, cls, result) {
   const slotAt = (d, p) => { try { return daySlots(sch, d).find((s) => String(s.period) === String(p)) ?? null; } catch { return null; } };
   // 週末補課日（或調到週末的課）有課才多出週六、週日欄
   const days = [1, 2, 3, 4, 5, 6, 7].map((wd) => addDays(monday, wd - 1)).filter((d, i) => i < 5 || PERIODS.some((p) => slotAt(d, p)));
-  /** 這格能不能補登：有課，而且不是放假、考試、活動停課 */
+  /** 這格能不能補登：有課，而且不是放假、考試、學校活動 */
   const markOf = (d, p) => {
     const pm = periodMarksOn(cls, d, p)[0];
     if (pm) return { type: pm.kind, label: pm.label };
