@@ -82,8 +82,10 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const cov = coverageThrough(app.data, scope);
   const lastDate = cov.map((x) => x.through).filter(Boolean).sort().at(-1)
     ?? students.flatMap((s) => (s.absences ?? []).map((a) => a.date)).sort().at(-1) ?? '';
+  // 第 3 項：分清楚「匯入日」（哪天匯入的）和「涵蓋日」（缺曠紀錄記到哪一天）
+  const lastImported = cov.map((x) => x.imported).filter(Boolean).sort().at(-1) ?? '';
   const covText = !cov.length || cov.every((x) => !x.through) ? '尚未匯入缺曠檔（只算手動登記、貼上與補登）'
-    : cov.every((x) => x.through === cov[0].through) ? `缺曠匯入到 ${fmtDate(cov[0].through, false)}` : `缺曠匯入到 ${cov.map((x) => `${x.name} ${x.through ? fmtDate(x.through, false) : '（沒有匯入）'}`).join('、')}`;
+    : `缺曠紀錄涵蓋到 ${cov.every((x) => x.through === cov[0].through) ? fmtDate(cov[0].through, false) : cov.map((x) => `${x.name} ${x.through ? fmtDate(x.through, false) : '（沒有匯入）'}`).join('、')}${lastImported ? `（最近一次匯入在 ${fmtDate(lastImported, false)}）` : ''}`;
   const stale = cov.some((x) => x.stale);
 
   const zero = (n, some, none) => (n ? some : none);
@@ -173,11 +175,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="row"><h2>${sentence}</h2>${pill}</div>
       <div class="ov-foot"><p>${next}</p>
       ${total ? html`<div class="ov-progress"><progress max="${total}" value="${issues.done.length}" aria-label="處理進度"></progress><span class="small">已處理 ${issues.done.length}／共 ${total} 件</span></div>` : ''}</div>
-      <div class="ov-foot">
-      <p class="small muted"><span class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，超過一週沒有匯入' : ''}</span>・${moveNoteOf(app)}・總節數扣 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}
-        <button type="button" class="st-link" data-action="peek" data-what="ded">看扣除清單</button>${issues.open.length ? html`　<button type="button" class="st-link" data-action="goto-reasons">看原因清單 ↓</button>` : ''}</p>
-      ${confirmedMoves ? movesStatus(app.data) : ''}
-      </div>
+      ${issues.open.length ? html`<p class="ov-why"><button type="button" class="btn sm" data-action="goto-reasons">看原因清單 ↓</button></p>` : ''}
     </section>
 
     <div class="ov-cards">${reachedCard}${warnCard}${absentCard}</div>
@@ -189,6 +187,16 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="card-head"><h2>${reasonTitle}</h2></div>
       ${issues.groups.map((g) => html`<h3>${g.title}（${g.items.filter((x) => x.status === 'open').length}）</h3><ul class="reason-list">${g.items.map(reason)}</ul>`)}
       ${issues.items.length ? '' : html`<p class="muted">沒有待處理的事。</p>`}
+    </section>
+
+    <section class="card ov-basis" aria-label="計算依據">
+      <div class="card-head"><h2>計算依據</h2><button type="button" class="btn sm no-print" data-action="peek" data-what="ded">查看扣了哪些節</button></div>
+      <ul class="basis-list small">
+        <li class="${stale ? 'st-warn' : ''}">${stale ? '! ' : ''}${covText}${stale ? '，已超過一週沒有匯入新的缺曠檔' : ''}</li>
+        <li>${moveNoteOf(app)}</li>
+        <li>不計入總節數的節次 ${countedEntries(app.data).length} 筆${pinnedCount(app.data) ? `（${pinnedCount(app.data)} 筆單筆指定）` : ''}</li>
+      </ul>
+      ${confirmedMoves ? movesStatus(app.data) : ''}
     </section>
 
     <section class="card ov-matrix">
@@ -252,7 +260,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
     const marked = students.some((x) => x.subjects.some((y) => y.subject === s.subject && y.notices?.length));
     const why = students.map((x) => doubt(x, s.subject)).find(Boolean);
     const body = html`<div class="s">${marked ? html`<span class="move-mark" title="有調課待處理">! </span>` : ''}${s.subject}</div><div class="h2">${s.credits ?? '?'} 學分</div><div class="h2" title="${MODES.map((m) => `${modeLabel(m)} ${s.totals[m]} 節`).join('、')}">總 ${s.totals[mode]} 節</div>${why ? html`<div class="h2 st-warn" title="${why}">! 待確認</div>` : ''}`;
-    return html`<th scope="col">${st ? html`<a class="mx-head" href="${dedHref(st, s.subject)}" title="看${s.subject}的扣除清單">${body}</a>` : body}</th>`;
+    return html`<th scope="col">${st ? html`<a class="mx-head" href="${dedHref(st, s.subject)}" title="看${s.subject}不計入總節數的節次">${body}</a>` : body}</th>`;
   };
   const cell = (st, s) => {
     const sr = st.subjects.find((x) => x.subject === s.subject);

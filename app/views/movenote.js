@@ -12,7 +12,8 @@ export function coverageThrough(data, classes, today) {
   const cov = attendanceCoverage(data);
   return classes.map((c) => {
     const through = cov.get(c.id)?.ranges.at(-1)?.to ?? '';
-    return { name: c.name, through, stale: staleDays(data, c, through, today) > 0 };
+    const imported = (cov.get(c.id)?.lastImport ?? '').slice(0, 10);
+    return { name: c.name, through, imported, stale: staleDays(data, c, through, today) > 0 };
   });
 }
 
@@ -23,7 +24,7 @@ export function coverageNote(app, classes, today) {
   if (list.every((x) => !x.through)) return html`<p class="note info">● 還沒有匯入缺曠檔；目前只計算手動登記、貼上與補登的缺曠。</p>`;
   const same = list.every((x) => x.through === list[0].through);
   const stale = list.some((x) => x.stale);
-  return html`<p class="note ${stale ? 'warn' : 'info'}">${stale ? '!' : '●'} 缺曠紀錄到 ${same ? fmtDate(list[0].through, false) : list.map((x) => `${x.name} ${x.through ? fmtDate(x.through, false) : '（沒有匯入）'}`).join('、')}${stale ? '，超過一週沒有匯入新的缺曠' : ''}；${tail}</p>`;
+  return html`<p class="note ${stale ? 'warn' : 'info'}">${stale ? '!' : '●'} 缺曠紀錄涵蓋到 ${same ? fmtDate(list[0].through, false) : list.map((x) => `${x.name} ${x.through ? fmtDate(x.through, false) : '（沒有匯入）'}`).join('、')}${stale ? '，超過一週沒有匯入新的缺曠' : ''}；${tail}</p>`;
 }
 
 /**

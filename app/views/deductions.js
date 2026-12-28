@@ -136,7 +136,7 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
   const shown = entries.filter((e) => app.ui.dedZero || impacts.get(e).sessions.length || e.actual != null);
   const zero = entries.length - entries.filter((e) => impacts.get(e).sessions.length || e.actual != null).length;
   const list = html`<section class="card">
-    <div class="card-head"><h2>扣除的日期與事項</h2><a class="btn no-print" href="#/calendar">到行事曆修改 ›</a></div>
+    <div class="card-head"><h2>不計入總節數的節次</h2><a class="btn no-print" href="#/calendar">到行事曆修改 ›</a></div>
     <p class="small muted">這裡只顯示，改不到任何設定。清單是全校共用的一份，要改到第 3 步「學期與行事曆」（單筆）或「設定」（整類）。「本科扣」是依「${modeLabel(mode)}」算的。</p>
     ${shown.length ? html`<div class="scroll"><table class="t stack ded-list">
       <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th>本科扣（${modeLabel(mode)}）</th><th>這事件列入上課節數嗎</th></tr></thead>
@@ -208,7 +208,7 @@ export function schoolDeductions(app, cls) {
     </div>` : '';
   const pickBox = (e) => (e.pending ? html`<label class="check no-print"><input type="checkbox" data-action="cal-pick" data-key="${pickKey(e)}" aria-label="勾選 ${e.label}" ${picked.has(pickKey(e)) ? 'checked' : ''}></label> ` : '');
   return html`${examBanner(app)}<section class="card" id="ded-school">
-    <div class="card-head"><h2>扣除清單（行事曆）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
+    <div class="card-head"><h2>不計入總節數的節次（行事曆）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
     <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `共扣節數看的是：${real.name}。` : ''}</p>
     ${waiting ? html`<div class="note warn">! ${waiting} 筆待確認，按「採用」前不會計入。</div>` : ''}
     <div class="toolbar">
@@ -363,7 +363,7 @@ export function peekView(app) {
   const rows = countedEntries(data);
   return html`<div class="drawer-back no-print" data-action="peek-close"></div>
   <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="pk-title">
-    <div class="row"><h2 id="pk-title" tabindex="-1">扣除清單（${rows.length} 筆）</h2><button type="button" class="btn ghost sm" data-action="peek-close" aria-label="關閉扣除清單">✕</button></div>
+    <div class="row"><h2 id="pk-title" tabindex="-1">不計入總節數的節次（${rows.length} 筆）</h2><button type="button" class="btn ghost sm" data-action="peek-close" aria-label="關閉不計入總節數的節次">✕</button></div>
     <p class="small muted">依「${modeLabel(officialOf(data))}」（正式）。這裡只能看，要修改請到第 3 步。</p>
     ${rows.length ? html`<ul class="peek-list">${rows.map((e) => html`<li><span class="nw">${dateText(e)}</span> <b>${e.label || typeName(types, e.type)}</b> <span class="small muted">${typeName(types, e.type)}・${periodText(e.periods)}・${scopeText(e)}${isPinned(data, e) ? '・單筆指定' : ''}</span></li>`)}</ul>` : html`<p class="muted">清單上沒有項目。</p>`}
     <div class="actions"><a class="btn sm" href="#/calendar">到第 3 步修改 ›</a></div>

@@ -1366,3 +1366,7 @@ table.t.moves-t td .actions { gap: 6px; }
 .todo-side-group a small { grid-column: 1; color: var(--muted); }
 .todo-side-group a .go { grid-row: 1 / span 2; grid-column: 2; align-self: center; color: var(--warn-text); font-weight: 700; }
 .open-ask-list { margin: 0 0 8px; padding-left: 1.2em; }
+
+/* 第 3 項：結論卡只留結論與原因；資料來源移到下方「計算依據」 */
+.ov-why { margin: 8px 0 0; }
+.ov-basis .basis-list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; color: var(--muted); }

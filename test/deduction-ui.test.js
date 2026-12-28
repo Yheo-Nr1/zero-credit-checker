@@ -35,7 +35,7 @@ test('單科明細：算式、清單只顯示；總節數和引擎一致', () =>
   assert.match(out, /「只算授課」的總節數怎麼算/);
   assert.match(out, new RegExp(`＝ <b>${r.total}</b> <span class="muted">只算授課總節數`));
   assert.match(out, new RegExp(`${r.numerator} × 3 ＝ ${r.numerator * 3}`));
-  assert.match(out, /扣除的日期與事項/);
+  assert.match(out, /<h2>不計入總節數的節次<\/h2>/);
   assert.doesNotMatch(out, /data-action="(ded-set|rule|cal-new|cal-edit|cal-del)"/, '這頁改不到全校設定');
   assert.match(out, /href="#\/calendar">到行事曆修改/);
   assert.match(out, /本科扣（只算授課）/);
@@ -80,7 +80,7 @@ test('正式判定是到校都算時：開關、算式卡、整類勾選都看�
 test('第 3 步全校清單：含自動的始業式、休業式，列出該班各筆扣幾節', () => {
   const s = setup();
   const out = String(calendarView(s.app, s.cls));
-  assert.match(out, /扣除清單（行事曆）・全校/);
+  assert.match(out, /不計入總節數的節次（行事曆）・全校/);
   assert.match(out, /自動：開學日/);
   assert.match(out, /自動：休業式日期/);
   assert.match(out, /data-store="ceremony" data-i="" data-which="opening"/);

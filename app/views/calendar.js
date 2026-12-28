@@ -72,7 +72,7 @@ export function calendarView(app, cls) {
   // 主要按鈕依狀態：沒資料→匯入；有資料→檢查扣除清單
   return html`<div class="page">
     ${stepHead('calendar', '學期與行事曆', desc,
-      has ? html`<button type="button" class="btn primary" data-action="ded-check">檢查扣除清單 ↓</button>` : fileButton('ics', '匯入行事曆檔…', ICS, true),
+      has ? html`<button type="button" class="btn primary" data-action="ded-check">檢查不計入總節數的節次 ↓</button>` : fileButton('ics', '匯入行事曆檔…', ICS, true),
       [has ? fileButton('ics', '重新匯入行事曆檔…', ICS, 'ghost') : '', app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`])}
     ${onlineCalendar(app)}
     <section class="card">
