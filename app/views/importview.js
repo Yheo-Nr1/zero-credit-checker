@@ -2,10 +2,11 @@
 // 選好檔案就開對話框；按「套用」前不改動任何資料，Esc 或取消＝放棄。
 import { html, raw, fmtDate, periodLabel, readableDates, modeLabel, officialOf, splitText } from '../ui.js';
 import { LEAVE_TYPES as LEAVE } from '../../src/index.js';
-import { SCOPES, normalizeData } from '../model.js';
+import { SCOPES, normalizeData, normGrade } from '../model.js';
 import { attendanceCoverage } from '../dashboard.js';
 import { defaultTimetableChoice, planTimetableImport, planTimetableFiles, timetablePublishDate, calendarImportChanges, startDaySummary } from '../school.js';
-import { versionNo } from '../credits.js';
+import { versionNo, creditedWeekly, creditedWeeklyText } from '../credits.js';
+const GRADE = { 1: '高一', 2: '高二', 3: '高三' };
 import { attPreview, failedFiles } from './attendance.js';
 import { askable, reviewBlock } from './mvreview.js';
 import { seatName } from './overview.js';
@@ -235,6 +236,11 @@ function ttPreview(app, tt) {
     const date = p.status === 'same' ? p.like?.startDate : p.startDate;
     return date ? `${fmtDate(date)} 起` : '整學期';
   };
+  // 每班每週有學分的節數對年級標準（Issue #210）：對不上就提醒，套用後到課表頁逐科改算或不算
+  const creditLine = (c, exist) => {
+    const w = creditedWeekly(app.data, c.version, c.grade, { versions: [...versionsOf(c.classKey), c.version], subjectSettings: exist?.subjectSettings ?? {} });
+    return html`<div class="${w.ok === false ? 'st-warn' : 'muted'}">${creditedWeeklyText(w, GRADE[normGrade(c.grade)] ?? '')}${w.ok === false ? '：套用後到第 2 步課表，把多算或少算的那門課改成算或不算' : ''}</div>`;
+  };
   const versionLine = (p) => {
     const stored = versionsOf(p.tc.classKey);
     const moved = p.moved.map((m) => html`<div class="muted">● 版本 ${versionNo(stored, m.id)} 改成 ${fmtDate(m.to, false)} 起</div>`);
@@ -264,7 +270,7 @@ function ttPreview(app, tt) {
           <td class="strong nw">${c.className}</td><td class="nw">${c.homeroomTeacher ?? ''}</td>
           <td class="nw">${effective(p)}</td>
           <td><label class="check"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''} aria-label="${c.className} 整班檢核"> <span class="small muted">${exist?.scope === 'students' ? `已挑 ${exist.trackedStudentIds?.length ?? 0} 人` : exist ? `目前${SCOPES[exist.scope] ?? ''}` : ''}</span></label></td>
-          <td class="small">${versionLine(p)}${ws.length ? ws.map((w) => html`<div>${w.severity === 'error' ? '✕' : '!'} ${w.message}</div>`) : html`<span class="pill ok">✓ 無問題</span>`}</td></tr>`; })}
+          <td class="small">${creditLine(c, exist)}${versionLine(p)}${ws.length ? ws.map((w) => html`<div>${w.severity === 'error' ? '✕' : '!'} ${w.message}</div>`) : html`<span class="pill ok">✓ 無問題</span>`}</td></tr>`; })}
           ${bad.map((s) => html`<tr class="row-danger"><td class="strong">${s.className ?? `第 ${s.tableIndex} 張表`}</td><td>—</td><td>—</td><td class="muted">—</td><td class="small">✕ ${s.reason}，這班不會建立；請檢查原始檔</td></tr>`)}</tbody></table></div>`,
     note: needDate ? '請先填這次課表的發布日。按套用前不會改動任何資料。'
       : same.length && !choice ? '請先選擇要不要取代舊版本。按套用前不會改動任何資料。'

@@ -64,7 +64,7 @@ import { reportPickView, customSections, pickedSections } from './views/reportpi
 import { REPORT_SECTIONS } from '../src/report/index.js';
 import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip, renderTodoXlsx } from '../src/report/index.js';
 import { daySlots } from '../src/index.js';
-import { creditsInput } from './credits.js';
+import { creditsInput, setCreditKeywords, toggleCreditSlot } from './credits.js';
 import { downloadDialog } from './views/downloaddlg.js';
 import { downloadPrefs, savePrefs, dialogRoster, overKeys, onlyStudent, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
 
@@ -1358,6 +1358,7 @@ root.addEventListener('click', async (e) => {
   const c = cls();
   try {
     switch (a) {
+      case 'credit-rules-reset': change((data) => { data.settings.creditRules = null; }); toast('「哪些課沒有學分」已還原預設'); break;
       case 'ui': app.ui[d.key] = d.value; if (d.key === 'ttTool') app.ui.ttSel = ''; if (d.key.startsWith('roll')) { app.ui.rollMenu = null; app.ui.rollAnchor = null; } render(); break;
       case 'ui-toggle': app.ui[d.key] = !app.ui[d.key]; render(); break;
       case 'help-open': app.ui.helpSide = d.v; app.ui.todoSide = false; render(); document.getElementById('help-side-title')?.focus(); break;
@@ -2509,6 +2510,8 @@ root.addEventListener('change', async (e) => {
         const list = [...on].sort((a, b) => a - b);
         data.settings.countedPeriods = list.length && JSON.stringify(list) !== JSON.stringify([...DEFAULT_COUNTED_PERIODS]) ? list : null;
       }); break;
+      case 'credit-kw': change((data) => { setCreditKeywords(data.settings, t.value); }); break;
+      case 'credit-slot': change((data) => { toggleCreditSlot(data.settings, d.wd, d.p, t.checked); }); break;
       case 'set-num': change((data) => { const n = parseInt(t.value, 10); data.settings[d.key] = Number.isFinite(n) && n > 0 ? n : null; }); break;
       case 'am-last': change((data) => { data.settings.amLast = Number(t.value); }); break;
       case 'near': { const [n, den] = t.value.split('/').map(Number); change((data) => { data.settings.near = { numerator: n, denominator: den }; }); toast(`「預警」改成 ${n}/${den}，「提醒」跟著調成 ${n}/${den + 1}`); break; }

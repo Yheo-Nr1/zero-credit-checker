@@ -14,7 +14,8 @@ import { attFileButton } from './attendance.js';
 import { REPORT_SECTIONS } from '../../src/report/model.js';
 import { pinnedCount } from './deductions.js';
 import { fixedSettingsCard, fixedNewDialog } from './fixedtable.js';
-import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts } from '../credits.js';
+import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts, whyText } from '../credits.js';
+import { creditRulesOf } from '../../src/index.js';
 import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats.js';
 
 const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
@@ -119,9 +120,9 @@ function subjectCard(app, cls, result) {
   const unknown = new Set(anomalies.filter((a) => a.code === 'credits_unknown').map((a) => a.subject));
   const mismatch = new Map(anomalies.filter((a) => a.code === 'total_basis_mismatch').map((a) => [a.subject, a.message]));
   const doubts = totalDoubts(app.data, cls, result);
-  const line = (tone, text, why) => html`<span class="pill ${tone}">${text}</span>${why ? html`<div class="small st-warn">${why}</div>` : ''}`;
+  const line = (tone, text, why) => html`<span class="pill ${tone}">${text}</span>${why ? html`<div class="small ${tone === 'info' ? 'muted' : 'st-warn'}">${why}</div>` : ''}`;
   // 原因直接寫在格子裡，手機也看得到（第三批回饋第 07 項）
-  const status = (r) => (!r.credited ? line('info', '● 無學分')
+  const status = (r) => (!r.credited ? line('info', '● 無學分', whyText(r.why, r.subject, app.data.settings.creditRules))
     : creditDoubt(r) || unknown.has(r.subject) ? line('warn', '! 需確認學分', creditDoubt(r))
       : doubts.has(r.subject) ? line('warn', '! 應出席節數待確認', doubts.get(r.subject))
         : mismatch.has(r.subject) ? line('warn', '! 照學分算與課表節數不同', mismatch.get(r.subject))
@@ -140,16 +141,37 @@ function subjectCard(app, cls, result) {
   </section>`;
 }
 
+const countedText = (s) => { const l = countedPeriodsOf(s); return l.length && l.every((p, i) => i === 0 || p === l[i - 1] + 1) ? `第 ${l[0]}～${l.at(-1)} 節` : l.map((p) => `第 ${p} 節`).join('、'); };
+const WEEK = [[1, '週一'], [2, '週二'], [3, '週三'], [4, '週四'], [5, '週五']];
+
+/** 有學分的課的排除規則（Issue #210）：課名關鍵字＋不算學分的時段，兩條就好 */
+function creditRulesCard(app) {
+  const s = app.data.settings;
+  const r = creditRulesOf(s.creditRules);
+  const slot = (wd, p) => r.slots.some((x) => x.weekday === wd && x.periods.includes(String(p)));
+  return html`<section class="card" id="credit-rules">
+      <div class="card-head"><h2>哪些課沒有學分 ${changed(s, 'creditRules')}</h2>${s.creditRules ? html`<button type="button" class="btn sm ghost" data-action="credit-rules-reset">還原預設</button>` : ''}</div>
+      <label class="field grow">1. 課名含這些字就不算學分（用頓號分開）<input type="text" class="grow" value="${r.keywords.join('、')}" data-action="credit-kw" placeholder="例如：彈性、充實、自主學習、社團、自治"></label>
+      <p class="small muted">2. 只排在下面勾選時段的課不算學分（例如週三第 6、7 節的班會、社團）。同一門課也排在別的時段，就照算。</p>
+      <div class="scroll"><table class="t credit-slots" aria-label="不算學分的時段">
+        <thead><tr><th>節次</th>${WEEK.map(([, l]) => html`<th>${l}</th>`)}</tr></thead>
+        <tbody>${countedPeriodsOf(s).map((p) => html`<tr><th scope="row">第 ${p} 節</th>${WEEK.map(([wd, l]) => html`<td><input type="checkbox" data-action="credit-slot" data-wd="${wd}" data-p="${p}" aria-label="${l}第 ${p} 節不算學分" ${slot(wd, p) ? 'checked' : ''}></td>`)}</tr>`)}</tbody>
+      </table></div>
+      <p class="small muted">規則算出來，每班每週有學分的節數要等於年級標準。某班對不上時，第 2 步課表會標出來；到下面「科目與學分」把那一門課的「納入檢核」改成算或不算就好，不用改規則。</p>
+    </section>`;
+}
+
 function creditsTab(app, cls, result, scoped = {}) {
   const s = app.data.settings;
   return html`<section class="card">
       <h2>每週學分規則（檢核用）</h2>
       <ul class="rule-summary small">
         <li><b>高一</b>每學期 ${SEMESTER_CREDITS[1]} 學分；<b>高二、高三</b>每學期 ${SEMESTER_CREDITS[2]} 學分；三年合計 182 學分。</li>
-        <li>每天第 8、9 節不算學分。</li>
-        <li>彈性學習、自治活動、社團、自主學習等課程不計學分。</li>
+        <li>只有計入的節次才算（${countedText(s)}）；第 8、9 節不算。</li>
+        <li>沒有學分的課不會有 0 學分問題，不算進 1/3。哪些課沒有學分，照下面兩條判斷；其餘都算。</li>
       </ul>
     </section>
+    ${creditRulesCard(app)}
     ${creditsPart(app, cls, result, scoped)}
     <section class="card">
       <h2>零星週與週數 ${changed(s, 'weekRule')}</h2>

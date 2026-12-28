@@ -1,5 +1,5 @@
 // 每週節數與學分檢核、學期應有學分驗算（使用者 2026-12-26）。純函式，不碰畫面。
-import { resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS, creditJudge, nonCreditReason } from '../src/index.js';
+import { resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS, creditJudge, nonCreditReason, creditRulesOf } from '../src/index.js';
 import { normGrade, schoolClassOf, countedPeriodsOf } from './model.js';
 
 /** 每學期應有學分：高一 31、高二與高三 30（三年 182） */
@@ -107,4 +107,66 @@ export function doubtLookup(data, view, result) {
   const parts = result.classes ? result.classes.map((x) => [x.cls, x.result]) : [[view, result]];
   const maps = new Map(parts.map(([c, r]) => [c.id, totalDoubts(data, c, r)]));
   return (st, subject) => (parts.length === 1 ? maps.get(parts[0][0].id) : maps.get(st?.classId))?.get(subject) ?? '';
+}
+
+// ---------- 有學分的課的排除規則（設定頁可改；Issue #210）----------
+// 規則刻意只有兩種，老師看得懂、程式算得準：課名含哪些字不算、哪些時段不算。和預設相同時存 null。
+const sameAsDefault = (r) => JSON.stringify(r) === JSON.stringify(creditRulesOf(null));
+const store = (settings, r) => { settings.creditRules = sameAsDefault(r) ? null : r; };
+
+/** 「彈性、充實　自主學習,社團」→ ['彈性','充實','自主學習','社團']（頓號、逗號、空白都可分隔，重複的去掉） */
+export function parseKeywords(text) {
+  return [...new Set(String(text ?? '').split(/[、,，;；\s]+/).map((x) => x.trim()).filter(Boolean))];
+}
+
+/** 改「課名含這些字不算學分」 */
+export function setCreditKeywords(settings, text) {
+  const r = creditRulesOf(settings.creditRules);
+  store(settings, { ...r, keywords: parseKeywords(text) });
+}
+
+/** 勾／取消「星期 wd 第 p 節不算學分」 */
+export function toggleCreditSlot(settings, wd, p, on) {
+  const r = creditRulesOf(settings.creditRules);
+  const map = new Map(r.slots.map((s) => [s.weekday, new Set(s.periods)]));
+  const set = map.get(Number(wd)) ?? new Set();
+  if (on) set.add(periodKey(p)); else set.delete(periodKey(p));
+  map.set(Number(wd), set);
+  const slots = [...map].filter(([, ps]) => ps.size).sort((a, b) => a[0] - b[0])
+    .map(([weekday, ps]) => ({ weekday, periods: [...ps].sort((a, b) => Number(a) - Number(b)) }));
+  store(settings, { ...r, slots });
+}
+
+const WD = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+/** 時段寫成字：「週三第 6、7 節」 */
+export const slotText = (slots) => slots.map((s) => `${WD[s.weekday] ?? `星期${s.weekday}`}第 ${s.periods.join('、')} 節`).join('；');
+
+/** 無學分的原因寫給老師看（科目表的狀態欄） */
+export function whyText(why, subject, rules) {
+  const r = creditRulesOf(rules);
+  if (why === 'setting') return '手動設為不算學分';
+  if (why === 'keyword') return `課名含「${r.keywords.find((k) => String(subject).includes(k))}」`;
+  if (why === 'slot') return `只排在不算學分的時段（${slotText(r.slots)}）`;
+  return '';
+}
+
+/**
+ * 一份課表每週有學分的節數，和年級標準比（高一 31、高二高三 30；Issue #210）。
+ * 單雙週不同時兩週都要對；對不上＝某門課的有無學分判斷錯了（或課表本身少排），由老師逐科改。
+ * @returns {{ odd: number, even: number, expected: number|null, ok: boolean|null }}
+ */
+export function creditedWeekly(data, version, grade, { versions = [version], subjectSettings = {} } = {}) {
+  const counted = new Set(countedPeriodsOf(data.settings).map(periodKey));
+  const judge = creditJudge(subjectSettings, versions, data.settings?.creditRules, counted);
+  let odd = 0; let even = 0;
+  for (const [subject, n] of weeklyCounts(version, counted)) if (judge(subject)) { odd += n.odd; even += n.even; }
+  const expected = SEMESTER_CREDITS[normGrade(grade)] ?? null;
+  return { odd, even, expected, ok: expected == null ? null : odd === expected && even === expected };
+}
+
+/** 寫給老師看：「✓ 有學分 31 節」／「! 有學分 29 節，高一應 31 節」 */
+export function creditedWeeklyText({ odd, even, expected, ok }, gradeName = '') {
+  const n = odd === even ? `${odd}` : `單週 ${odd}、雙週 ${even}`;
+  if (ok == null) return `有學分 ${n} 節`;
+  return ok ? `✓ 有學分 ${n} 節` : `! 有學分 ${n} 節，${gradeName}應 ${expected} 節`;
 }
