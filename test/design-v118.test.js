@@ -36,9 +36,9 @@ test('要注意的細節放在復原列：浮動提示只寫一句話（第 28 �
   assert.match(main, /document\.querySelector\('\.nav'\)/);
 });
 
-test('待處理分組改成「資料還沒齊／缺曠登記要核對／修課名單要核對／其他要核對」（第 22、23 項）', () => {
-  assert.deepEqual(GROUPS.map(([k]) => k), ['ready', 'slip', 'crosscheck', 'attendance', 'enroll', 'other']);
-  assert.deepEqual(GROUPS.map(([, t]) => t), ['資料還沒齊', '調課單', '驗算不一致', '缺曠登記要核對', '修課名單要核對', '其他要核對']);
+test('待處理分組：資料還沒齊／調課單／驗算不一致／缺曠登記要核對／其他要核對（修課名單那組 2026-12-28 拿掉：跑班課不用核對）', () => {
+  assert.deepEqual(GROUPS.map(([k]) => k), ['ready', 'slip', 'crosscheck', 'attendance', 'other']);
+  assert.deepEqual(GROUPS.map(([, t]) => t), ['資料還沒齊', '調課單', '驗算不一致', '缺曠登記要核對', '其他要核對']);
   const d = demoData();
   delete d.settings.movesConfirmed;
   const c = d.classes[0];

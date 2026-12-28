@@ -3,7 +3,7 @@
 // 待處理頁是唯一的處理畫面。兩頁都從這裡讀，不各自判斷。
 import { noticeKey, isMoveProblem } from '../src/move-notices.js';
 import { sheetLabel } from '../src/schedule.js';
-import { ELECTIVE_NOTE, LEAVE_TYPES } from '../src/index.js';
+import { LEAVE_TYPES } from '../src/index.js';
 import { MARK_TYPES, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
 import { movesOf, dismissedNotices, legacyActivityImpact } from './model.js';
 import { openItems, seatName } from './views/overview.js';
@@ -13,7 +13,7 @@ import { stepOfRoute, setIssueStep } from './flow.js';
 import { calendarBasis } from './dashboard.js';
 
 // 依「要做什麼」分組（設計稿第二份第 23 項）
-export const GROUPS = [['ready', '資料還沒齊'], ['slip', '調課單'], ['crosscheck', '驗算不一致'], ['attendance', '缺曠登記要核對'], ['enroll', '修課名單要核對'], ['other', '其他要核對']];
+export const GROUPS = [['ready', '資料還沒齊'], ['slip', '調課單'], ['crosscheck', '驗算不一致'], ['attendance', '缺曠登記要核對'], ['other', '其他要核對']];
 
 const sheetOf = (m) => (m.sheetId && m.sheetId !== '人工' ? `${m.source ?? ''}|${m.sheetId}` : `id|${m.id}`);
 const slotKey = (date, period) => `${date}#${String(period).trim()}`;
@@ -186,15 +186,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     });
     item.actions.push({ label: '知道了', action: 'activity-legacy-ok', data: { class: cls.id }, primary: true });
   }
-  for (const s of result.subjects ?? []) {
-    if (!s.elective) continue;
-    const key = `${cls.id}|${s.subject}`;
-    const checked = app.data.electiveChecked?.[key];
-    make('enroll', `elective|${s.subject}`, {
-      title: `跨班選修／分組上課：${s.subject}${checked ? ' 已對照名單' : ' 請對照修課名單'}`, detail: ELECTIVE_NOTE,
-      status: checked ? 'done' : 'open', actions: [{ label: checked ? '取消這個註記' : '已對照名單', action: 'elective-ok', data: { key } }],
-    });
-  }
+  // 多元選修、同時段跑班（跨班選修／分組上課）：每位學生選的不同，照課表上的名稱算 1/3，不列待處理（使用者 2026-12-28）
   const calPending = calendarBasis(app.data).pending;
   if (calPending) make('ready', 'calendar', { title: `行事曆 ${calPending} 筆待確認`, detail: '這幾天上不上課還沒決定，目前算照常上課', href: '#/calendar' });
   // 其他待人工確認：同一類（同一科）併成一項
