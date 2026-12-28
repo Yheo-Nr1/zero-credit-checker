@@ -49,7 +49,9 @@ function onlineCalendar(app) {
   </section>`;
 }
 
-export function calendarView(app, cls) {
+export function calendarView(app, cls, scoped = {}) {
+  // 第 8 項：範圍只看頁首。全校／年級時不拿任何一班當代表
+  if (scoped.cross) cls = null;
   const sem = app.data.semester;
   const ok = !!(sem.startDate && sem.endDate && sem.startDate <= sem.endDate);
   const desc = '設定開學日到休業式，標出放假、考試等不計入總節數的節次。';
@@ -71,19 +73,20 @@ export function calendarView(app, cls) {
   const has = !!(cal?.dayMarks?.length || cal?.periodMarks?.length);
   // 主要按鈕依狀態：沒資料→匯入；有資料→檢查扣除清單
   return html`<div class="page">
-    ${stepHead('calendar', '學期與行事曆', desc,
-      has ? html`<button type="button" class="btn primary" data-action="ded-check">檢查不計入總節數的節次 ↓</button>` : fileButton('ics', '匯入行事曆檔…', ICS, true),
-      [has ? fileButton('ics', '重新匯入行事曆檔…', ICS, 'ghost') : '', app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`])}
+    ${stepHead('calendar', '學期與行事曆', '設定學期日期，確認哪些節次不算進總節數。',
+      has ? fileButton('ics', '重新匯入行事曆…', ICS) : fileButton('ics', '匯入行事曆檔…', ICS, true),
+      [app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`])}
     ${onlineCalendar(app)}
-    <section class="card">
+    <section class="card sem-card" aria-label="學期日期">
       <div class="toolbar">
         <label class="field">學期名稱<input type="text" value="${sem.label}" data-action="sem" data-key="label" placeholder="例如：115 學年度第一學期"></label>
         <label class="field">開學日<input type="date" value="${sem.startDate}" data-action="sem" data-key="startDate"></label>
         <label class="field">休業式<input type="date" value="${sem.endDate}" data-action="sem" data-key="endDate"></label>
+        ${ok ? html`<span class="pill info self-end" title="開學週、休業式週按實際上課日算節數">共 ${weeks} 週</span>` : ''}
       </div>
-      ${ok ? html`<p class="small muted">學期涵蓋 ${weeks} 週（開學週、休業式週按實際上課日算節數）。</p>` : html`<div class="note danger">✕ 開學日與休業式還沒填好，或開學日晚於休業式。</div>`}
+      ${ok ? '' : html`<div class="note danger">✕ 開學日與休業式還沒填好，或開學日晚於休業式。</div>`}
     </section>
-    ${schoolDeductions(app, cls)}
+    ${schoolDeductions(app, cls, scoped)}
     ${deductionDialogs(app, cls)}
   </div>`;
 }

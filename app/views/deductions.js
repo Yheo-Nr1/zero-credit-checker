@@ -5,7 +5,8 @@ import { computeClass, entryImpact, halfDayPeriods, judge } from '../../src/inde
 import { isEnrolled } from '../../src/enrollment.js';
 import { scopeOf } from '../../src/import/calendar.js';
 import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, modeLabel, officialOf, officialResult, remainingText } from '../ui.js';
-import { allMarkTypes, canCompute, compute, engineInput } from '../model.js';
+import { allMarkTypes, canCompute, compute, engineInput, trackedClasses } from '../model.js';
+import { gradeOfClass } from '../dashboard.js';
 import { ALL_PERIODS, formEntry, quickPressed,
   listEntries, ceremonyEntries, entriesForClass, listTrash, appliesToGrade, byDate, checkValues, saveEntry,
   deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey, wholeDayExams,
@@ -87,19 +88,25 @@ export function unconfirmedExams(data) {
   return wholeDayExams(data).filter((e) => !ok.has(examKey(e)));
 }
 
+/**
+ * 考試怎麼扣（使用者 2026-12-28 定案，通案，不再逐筆問）：
+ * - 期中考、高三期末考：整天考 → 當天第 1～7 節都不計入。
+ * - 只考上午、考完就放學（例如高一高二期末考最後一天）：考試節次＋下午視同假日 → 結果也是當天都不計入。
+ * 兩種都自動套用「整天不計入」，不列待處理、不擋判定；只有「只考上午、考完照常上課」要在那一筆按按鈕改。
+ */
 function examBanner(app) {
-  const list = unconfirmedExams(app.data);
+  const list = wholeDayExams(app.data);
   if (!list.length) return '';
-  return html`<section class="card exam-card no-print" role="status" aria-labelledby="exam-card-h">
-    <div class="card-head"><h2 id="exam-card-h"><span class="t-warn">!</span> 有 ${list.length} 筆考試要確認怎麼扣</h2></div>
-    <p class="small muted">每筆選一種扣法；同一次考試各天或各年級不同時，先在下面的表格按那一筆修改、分開設定。</p>
-    <ul class="exam-list">${list.map((e) => html`<li><span class="exam-what"><b>${e.label || '考試'}</b><span class="small muted">${dateText(e)}・${scopeText(e)}</span></span>
-      <span class="seg" role="group" aria-label="${e.label || '考試'}怎麼扣">${EXAM_CASES.map(([k, n]) => html`<button type="button" class="btn sm" data-action="exam-case" data-v="${k}" ${refAttrs(e.ref)}>${n}</button>`)}</span></li>`)}</ul>
-  </section>`;
+  return html`<details class="card exam-info no-print" ${app.ui.examInfo ? raw('open') : ''}>
+    <summary data-action="ui-toggle" data-key="examInfo"><span class="pill ok">✓ 已自動設定</span> <b>${list.length} 筆考試整天不計入</b><span class="small muted">　期中考、期末考整天考；只考上午、考完就放學的，下午當假日，也是整天不計入</span></summary>
+    <p class="small muted">只有「只考上午、考完照常上課」才需要改：在那一筆按「考完照常上課」，改成只扣考試節次。</p>
+    <ul class="exam-list">${list.map((e) => html`<li><span class="exam-what"><b>${e.label || '考試'}</b><span class="small muted">${dateText(e)}・${scopeText(e)}・整天不計入</span></span>
+      <button type="button" class="btn sm" data-action="exam-case" data-v="stay" ${refAttrs(e.ref)}>考完照常上課…</button></li>`)}</ul>
+  </details>`;
 }
 
 /** 整天的考試：考完當天照常上課的話，那些節次要算（使用者 2026-12-26） */
-const examHint = (e) => (e.type === 'exam' && !e.periods ? html`<div class="small muted">整天扣除；考完照常上課的話，按「修改」只勾考試的節次。</div>` : '');
+const examHint = (e) => (e.type === 'exam' && !e.periods ? html`<div class="small muted">整天不計入（考完就放學的半天考也一樣）；考完照常上課的話，按「修改」只勾考試的節次。</div>` : '');
 
 function trashBlock(app) {
   const list = listTrash(app.data);
@@ -198,7 +205,39 @@ export const schoolEntries = (data) => [...listEntries(data), ...ceremonyEntries
 export const countedEntries = (data) => schoolEntries(data).filter(switchable);
 export const pinnedCount = (data) => countedEntries(data).filter((e) => isPinned(data, e)).length;
 
-export function schoolDeductions(app, cls) {
+/** 全校／年級範圍：每一筆行事曆在各年級的班級共扣幾節（各科合計）。回傳 refKey → html */
+function crossImpact(app, classes) {
+  const data = app.data;
+  const rules = data.settings.modeRules;
+  const mode = ruleModeOf(data);
+  const per = new Map();   // refKey → Map(grade → number[])
+  for (const c of classes) {
+    if (!canCompute(data, c)) continue;
+    const result = compute(data, c, app.rev);
+    if (!result || result.error) continue;
+    const g = gradeOfClass(data, c) || 0;
+    for (const e of entriesForClass(data, c)) {
+      const n = result.subjects.reduce((a, s) => a + entryImpact(s, e, rules, mode).deducted.length, 0);
+      const k = refKey(e.ref);
+      if (!per.has(k)) per.set(k, new Map());
+      const m = per.get(k);
+      if (!m.has(g)) m.set(g, []);
+      m.get(g).push(n);
+    }
+  }
+  const out = new Map();
+  for (const [k, m] of per) {
+    const parts = [...m].sort((a, b) => a[0] - b[0]).map(([g, ns]) => {
+      const lo = Math.min(...ns); const hi = Math.max(...ns);
+      return `${GRADE[g] ?? '其他'} ${lo === hi ? lo : `${lo}～${hi}`} 節`;
+    });
+    out.set(k, html`<span class="small">${parts.join('・')}</span>`);
+  }
+  return out;
+}
+
+export function schoolDeductions(app, cls, scoped = {}) {
+  if (scoped.cross) cls = null;   // 第 8 項：全校／年級時顯示全部項目，不篩班
   const data = app.data;
   const types = allMarkTypes(data);
   const all = schoolEntries(data);
@@ -224,7 +263,10 @@ export function schoolDeductions(app, cls) {
   const ok = result && !result.error;
   const mine = new Set(real ? entriesForClass(data, real).map((e) => refKey(e.ref)) : []);
   const perSubject = (e) => result.subjects.map((s) => [s.subject, entryImpact(s, e, data.settings.modeRules, ruleModeOf(data)).deducted.length]).filter(([, n]) => n);
+  // 全校／年級：每一筆依年級寫出各班共扣幾節（同年級節數不同時寫範圍，單班調整過的也看得出來），不拿一班代表全校
+  const crossCells = !real ? crossImpact(app, scoped.members?.length ? scoped.members : trackedClasses(data)) : null;
   const classCell = (e) => {
+    if (crossCells) return switchable(e) ? (crossCells.get(refKey(e.ref)) ?? html`<span class="muted">不適用</span>`) : html`<span class="muted">—</span>`;
     if (!switchable(e) || !ok) return html`<span class="muted">—</span>`;
     if (!mine.has(refKey(e.ref))) return html`<span class="muted">不適用</span>`;
     const by = perSubject(e);
@@ -246,7 +288,7 @@ export function schoolDeductions(app, cls) {
   const pickBox = (e) => (e.pending ? html`<label class="check no-print"><input type="checkbox" data-action="cal-pick" data-key="${pickKey(e)}" aria-label="勾選 ${e.label}" ${picked.has(pickKey(e)) ? 'checked' : ''}></label> ` : '');
   return html`${examBanner(app)}<section class="card" id="ded-school">
     <div class="card-head"><h2>不計入總節數的節次（行事曆）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
-    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `「共扣」欄是${real.name}的節數；要看別班，在頁首「目前查看」換班。` : ''}</p>
+    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `「共扣」欄是${real.name}的節數；要看別班，在頁首「目前查看」換班。` : crossCells ? '「共扣」欄依年級列出各班扣幾節；同年級各班不同時寫出範圍。' : ''}</p>
     ${waiting ? html`<div class="note warn">! ${waiting} 筆待確認，按「採用」前不會計入。</div>` : ''}
     <div class="toolbar">
       <label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>
@@ -258,7 +300,7 @@ export function schoolDeductions(app, cls) {
       : real0 && app.ui.calShowAll ? html`<p class="small muted"><button type="button" class="link" data-action="ui-toggle" data-key="calShowAll">只列適用 ${real0.name} 的項目</button></p>` : ''}
     ${batchBar}
     ${view === 'grade' ? gradeGrid(data, rows, types) : html`<div class="scroll"><table class="t cal-list stack">
-      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? real.name : '所選班級'}共扣</th><th>這事件列入上課節數嗎</th><th class="no-print">操作</th></tr></thead>
+      <thead><tr><th>日期</th><th>事由</th><th>類別</th><th>節次</th><th class="col-scope">適用</th><th>${ok ? `${real.name}共扣` : crossCells ? '各年級共扣' : '共扣'}</th><th>這事件列入上課節數嗎</th><th class="no-print">操作</th></tr></thead>
       <tbody>${rows.map((e) => html`<tr class="${e.pending ? 'row-warn' : ''}">
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
           <td class="td-full l">${e.label} <span class="small muted">${sourceText(e)}</span>${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>

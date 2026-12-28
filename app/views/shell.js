@@ -112,7 +112,11 @@ export function statusBar(flow, key, pageWarn = '') {
   const s = flow?.steps.find((x) => x.key === key);
   if (!s || key === 'overview') return '';
   // 這頁還有要決定的事（例如考試怎麼扣）就不寫「已完成」，免得狀態列和頁面上的提醒互相矛盾
-  if (complete(s) && pageWarn) return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${pageWarn}</span></div>`;
+  // pageWarn 可帶一顆按鈕（設計稿 P03：「! 還差 1 件　高一丙班名單是空的　［貼上高一丙班名單］」）
+  if (pageWarn) {
+    const w = typeof pageWarn === 'string' ? { text: pageWarn } : pageWarn;
+    return html`<div class="status-bar warn" role="status"><b>! 還差${w.count ? ` ${w.count} 件` : ''}</b><span>${w.text}</span>${w.action ?? ''}</div>`;
+  }
   if (complete(s)) return html`<div class="status-bar ok" role="status"><b>✓ 已完成</b><span>${DONE_WHEN[key]}</span></div>`;
   if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
   const href = fixRoute(s);

@@ -27,7 +27,7 @@ import { canStartInDownloads, pickFromDownloads } from './pickfile.js';
 import { scanFolder, defaultFolderChoice, folderQueue, filesFromEntries } from './folderimport.js';
 import { pendKey, pendSource, ackPending, deletePending, restorePending, dismissMoveNotice } from './pending.js';
 import { settingsView, SECTION_KEYS } from './views/settings.js';
-import { classesView, parseRoster, fillSeats, skipExisting } from './views/classes.js';
+import { classesView, parseRoster, fillSeats, skipExisting, rosterIssues } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
 import { refKey, schoolEntries, formPreview, examKey, unconfirmedExams } from './views/deductions.js';
@@ -246,13 +246,21 @@ async function useFolder(dir, { fresh = false, intent = '' } = {}) {
   app.rev++;
   if (!location.hash || location.hash === '#/setup') location.hash = app.data.classes.length ? '#/overview' : '#/classes';
   render();
-  if (moved) showMigration(data);
+  if (data) showMigration(data);
 }
 
 /** 讀進舊存檔時做過的一次性移轉，畫面上說一次 */
 function showMigration(data) {
   const m = migrationNoteOf(data);
-  if (m?.schoolWide) toast(`已轉成全校檢核：${m.schoolWide} 班改為整班。要排除某班，到「設定」的「檢核範圍（進階）」改。`);
+  const say = [];
+  if (m?.schoolWide) say.push(`已轉成全校檢核：${m.schoolWide} 班改為整班。要排除某班，到「設定」的「檢核範圍（進階）」改。`);
+  // 舊存檔裡還沒決定扣法的考試：照通案（整天不計入）記下來，只說一次
+  const exams = data === app.data ? unconfirmedExams(data) : [];
+  if (exams.length) {
+    change((d) => { d.settings.examWholeOk = [...new Set([...(d.settings.examWholeOk ?? []), ...exams.map(examKey)])]; }, { rerender: false });
+    say.push(`已依規則自動設定 ${exams.length} 筆考試整天不計入（只考上午、考完就放學的也一樣）。`);
+  }
+  if (say.length) toast(say.join(''));
 }
 
 /**
@@ -361,9 +369,19 @@ function focusedClass(route, id = 'class-switch') {
 
 /** 頁面上還要決定的事：寫進狀態列，不寫「已完成」 */
 function pageWarn(key) {
-  if (key !== 'calendar' || !app.data) return '';
-  const n = unconfirmedExams(app.data).length;
-  return n ? `有 ${n} 筆考試要確認怎麼扣（整天考、半天考後照常上課、半天考後放學）` : '';
+  if (!app.data) return '';
+  if (key === 'classes') {
+    const bad = rosterIssues(app.data);
+    if (!bad.length) return '';
+    const [f] = bad;
+    const text = bad.slice(0, 4).map((r) => `${r.name}${r.issue}`).join('、') + (bad.length > 4 ? '⋯' : '');
+    const action = f.issue === '名單是空的' ? html`<button type="button" class="btn sm primary" data-action="roster-open" data-id="${f.rec?.id ?? ''}" data-key="${f.k}">貼上${f.name}名單</button>`
+      : f.issue === '沒有課表' ? html`<a class="btn sm primary" href="#/timetable" data-nav="root">到第 2 步匯入課表</a>`
+        : html`<a class="btn sm primary" href="#/settings?tab=rules#scope">到檢核範圍勾人</a>`;
+    return { count: bad.length, text, action };
+  }
+  if (key !== 'calendar') return '';
+  return '';   // 考試扣法已是通案自動套用（2026-12-28），不再列「要決定」
 }
 /** 各步驟卡上的資料更新日：課表、調課單、缺曠 */
 function stepDates() {
@@ -1893,6 +1911,7 @@ root.addEventListener('change', async (e) => {
       case 'ui-check': app.ui[d.key] = t.checked; render(); break;
       case 'mv-field': keepMoveField(t); break;
       case 'mvfix-field': if (app.ui.mvFix) app.ui.mvFix[d.key] = t.value; break;
+      case 'att-sort-pick': app.ui.attSort = t.value; app.ui.attDir = t.value === 'seat' ? 1 : -1; render(); break;
       case 'mv-filter': if (t.type !== 'search') { app.ui.mvf = { ...app.ui.mvf, [d.key]: t.value }; app.ui.moveAt = null; render(); } break;
       case 'cal-filter': app.ui[d.key] = t.value; render(); break;
       case 'cal-field': {

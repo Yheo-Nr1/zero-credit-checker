@@ -7,7 +7,8 @@ import { scopeTag, scopeLabel, classPicker } from './scope.js';
 import { moveNote } from './movenote.js';
 import { seatName } from './overview.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
-import { versionsByDate, versionNo } from '../credits.js';
+import { versionsByDate, versionNo, creditStats, creditCheck } from '../credits.js';
+import { compareClassName } from '../dashboard.js';
 import { creditStatsCard } from './creditstats.js';
 
 const PERIODS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -27,9 +28,10 @@ export function timetableView(app, cls, result, scoped = {}) {
   const anySchool = schoolN > 0;
   // 第 1、8 項：頁首選全校時列出各班，點一班就切過去看那一班的課表
   if (scoped.cross && anySchool) {
-    const list = app.data.classes.filter((c) => schoolClassOf(app.data, c));
-    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, list.length < schoolN ? `全校課表已匯入 ${schoolN} 班，下面列出有檢核的 ${list.length} 班；點一班看實際課表與課表版本。` : `全校課表已匯入 ${schoolN} 班。點一班看實際課表與課表版本。`, fileButton('tt', '新增班級課表…', '.docx'))}
-      ${classPicker(list, { title: '各班課表', hint: '點一班，頁首「目前查看」會切到那一班；要回全校，在頁首選「全校」。', note: (c) => { const n = schoolClassOf(app.data, c)?.timetableVersions?.length ?? 0; return n ? `${n} 個版本` : '! 沒有課表'; } })}
+    const all = app.data.classes.filter((c) => schoolClassOf(app.data, c)).sort((a, b) => compareClassName(a.name, b.name));
+    const on = all.filter((c) => c.scope !== 'none');
+    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, `全校已匯入 ${schoolN} 班。點一班看實際課表與版本。`, fileButton('tt', '新增班級課表…', '.docx'))}
+      ${ttCards(app, all)}
     </div>`;
   }
   // 課表已匯入但還沒選任何班：不能再顯示「匯入」空白頁，看起來像沒匯進去
@@ -57,6 +59,25 @@ export function timetableView(app, cls, result, scoped = {}) {
     ${tab === 'versions' ? versions(app, cls) : actual(app, cls, result)}
     ${cls.timetableVersions.length ? creditStatsCard(app, cls, shownVersion(app, cls, result, tab)) : ''}
   </div>`;
+}
+
+/** 設計稿 P04：每班一張卡，寫學分合計是否相符、有幾個版本；不檢核的班用虛線框，照樣可以點進去看課表 */
+function ttCards(app, list) {
+  const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+  return html`<div class="tt-cards">${list.map((c) => {
+    const vs = versionsByDate(schoolClassOf(app.data, c)?.timetableVersions ?? []);
+    const off = c.scope === 'none';
+    const chk = vs.length ? creditCheck(creditStats(app.data, c)) : null;
+    const tag = off ? html`<span class="pill info">不檢核</span>` : !vs.length ? html`<span class="pill warn">! 沒有課表</span>`
+      : chk.state === 'ok' ? html`<span class="pill ok">✓ ${creditStats(app.data, c).total} 學分</span>`
+        : chk.state === 'nograde' ? html`<span class="pill info">${creditStats(app.data, c).total} 學分</span>`
+          : html`<span class="pill ${chk.state === 'unfilled' ? 'warn' : 'danger'}">${chk.text.split('，')[0]}</span>`;
+    const latest = vs.length > 1 ? `・最新 ${md(vs.at(-1).startDate)} 起` : '';
+    return html`<button type="button" class="card tt-card${off ? ' off' : ''}" data-action="pick-class" data-id="${c.id}">
+      <span class="tt-card-head"><b>${c.name}</b>${tag}</span>
+      <span class="small muted">${vs.length ? `${vs.length} 個版本${latest}` : '課表裡找不到這一班'}${off ? '・不在檢核範圍' : ''}</span>
+      <span class="small link-like">看課表 ›</span></button>`;
+  })}</div>`;
 }
 
 const canUndo = (app, cls) => !!app.ttUndo?.some((x) => x.data === app.data && x.classId === cls.id);

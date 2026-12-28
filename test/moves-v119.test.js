@@ -38,6 +38,8 @@ test('有兩版以上課表時可以「換一版課表比對」，列出各版�
 test('四種處理都在：修正後套用、只套用這一筆、換一版比對、整張一起處理（同張單兩筆以上）', () => {
   const s = setup();
   const out = s.out();
-  assert.match(out, /data-action="move-fix"[^>]*>修正後套用…/);
-  assert.match(out, /data-action="move-confirm-one"[^>]*>只套用這一筆/);
+  // 設計稿 P06：科目不符時主按鈕直接寫「改成○○後套用…」
+  assert.match(out, /data-action="move-fix"[^>]*>(修正後套用…|改成[^<]+後套用…)/);
+  assert.match(out, /data-action="move-confirm-one"[^>]*>照單套用這一筆/);
+  assert.match(out, /class="pend-why">[^<]+。/);
 });

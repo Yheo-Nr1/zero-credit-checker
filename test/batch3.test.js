@@ -201,13 +201,16 @@ test('內部代號不出現；調課問題卡帶整張單與原始／現在課�
 });
 
 // ───────── 考試只扣節次：按了才改（第 10 項） ─────────
-test('整天考試要確認扣法（三種情形）；examsToPeriods 仍可一次改節次；事件列寫兩種算法各扣什麼', () => {
+test('考試扣法自動套用整天不計入（不列要決定）；examsToPeriods 仍可一次改節次；事件列寫兩種算法各扣什麼', () => {
   const d = sample();
   const n = wholeDayExams(d).length;
   assert.ok(n > 0, '範例要有整天考試');
   const c = d.classes[0];
   const page = String(calendarView({ data: d, rev: 7500, ui: { ...freshUi(), calView: 'list' } }, c));
-  assert.match(page, /筆考試要確認怎麼扣[\s\S]*整天考[\s\S]*半天考，考完照常上課[\s\S]*半天考，考完就放學/);
+  // 使用者 2026-12-28：期中考、期末考整天考與「考完就放學」都是整天不計入，自動套用，不再逐筆問
+  assert.doesNotMatch(page, /要確認怎麼扣|要決定/);
+  assert.match(page, new RegExp(`已自動設定[\\s\\S]*${n} 筆考試整天不計入`));
+  assert.match(page, /data-action="exam-case" data-v="stay"[^>]*>考完照常上課…/);
   assert.match(page, /到校都算（正式）：扣整天/);
   const before = compute(d, c, 7501).subjects.map((s) => s.totals.broad);
   assert.equal(examsToPeriods(d, [1, 2, 3, 4]), n);

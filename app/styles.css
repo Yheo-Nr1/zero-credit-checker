@@ -1470,3 +1470,51 @@ div.manage { border-top: 1px solid var(--line); padding-top: var(--sp-md); displ
 div.manage h3 { margin: 0; color: var(--muted); }
 .field-inline input { min-height: 36px; width: min(280px, 60vw); padding: 0 var(--sp-sm); border: 1px solid var(--control-border); border-radius: var(--radius-md); font: inherit; }
 .cross-panel .card-head { align-items: center; }
+/* 表格貼齊卡片邊（設計稿 P03、P07）：標題列留內距，表格滿版 */
+.card.flush { padding: 0; overflow: hidden; }
+.card.flush > .card-head { padding: var(--sp-md) var(--sp-lg); margin: 0; }
+.card.flush > .scroll > table.t th:first-child, .card.flush > .scroll > table.t td:first-child { padding-left: var(--sp-lg); }
+.card.flush > .scroll > table.t th:last-child, .card.flush > .scroll > table.t td:last-child { padding-right: var(--sp-lg); }
+.row-off td { color: var(--muted); }
+.cls-check .card-head .link { margin-left: auto; }
+/* 課表頁全校：每班一張卡（設計稿 P04） */
+.tt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-md); }
+.card.tt-card { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-xs); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.card.tt-card:hover { border-color: var(--select); }
+.card.tt-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.card.tt-card.off { border-style: dashed; background: transparent; box-shadow: none; }
+.card.tt-card.off b { color: var(--muted); }
+.tt-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-sm); }
+.tt-card-head b { font-size: var(--fs-md); }
+.link-like { color: var(--info-text); text-decoration: underline; }
+.card.exam-card { border-color: var(--warn); border-left-width: 4px; }
+.exam-card h2 { display: flex; align-items: center; gap: var(--sp-sm); }
+.sem-card .toolbar { align-items: flex-end; }
+/* 調課單待確認（設計稿 P06）：一筆一張，問題寫成一句話，按鈕攤開 */
+.pend-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-sm); }
+.pend-item { display: flex; flex-direction: column; gap: var(--sp-xs); padding: var(--sp-md); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: var(--radius-md); background: var(--surface); }
+.pend-item.pend-linked { border-left-color: var(--line-strong); }
+.pend-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); font-size: var(--fs-md); font-weight: 700; }
+.pend-why { margin: 0; color: var(--muted); }
+.pend-item .actions { align-items: center; }
+.pend-item .spacer { flex: 1; }
+.pend-sub { margin-top: var(--sp-sm); padding-top: var(--sp-sm); border-top: 1px solid var(--line); }
+/* 請假與缺曠（設計稿 P07）：計入 1/3 欄＝上色的數字＋接近門檻長條＋判定標籤 */
+.leave-card .card-head { flex-wrap: wrap; align-items: center; }
+.leave-card .spacer { flex: 1; }
+.cnt-cell { display: inline-flex; align-items: center; gap: var(--sp-sm); white-space: nowrap; }
+.cnt-num { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.cnt-bar { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--surface-sunk); overflow: hidden; }
+.cnt-bar i { display: block; height: 100%; background: var(--line-strong); }
+.cnt-bar.danger i { background: var(--danger); }
+.cnt-bar.warn i { background: var(--warn); }
+.cnt-bar.info i { background: var(--info); }
+.leave-legend { padding: var(--sp-sm) var(--sp-md); margin: 0; border-top: 1px solid var(--line); }
+.leave-legend .pill { margin-right: 2px; }
+/* 考試扣法：已依通案自動設定，資訊列表可展開（2026-12-28） */
+.card.exam-info { padding: var(--sp-sm) var(--sp-md); }
+.exam-info > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs); list-style: none; }
+.exam-info > summary::-webkit-details-marker { display: none; }
+.exam-info > summary::after { content: '▸'; margin-left: auto; color: var(--muted); }
+.exam-info[open] > summary::after { content: '▾'; }
+.exam-info .exam-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-xs) 0; border-top: 1px solid var(--line); }

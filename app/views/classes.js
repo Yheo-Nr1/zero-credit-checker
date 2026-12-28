@@ -3,6 +3,7 @@ import { html } from '../ui.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { SCOPES, trackedStudents, duplicateMessages } from '../model.js';
 import { scopeTag, scopeLabel, onlyNote } from './scope.js';
+import { compareClassName } from '../dashboard.js';
 
 const ID_RE = /^[A-Za-z]?\d{3,}$/;
 const ROSTER_FILES = '.xlsx,.xls,.csv,.tsv,.txt,.docx,.pdf';
@@ -184,8 +185,8 @@ export function classesView(app, scoped = {}) {
   const cls = scoped.cross ? null : app.data.classes.find((c) => c.id === app.data.currentClassId);
   // 第 1 項：第 1 步只匯入名冊、檢查名單；檢核範圍（不檢核／只挑幾位）在設定頁
   return html`<div class="page">
-    ${stepHead('classes', html`班級與學生 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入名冊、檢查各班名單。',
-      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'}>${cls ? '貼上學生名單…' : '貼上名單：先在下面點一班'}</button><a class="btn ghost" href="#/settings?tab=rules#scope">改檢核範圍（進階）</a>`)}
+    ${stepHead('classes', html`班級與學生 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學生名冊，確認每班都有人。',
+      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}${cls ? html`<button class="btn" data-action="roster-open" data-id="${cls.id}">貼上${cls.name}名單…</button>` : ''}`)}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
     ${cls ? onlyNote(cls.name, 1, rosterRows(app).length, '班') : ''}
     ${rosterCheck(app, cls)}
@@ -197,8 +198,13 @@ export function classesView(app, scoped = {}) {
 }
 
 /** 全校名冊檢查的每一列：課表與班級資料合併 */
-function rosterRows(app) {
-  const d = app.data;
+function rosterRows(app) { return rosterRowsOf(app.data); }
+const rowIssue = (r) => (!r.rec?.students?.length ? '名單是空的' : !r.sc?.timetableVersions?.length ? '沒有課表' : r.scope === 'students' && !trackedStudents(r.rec).length ? '只挑幾位但沒勾人' : '');
+/** 第 1 步還要補的班（不檢核的班不算）：給頁首狀態列用 */
+export function rosterIssues(data) {
+  return rosterRowsOf(data).filter((r) => r.scope !== 'none' && rowIssue(r)).map((r) => ({ ...r, issue: rowIssue(r) }));
+}
+function rosterRowsOf(d) {
   const keys = [...new Set([...Object.keys(d.school?.classes ?? {}), ...d.classes.map((c) => c.classKey)])];
   return keys.map((k) => ({ k, rec: d.classes.find((c) => c.classKey === k), sc: d.school?.classes?.[k] }))
     .map((r) => ({ ...r, name: r.rec?.name ?? r.sc?.className ?? r.k, scope: r.rec?.scope ?? 'class' }));
@@ -209,26 +215,26 @@ function rosterCheck(app, cls) {
   const d = app.data;
   const rows = rosterRows(app);
   if (!rows.length) return '';
-  const issue = (r) => (!r.rec?.students?.length ? '名單是空的' : !r.sc?.timetableVersions?.length ? '沒有課表' : r.scope === 'students' && !trackedStudents(r.rec).length ? '只挑幾位但沒勾人' : '');
-  const bad = rows.filter((r) => r.scope !== 'none' && issue(r));
-  rows.sort((a, b) => (a.scope === 'none') - (b.scope === 'none') || !!issue(b) - !!issue(a));
-  const total = d.classes.reduce((n, c) => n + trackedStudents(c).length, 0);
+  const issue = rowIssue;
+  rows.sort((a, b) => (a.scope === 'none') - (b.scope === 'none') || !!issue(b) - !!issue(a) || compareClassName(a.name, b.name));
+  const total = d.classes.reduce((n, c) => n + (c.scope === 'none' ? 0 : trackedStudents(c).length), 0);
   const shown = rows.filter((r) => r.scope !== 'none').length;
-  const status = (r) => (r.scope === 'none' ? html`<span class="small muted">不檢核（進階設定）</span>`
-    : issue(r) ? html`<span class="pill warn">! ${issue(r)}</span>`
-      : html`<span class="pill ok">✓ ${r.scope === 'students' ? `只挑 ${trackedStudents(r.rec).length} 位` : '整班'}</span>`);
+  const checked = (r) => (r.scope === 'none' ? html`<span class="muted">不檢核</span>` : !r.rec ? '整班' : r.scope === 'students' ? `只挑 ${trackedStudents(r.rec).length} 位` : `整班 ${r.rec.students.length} 人`);
+  const status = (r) => (r.scope === 'none' ? html`<span class="muted">—</span>`
+    : issue(r) ? html`<span class="pill warn">! ${issue(r)}</span>` : html`<span class="pill ok">✓ 完成</span>`);
+  // 設計稿 P03：要補的事只在頁首狀態列講一次（附按鈕）；這張表一列一班，問題列整列標黃
   return html`
     ${duplicateMessages(d).map((m) => html`<div class="note warn">! ${m}</div>`)}
-    ${bad.length ? html`<div class="note warn">! ${bad.length} 班要補：${bad.slice(0, 6).map((r) => `${r.name}${issue(r)}`).join('、')}${bad.length > 6 ? '⋯' : ''}。</div>` : ''}
-    <section class="card cls-check" aria-label="全校名冊檢查">
-      <div class="card-head"><h2>全校名冊檢查</h2><span class="small muted">檢核 ${shown} 班、${total} 人</span></div>
+    <section class="card cls-check flush" aria-labelledby="cls-check-h">
+      <div class="card-head"><h2 id="cls-check-h">全校名冊</h2><span class="small muted">${rows.length} 班・檢核 ${total} 人${shown < rows.length ? `（${rows.length - shown} 班不檢核）` : ''}</span>
+        <a class="link small no-print" href="#/settings?tab=rules#scope">改檢核範圍</a></div>
       <div class="scroll"><table class="t stack">
-        <thead><tr><th>班級</th><th class="num">名冊人數</th><th class="num">檢核人數</th><th>狀態</th><th class="no-print"></th></tr></thead>
-        <tbody>${rows.map((r) => html`<tr class="${r.scope !== 'none' && issue(r) ? 'row-warn' : ''}${r.rec && r.rec.id === cls?.id ? ' row-cur' : ''}">
+        <thead><tr><th>班級</th><th class="num">名冊人數</th><th>檢核</th><th>狀態</th><th class="no-print"><span class="sr-only">動作</span></th></tr></thead>
+        <tbody>${rows.map((r) => html`<tr class="${r.scope !== 'none' && issue(r) ? 'row-warn' : ''}${r.scope === 'none' ? ' row-off' : ''}${r.rec && r.rec.id === cls?.id ? ' row-cur' : ''}">
           <td class="td-head">${r.rec ? html`<button type="button" class="link strong" data-action="pick-class" data-id="${r.rec.id}">${r.name}</button>` : html`<span class="strong">${r.name}</span>`}</td>
-          <td class="num" data-label="名冊人數">${r.rec?.students?.length ?? 0}</td><td class="num" data-label="檢核人數">${r.rec && r.scope !== 'none' ? trackedStudents(r.rec).length : '—'}</td>
+          <td class="num" data-label="名冊人數">${r.rec?.students?.length ?? 0}</td><td data-label="檢核">${checked(r)}</td>
           <td data-label="狀態">${status(r)}</td>
-          <td class="td-end no-print"><div class="actions">${r.rec ? html`<button class="btn sm" data-action="pick-class" data-id="${r.rec.id}">看名單</button>` : ''}${!r.rec?.students?.length ? html`<button class="btn sm" data-action="roster-open" data-id="${r.rec?.id ?? ''}" data-key="${r.k}">貼上名單…</button>` : ''}${!r.sc?.timetableVersions?.length ? html`<a class="btn sm" href="#/timetable">匯入課表</a>` : ''}</div></td></tr>`)}</tbody>
+          <td class="td-end no-print"><div class="actions">${!r.rec?.students?.length ? html`<button class="btn sm" data-action="roster-open" data-id="${r.rec?.id ?? ''}" data-key="${r.k}">貼上名單…</button>` : html`<button class="btn sm" data-action="pick-class" data-id="${r.rec.id}">看名單</button>`}${r.rec?.students?.length && !r.sc?.timetableVersions?.length ? html`<a class="btn sm" href="#/timetable">匯入課表</a>` : ''}</div></td></tr>`)}</tbody>
       </table></div>
     </section>`;
 }
