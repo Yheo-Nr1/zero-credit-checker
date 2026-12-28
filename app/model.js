@@ -56,7 +56,7 @@ export function emptyData() {
       calRules: {},                // 行事曆判讀規則（src/calendar-rules.js）：{ 規則: false } 才是關；沒寫＝開
       ceremonies: {},              // 始業式、休業式（不上課的節次「自動」兩列）：false＝停用，或 { date, periods, actual, actualAt }
       countedPeriods: null,        // 第 15 項：計入節次範圍；null＝第 1～7 節
-      creditRules: null,           // 有學分的課的排除規則 { keywords, slots }；null＝預設（彈性、充實、自主學習、社團、自治、輔導、課後；週三第 6、7 節）
+      creditRules: null,           // 有學分的課的排除規則 { keywords }；null＝預設（彈性、充實、自主學習、社團、自治、輔導、課後）；只看課名，不看時段
       attendanceCodes: {},         // 第 15 項：缺曠代碼對照（學校自訂代碼 → 既有假別）
       defaultScope: 'school',      // 第 15 項：打開時看「全校」或「上次看的班」（'school' | 'last'）
       defaultPage: 'overview',     // 第 15 項：打開時先看「檢核結果」或「待處理」
@@ -538,7 +538,7 @@ function buildInput(data, clsOrView) {
   // 計入節次範圍（第 15 項）：改過才帶，沒改過的資料報告指紋不變
   const counted = customCountedPeriods(s);
   if (counted) input.countedPeriods = counted;
-  // 有學分的課的排除規則（課名關鍵字、不算學分的時段）：改過才帶
+  // 有學分的課的排除規則（課名關鍵字）：改過才帶
   if (s.creditRules) input.creditRules = s.creditRules;
   // 上下午分界（休業式下午沒有課）：改過才帶
   if (s.amLast !== DEFAULT_AM_LAST) input.amLast = s.amLast;

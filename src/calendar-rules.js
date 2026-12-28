@@ -15,7 +15,7 @@ export const DEFAULT_CAL_RULES = Object.freeze(Object.fromEntries(CAL_RULES.map(
 export const FIXED_CAL_PRINCIPLES = Object.freeze([
   '只看開學日～休業式，學期外的事件一律忽略。',
   '行事曆上每一天預設都是正式上課日，請假照常統計。',
-  '週三第 6、7 節、自主學習等沒有學分課的時段，請假照常統計，但不影響有學分科目的 1/3 判定。',
+  '彈性、自主學習、社團、自治活動等沒有學分的課，請假照常統計，但不影響有學分科目的 1/3 判定。',
   '標題截斷、缺結束時間、同一活動拆成多筆、年度寫錯，都照常上課，不會出錯。',
 ]);
 
