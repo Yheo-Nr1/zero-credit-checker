@@ -64,7 +64,7 @@ import { reportPickView, customSections, pickedSections } from './views/reportpi
 import { REPORT_SECTIONS } from '../src/report/index.js';
 import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip, renderTodoXlsx } from '../src/report/index.js';
 import { daySlots } from '../src/index.js';
-import { creditsInput, setCreditKeywords, toggleCreditSlot } from './credits.js';
+import { creditsInput, setCreditKeywords } from './credits.js';
 import { downloadDialog } from './views/downloaddlg.js';
 import { downloadPrefs, savePrefs, dialogRoster, overKeys, onlyStudent, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
 
@@ -2512,7 +2512,6 @@ root.addEventListener('change', async (e) => {
         data.settings.countedPeriods = list.length && JSON.stringify(list) !== JSON.stringify([...DEFAULT_COUNTED_PERIODS]) ? list : null;
       }); break;
       case 'credit-kw': change((data) => { setCreditKeywords(data.settings, t.value); }); break;
-      case 'credit-slot': change((data) => { toggleCreditSlot(data.settings, d.wd, d.p, t.checked); }); break;
       case 'set-num': change((data) => { const n = parseInt(t.value, 10); data.settings[d.key] = Number.isFinite(n) && n > 0 ? n : null; }); break;
       case 'am-last': change((data) => { data.settings.amLast = Number(t.value); }); break;
       case 'near': { const [n, den] = t.value.split('/').map(Number); change((data) => { data.settings.near = { numerator: n, denominator: den }; }); toast(`「預警」改成 ${n}/${den}，「提醒」跟著調成 ${n}/${den + 1}`); break; }

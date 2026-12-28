@@ -142,21 +142,15 @@ function subjectCard(app, cls, result) {
 }
 
 const countedText = (s) => { const l = countedPeriodsOf(s); return l.length && l.every((p, i) => i === 0 || p === l[i - 1] + 1) ? `第 ${l[0]}～${l.at(-1)} 節` : l.map((p) => `第 ${p} 節`).join('、'); };
-const WEEK = [[1, '週一'], [2, '週二'], [3, '週三'], [4, '週四'], [5, '週五']];
 
-/** 有學分的課的排除規則（Issue #210）：課名關鍵字＋不算學分的時段，兩條就好 */
+/** 有學分的課的排除規則（Issue #210）：只看課表上的課名（2026-12-28 審稿：各年級時段不同，時段表拿掉） */
 function creditRulesCard(app) {
   const s = app.data.settings;
   const r = creditRulesOf(s.creditRules);
-  const slot = (wd, p) => r.slots.some((x) => x.weekday === wd && x.periods.includes(String(p)));
   return html`<section class="card" id="credit-rules">
       <div class="card-head"><h2>哪些課沒有學分 ${changed(s, 'creditRules')}</h2>${s.creditRules ? html`<button type="button" class="btn sm ghost" data-action="credit-rules-reset">還原預設</button>` : ''}</div>
-      <label class="field grow">1. 課名含這些字就不算學分（用頓號分開）<input type="text" class="grow" value="${r.keywords.join('、')}" data-action="credit-kw" placeholder="例如：彈性、充實、自主學習、社團、自治"></label>
-      <p class="small muted">2. 只排在下面勾選時段的課不算學分（例如週三第 6、7 節的班會、社團）。同一門課也排在別的時段，就照算。</p>
-      <div class="scroll"><table class="t credit-slots" aria-label="不算學分的時段">
-        <thead><tr><th>節次</th>${WEEK.map(([, l]) => html`<th>${l}</th>`)}</tr></thead>
-        <tbody>${countedPeriodsOf(s).map((p) => html`<tr><th scope="row">第 ${p} 節</th>${WEEK.map(([wd, l]) => html`<td><input type="checkbox" data-action="credit-slot" data-wd="${wd}" data-p="${p}" aria-label="${l}第 ${p} 節不算學分" ${slot(wd, p) ? 'checked' : ''}></td>`)}</tr>`)}</tbody>
-      </table></div>
+      <label class="field grow">課名含這些字就不算學分（用頓號分開）<input type="text" class="grow" value="${r.keywords.join('、')}" data-action="credit-kw" placeholder="例如：彈性、充實、自主學習、社團、自治"></label>
+      <p class="small muted">只看課表上的課名，不看排在星期幾、第幾節。${countedText(s)}以外的節次本來就不計入（在「計入的節次」改）。</p>
       <p class="small muted">規則算出來，每班每週有學分的節數要等於年級標準。某班對不上時，第 2 步課表會標出來；到下面「科目與學分」把那一門課的「納入檢核」改成算或不算就好，不用改規則。</p>
     </section>`;
 }
@@ -167,8 +161,8 @@ function creditsTab(app, cls, result, scoped = {}) {
       <h2>每週學分規則（檢核用）</h2>
       <ul class="rule-summary small">
         <li><b>高一</b>每學期 ${SEMESTER_CREDITS[1]} 學分；<b>高二、高三</b>每學期 ${SEMESTER_CREDITS[2]} 學分；三年合計 182 學分。</li>
-        <li>只有計入的節次才算（${countedText(s)}）；第 8、9 節不算。</li>
-        <li>沒有學分的課不會有 0 學分問題，不算進 1/3。哪些課沒有學分，照下面兩條判斷；其餘都算。</li>
+        <li>只有計入的節次才算（${countedText(s)}），其他節次不算。</li>
+        <li>沒有學分的課不會有 0 學分問題，不算進 1/3。哪些課沒有學分，看下面的課名規則；其餘都算。</li>
       </ul>
     </section>
     ${creditRulesCard(app)}

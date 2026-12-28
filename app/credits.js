@@ -110,7 +110,7 @@ export function doubtLookup(data, view, result) {
 }
 
 // ---------- 有學分的課的排除規則（設定頁可改；Issue #210）----------
-// 規則刻意只有兩種，老師看得懂、程式算得準：課名含哪些字不算、哪些時段不算。和預設相同時存 null。
+// 規則刻意只有一種，老師看得懂、程式算得準：課名含哪些字不算（不看時段：各年級時段不同，使用者 2026-12-28 審稿）。和預設相同時存 null。
 const sameAsDefault = (r) => JSON.stringify(r) === JSON.stringify(creditRulesOf(null));
 const store = (settings, r) => { settings.creditRules = sameAsDefault(r) ? null : r; };
 
@@ -125,28 +125,11 @@ export function setCreditKeywords(settings, text) {
   store(settings, { ...r, keywords: parseKeywords(text) });
 }
 
-/** 勾／取消「星期 wd 第 p 節不算學分」 */
-export function toggleCreditSlot(settings, wd, p, on) {
-  const r = creditRulesOf(settings.creditRules);
-  const map = new Map(r.slots.map((s) => [s.weekday, new Set(s.periods)]));
-  const set = map.get(Number(wd)) ?? new Set();
-  if (on) set.add(periodKey(p)); else set.delete(periodKey(p));
-  map.set(Number(wd), set);
-  const slots = [...map].filter(([, ps]) => ps.size).sort((a, b) => a[0] - b[0])
-    .map(([weekday, ps]) => ({ weekday, periods: [...ps].sort((a, b) => Number(a) - Number(b)) }));
-  store(settings, { ...r, slots });
-}
-
-const WD = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日'];
-/** 時段寫成字：「週三第 6、7 節」 */
-export const slotText = (slots) => slots.map((s) => `${WD[s.weekday] ?? `星期${s.weekday}`}第 ${s.periods.join('、')} 節`).join('；');
-
 /** 無學分的原因寫給老師看（科目表的狀態欄） */
 export function whyText(why, subject, rules) {
   const r = creditRulesOf(rules);
   if (why === 'setting') return '手動設為不算學分';
   if (why === 'keyword') return `課名含「${r.keywords.find((k) => String(subject).includes(k))}」`;
-  if (why === 'slot') return `只排在不算學分的時段（${slotText(r.slots)}）`;
   return '';
 }
 

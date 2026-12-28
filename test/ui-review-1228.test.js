@@ -168,29 +168,24 @@ test('#208 操作欄固定在右邊；表格右邊還有欄時標出還有幾欄
 });
 
 // ---------- #210 有學分的課：規則可在設定頁改、無學分寫原因、課表預覽對年級標準 ----------
-import { parseKeywords, setCreditKeywords, toggleCreditSlot, whyText, creditedWeekly, creditedWeeklyText } from '../app/credits.js';
+import { parseKeywords, setCreditKeywords, whyText, creditedWeekly, creditedWeeklyText } from '../app/credits.js';
 import { creditRulesOf } from '../src/index.js';
 
-test('#210 規則：關鍵字頓號逗號空白都能分隔；時段勾選；和預設相同時存 null', () => {
+test('#210 規則：關鍵字頓號逗號空白都能分隔；和預設相同時存 null；設定頁沒有時段表', () => {
   assert.deepEqual(parseKeywords('彈性、充實,自主學習　社團 彈性'), ['彈性', '充實', '自主學習', '社團']);
   const s = { creditRules: null };
   setCreditKeywords(s, '彈性、班會');
   assert.deepEqual(creditRulesOf(s.creditRules).keywords, ['彈性', '班會']);
-  toggleCreditSlot(s, 5, 7, true);
-  assert.deepEqual(creditRulesOf(s.creditRules).slots, [{ weekday: 3, periods: ['6', '7'] }, { weekday: 5, periods: ['7'] }]);
-  toggleCreditSlot(s, 3, 6, false);
-  toggleCreditSlot(s, 3, 7, false);
-  assert.deepEqual(creditRulesOf(s.creditRules).slots, [{ weekday: 5, periods: ['7'] }]);
-  // 改回和預設一樣 → null（不算「改過」）
   const d = { creditRules: null };
-  toggleCreditSlot(d, 5, 7, true);
-  toggleCreditSlot(d, 5, 7, false);
-  assert.equal(d.creditRules, null);
+  setCreditKeywords(d, '彈性、充實、自主學習、社團、自治、(輔)、（輔）、課後');
+  assert.equal(d.creditRules, null, '改回和預設一樣不算改過');
+  const view = readFileSync(new URL('../app/views/settings.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(view, /credit-slot/, '使用者 2026-12-28：時段表拿掉，回歸看課名');
+  assert.doesNotMatch(view, /第 8、9 節不算/, '節次說明跟著設定走，不寫死');
 });
 
 test('#210 無學分的原因寫成老師看得懂的話', () => {
   assert.equal(whyText('keyword', '彈性學習', null), '課名含「彈性」');
-  assert.equal(whyText('slot', '班會', null), '只排在不算學分的時段（週三第 6、7 節）');
   assert.equal(whyText('setting', '國文', null), '手動設為不算學分');
   assert.equal(whyText(null, '國文', null), '');
 });
@@ -198,9 +193,9 @@ test('#210 無學分的原因寫成老師看得懂的話', () => {
 test('#210 每週有學分節數對年級標準：多排一節有學分的課就提醒', () => {
   const d = demoData();
   const v = { cells: {} };
-  // 虛構：週一～週五第 1～6 節共 30 節國文、週三第 6、7 節班會、週五第 7 節彈性
+  // 虛構：週一～週五第 1～6 節共 30 節國文、週三第 6、7 節社團活動（課名含社團）、週五第 7 節彈性
   for (let wd = 1; wd <= 5; wd++) { v.cells[wd] = {}; for (let p = 1; p <= 6; p++) v.cells[wd][p] = { subject: '國文' }; }
-  v.cells[3][6] = { subject: '班會' }; v.cells[3][7] = { subject: '班會' }; v.cells[5][7] = { subject: '彈性學習' };
+  v.cells[3][6] = { subject: '社團活動' }; v.cells[3][7] = { subject: '社團活動' }; v.cells[5][7] = { subject: '彈性學習' };
   v.cells[1][7] = { subject: '數學' };
   const w = creditedWeekly(d, v, 11);
   assert.deepEqual(w, { odd: 30, even: 30, expected: 30, ok: true });
@@ -214,16 +209,17 @@ test('#210 每週有學分節數對年級標準：多排一節有學分的課就
 });
 
 import { settingsView } from '../app/views/settings.js';
-test('#210 設定頁「哪些課沒有學分」：關鍵字輸入框、時段勾選表；改過才出現還原預設', () => {
+test('#210 設定頁「哪些課沒有學分」：只有關鍵字輸入框；改過才出現還原預設', () => {
   const d = demoData();
   const cls = d.classes.find((c) => c.id === d.currentClassId);
   const page = () => String(settingsView({ data: d, rev: Math.random(), ui: {} }, cls, compute(d, cls, 1)));
   let out = page();
   assert.match(out, /<h2>哪些課沒有學分 <\/h2>/);
   assert.match(out, /data-action="credit-kw"/);
-  assert.match(out, /data-action="credit-slot" data-wd="3" data-p="6" aria-label="週三第 6 節不算學分" checked/);
+  assert.doesNotMatch(out, /credit-slot|credit-slots/);
+  assert.match(out, /只看課表上的課名，不看排在星期幾、第幾節/);
   assert.doesNotMatch(out, /data-action="credit-rules-reset"/);
-  toggleCreditSlot(d.settings, 5, 7, true);
+  setCreditKeywords(d.settings, '彈性、班會');
   out = page();
   assert.match(out, /data-action="credit-rules-reset"/);
 });
