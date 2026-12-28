@@ -209,7 +209,8 @@ test('考試扣法自動套用整天不計入（不列要決定）；examsToPeri
   const page = String(calendarView({ data: d, rev: 7500, ui: { ...freshUi(), calView: 'list' } }, c));
   // 使用者 2026-12-28：期中考、期末考整天考與「考完就放學」都是整天不計入，自動套用，不再逐筆問
   assert.doesNotMatch(page, /要確認怎麼扣|要決定/);
-  assert.match(page, new RegExp(`已自動設定[\\s\\S]*${n} 筆考試整天不計入`));
+  assert.match(page, new RegExp(`已自動設定[\\s\\S]*${n + 1} 筆考試整天不計入`));   // 4 筆整天考＋1 筆只考上午、考完放學
+  assert.match(page, /考第 1～4 節、考完放學（下午當假日）/);
   assert.match(page, /data-action="exam-case" data-v="stay"[^>]*>考完照常上課…/);
   assert.match(page, /到校都算（正式）：扣整天/);
   const before = compute(d, c, 7501).subjects.map((s) => s.totals.broad);

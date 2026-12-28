@@ -156,6 +156,13 @@ const listFields = (m) => ({
   ...(m.noClass ? { noClass: true } : {}),
 });
 
+/** 考試節次全在上午（最後一節不超過上午最後一節）：預設考完就放學 */
+export function morningOnly(periods, amLast) {
+  const ps = (periods ?? []).map(Number).filter(Number.isFinite);
+  const am = halfDayPeriods(amLast).am;
+  return ps.length > 0 && Math.max(...ps) <= Math.max(...am);
+}
+
 function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
   const byDate = new Map(); // date -> [{type,label,scope,periods:Set|null,source,confidence,…listFields}]
   let forced = false;       // 有任何一筆指定「這天不列上課」
@@ -201,8 +208,9 @@ function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
     }
     add(m.date, { type: kind, label: m.label ?? MARK_TYPES[kind], scope: 'period', periods: new Set((m.periods ?? []).map(periodKey)), source: m.source ?? null, confidence: m.confidence ?? null, ...listFields(m) });
     // 考完就放學（使用者 2026-12-28）：最後一節考試之後的節次沒有課，當假日一併不計入。
-    // 只考半天但下午照常上課的考試不勾 dismiss，只扣考試節次。
-    if (kind === 'exam' && m.dismiss) {
+    // 只考上午的考試預設就是考完放學（使用者 2026-12-28 通案：高一高二期末考最後一天只考到中午，下午當假日）；
+    // 只有明確選「考完照常上課」（dismiss: false）才只扣考試節次。
+    if (kind === 'exam' && (m.dismiss ?? morningOnly(m.periods, input.amLast))) {
       const last = Math.max(...m.periods.map(Number).filter(Number.isFinite));
       const after = DISMISS_PERIODS.filter((p) => p > last).map(periodKey);
       if (after.length) add(m.date, { type: 'holiday', label: `${m.label ?? MARK_TYPES.exam}（考完放學）`, scope: 'period', periods: new Set(after), source: m.source ?? null, confidence: m.confidence ?? null, dismissOf: m.label ?? MARK_TYPES.exam, ...listFields(m) });

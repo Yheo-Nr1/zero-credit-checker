@@ -6,6 +6,7 @@
 import { classKeyOf, marksOf, normGrade, uid } from './model.js';
 import { eachDay, isValidDate, toDayNumber, weekdayOf } from '../src/date.js';
 import { DEFAULT_OPENING_PERIODS, halfDayPeriods, officialModeOf } from '../src/constants.js';
+import { morningOnly } from '../src/engine.js';
 import { taiwanDate } from '../src/report/model.js';
 
 export const markKey = (m) => `${m.source}|${m.date}`;
@@ -116,6 +117,9 @@ function storeOf(data, ref) {
 
 export const byDate = (a, b) => a.date.localeCompare(b.date) || (a.periods?.[0] ?? -1) - (b.periods?.[0] ?? -1) || a.label.localeCompare(b.label);
 
+/** 考完就放學嗎：有寫照寫；沒寫時考試全在上午就是（使用者 2026-12-28 通案，和引擎同一規則） */
+const dismissNow = (data, m) => (m.kind ?? m.type) === 'exam' && !!m.periods?.length && (m.dismiss ?? morningOnly(m.periods, data.settings?.amLast));
+
 /** 全部項目，依日期、節次排序 */
 export function listEntries(data) {
   const out = [];
@@ -124,7 +128,7 @@ export function listEntries(data) {
     type: m.type ?? m.kind, label: m.label ?? '', followWeekday: m.followWeekday ?? null,
     grades: m.grades?.length ? m.grades.map(Number) : null, classes: m.classes?.length ? m.classes : null,
     source: m.source ?? '', edited: !!m.edited, reason: m.reason ?? '', pending: ref.store === 'pending',
-    manual: !!m.manual, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...(m.dismiss ? { dismiss: true } : {}), ...extra,
+    manual: !!m.manual, actual: hasPin(m) ? m.actual : null, actualAt: m.actualAt ?? null, ...(dismissNow(data, m) ? { dismiss: true } : {}), ...(m.dismiss == null && dismissNow(data, m) ? { dismissAuto: true } : {}), ...extra,
   });
   const cal = data.school?.calendar ?? {};
   (cal.dayMarks ?? []).forEach((m, i) => add(m, { store: 'day', i }));
@@ -306,7 +310,7 @@ function sameContent(data, ref, m, v, label) {
     && listText(cls ? [cls.name] : m.classes) === listText(v.classes)
     && listText(m.classes?.length ? [] : m.grades) === listText(v.classes?.length ? [] : v.grades)
     && String(m.followWeekday ?? '') === String(v.type === 'makeup' ? v.followWeekday ?? '' : '')
-    && !!m.dismiss === dismissOf(v);
+    && (m.dismiss ?? null) === (isPartialExam(v) ? !!v.dismiss : (m.dismiss ?? null));
 }
 
 /**
@@ -316,7 +320,7 @@ function sameContent(data, ref, m, v, label) {
  * v.actual：true 扣、false 不扣、null 跟類別、沒給＝維持原本的指定。
  */
 /** 考完就放學只對有指定節次的考試有意義（整天考本來就整天不計入） */
-const dismissOf = (v) => v.type === 'exam' && !!v.dismiss && (v.periods ?? []).length > 0 && (v.periods ?? []).length < ALL_PERIODS.length;
+const isPartialExam = (v) => v.type === 'exam' && (v.periods ?? []).length > 0 && (v.periods ?? []).length < ALL_PERIODS.length;
 
 export function saveEntry(data, ref, v, { typeName = '', now = new Date() } = {}) {
   const error = checkValues(v, data.semester);
@@ -365,7 +369,8 @@ export function saveEntry(data, ref, v, { typeName = '', now = new Date() } = {}
     }];
   for (const { periods, scope } of groups) {
     if (periods.length) {
-      const dismiss = dismissOf({ ...v, periods }) ? { dismiss: true } : {};
+      // 考試只考部分節次時一律寫明：dismiss true 考完放學、false 考完照常上課（沒寫＝依通案，只考上午就是放學）
+      const dismiss = isPartialExam({ ...v, periods }) ? { dismiss: !!v.dismiss } : {};
       for (const date of periodDates(v)) cal.periodMarks.push({ date, periods: [...periods], kind: v.type, ...dismiss, ...base, ...scope });
     } else {
       const range = v.type !== 'makeup' && v.endDate && v.endDate !== v.date ? { endDate: v.endDate } : {};

@@ -1512,9 +1512,9 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .leave-legend { padding: var(--sp-sm) var(--sp-md); margin: 0; border-top: 1px solid var(--line); }
 .leave-legend .pill { margin-right: 2px; }
 /* 考試扣法：已依通案自動設定，資訊列表可展開（2026-12-28） */
-.card.exam-info { padding: var(--sp-sm) var(--sp-md); }
+.card.exam-info { padding: var(--sp-md); }
+.card.exam-info > summary { border: 0; padding: 0; background: none; width: 100%; min-height: 0; }
+.card.exam-info > summary:hover { background: none; }
 .exam-info > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs); list-style: none; }
 .exam-info > summary::-webkit-details-marker { display: none; }
-.exam-info > summary::after { content: '▸'; margin-left: auto; color: var(--muted); }
-.exam-info[open] > summary::after { content: '▾'; }
 .exam-info .exam-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-xs) 0; border-top: 1px solid var(--line); }

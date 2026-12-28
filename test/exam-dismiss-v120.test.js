@@ -29,12 +29,15 @@ const run = (o) => {
 test('三種情形：整天考、半天考後照常上課、半天考後放學', () => {
   const none = run();
   const whole = run({ dayMarks: [{ date: DAY, type: 'exam', label: '期末考' }] });
-  const stay = run({ periodMarks: [{ date: DAY, periods: [1, 2, 3, 4], kind: 'exam', label: '期末考' }] });
+  const stay = run({ periodMarks: [{ date: DAY, periods: [1, 2, 3, 4], kind: 'exam', label: '期末考', dismiss: false }] });
+  // 使用者 2026-12-28 通案：只考上午、沒寫 dismiss＝考完就放學（下午當假日）
+  const auto = run({ periodMarks: [{ date: DAY, periods: [1, 2, 3, 4], kind: 'exam', label: '期末考' }] });
   const leave = run({ periodMarks: [{ date: DAY, periods: [1, 2, 3, 4], kind: 'exam', label: '期末考', dismiss: true }] });
   // 那天地理 4 節（第 1、4 節上午，第 5、6 節下午）
   assert.equal(none.broad - whole.broad, 4, '整天考：4 節都不計入');
   assert.equal(none.broad - stay.broad, 2, '照常上課：只扣上午考試的 2 節');
   assert.equal(none.broad - leave.broad, 4, '考完放學：下午 2 節當假日也不計入');
+  assert.equal(auto.broad, leave.broad, '只考上午沒特別設定：照考完放學');
   assert.equal(leave.narrow, whole.narrow);
   assert.equal(leave.loose, none.loose, '照學分算本來就不扣日子');
 });

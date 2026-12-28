@@ -95,12 +95,13 @@ export function unconfirmedExams(data) {
  * 兩種都自動套用「整天不計入」，不列待處理、不擋判定；只有「只考上午、考完照常上課」要在那一筆按按鈕改。
  */
 function examBanner(app) {
-  const list = wholeDayExams(app.data);
+  const list = [...wholeDayExams(app.data), ...listEntries(app.data).filter((e) => e.type === 'exam' && e.dismiss && !e.pending)]
+    .sort((a, b) => a.date.localeCompare(b.date));
   if (!list.length) return '';
   return html`<details class="card exam-info no-print" ${app.ui.examInfo ? raw('open') : ''}>
     <summary data-action="ui-toggle" data-key="examInfo"><span class="pill ok">✓ 已自動設定</span> <b>${list.length} 筆考試整天不計入</b><span class="small muted">　期中考、期末考整天考；只考上午、考完就放學的，下午當假日，也是整天不計入</span></summary>
     <p class="small muted">只有「只考上午、考完照常上課」才需要改：在那一筆按「考完照常上課」，改成只扣考試節次。</p>
-    <ul class="exam-list">${list.map((e) => html`<li><span class="exam-what"><b>${e.label || '考試'}</b><span class="small muted">${dateText(e)}・${scopeText(e)}・整天不計入</span></span>
+    <ul class="exam-list">${list.map((e) => html`<li><span class="exam-what"><b>${e.label || '考試'}</b><span class="small muted">${dateText(e)}・${scopeText(e)}・${e.dismiss ? `考${periodText(e.periods)}、考完放學（下午當假日）` : '整天考'}</span></span>
       <button type="button" class="btn sm" data-action="exam-case" data-v="stay" ${refAttrs(e.ref)}>考完照常上課…</button></li>`)}</ul>
   </details>`;
 }
@@ -320,7 +321,7 @@ function gradeGrid(data, rows, types) {
   const byDay = new Map();
   for (const e of rows) { const k = `${e.date}|${e.endDate ?? ''}`; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
   const item = (e) => html`<button type="button" class="cal-chip${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}，點一下修改">
-    <b>${e.label}</b><span>${periodText(e.periods)}${e.pending ? '・待確認' : switchable(e) && !deductsActual(data, e) ? '・列為上課' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
+    <b>${e.label}</b><span>${periodText(e.periods)}${e.dismiss ? '・考完放學' : ''}${e.pending ? '・待確認' : switchable(e) && !deductsActual(data, e) ? '・列為上課' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
   const unsure = rows.filter(gradeUnsure);
   return html`<div class="scroll"><table class="t cal-grid" data-freeze="1">
     <thead><tr><th>日期</th>${[1, 2, 3].map((n) => html`<th>${GRADE[n]}</th>`)}</tr></thead>

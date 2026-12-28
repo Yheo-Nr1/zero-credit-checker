@@ -42,7 +42,7 @@ test('名稱與預設：只算授課／到校都算／照學分算，正式判�
 // ───────── 第 3 條：考試逐節 ─────────
 test('到校都算：期中考只扣考試節次，考完照常上課的節次照算；考試節缺席不計、考完的缺席要計', () => {
   const i = input({
-    periodMarks: [{ date: '2026-10-12', periods: [1], kind: 'exam', label: '期中考' }],   // 週一第 1 節考試、第 2 節照常上課
+    periodMarks: [{ date: '2026-10-12', periods: [1], kind: 'exam', label: '期中考', dismiss: false }],   // 週一第 1 節考試、第 2 節照常上課
     absences: [leave('2026-10-12', 1), leave('2026-10-12', 2)],
   });
   const r = agree(i);
@@ -184,7 +184,7 @@ test('計入分子的缺席一定在該模式分母內；不在的挑得出來',
 test('考試逐節＋轉入＋休學混在一起：沒有分子超出分母的錯誤，兩套算法一致', () => {
   const r = agree(input({
     students: student({ enrolledFrom: '2026-09-14', suspendFrom: '2026-10-19', suspendTo: '2026-10-23' }),
-    periodMarks: [{ date: '2026-10-12', periods: [1], kind: 'exam', label: '期中考' }],
+    periodMarks: [{ date: '2026-10-12', periods: [1], kind: 'exam', label: '期中考', dismiss: false }],
     absences: ['2026-09-07', '2026-09-14', '2026-10-12', '2026-10-19'].flatMap((d) => [leave(d, 1), leave(d, 2)]),
   }));
   assert.equal(broad(r).numerator, 3);   // 9/14 兩節＋10/12 第 2 節
