@@ -12,4 +12,4 @@ body{padding:16px}</style></head><body><div id="app"><div class="page"><div clas
       <details class="no-print small mt8"><summary>只要補一個班或測試用：手動新增班級</summary>
         <div class="toolbar"><label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label><button class="self-end btn" data-action="class-add">＋ 新增班級</button></div>
       </details>
-    </div></div></body></html>
+    </div></div><script>for(const b of document.querySelectorAll("[data-action=pick-group]")){const bx=[...document.querySelectorAll("[data-pick=\""+b.dataset.group+"\"] input[type=checkbox]"+(b.dataset.only||""))].filter(x=>!x.disabled);const on=bx.filter(x=>x.checked).length,all=bx.length&&on===bx.length,w=b.closest(".pick-all-wrap");if(w)w.hidden=bx.length<2;b.textContent=all?"全不選":"全選";b.setAttribute("aria-pressed",all?"true":on?"mixed":"false");const n=w&&w.querySelector(".pick-count");if(n)n.textContent=on?"已選 "+on+"／"+bx.length+" "+(b.dataset.unit||"項"):"共 "+bx.length+" "+(b.dataset.unit||"項")}</script></body></html>

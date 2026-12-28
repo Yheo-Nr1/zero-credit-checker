@@ -91,4 +91,4 @@ body{padding:16px}</style></head><body><div id="app"><div class="page"><section 
       <td data-label="適用">高三</td><td class="small muted" data-label="為什麼照常上課">「模擬考」照常上課</td><td class="td-full no-print"><button class="btn sm" data-action="cal-take" data-store="day" data-i="5" data-which="" data-class="">改成不上課</button></td></tr></tbody></table></div>
     </details>
     
-  </section></div></div></body></html>
+  </section></div></div><script>for(const b of document.querySelectorAll("[data-action=pick-group]")){const bx=[...document.querySelectorAll("[data-pick=\""+b.dataset.group+"\"] input[type=checkbox]"+(b.dataset.only||""))].filter(x=>!x.disabled);const on=bx.filter(x=>x.checked).length,all=bx.length&&on===bx.length,w=b.closest(".pick-all-wrap");if(w)w.hidden=bx.length<2;b.textContent=all?"全不選":"全選";b.setAttribute("aria-pressed",all?"true":on?"mixed":"false");const n=w&&w.querySelector(".pick-count");if(n)n.textContent=on?"已選 "+on+"／"+bx.length+" "+(b.dataset.unit||"項"):"共 "+bx.length+" "+(b.dataset.unit||"項")}</script></body></html>

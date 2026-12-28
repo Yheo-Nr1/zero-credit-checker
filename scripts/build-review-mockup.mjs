@@ -74,7 +74,7 @@ const scenes = [
     render: (L) => calPage(L, { calView: 'grade', cross: true, range: { grade: 3 } }),
   },
   {
-    no: '#205', title: '第 3 步：年級並排（全校）', why: '三個年級套到的項目完全一樣的日子合成一格「全校」。每個項目加類別小標籤與左側色帶：灰＝放假與停課、紫＝考試、藍＝學校活動與典禮、綠＝補課；待確認仍是黃色。',
+    no: '#205', title: '第 3 步：年級並排（全校）', why: '三個年級套到的項目完全一樣的日子合成一格「全校」。每個項目加類別小標籤與左側色帶：灰＝放假與停課、紫＝考試、藍＝學校活動與典禮、綠＝補課；待確認仍是黃色。依你的審稿意見「應該一律向左對齊」：每格、每個項目一律靠左；項目改成固定三欄（類別小標籤、名稱與節次、修改標記），標籤寬度一致，名稱都從同一條線開始。',
     w: 1180, h: 900,
     render: (L) => calPage(L, { calView: 'grade' }),
   },
@@ -89,14 +89,25 @@ const scenes = [
     },
   },
   {
-    no: '#210', title: '設定：哪些課沒有學分', why: '現況是寫死的說明；改成一條可以改的規則：課名含哪些字不算。依你的審稿意見拿掉時段表（各年級時段不同），只看課表上的課名；節次範圍照「計入的節次」。科目表的「無學分」後面寫原因。',
+    no: '#210', title: '設定：學分怎麼算、哪些課沒有學分、科目表', why: '依你的審稿意見「這裡排版很亂」：現況三張卡順序顛倒（「每週學分規則」說「看下面的課名規則」，但它排在最上面）、說明重複，科目表每列都寫一次「納入檢核」。改成一張「學分怎麼算」：先兩行事實（每學期學分、計入的節次），分隔線下是「哪些課沒有學分」的課名規則與一行說明；接著才是科目表，表頭寫「納入檢核」、每列只放方塊，上方一顆全選。',
     w: 1100, h: 1500,
     render: (L) => {
       const d = L.demo.demoData();
       const cls = d.classes.find((c) => c.id === d.currentClassId);
       const page = String(L.settings.settingsView({ data: d, rev: 1, ui: { ...L.ui.freshUi() } }, cls, L.model.compute(d, cls, 1)));
-      const parts = [sectionWith(page, 'id="credit-rules"'), sectionWith(page, '<h2>科目與學分'), sectionWith(page, '每週學分')].filter(Boolean);
-      return `<div class="page">${parts.join('') || page}</div>`;
+      // 照頁面上的順序取這幾張卡
+      const parts = ['每週學分規則', 'id="credit-rules"', '<h2>科目與學分'].map((m) => [page.indexOf(m), sectionWith(page, m)]).filter(([i, x]) => i >= 0 && x).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+      return `<div class="page">${[...new Set(parts)].join('') || page}</div>`;
+    },
+  },
+  {
+    no: '全選', title: '全站原則：有勾選方塊的清單一律有「全選」', why: '依你定的全站原則：凡是一組勾選方塊，上方一顆「全選」，全部勾了變「全不選」，再按一次全部取消，旁邊寫已選幾項。範例是設定頁的「行事曆判讀規則」與「不上課的類別」（每個算法一顆）；其他清單（名單挑學生、行事曆編輯的特定班級、下載視窗、證據報告項目、計入的節次、逐筆登記的節次等）用同一個元件。下載視窗原本「全選」「取消選取」兩顆，改成一顆切換。',
+    w: 1100, h: 1250,
+    render: (L) => {
+      const d = L.demo.demoData();
+      const cls = d.classes.find((c) => c.id === d.currentClassId);
+      const page = String(L.settings.settingsView({ data: d, rev: 1, ui: { ...L.ui.freshUi() } }, cls, L.model.compute(d, cls, 1)));
+      return `<div class="page">${sectionWith(page, '行事曆判讀規則')}${sectionWith(page, '<h2>不上課的類別')}</div>`;
     },
   },
   {
@@ -149,8 +160,10 @@ function slipPreview(L) {
 
 // ---------- 組頁 ----------
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+// 靜態快照裡沒有 main.js：照 syncPickAll 的規則把「全選」按鈕的字與已選幾項填上
+const PICK_SYNC = '<script>for(const b of document.querySelectorAll("[data-action=pick-group]")){const bx=[...document.querySelectorAll("[data-pick=\\""+b.dataset.group+"\\"] input[type=checkbox]"+(b.dataset.only||""))].filter(x=>!x.disabled);const on=bx.filter(x=>x.checked).length,all=bx.length&&on===bx.length,w=b.closest(".pick-all-wrap");if(w)w.hidden=bx.length<2;b.textContent=all?"全不選":"全選";b.setAttribute("aria-pressed",all?"true":on?"mixed":"false");const n=w&&w.querySelector(".pick-count");if(n)n.textContent=on?"已選 "+on+"／"+bx.length+" "+(b.dataset.unit||"項"):"共 "+bx.length+" "+(b.dataset.unit||"項")}</script>';
 const doc = (css, body, narrow) => `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}
-body{padding:16px}</style></head><body><div id="app">${body}</div>${narrow ? '<script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n){b.dataset.more=n;const h=document.createElement("div");h.className="more-cols";h.innerHTML="<span>→ 還有 "+n+" 欄</span>";b.before(h)}t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script>' : ''}</body></html>`;
+body{padding:16px}</style></head><body><div id="app">${body}</div>${PICK_SYNC}${narrow ? '<script>for(const b of document.querySelectorAll(".scroll")){const t=b.querySelector("table");if(t&&t.scrollWidth>b.clientWidth+1){b.classList.add("over","can-right");if(t.dataset.freezeRight){const n=[...t.tHead.rows[0].cells].slice(0,-1).filter(c=>c.offsetLeft+c.offsetWidth>b.clientWidth+1).length;if(n){b.dataset.more=n;const h=document.createElement("div");h.className="more-cols";h.innerHTML="<span>→ 還有 "+n+" 欄</span>";b.before(h)}t.style.setProperty("--sxr",(b.clientWidth-t.scrollWidth)+"px")}}}</script>' : ''}</body></html>`;
 
 const main = await load(mainRoot);
 const branch = await load(branchRoot);

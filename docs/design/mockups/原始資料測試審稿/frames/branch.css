@@ -1471,9 +1471,13 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .cal-grid tbody tr:not(.month-row) > :is(th, td) { padding-block: var(--sp-xs); }
 .cal-grid tbody td > .cal-chip:last-child { margin-bottom: 0; }
 /* 行事曆項目卡：精簡成一行（標題、標籤、節次、類別排同一行，放不下才換行），一屏可多看幾列（使用者 2026-12-28 審稿） */
-.cal-chip { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-xs); row-gap: 0; width: 100%; margin: 0 0 var(--sp-2xs); padding: var(--sp-2xs) var(--sp-sm); border: 1px solid var(--line); border-left: 4px solid var(--select); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; line-height: var(--lh-sm); text-align: left; cursor: pointer; }
-.cal-chip span { font-size: var(--fs-sm); color: var(--muted); }
-.cal-chip > .tag { font-size: var(--fs-xs); color: var(--ink); }
+.cal-grid :is(th, td) { text-align: left; }
+/* 行事卡：類別標籤固定寬度放最前面，事項名稱一律從同一個位置開始（2026-12-28 審稿：一律靠左對齊） */
+.cal-chip { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--sp-sm); width: 100%; margin: 0 0 var(--sp-2xs); padding: var(--sp-2xs) var(--sp-sm); border: 1px solid var(--line); border-left: 4px solid var(--select); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; line-height: var(--lh-sm); text-align: left; cursor: pointer; }
+.cal-chip > .chip-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-xs); min-width: 0; }
+.cal-chip > .cat-tag { justify-self: stretch; text-align: center; white-space: nowrap; }
+.cal-chip .chip-main > span { font-size: var(--fs-sm); color: var(--muted); }
+.cal-chip .chip-main > .tag { font-size: var(--fs-xs); color: var(--ink); }
 .cal-chip.pending { border-left-color: var(--warn); background: var(--warn-soft); }
 .cal-chip .cat-tag { padding: 0 var(--sp-xs); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: 700; }
 /* 類別色帶：白底不變，只有左側色帶與類別小標籤上色；待確認（.pending）與照常上課（.off）優先 */
@@ -1482,8 +1486,6 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .cal-chip.cat-event { border-left-color: var(--event); } .cal-chip.cat-event .cat-tag { background: var(--event-soft); color: var(--event-text); }
 .cal-chip.cat-makeup { border-left-color: var(--swap); } .cal-chip.cat-makeup .cat-tag { background: var(--swap-soft); color: var(--swap-text); }
 td.cal-all { text-align: start; }
-td.cal-all > .tag { display: inline-block; margin: 0 var(--sp-xs) var(--sp-2xs) 0; vertical-align: baseline; }
-td.cal-all .cal-chip { display: inline-flex; width: auto; max-width: 40em; margin-right: var(--sp-xs); vertical-align: baseline; }
 .cal-chip.pending { border-left-color: var(--warn); } .cal-chip.off { border-left-color: var(--line); }
 
 .cal-chip.off { border-left-color: var(--line); opacity: .75; }
@@ -1670,7 +1672,7 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .edit-cell.editable { padding-right: calc(var(--sp-sm) + 3.6em); }
 .edit-cell.editable > .edit-badge { position: absolute; top: var(--sp-1h); right: var(--sp-sm); }
 /* 項目卡的「編輯」排在同一行最右邊，不另外預留右側空白 */
-.cal-chip.editable > .edit-badge { order: 99; margin-left: auto; padding-left: var(--sp-xs); }
+.cal-chip.editable > .edit-badge { padding-left: var(--sp-xs); }
 .scope-chip.editable > .edit-badge { margin-left: var(--sp-2xs); }
 .cell.editable > .edit-badge { align-self: flex-end; order: -1; margin-bottom: calc(-1 * var(--sp-2xs)); }
 .edit-cell { display: block; width: 100%; margin: 0; padding: var(--sp-xs) var(--sp-sm); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; text-align: left; }
@@ -1765,3 +1767,15 @@ table.t.tw-table :is(th, td):nth-child(2) { text-align: center; white-space: now
 @media screen and (max-width: 719px) {
   .top .term-wrap { display: none; }
 }
+
+/* 全選／全不選（全站介面原則 2026-12-28）：按鈕＋已選幾項，同一行；不到兩項時 hidden */
+.pick-all-wrap { display: inline-flex; align-items: center; gap: var(--sp-sm); flex-wrap: wrap; }
+.pick-all-wrap[hidden] { display: none; }
+.pick-lead { color: var(--muted); }
+
+/* 設定頁「學分怎麼算」：兩行事實（標題欄固定寬、左對齊），再接課名規則（審稿 2026-12-28「這裡排版很亂」） */
+.fact-rows { margin: 0; display: grid; gap: var(--sp-xs); }
+.fact-rows > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--sp-md); align-items: baseline; }
+.fact-rows dt { color: var(--muted); font-size: var(--fs-sm); }
+.fact-rows dd { margin: 0; }
+.credit-rules > .sub-head { margin-top: var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line); }

@@ -29,7 +29,7 @@ iframe{display:block;width:100%;border:1px solid #C9CED5;border-radius:12px;back
 <h1>介面審稿：原始資料測試時提出的問題</h1>
 <p class="lead">左邊是目前網站（main）的畫面，右邊是改好、還沒合併的版本。兩邊用同一份虛構範例資料，畫面是靜態快照（按鈕按了沒有反應）。你看完說「全部同意」或指出要改的項目，我再合併上線。</p>
 <div class="howto"><h2>想自己點點看</h2>改好的版本在 GitHub 分支 <code>ui-review-1228</code>。在電腦上：<code>git fetch &amp;&amp; git switch ui-review-1228</code>，再用本機伺服器開 <code>app/index.html</code>（例如 <code>npx serve .</code>），按「試用範例資料」。合併前不會影響正式網站。</div>
-<ul class="toc"><li><a href="#s1">#200 第 1 步：還沒有班級時</a></li><li><a href="#s2">#201 第 1 步：名冊上只有座號、沒有姓名</a></li><li><a href="#s3">#203 固定行事表：填颱風假的日期</a></li><li><a href="#s4">#204 #206 第 3 步：頁首「目前查看」選高三</a></li><li><a href="#s5">#205 第 3 步：年級並排（全校）</a></li><li><a href="#s6">#207 #208 #209 第 3 步：逐筆清單（視窗較窄時）</a></li><li><a href="#s7">#210 設定：哪些課沒有學分</a></li><li><a href="#s8">#210 匯入課表預覽：每班有學分節數對年級標準</a></li><li><a href="#s9">調課單 匯入調課單預覽</a></li></ul>
+<ul class="toc"><li><a href="#s1">#200 第 1 步：還沒有班級時</a></li><li><a href="#s2">#201 第 1 步：名冊上只有座號、沒有姓名</a></li><li><a href="#s3">#203 固定行事表：填颱風假的日期</a></li><li><a href="#s4">#204 #206 第 3 步：頁首「目前查看」選高三</a></li><li><a href="#s5">#205 第 3 步：年級並排（全校）</a></li><li><a href="#s6">#207 #208 #209 第 3 步：逐筆清單（視窗較窄時）</a></li><li><a href="#s7">#210 設定：學分怎麼算、哪些課沒有學分、科目表</a></li><li><a href="#s8">全選 全站原則：有勾選方塊的清單一律有「全選」</a></li><li><a href="#s9">#210 匯入課表預覽：每班有學分節數對年級標準</a></li><li><a href="#s10">調課單 匯入調課單預覽</a></li></ul>
 <section class="pair" id="s1">
   <h2><span class="no">#200</span>第 1 步：還沒有班級時</h2>
   <p class="why">全校版不用先建班。現況把「新增班級」放最前面；改成推薦匯入學生名冊，手動新增收成一行小連結。</p>
@@ -64,7 +64,7 @@ iframe{display:block;width:100%;border:1px solid #C9CED5;border-radius:12px;back
 </section>
 <section class="pair" id="s5">
   <h2><span class="no">#205</span>第 3 步：年級並排（全校）</h2>
-  <p class="why">三個年級套到的項目完全一樣的日子合成一格「全校」。每個項目加類別小標籤與左側色帶：灰＝放假與停課、紫＝考試、藍＝學校活動與典禮、綠＝補課；待確認仍是黃色。</p>
+  <p class="why">三個年級套到的項目完全一樣的日子合成一格「全校」。每個項目加類別小標籤與左側色帶：灰＝放假與停課、紫＝考試、藍＝學校活動與典禮、綠＝補課；待確認仍是黃色。依你的審稿意見「應該一律向左對齊」：每格、每個項目一律靠左；項目改成固定三欄（類別小標籤、名稱與節次、修改標記），標籤寬度一致，名稱都從同一條線開始。</p>
   <div class="cols">
     <figure><figcaption class="now">現況（main）</figcaption><iframe title="第 3 步：年級並排（全校） 現況" width="1180" height="900" src="frames/5-now.html" loading="lazy"></iframe></figure>
     <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="第 3 步：年級並排（全校） 改進" width="1180" height="900" src="frames/5-new.html" loading="lazy"></iframe></figure>
@@ -79,27 +79,35 @@ iframe{display:block;width:100%;border:1px solid #C9CED5;border-radius:12px;back
   </div>
 </section>
 <section class="pair" id="s7">
-  <h2><span class="no">#210</span>設定：哪些課沒有學分</h2>
-  <p class="why">現況是寫死的說明；改成一條可以改的規則：課名含哪些字不算。依你的審稿意見拿掉時段表（各年級時段不同），只看課表上的課名；節次範圍照「計入的節次」。科目表的「無學分」後面寫原因。</p>
+  <h2><span class="no">#210</span>設定：學分怎麼算、哪些課沒有學分、科目表</h2>
+  <p class="why">依你的審稿意見「這裡排版很亂」：現況三張卡順序顛倒（「每週學分規則」說「看下面的課名規則」，但它排在最上面）、說明重複，科目表每列都寫一次「納入檢核」。改成一張「學分怎麼算」：先兩行事實（每學期學分、計入的節次），分隔線下是「哪些課沒有學分」的課名規則與一行說明；接著才是科目表，表頭寫「納入檢核」、每列只放方塊，上方一顆全選。</p>
   <div class="cols">
-    <figure><figcaption class="now">現況（main）</figcaption><iframe title="設定：哪些課沒有學分 現況" width="1100" height="1500" src="frames/7-now.html" loading="lazy"></iframe></figure>
-    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="設定：哪些課沒有學分 改進" width="1100" height="1500" src="frames/7-new.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="now">現況（main）</figcaption><iframe title="設定：學分怎麼算、哪些課沒有學分、科目表 現況" width="1100" height="1500" src="frames/7-now.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="設定：學分怎麼算、哪些課沒有學分、科目表 改進" width="1100" height="1500" src="frames/7-new.html" loading="lazy"></iframe></figure>
   </div>
 </section>
 <section class="pair" id="s8">
-  <h2><span class="no">#210</span>匯入課表預覽：每班有學分節數對年級標準</h2>
-  <p class="why">每班寫「✓ 有學分 31 節」；對不上年級標準（高一 31、高二高三 30）時寫「! 有學分 N 節，高一應 31 節」，套用後到課表把那門課改成算或不算。範例裡高一乙班多排了一節有學分的課。</p>
+  <h2><span class="no">全選</span>全站原則：有勾選方塊的清單一律有「全選」</h2>
+  <p class="why">依你定的全站原則：凡是一組勾選方塊，上方一顆「全選」，全部勾了變「全不選」，再按一次全部取消，旁邊寫已選幾項。範例是設定頁的「行事曆判讀規則」與「不上課的類別」（每個算法一顆）；其他清單（名單挑學生、行事曆編輯的特定班級、下載視窗、證據報告項目、計入的節次、逐筆登記的節次等）用同一個元件。下載視窗原本「全選」「取消選取」兩顆，改成一顆切換。</p>
   <div class="cols">
-    <figure><figcaption class="now">現況（main）</figcaption><iframe title="匯入課表預覽：每班有學分節數對年級標準 現況" width="1100" height="700" src="frames/8-now.html" loading="lazy"></iframe></figure>
-    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="匯入課表預覽：每班有學分節數對年級標準 改進" width="1100" height="700" src="frames/8-new.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="now">現況（main）</figcaption><iframe title="全站原則：有勾選方塊的清單一律有「全選」 現況" width="1100" height="1250" src="frames/8-now.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="全站原則：有勾選方塊的清單一律有「全選」 改進" width="1100" height="1250" src="frames/8-new.html" loading="lazy"></iframe></figure>
   </div>
 </section>
 <section class="pair" id="s9">
+  <h2><span class="no">#210</span>匯入課表預覽：每班有學分節數對年級標準</h2>
+  <p class="why">每班寫「✓ 有學分 31 節」；對不上年級標準（高一 31、高二高三 30）時寫「! 有學分 N 節，高一應 31 節」，套用後到課表把那門課改成算或不算。範例裡高一乙班多排了一節有學分的課。</p>
+  <div class="cols">
+    <figure><figcaption class="now">現況（main）</figcaption><iframe title="匯入課表預覽：每班有學分節數對年級標準 現況" width="1100" height="700" src="frames/9-now.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="匯入課表預覽：每班有學分節數對年級標準 改進" width="1100" height="700" src="frames/9-new.html" loading="lazy"></iframe></figure>
+  </div>
+</section>
+<section class="pair" id="s10">
   <h2><span class="no">調課單</span>匯入調課單預覽</h2>
   <p class="why">副標題寫出合併了幾份教師聯；多個檔都有「由 PDF 讀出」只寫一行（檔名收起來）；同一張單各列原因不同時只歸在一組、不重複出現；「兩聯寫的不一樣」自成一組排第一。</p>
   <div class="cols">
-    <figure><figcaption class="now">現況（main）</figcaption><iframe title="匯入調課單預覽 現況" width="1180" height="1100" src="frames/9-now.html" loading="lazy"></iframe></figure>
-    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="匯入調課單預覽 改進" width="1180" height="1100" src="frames/9-new.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="now">現況（main）</figcaption><iframe title="匯入調課單預覽 現況" width="1180" height="1100" src="frames/10-now.html" loading="lazy"></iframe></figure>
+    <figure><figcaption class="new">改進（審稿分支）</figcaption><iframe title="匯入調課單預覽 改進" width="1180" height="1100" src="frames/10-new.html" loading="lazy"></iframe></figure>
   </div>
 </section>
 </body>

@@ -49,7 +49,7 @@ function rulesTab(app) {
   const cal = calRulesOf(s);
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
-    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式當天中午放學，「${modeLabel('broad')}」「${modeLabel('narrow')}」固定算不上課。</p>
+    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式下午放學沒有課，固定不計；上午在「${modeLabel('broad')}」「${modeLabel('narrow')}」照上面「行事曆判讀規則」的「休業式整天不上課」（預設開＝不上課）。</p>
     <div class="toolbar">${MODES.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
     <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>

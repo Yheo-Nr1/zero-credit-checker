@@ -1,31 +1,29 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="main.css"><style>
-body{padding:16px}</style></head><body><div id="app"><div class="dialog-back" data-action="import-backdrop">
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="imp-title">
-      <header>
-        <div class="row"><h2 id="imp-title" tabindex="-1">匯入課表：先確認再套用</h2><button class="btn ghost sm" data-action="import-clear" aria-label="關閉">✕</button></div>
-        <span class="small muted">虛構課表.docx</span>
-        <div class="actions"><span class="pill ok">✓ 讀到 3 班</span></div>
-      </header>
-      <div class="body">
-      <p class="small muted">整份讀入，建立全校每天的正式課表（調課單也會套用在全校課表上）。已經有課表的班是新增一個版本，舊版本和檔案裡沒有的班不動。勾「整班檢核」＝這班全部學生都檢核；只挑幾位學生請到「班級與學生」。</p>
-      
-      
-      
-      <div class="scroll"><table class="t"><thead><tr><th>班級</th><th>導師</th><th>生效</th><th>整班檢核</th><th>檢查</th></tr></thead>
-        <tbody><tr class="">
-          <td class="strong nw">高一甲班</td><td class="nw"></td>
-          <td class="nw">整學期</td>
-          <td><label class="check"><input type="checkbox" data-action="tt-choose" data-key="高一甲" checked aria-label="高一甲班 整班檢核"> <span class="small muted"></span></label></td>
-          <td class="small"><span class="pill ok">✓ 無問題</span></td></tr><tr class="">
-          <td class="strong nw">高一乙班</td><td class="nw"></td>
-          <td class="nw">整學期</td>
-          <td><label class="check"><input type="checkbox" data-action="tt-choose" data-key="高一乙" checked aria-label="高一乙班 整班檢核"> <span class="small muted"></span></label></td>
-          <td class="small"><span class="pill ok">✓ 無問題</span></td></tr><tr class="">
-          <td class="strong nw">高一丙班</td><td class="nw"></td>
-          <td class="nw">整學期</td>
-          <td><label class="check"><input type="checkbox" data-action="tt-choose" data-key="高一丙" checked aria-label="高一丙班 整班檢核"> <span class="small muted"></span></label></td>
-          <td class="small"><span class="pill ok">✓ 無問題</span></td></tr>
-          </tbody></table></div></div>
-      <footer><span class="small muted">按套用前不會改動任何資料。</span><button class="btn" data-action="import-clear">取消</button><button class="btn primary" data-action="tt-apply" >套用：建立 3 班課表（檢核 3 班）</button></footer>
-    </section>
-  </div></div></body></html>
+body{padding:16px}</style></head><body><div id="app"><div class="page"><section class="card" id="cal-rules" tabindex="-1">
+    <div class="card-head"><h2>行事曆判讀規則 </h2></div>
+    <p class="small">匯入行事曆時照這些規則自動判讀，不用逐筆確認。關掉某一條，那一類項目回到逐筆待確認。</p>
+    <ul class="cal-rule-list"><li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="activity" checked><span><b>學校活動一律照常上課</b><span class="small muted">整天或幾節、全校或單班（戶外教學、教育旅行）、報名制、暫定、標題寫「停課」、開學典禮，都照常上課，請假照算。</span></span></label></li><li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="examWholeDay" checked><span><b>期中考、期末考整天不上課</b><span class="small muted">有考的年級當天第 1～7 節都不上課；沒考的年級照常上課。</span></span></label></li><li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="finalDismiss" checked><span><b>學期最後一場期末考的最後一天：沒考的年級下午不上課</b><span class="small muted">那天全校中午放學，沒考的年級上午照常上課，下午不上課。</span></span></label></li><li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="closingWholeDay" checked><span><b>休業式整天不上課</b><span class="small muted">休業式當天中午放學，全校第 1～7 節都不上課。</span></span></label></li></ul>
+    <details class="cal-fixed"><summary class="small">固定原則（一律照做，不能關）</summary><ul class="small"><li>只看開學日～休業式，學期外的事件一律忽略。</li><li>行事曆上每一天預設都是正式上課日，請假照常統計。</li><li>彈性、自主學習、社團、自治活動等沒有學分的課，請假照常統計，但不影響有學分科目的 1/3 判定。</li><li>標題截斷、缺結束時間、同一活動拆成多筆、年度寫錯，都照常上課，不會出錯。</li></ul></details>
+  </section><section class="card">
+    <div class="card-head"><h2>不上課的類別 </h2></div>
+    <p class="small">應出席節數 ＝ 學分 × 學期涵蓋週數（開學週、休業式週按實際上課日算） − 勾選類別的不上課節數。休業式當天中午放學，「到校都算」「只算授課」固定算不上課。</p>
+    <div class="scroll"><table class="t stack"><thead><tr><th>不上課的類別</th><th>只算授課</th><th>到校都算（正式）</th><th>照學分算</th></tr></thead>
+      <tbody><tr><td class="td-head td-full l"><div class="strong">假日</div><div class="small muted">國定假日、補假、放假</div></td>
+        <td data-label="只算授課"><label class="btn-icon check"><input type="checkbox" aria-label="假日 在只算授課不上課" data-action="rule" data-mode="narrow" data-type="holiday" checked></label></td><td data-label="到校都算"><label class="btn-icon check"><input type="checkbox" aria-label="假日 在到校都算不上課" data-action="rule" data-mode="broad" data-type="holiday" checked></label></td><td data-label="照學分算"><label class="btn-icon check"><input type="checkbox" aria-label="假日 在照學分算不上課" data-action="rule" data-mode="loose" data-type="holiday" ></label></td>
+        </tr><tr><td class="td-head td-full l"><div class="strong">天災停課</div><div class="small muted">颱風、地震等停課（可只停上午或下午）</div></td>
+        <td data-label="只算授課"><label class="btn-icon check"><input type="checkbox" aria-label="天災停課 在只算授課不上課" data-action="rule" data-mode="narrow" data-type="typhoon" checked></label></td><td data-label="到校都算"><label class="btn-icon check"><input type="checkbox" aria-label="天災停課 在到校都算不上課" data-action="rule" data-mode="broad" data-type="typhoon" checked></label></td><td data-label="照學分算"><label class="btn-icon check"><input type="checkbox" aria-label="天災停課 在照學分算不上課" data-action="rule" data-mode="loose" data-type="typhoon" ></label></td>
+        </tr><tr><td class="td-head td-full l"><div class="strong">考試</div><div class="small muted">期中考、期末考（可逐節標：考完照常上課的節次不勾）</div></td>
+        <td data-label="只算授課"><label class="btn-icon check"><input type="checkbox" aria-label="考試 在只算授課不上課" data-action="rule" data-mode="narrow" data-type="exam" checked></label></td><td data-label="到校都算"><label class="btn-icon check"><input type="checkbox" aria-label="考試 在到校都算不上課" data-action="rule" data-mode="broad" data-type="exam" checked></label></td><td data-label="照學分算"><label class="btn-icon check"><input type="checkbox" aria-label="考試 在照學分算不上課" data-action="rule" data-mode="loose" data-type="exam" ></label></td>
+        </tr><tr><td class="td-head td-full l"><div class="strong">模擬考</div><div class="small muted">學測模擬考等</div></td>
+        <td data-label="只算授課"><label class="btn-icon check"><input type="checkbox" aria-label="模擬考 在只算授課不上課" data-action="rule" data-mode="narrow" data-type="mock" ></label></td><td data-label="到校都算"><label class="btn-icon check"><input type="checkbox" aria-label="模擬考 在到校都算不上課" data-action="rule" data-mode="broad" data-type="mock" ></label></td><td data-label="照學分算"><label class="btn-icon check"><input type="checkbox" aria-label="模擬考 在照學分算不上課" data-action="rule" data-mode="loose" data-type="mock" ></label></td>
+        </tr><tr><td class="td-head td-full l"><div class="strong">活動停課</div><div class="small muted">校慶、運動會等學生活動（可逐節標）</div><div class="small rule-note">依行事曆判讀規則：活動照常上課</div></td>
+        <td data-label="只算授課"><label class="btn-icon check" title="依行事曆判讀規則「學校活動一律照常上課」"><input type="checkbox" aria-label="活動停課 在只算授課照常上課（依行事曆判讀規則「學校活動一律照常上課」）"  disabled></label></td><td data-label="到校都算"><label class="btn-icon check" title="依行事曆判讀規則「學校活動一律照常上課」"><input type="checkbox" aria-label="活動停課 在到校都算照常上課（依行事曆判讀規則「學校活動一律照常上課」）"  disabled></label></td><td data-label="照學分算"><label class="btn-icon check" title="依行事曆判讀規則「學校活動一律照常上課」"><input type="checkbox" aria-label="活動停課 在照學分算照常上課（依行事曆判讀規則「學校活動一律照常上課」）"  disabled></label></td>
+        </tr><tr><td class="td-head td-full l"><div class="strong">始業式</div><div class="small muted">開學日第1～3節（行事曆有「始業式」時依行事曆）</div><div class="small rule-note">依行事曆判讀規則：開學典禮照常上課</div></td>
+        <td data-label="只算授課"><label class="btn-icon check" title="依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課"><input type="checkbox" aria-label="始業式 在只算授課照常上課（依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課）"  disabled></label></td><td data-label="到校都算"><label class="btn-icon check" title="依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課"><input type="checkbox" aria-label="始業式 在到校都算照常上課（依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課）"  disabled></label></td><td data-label="照學分算"><label class="btn-icon check" title="依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課"><input type="checkbox" aria-label="始業式 在照學分算照常上課（依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課）"  disabled></label></td>
+        </tr><tr><td class="td-head td-full l"><div class="strong">休業式</div><div class="small muted">休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）</div><div class="small rule-note">依行事曆判讀規則：整天不上課</div></td>
+        <td data-label="只算授課"><label class="btn-icon check" title="依行事曆判讀規則「休業式整天不上課」"><input type="checkbox" aria-label="休業式 在只算授課不上課（依行事曆判讀規則「休業式整天不上課」）" checked disabled></label></td><td data-label="到校都算"><label class="btn-icon check" title="依行事曆判讀規則「休業式整天不上課」"><input type="checkbox" aria-label="休業式 在到校都算不上課（依行事曆判讀規則「休業式整天不上課」）" checked disabled></label></td><td data-label="照學分算"><label class="btn-icon check"><input type="checkbox" aria-label="休業式 在照學分算不上課" data-action="rule" data-mode="loose" data-type="closing" ></label></td>
+        </tr></tbody></table></div>
+    
+    <div class="actions"><input class="w220" type="text" id="new-marktype" placeholder="新類別名稱，例如：校外教學"><button class="btn" data-action="marktype-add">＋ 新增自訂類別</button></div>
+    <p class="small muted">新增的類別會出現在課表的標示工具裡。三種算法勾選的不上課類別應逐層包含，才能保證 只算授課 ≤ 到校都算 ≤ 照學分算。</p>
+  </section></div></div><script>for(const b of document.querySelectorAll("[data-action=pick-group]")){const bx=[...document.querySelectorAll("[data-pick=\""+b.dataset.group+"\"] input[type=checkbox]"+(b.dataset.only||""))].filter(x=>!x.disabled);const on=bx.filter(x=>x.checked).length,all=bx.length&&on===bx.length,w=b.closest(".pick-all-wrap");if(w)w.hidden=bx.length<2;b.textContent=all?"全不選":"全選";b.setAttribute("aria-pressed",all?"true":on?"mixed":"false");const n=w&&w.querySelector(".pick-count");if(n)n.textContent=on?"已選 "+on+"／"+bx.length+" "+(b.dataset.unit||"項"):"共 "+bx.length+" "+(b.dataset.unit||"項")}</script></body></html>
