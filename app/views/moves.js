@@ -19,12 +19,12 @@ const isAt = (app, m) => (app.ui.moveAt === 'pending' ? !!m.pending : !!app.ui.m
 const AT_PILL = html`<span class="pill info no-print">● 前往的這一筆</span> `;
 
 export function movesView(app, cls, result, scoped = {}) {
-  const head = () => stepHead('moves', html`調課單 ${scopeTag(scopeLabel(app, cls, scoped))}`, '學校每週發的調課單匯入後，系統依日期節次核對全校課表；後發的單自動取代先前的單。', fileButton('mv', '匯入調課單…', '.docx', true), cls ? [manualButton] : []);
+  const head = () => stepHead('moves', html`調課單 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入每週的調課單，系統依日期節次核對全校課表。', fileButton('mv', '匯入調課單…', '.docx', true), cls ? [manualButton] : []);
   if (!cls && !scoped.cross) return html`<div class="page">${head()}<div class="card empty-state">請先到第 1 步建立班級，或到第 2 步匯入課表。</div></div>`;
   const noMoves = app.data.settings.noMoves;
   const schoolRows = moveRows(app, null, scoped, result);
   if (!schoolRows.length) {
-    return html`<div class="page">${stepHead('moves', noMoves ? '調課單' : '還沒有調課單', '選學校的 Word 調課單，系統會依日期節次核對全校課表，有問題的標紅黃讓你確認。在電腦上也可以把檔案直接拖進視窗。')}
+    return html`<div class="page">${stepHead('moves', noMoves ? '調課單' : '還沒有調課單', '選學校的 Word 調課單，有問題的會列出來讓你確認。')}
       ${noMoves ? html`<div class="note ok">✓ 已標記「本學期沒有調課」，這一步算完成。之後有調課單隨時可以匯入。</div>` : ''}
       ${choiceCards(
         { title: '匯入調課單', desc: '調課單的 Word 檔（.docx）或文字型 PDF。可以一次選多個檔，系統會整份讀入全校調課。', action: fileButton('mv', '匯入調課單…', '.docx', true) },

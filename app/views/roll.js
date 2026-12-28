@@ -71,7 +71,7 @@ function badge(w) {
 }
 
 export function rollView(app, cls, result, scoped = {}) {
-  const head = (acts = '') => stepHead('roll', html`週課表補登 ${scopeTag(scopeLabel(app, cls, scoped))}`, '點名不確實時，在這裡直接補登學生出缺。補登疊在學務處的缺曠檔上，不會改到匯入的原始資料。', acts);
+  const head = (acts = '') => stepHead('roll', html`週課表補登 ${scopeTag(scopeLabel(app, cls, scoped))}`, '點名不確實時，在課表上直接補登學生出缺。', acts);
   // 第 1 項：全校時先選班（補登是在一班的週課表上點）
   if (scoped.cross) {
     const list = (scoped.members ?? []).filter((c) => trackedStudents(c).length);

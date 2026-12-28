@@ -21,7 +21,7 @@ export function leaveView(app, cls, result, scoped = {}) {
   // 第 12、13 項：匯入缺曠、週課表補登、從 Excel 貼上都是看得到的按鈕，不收在下拉裡
   const rollHref = scoped.cross ? '#/roll' : `#/roll?class=${encodeURIComponent(cls?.id ?? '')}`;
   const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>`;
-  const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠 .xls；點名不確實時用「週課表補登」直接在課表上標出缺。', classes.length ? acts : '');
+  const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠檔，看每位學生計入 1/3 的節數。', classes.length ? acts : '');
   if (!classes.length) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步匯入名冊。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   return html`<div class="page">${head}
     ${emptyShown ? attendanceEmpty() : !imports.length && hasManual ? html`<p class="note info">● 還沒匯入缺曠檔；下面是手動登記、貼上與補登的請假。</p>` : ''}
