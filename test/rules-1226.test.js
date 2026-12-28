@@ -10,6 +10,7 @@ import { enrollmentError, enrollmentText, isEnrolled } from '../src/enrollment.j
 import { emptyData, normalizeData, newClass, newSchoolClass, compute, movesConfirmed, movesSignature, DATA_VERSION } from '../app/model.js';
 import { saveEntry, checkValues, gradeGroups, entriesForClass, listEntries } from '../app/calendar-list.js';
 import { demoData } from './helpers/demo-fixture.js';
+import { issuesFor } from '../app/issues.js';
 import { overviewView } from '../app/views/overview.js';
 import { freshUi } from '../app/ui.js';
 import { baseInput, subjectOf, studentSubject, codes, T } from './fixtures.js';
@@ -164,14 +165,18 @@ test('跨班選修、分組上課的科目照算並標記提醒', () => {
   assert.equal(subjectOf(r, '數學').elective, null);
 });
 
-test('檢核結果頁：有選修科目時提醒對照名單', () => {
+test('多元選修、跑班課不列待處理：照課表名稱算，不請使用者核對（使用者 2026-12-28）', () => {
   const d = demoData();
   const cls = d.classes[0];
   const result = compute(d, cls, 'elective');
-  const view = () => String(overviewView({ data: d, rev: 1, ui: freshUi() }, cls, result));
-  assert.ok(!view().includes('請人工對照修課名單'));
+  const app = { data: d, rev: 1, ui: freshUi() };
+  const before = issuesFor(app, cls, result).open.length;
   result.subjects[0].elective = 'cross';
-  assert.ok(view().includes('請人工對照修課名單'));
+  result.subjects[1].elective = 'group';
+  const list = issuesFor(app, cls, result);
+  assert.equal(list.open.length, before, '跑班課不多出待處理');
+  assert.ok(!list.open.some((x) => /修課名單|elective/.test(`${x.id} ${x.title}`)));
+  assert.ok(!String(overviewView(app, cls, result)).includes('請對照修課名單'));
 });
 
 // ───────── 第 13 條：第四道鎖 ─────────
