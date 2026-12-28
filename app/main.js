@@ -55,7 +55,7 @@ import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepas
 import { undoBar } from './views/undo.js';
 import { movesAskDialog } from './views/movesconfirm.js';
 import { readAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
-import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
+import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, applyVacantSeats, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
 import { subjectReport, bundleReports, bundleSchool, summaryReport, reportItems } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
@@ -1828,7 +1828,7 @@ root.addEventListener('click', async (e) => {
       case 'student-del':
         if (app.ui.confirmDelStudent !== d.id) { app.ui.confirmDelStudent = d.id; render(); break; }
         change(() => { c.students = c.students.filter((s) => s.id !== d.id); c.absences = c.absences.filter((x) => x.studentId !== d.id); c.trackedStudentIds = (c.trackedStudentIds ?? []).filter((x) => x !== d.id); }, { rerender: false }); app.ui.confirmDelStudent = ''; render(); break;
-      case 'seat-renumber': if (!armed(`renumber:${c.id}`)) break; change(() => { c.students = [...c.students].sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999)).map((s, i) => ({ ...s, seat: i + 1 })); }); break;
+      case 'seat-renumber': if (!armed(`renumber:${c.id}`)) break; change(() => { c.students = [...c.students].sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999)).map((s, i) => ({ ...s, seat: i + 1 })); delete c.vacantSeats; }); break;
       case 'paste-clear': app.ui.pastePreview = null; app.ui.pasteText = ''; app.ui.rosterOpen = false; render(); break;
       case 'paste-apply': {
         if (app.ui.pasteFor !== c?.id) { app.ui.pastePreview = null; app.ui.pasteText = ''; render(); problem('名單預覽是別班的，請重新貼上'); break; }
@@ -2873,8 +2873,8 @@ function openFxDate(id) {
 function readFxDate() {
   const s = app.ui.fxDate;
   const all = (n) => [...document.querySelectorAll(`[name=${n}]`)].map((x) => x.value);
-  const d = all('fx-d'); const e = all('fx-e'); const w = all('fx-w');
-  return { ...s, entries: d.map((date, i) => ({ date, endDate: e[i] || '', followWeekday: w[i] ? Number(w[i]) : null })) };
+  const d = all('fx-d'); const e = all('fx-e'); const w = all('fx-w'); const n = all('fx-note');
+  return { ...s, entries: d.map((date, i) => ({ date, endDate: e[i] || '', followWeekday: w[i] ? Number(w[i]) : null, note: n[i] ?? '' })) };
 }
 function saveFxDate() {
   const s = readFxDate();
@@ -2950,11 +2950,12 @@ function applyRoster() {
   const { groups } = rosterFileCandidates(app.data, roster);
   const keys = app.ui.impRoster ?? defaultRosterChoice(app.data, groups);
   let n = 0;
-  const undo = applyUndoable((data) => { n = addRoster(data, groups, keys); });
+  const skipKeys = groups.map((g) => g.key).filter((k) => !keys.includes(k));
+  const undo = applyUndoable((data) => { n = addRoster(data, groups, keys); applyVacantSeats(data, roster, skipKeys); });
   undo.label = `名單加入 ${n} 位學生`;
   app.ui.imp = {};
   const { problems: bad, vacant } = rosterProblemsFor(roster, keys);
-  (bad.length ? problem : toast)(`名單加入 ${n} 位學生${bad.length ? `；注意：有 ${bad.length} 列讀不準、沒有匯入` : ''}${vacant.length ? `（另有 ${vacant.length} 個空號）` : ''}`);
+  (bad.length ? problem : toast)(`名單加入 ${n} 位學生${bad.length ? `；注意：有 ${bad.length} 列讀不準、沒有匯入` : ''}${vacant.length ? `；${vacant.length} 個空號保留在名單上` : ''}`);
   continueImport(next);
 }
 

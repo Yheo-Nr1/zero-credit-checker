@@ -81,7 +81,8 @@ export function syncFixed(data, today = new Date()) {
     const type = it.group === 'exam' ? 'exam' : it.id === 'typhoon' ? 'typhoon' : TYPE[it.deduct] ?? 'holiday';
     const holidayShift = it.holiday && r.on && r.source === 'rule' && r.dates[0] && r.dates[0] !== r.on;
     for (const d of r.dates.filter((x) => inSem(data, x))) {
-      const label = holidayShift ? `${it.name}補假` : it.name;
+      const note = r.source === 'manual' ? noteOn(r.entries, d) : '';
+      const label = `${holidayShift ? `${it.name}補假` : it.name}${note ? `：${note}` : ''}`;
       if (it.deduct === 'periods' && it.periods?.length) out.periodMarks.push({ ...base, label, date: d, periods: it.periods.map(Number), kind: type });
       else out.dayMarks.push({ ...base, label, date: d, type });
     }
@@ -90,10 +91,18 @@ export function syncFixed(data, today = new Date()) {
   data.school.fixedMarks = out;
 }
 
+/** 手動填日期的說明上限（例如颱風名稱；Issue #203） */
+export const NOTE_MAX = 40;
+/** 手動填的日期裡，涵蓋 date 那一筆的說明（沒有＝空字串） */
+export function noteOn(entries, date) {
+  const e = (entries ?? []).find((x) => x?.date && (x.endDate ? x.date <= date && date <= x.endDate : x.date === date));
+  return String(e?.note ?? '').trim();
+}
+
 /** 這一列可以改日期嗎、要填幾個日期 */
 export const isRange = (item) => item.group === 'exam' && item.deduct !== 'pm' && item.deduct !== 'end';
 
-/** 改日期（手動填）。開學日、休業式直接改學期日期。dates：[{ date, endDate?, followWeekday? }]；空陣列＝清掉手動填 */
+/** 改日期（手動填）。開學日、休業式直接改學期日期。dates：[{ date, endDate?, followWeekday?, note? }]；空陣列＝清掉手動填 */
 export function setFixedDates(data, id, entries) {
   if (id === 'start' || id === 'end') {
     const k = id === 'start' ? 'startDate' : 'endDate';
@@ -102,7 +111,7 @@ export function setFixedDates(data, id, entries) {
     return;
   }
   data.fixed ??= { manual: {} };
-  const list = entries.filter((e) => e?.date).map((e) => ({ date: e.date, ...(e.endDate && e.endDate > e.date ? { endDate: e.endDate } : {}), ...(e.followWeekday ? { followWeekday: Number(e.followWeekday) } : {}) }));
+  const list = entries.filter((e) => e?.date).map((e) => ({ date: e.date, ...(e.endDate && e.endDate > e.date ? { endDate: e.endDate } : {}), ...(e.followWeekday ? { followWeekday: Number(e.followWeekday) } : {}), ...(String(e.note ?? '').trim() ? { note: String(e.note).trim().slice(0, NOTE_MAX) } : {}) }));
   const next = { ...(data.fixed.manual ?? {}) };
   if (list.length) next[id] = list; else delete next[id];
   data.fixed.manual = next;

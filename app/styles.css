@@ -535,6 +535,7 @@ table.t.leave-prev tr.row-skip td { color: var(--muted); }
 .undo-bar { padding-bottom: 0; }
 .undo-bar .note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm) var(--sp-md); }
 .row-warn td { background: var(--warn-soft); }
+.row-vacant td { background: var(--surface-sunk); }
 .row-danger td { background: var(--danger-soft); }
 /* 「前往處理」指到的那一列 */
 tr.row-focus { outline: 3px solid var(--select); outline-offset: -3px; }

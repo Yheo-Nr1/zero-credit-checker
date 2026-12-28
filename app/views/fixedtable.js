@@ -3,7 +3,7 @@
 // 每列：固定項目、適用、扣節、日期、來源、操作。改日期與新增項目用對話框。
 import { html, raw, esc, fmtDate } from '../ui.js';
 import { GROUPS, BUILTIN_ITEMS, fixedCounts, dateRuns, termName, itemsFor } from '../../src/fixed-events.js';
-import { fixedRows, termOf, isRange } from '../fixed.js';
+import { fixedRows, termOf, isRange, NOTE_MAX } from '../fixed.js';
 import { fileButton } from './shell.js';
 
 const ICS = '.ics,text/calendar';
@@ -38,6 +38,9 @@ export function datesText(r) {
   const runs = dateRuns(r.dates);
   const body = runs.length === 1 && runs[0].from !== runs[0].to ? `${fmtDate(runs[0].from)}～${fmtDate(runs[0].to)}` : r.dates.map((d) => fmtDate(d)).join('、');
   if (r.item.holiday && r.on && r.source !== 'manual' && r.dates.length === 1 && r.dates[0] !== r.on && r.item.id !== 'h-spring') return `${fmtDate(r.on)}→ 補 ${body}`;
+  // 手動填的日期有說明（例如颱風名稱）：逐筆寫「日期：說明」（Issue #203）
+  const noted = r.source === 'manual' ? (r.entries ?? []).filter((e) => String(e.note ?? '').trim()) : [];
+  if (noted.length) return r.entries.map((e) => `${fmtDate(e.date)}${e.endDate && e.endDate > e.date ? `～${fmtDate(e.endDate)}` : ''}${String(e.note ?? '').trim() ? `：${String(e.note).trim()}` : ''}`).join('、');
   return body;
 }
 const badge = (r) => { const [t, c] = SOURCE[r.source]; return html`<span class="badge src ${c}">${t}</span>`; };
@@ -123,6 +126,7 @@ export function fixedDateDialog(app) {
     <label class="field">${range ? '第一天' : '日期'}<input type="date" name="fx-d" value="${e.date ?? ''}"></label>
     ${range || it.id === 'typhoon' || it.holiday ? html`<label class="field">${range ? '最後一天' : '到（連續多天才填）'}<input type="date" name="fx-e" value="${e.endDate ?? ''}"></label>` : raw('<input type="hidden" name="fx-e" value="">')}
     ${it.deduct === 'plus' ? html`<label class="field">上哪一天的課<select name="fx-w"><option value="">照當天星期</option>${WD.map((w, k) => html`<option value="${k + 1}" ${Number(e.followWeekday) === k + 1 ? raw('selected') : ''}>週${w}的課</option>`)}</select></label>` : raw('<input type="hidden" name="fx-w" value="">')}
+    ${['start', 'end'].includes(it.id) ? '' : html`<label class="field grow">說明（選填）<input type="text" name="fx-note" maxlength="${NOTE_MAX}" value="${e.note ?? ''}" placeholder="${it.id === 'typhoon' ? '例如：○○颱風、地震' : '例如：校慶補假'}"></label>`}
     ${multi && entries.length > 1 ? html`<button type="button" class="btn sm ghost self-end" data-action="fx-date-rm" data-i="${i}">移除</button>` : ''}
   </div>`;
   const back = row.source === 'manual' && !['start', 'end'].includes(it.id);

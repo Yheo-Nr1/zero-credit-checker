@@ -176,10 +176,12 @@ export function classesView(app, scoped = {}) {
   if (!app.data.classes.length && !Object.keys(app.data.school?.classes ?? {}).length) {
     return html`<div class="page">${stepHead('classes', '先匯入名冊', '匯入學生名冊後，全校每班預設整班檢核；課表在第 2 步匯入。')}
       ${choiceCards(
-        { title: '新增班級', desc: '輸入班名，再貼上學生名單。班名和課表檔一致時，第 2 步匯入後會自動對上。', body: html`<label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label>`, action: html`<button class="btn primary" data-action="class-add">新增</button>` },
-        { title: '從課表帶入班級', desc: '先到第 2 步匯入課表：全校班級會列回這一頁，每班預設整班檢核。', action: html`<a class="btn" href="#/timetable">到第 2 步匯入課表</a>` },
+        { title: '匯入學生名冊', desc: '學校的名冊檔（.xlsx、.xls、.csv 都可以）。全校的班級會自動建立，每班預設整班檢核；只有座號沒有姓名的列會保留成空號。', action: fileButton('roster', '匯入名冊檔…', ROSTER_FILES, true) },
+        { title: '從課表帶入班級', desc: '手上還沒有名冊：先到第 2 步匯入課表，全校班級會列回這一頁，名單之後再補。', action: html`<a class="btn" href="#/timetable">到第 2 步匯入課表</a>` },
       )}
-      <p class="no-print">${fileButton('roster', '匯入名單檔…', ROSTER_FILES)} <span class="small muted">手上只有學生名冊時，從名冊建立班級與名單。</span></p>
+      <details class="no-print small mt8"><summary>只要補一個班或測試用：手動新增班級</summary>
+        <div class="toolbar"><label class="field">班級名稱<input type="text" id="new-class" placeholder="例如：高一甲班"></label><button class="self-end btn" data-action="class-add">＋ 新增班級</button></div>
+      </details>
     </div>`;
   }
   const cls = scoped.cross ? null : app.data.classes.find((c) => c.id === app.data.currentClassId);
@@ -246,7 +248,7 @@ function rosterCard(app, cls) {
   const tracked = new Set(trackedStudents(cls).map((s) => s.id));
   const pasteOpen = !!app.ui.rosterOpen || !!app.ui.pasteText || !cls.students.length;
   return html`<section class="card" id="roster">
-    <div class="card-head"><h2>${cls.name}的名單與設定・${cls.students.length} 人${picking ? `（檢核 ${tracked.size} 位）` : ''}</h2>
+    <div class="card-head"><h2>${cls.name}的名單與設定・${cls.students.length} 人${picking ? `（檢核 ${tracked.size} 位）` : ''}${cls.vacantSeats?.length ? `・空號 ${cls.vacantSeats.length} 個` : ''}</h2>
       <div class="actions">
         <label class="check"><input type="checkbox" data-action="set-check" data-key="autoSeat" ${app.data.settings.autoSeat ? 'checked' : ''}> 座號自動編號</label>
         <button class="btn" data-action="student-add">＋ 新增一位</button>
@@ -271,7 +273,7 @@ function rosterCard(app, cls) {
     </div>` : ''}
     ${cls.students.length ? html`<div class="scroll"><table class="t roster stack">
       <thead><tr>${picking ? html`<th class="w64">檢核</th>` : ''}<th class="w100">座號</th><th>學號</th><th>姓名</th><th></th></tr></thead>
-      <tbody>${[...cls.students].sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999)).map((s) => html`<tr>
+      <tbody>${withVacant(cls).map((s) => s.vacant ? html`<tr class="row-vacant"><td colspan="${picking ? 5 : 4}" class="small muted"><span class="tag">空號</span> ${s.seat} 號：名冊上沒有這位學生，不算人數、不判定</td></tr>` : html`<tr>
         ${picking ? html`<td><input type="checkbox" data-action="track-student" data-id="${s.id}" ${tracked.has(s.id) ? 'checked' : ''} aria-label="檢核 ${s.name}"></td>` : ''}
         <td data-label="座號"><input class="w80" type="number" min="1" value="${s.seat ?? ''}" aria-label="座號" data-action="student-field" data-id="${s.id}" data-key="seat"></td>
         <td class="td-no" data-label="學號"><input type="text" value="${s.studentNo ?? ''}" aria-label="學號" data-action="student-field" data-id="${s.id}" data-key="studentNo"></td>
@@ -283,6 +285,14 @@ function rosterCard(app, cls) {
       <div class="manage-row"><button class="btn sm danger" data-action="class-del">${app.ui.confirmDelClass === cls.id ? '再按一次確定刪除（含名單與請假紀錄）' : '刪除班級'}</button><span class="small muted">刪掉「${cls.name}」的名單與請假紀錄；刪除前會先備份到資料夾。</span></div>
     </div>
   </section>`;
+}
+
+/** 名單依座號排列，名冊上的空號照座號插進去（Issue #201）；已經有學生的座號不再算空號 */
+export function withVacant(cls) {
+  const list = [...(cls.students ?? [])];
+  const taken = new Set(list.map((s) => Number(s.seat)).filter(Boolean));
+  for (const seat of cls.vacantSeats ?? []) if (!taken.has(seat)) list.push({ seat, vacant: true });
+  return list.sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999) || (a.vacant ? 1 : 0) - (b.vacant ? 1 : 0));
 }
 
 /** 名單貼上的預覽表（貼上即預覽） */

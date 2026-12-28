@@ -68,7 +68,7 @@ function readStudent(row, cols) {
   const name = cols.name != null ? tidy(row[cols.name]) : '';
   if (!studentNo && !seatText && !name) return null;
   if (/^(合計|總計|小計|人數|共計|備註|導師)/.test(flat(name || studentNo))) return null;
-  if (!name) return studentNo ? { reason: `學號 ${studentNo} 沒有姓名` } : { reason: `只有座號 ${seatText}，沒有學號和姓名（可能是空號）`, vacant: true };
+  if (!name) return studentNo ? { reason: `學號 ${studentNo} 沒有姓名` } : { reason: `只有座號 ${seatText}，沒有學號和姓名（空號）`, vacant: true, seat: Number(seatText) || null };
   if (!nameLike(name)) return { reason: `姓名欄的內容「${name}」不像姓名` };
   if (studentNo && !ID_RE.test(studentNo)) return { reason: `學號「${studentNo}」看不懂` };
   if (seatText && !SEAT_RE.test(seatText)) return { reason: `座號「${seatText}」看不懂` };
@@ -91,7 +91,7 @@ export function rosterFromSheets(sheets) {
   const classOf = (name, sheet) => {
     const key = name ? classKey(name) : null;
     const id = key ?? `?${sheet}`;
-    if (!classes.has(id)) classes.set(id, { name: name || null, classKey: key, sheet, students: [] });
+    if (!classes.has(id)) classes.set(id, { name: name || null, classKey: key, sheet, students: [], vacant: [] });
     return classes.get(id);
   };
 
@@ -121,7 +121,12 @@ export function rosterFromSheets(sheets) {
       const add = (reason, extra = {}) => problems.push({ where, reason, classKey: key, ...extra });
       if (hidden.has(r)) { add(`隱藏的列（${got.student?.name ?? '內容不全'}），沒有讀`); return; }
       if (struck(r, cols)) { add(`有刪除線（${got.student?.name ?? '內容不全'}），當作已作廢、沒有讀`); return; }
-      if (got.reason) { add(got.reason, got.vacant ? { vacant: true } : {}); return; }
+      if (got.reason) {
+        add(got.reason, got.vacant ? { vacant: true, seat: got.seat } : {});
+        // 空號（只有座號）記在班上：名單照座號保留這一格，不算人數、不參與判定（Issue #201）
+        if (got.vacant && got.seat && className) group().vacant.push(got.seat);
+        return;
+      }
       const st = got.student;
       if (st.studentNo && seenNo.has(st.studentNo)) { add(`學號 ${st.studentNo} 和${seenNo.get(st.studentNo)}重複，沒有再讀一次`); return; }
       if (st.studentNo) seenNo.set(st.studentNo, where);

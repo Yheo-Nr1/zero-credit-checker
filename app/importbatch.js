@@ -120,6 +120,27 @@ export function addRoster(data, groups, keys, names = {}) {
 }
 
 /**
+ * 名冊上的空號（只有座號、沒有姓名與學號）記到各班的 vacantSeats（Issue #201）。
+ * 以這次的名冊為準：名冊有的空號才保留，該座號已經有學生就不算空號。
+ * 套到名冊上認得出班名、已經有這班的班；使用者在預覽取消勾選的班（skipKeys）不動。
+ * @returns {number} 記下的空號數
+ */
+export function applyVacantSeats(data, roster, skipKeys = []) {
+  const skip = new Set(skipKeys);
+  let n = 0;
+  for (const g of roster.classes ?? []) {
+    if (!g.classKey || skip.has(g.classKey)) continue;
+    const cls = data.classes.find((c) => c.classKey === g.classKey);
+    if (!cls) continue;
+    const taken = new Set((cls.students ?? []).map((s) => Number(s.seat)).filter(Boolean));
+    const seats = [...new Set(g.vacant ?? [])].filter((x) => x > 0 && !taken.has(x)).sort((a, b) => a - b);
+    if (seats.length) cls.vacantSeats = seats; else delete cls.vacantSeats;
+    n += seats.length;
+  }
+  return n;
+}
+
+/**
  * 名單檔裡還不在名單上的學生，依班級分組（格式和 rosterCandidates 相同，用 addRoster 加入）。不改動 data。
  * 檔案沒寫班名的學生加到目前的班級；沒有目前班級就列在 skipped。
  * skipped 的原因：same_no 學號已在名單上、same_name 同班有同名、same_seat 沒有學號且同座號、no_class 沒寫班名

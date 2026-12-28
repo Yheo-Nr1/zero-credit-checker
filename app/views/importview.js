@@ -76,7 +76,7 @@ function rosterFilePreview(app, roster) {
       ${roster.notes.length ? html`<div class="note ${roster.notes.some((t) => t.includes('請')) ? 'warn' : 'info'}">${roster.notes.some((t) => t.includes('請')) ? '!' : '●'} ${roster.notes.join('；')}。</div>` : ''}
       ${problems.length ? html`<h3>讀不準、沒有匯入的列</h3><div class="scroll"><table class="t"><thead><tr><th>位置</th><th>原因</th></tr></thead>
         <tbody>${problems.map((p) => html`<tr class="row-warn"><td class="nw">${p.where}</td><td>${p.reason}</td></tr>`)}</tbody></table></div>` : ''}
-      ${vacant.length ? html`<details><summary class="pick-row small">另有 ${vacant.length} 個空號（只有座號，沒有姓名，不影響）</summary><ul class="plain-list small">${vacant.map((p) => html`<li>${p.where}</li>`)}</ul></details>` : ''}
+      ${vacant.length ? html`<details><summary class="pick-row small">${vacant.length} 個空號（只有座號、沒有姓名）：會在名單上保留座號，不算人數、不判定</summary><ul class="plain-list small">${vacant.map((p) => html`<li>${p.where}</li>`)}</ul></details>` : ''}
       ${groups.length ? html`<div class="toolbar"><button class="btn sm" data-action="roster-all" data-value="1" ${picked.length === groups.length ? 'disabled' : ''}>全選</button><button class="btn sm" data-action="roster-all" data-value="" ${picked.length ? '' : 'disabled'}>全部不選</button><span class="small muted">已勾 ${picked.length}／${groups.length} 班</span></div>` : html`<div class="note info">● 沒有可以加入的學生。</div>`}
       ${groups.map((g) => html`<div>
         <label class="check"><input type="checkbox" data-action="roster-choose" data-key="${g.key}" ${chosen.has(g.key) ? 'checked' : ''}> <span class="strong">${g.name}</span> <span class="small muted">加入 ${g.students.length} 人${g.classId ? '' : '（新增班級）'}${g.unnamed ? '（檔案沒寫班名，加到目前的班級）' : ''}</span></label>
