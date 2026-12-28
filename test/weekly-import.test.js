@@ -135,7 +135,7 @@ test('手機：列內刪除鈕的確認字樣不折成直排', () => {
   const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.btn\.row-del \{[^}]*white-space: nowrap;/);
   const view = readFileSync(new URL('../app/views/settings.js', import.meta.url), 'utf8');
-  assert.match(view, /<div class="scroll"><table class="t stack"><thead><tr><th>不上課的類別/);
+  assert.match(view, /<div class="scroll"(?: data-pick="mode-rules")?><table class="t stack"><thead><tr><th>不上課的類別/);
 });
 
 test('手機版面：建名單的姓名縮排、訊息不蓋住關閉鈕、扣除類別改卡片式', () => {

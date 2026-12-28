@@ -1,5 +1,6 @@
 // 第 1 步 班級與學生：0 學分檢核對象設定（全校每班三態、挑學生）、目前班級的名單編輯、整批貼上、座號自動編號
 import { html } from '../ui.js';
+import { pickAll } from '../pickall.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { SCOPES, trackedStudents, duplicateMessages } from '../model.js';
 import { scopeTag, scopeLabel, onlyNote } from './scope.js';
@@ -162,7 +163,8 @@ export function scopeSettings(app) {
 function pickList(app, rec, q) {
   const tracked = new Set(trackedStudents(rec).map((s) => s.id));
   const list = [...rec.students].sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999));
-  return html`<div class="cls-pick">
+  return html`<div class="cls-pick" data-pick="track-${rec.id}">
+    ${list.length > 1 ? html`<div class="toolbar">${pickAll(`track-${rec.id}`, { what: `${rec.name}要檢核的學生`, unit: '位' })}</div>` : ''}
     ${list.length ? list.map((st) => html`<label class="cls-stu ${q && hit(q, st.name, st.studentNo, st.seat) ? 'hit' : ''}">
       <input type="checkbox" data-action="track-student" data-cls="${rec.id}" data-id="${st.id}" ${tracked.has(st.id) ? 'checked' : ''} aria-label="檢核 ${st.name}">
       <span class="small">${st.seat ?? ''}</span><span class="strong">${st.name || '（未填姓名）'}</span><span class="small muted">${st.studentNo ?? ''}</span>

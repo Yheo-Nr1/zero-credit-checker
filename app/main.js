@@ -1931,13 +1931,11 @@ root.addEventListener('click', async (e) => {
       case 'dl-backdrop': if (e.target === t) closeDl(); break;
       case 'dl-close': closeDl(); break;
       case 'dl-all': dlSelect(() => !!d.value); break;
-      case 'dl-none': dlSelect(() => false); break;
       case 'dl-over': dlSelect((s) => s.over.length > 0); break;
       case 'dl-open': { const open = new Set(app.ui.dl.open ?? []); if (open.has(d.cls)) open.delete(d.cls); else open.add(d.cls); app.ui.dl.open = [...open]; renderDl(); break; }
       case 'dl-others': app.ui.dl.others = true; renderDl(); break;
       case 'dl-moresubj': app.ui.dl.moreSubj = true; renderDl(); break;
       case 'dl-sall': dlPrefs((p, m) => { p.subjects = d.value ? m.stats.map((x) => x.subject) : []; }); break;
-      case 'dl-snone': dlPrefs((p) => { p.subjects = []; }); break;
       case 'dl-go': dlDownload(t); break;
 
       // 證據報告：選擇項目面板

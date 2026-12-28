@@ -17,6 +17,7 @@ import { fixedSettingsCard, fixedNewDialog } from './fixedtable.js';
 import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts, whyText } from '../credits.js';
 import { creditRulesOf } from '../../src/index.js';
 import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats.js';
+import { pickAll, pickToggle } from '../pickall.js';
 
 const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
 export const SETTINGS_TABS = [['rules', '計算規則'], ['remind', '提醒與顯示'], ['school', '學校與報表'], ['import', '匯入與對應'], ['data', '資料與備份']];
@@ -49,7 +50,8 @@ function rulesTab(app) {
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
     <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式當天中午放學，「${modeLabel('broad')}」「${modeLabel('narrow')}」固定算不上課。</p>
-    <div class="scroll"><table class="t stack"><thead><tr><th>不上課的類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
+    <div class="toolbar">${MODES.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
+    <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
         ${MODES.map((m) => {
           const fixed = byRule(cal, k, m);
@@ -81,7 +83,8 @@ function calRulesCard(app) {
   return html`<section class="card" id="cal-rules" tabindex="-1">
     <div class="card-head"><h2>行事曆判讀規則 ${changed(s, 'calRules')}</h2></div>
     <p class="small">匯入行事曆時照這些規則自動判讀，不用逐筆確認。關掉某一條，那一類項目回到逐筆待確認。</p>
-    <ul class="cal-rule-list">${CAL_RULES.map((r) => html`<li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="${r.key}" ${on[r.key] ? 'checked' : ''}><span><b>${r.label}</b><span class="small muted">${r.desc}</span></span></label></li>`)}</ul>
+    <div class="toolbar">${pickAll('cal-rules', { what: '行事曆判讀規則', unit: '條' })}</div>
+    <ul class="cal-rule-list" data-pick="cal-rules">${CAL_RULES.map((r) => html`<li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="${r.key}" ${on[r.key] ? 'checked' : ''}><span><b>${r.label}</b><span class="small muted">${r.desc}</span></span></label></li>`)}</ul>
     <details class="cal-fixed"><summary class="small">固定原則（一律照做，不能關）</summary><ul class="small">${FIXED_CAL_PRINCIPLES.map((t) => html`<li>${t}</li>`)}</ul></details>
   </section>`;
 }
@@ -130,12 +133,13 @@ function subjectCard(app, cls, result) {
   const v = stats.version;
   return html`<section class="card" id="credit-stats">
     <div class="card-head"><h2>科目與學分（${cls.name}）</h2>${creditBadge(stats)}</div>
+    <div class="toolbar">${pickAll('credited', { what: '納入檢核的科目', unit: '科', lead: '納入檢核' })}</div>
     <p class="small muted">${v ? `每週節數看的是課表版本 ${versionNo(stats.versions, v.id)}（${fmtDate(v.startDate, false)} 起）。` : ''}學分由課表每週節數推算，可直接改；不計學分的科目是 0（灰底），填大於 0 就會納入檢核。${stats.expected == null ? html`<a href="#/classes">到第 1 步設定年級</a>後才能核對應有學分。` : ''}</p>
-    <div class="scroll"><table class="t stack stats-credit">
+    <div class="scroll" data-pick="credited"><table class="t stack stats-credit">
       <thead><tr><th>科目</th><th>任課</th><th>每週節數</th><th>學分</th><th>納入檢核</th><th>狀態</th></tr></thead>
       <tbody>${sortedRows(cls, stats.rows).map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : r.credited ? '' : 'row-zero'}">
         <td class="td-head nw">${r.subject}</td><td data-label="任課">${(teachers.get(r.subject) ?? []).join('、')}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
-        <td data-label="學分">${creditInput(r, cls)}</td><td class="nw">${creditedBox(r)}</td><td>${status(r)}</td></tr>`)}
+        <td data-label="學分">${creditInput(r, cls)}</td><td class="nw" data-label="納入檢核">${creditedBox(r, { compact: true })}</td><td>${status(r)}</td></tr>`)}
         <tr class="tot"><td class="td-head">合計學分</td><td></td><td></td><td data-label="學分">${stats.total}</td><td></td><td></td></tr>
       </tbody></table></div>
   </section>`;
@@ -143,29 +147,29 @@ function subjectCard(app, cls, result) {
 
 const countedText = (s) => { const l = countedPeriodsOf(s); return l.length && l.every((p, i) => i === 0 || p === l[i - 1] + 1) ? `第 ${l[0]}～${l.at(-1)} 節` : l.map((p) => `第 ${p} 節`).join('、'); };
 
-/** 有學分的課的排除規則（Issue #210）：只看課表上的課名（2026-12-28 審稿：各年級時段不同，時段表拿掉） */
+/**
+ * 學分怎麼算（Issue #210；2026-12-28 審稿「這裡排版很亂」）：原本三張卡（規則清單在上、課名規則在中、
+ * 說明寫「看下面」卻排在上面）併成一張：先兩行事實（每學期學分、計入的節次），再一個課名規則輸入框與一行說明。
+ * 只看課表上的課名（各年級時段不同，時段表拿掉）。
+ */
 function creditRulesCard(app) {
   const s = app.data.settings;
   const r = creditRulesOf(s.creditRules);
-  return html`<section class="card" id="credit-rules">
-      <div class="card-head"><h2>哪些課沒有學分 ${changed(s, 'creditRules')}</h2>${s.creditRules ? html`<button type="button" class="btn sm ghost" data-action="credit-rules-reset">還原預設</button>` : ''}</div>
+  return html`<section class="card credit-rules" id="credit-rules">
+      <div class="card-head"><h2>學分怎麼算</h2>${s.creditRules ? html`<button type="button" class="btn sm ghost" data-action="credit-rules-reset">還原預設</button>` : ''}</div>
+      <dl class="fact-rows">
+        <div><dt>每學期學分</dt><dd>高一 ${SEMESTER_CREDITS[1]}・高二、高三 ${SEMESTER_CREDITS[2]}（三年合計 182）</dd></div>
+        <div><dt>計入的節次</dt><dd>${countedText(s)}（在下面「計入的節次」改）</dd></div>
+      </dl>
+      <h3 class="sub-head">哪些課沒有學分 ${changed(s, 'creditRules')}</h3>
       <label class="field grow">課名含這些字就不算學分（用頓號分開）<input type="text" class="grow" value="${r.keywords.join('、')}" data-action="credit-kw" placeholder="例如：彈性、充實、自主學習、社團、自治"></label>
-      <p class="small muted">只看課表上的課名，不看排在星期幾、第幾節。${countedText(s)}以外的節次本來就不計入（在「計入的節次」改）。</p>
-      <p class="small muted">規則算出來，每班每週有學分的節數要等於年級標準。某班對不上時，第 2 步課表會標出來；到下面「科目與學分」把那一門課的「納入檢核」改成算或不算就好，不用改規則。</p>
+      <p class="small muted">只看課表上的課名，不看排在星期幾、第幾節。沒有學分的課不會有 0 學分問題，不算進 1/3。某班有學分節數對不上年級標準時，在下面科目表把那一門課的「納入檢核」改掉就好，不用改規則。</p>
     </section>`;
 }
 
 function creditsTab(app, cls, result, scoped = {}) {
   const s = app.data.settings;
-  return html`<section class="card">
-      <h2>每週學分規則（檢核用）</h2>
-      <ul class="rule-summary small">
-        <li><b>高一</b>每學期 ${SEMESTER_CREDITS[1]} 學分；<b>高二、高三</b>每學期 ${SEMESTER_CREDITS[2]} 學分；三年合計 182 學分。</li>
-        <li>只有計入的節次才算（${countedText(s)}），其他節次不算。</li>
-        <li>沒有學分的課不會有 0 學分問題，不算進 1/3。哪些課沒有學分，看下面的課名規則；其餘都算。</li>
-      </ul>
-    </section>
-    ${creditRulesCard(app)}
+  return html`    ${creditRulesCard(app)}
     ${creditsPart(app, cls, result, scoped)}
     <section class="card">
       <h2>零星週與週數 ${changed(s, 'weekRule')}</h2>
@@ -186,7 +190,8 @@ function periodsCard(app) {
   return html`<section class="card">
       <h2>計入的節次 ${changed(s, 'countedPeriods')}</h2>
       <p class="small muted">勾選的節次才算進應出席節數與缺課節數（缺課和應出席節數用同一把尺）。預設第 1～7 節；第 0 節、輔導課、課後營隊通常不計。</p>
-      <div class="period-pick" role="group" aria-label="計入的節次">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => html`<label class="check"><input type="checkbox" data-action="counted-period" data-p="${p}" ${on.has(p) ? 'checked' : ''}> 第 ${p} 節</label>`)}</div>
+      <div class="toolbar">${pickAll('counted', { what: '計入的節次', unit: '節' })}</div>
+      <div class="period-pick" role="group" aria-label="計入的節次" data-pick="counted">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => html`<label class="check"><input type="checkbox" data-action="counted-period" data-p="${p}" ${on.has(p) ? 'checked' : ''}> 第 ${p} 節</label>`)}</div>
       <label class="field">停課半天與休業式的「上午」到第幾節<select class="short" data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>${n === 1 ? '只有第 1 節' : `第 1～${n} 節`}（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
       ${changed(s, 'amLast')}
       <p class="small muted">計入 1/3 的假別固定是曠課、事假、缺，依學校規定，不能改。</p>
@@ -242,7 +247,7 @@ function schoolTab(app) {
       <h2>證據報告預設內容</h2>
       <p class="small muted">按「證據報告：選擇項目…」時預先勾好的項目；沒有設定就是完整版。</p>
       <div class="pick-grid">${REPORT_SECTIONS.map((x) => html`<label class="check"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${!Array.isArray(s.reportSections) || s.reportSections.includes(x.key) ? 'checked' : ''}>${x.label}</label>`)}</div>
-      <div class="actions"><button class="btn sm" data-action="pick-all" data-value="1">全選</button><button class="btn sm" data-action="pick-all" data-value="0">取消選取</button></div>
+      <div class="toolbar">${pickToggle('pick-all', Array.isArray(s.reportSections) ? REPORT_SECTIONS.filter((x) => s.reportSections.includes(x.key)).length : REPORT_SECTIONS.length, REPORT_SECTIONS.length, { what: '證據報告預設內容' })}</div>
       ${changed(s, 'reportSections')}
     </section>`;
 }

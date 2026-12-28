@@ -216,7 +216,17 @@ test('#210 設定頁「哪些課沒有學分」：只有關鍵字輸入框；改
   const cls = d.classes.find((c) => c.id === d.currentClassId);
   const page = () => String(settingsView({ data: d, rev: Math.random(), ui: {} }, cls, compute(d, cls, 1)));
   let out = page();
-  assert.match(out, /<h2>哪些課沒有學分 <\/h2>/);
+  assert.match(out, /<h2>學分怎麼算<\/h2>/);
+  assert.match(out, /<h3 class="sub-head">哪些課沒有學分 <\/h3>/);
+  // 審稿「這裡排版很亂」：三張卡併成一張，不再有「看下面的課名規則」這種前後顛倒的說明
+  assert.doesNotMatch(out, /每週學分規則（檢核用）|看下面的課名規則/);
+  assert.match(out, /<dt>每學期學分<\/dt>/);
+  // 科目表：表頭寫「納入檢核」，每列只放方塊；有全選按鈕
+  assert.match(out, /data-action="pick-group" data-group="credited"/);
+  assert.match(out, /data-pick="credited"/);
+  assert.doesNotMatch(out, /data-action="subj-credited"[^>]*> 納入檢核<\/label>/);
+  // 規則卡在科目表前面
+  assert.ok(out.indexOf('id="credit-rules"') < out.indexOf('id="credit-stats"'));
   assert.match(out, /data-action="credit-kw"/);
   assert.doesNotMatch(out, /credit-slot|credit-slots/);
   assert.match(out, /只看課表上的課名，不看排在星期幾、第幾節/);

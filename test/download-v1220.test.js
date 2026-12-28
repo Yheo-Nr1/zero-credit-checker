@@ -132,22 +132,27 @@ test('沒勾學生、報表、格式或科目時，摘要直接說缺什麼，�
   assert.equal(planSummary(plan, noSubj).line, '還沒有勾科目');
 });
 
-test('視窗：四區、每個清單都有全選與取消選取，學生依班分組、沒超標的收起來', () => {
+test('視窗：四區、每個清單都有全選（全部勾了變全不選），學生依班分組、沒超標的收起來', () => {
   const { mode, roster } = setup();
   const dl = { scope: 'school', selected: overKeys(roster), prefs: prefs(), q: '', open: [] };
   const plan = planDownload(roster, dl.selected, dl.prefs, { mode });
   const out = String(downloadDialog(dl, { roster, stats: subjectStats(roster), plan, summary: planSummary(plan, dl.prefs), title: '下載報表・全校', trial: false }));
   for (const s of ['1 報表', '2 學生', '3 科目', '4 檔案怎麼分', '可複選', '已選 4 位', '找學生：姓名、學號或座號', '只選已超標', '勾班名＝本班全選',
     '（3 位超標・12 人）', '＋ 顯示其他 9 位未超標學生', '全部科目（只輸出有超標的）', '每位學生一份（多科合併）', '取消', '下載']) assert.ok(out.includes(s), s);
+  // 全站原則（2026-12-28）：一顆「全選」，全部勾了變「全不選」，取代「全選」「取消選取」兩顆
   assert.equal((out.match(/data-action="dl-all"/g) ?? []).length, 1);
-  assert.equal((out.match(/data-action="dl-none"/g) ?? []).length, 1);
+  assert.match(out, /data-action="dl-all" data-value="1"[^>]*>全選</);
+  assert.ok(!out.includes('data-action="dl-none"'));
   assert.ok(out.includes('✕ 已達') && out.includes('! 預警'));
-  // 指定科目：科目清單也有全選、取消選取
+  // 指定科目：科目清單也有全選
   dl.prefs = prefs({ subjectMode: 'pick', subjects: ['數學'] });
   const out2 = String(downloadDialog(dl, { roster, stats: subjectStats(roster), plan, summary: { line: 'x', note: '' }, title: 't', trial: false }));
-  assert.ok(out2.includes('data-action="dl-sall"') && out2.includes('data-action="dl-snone"'));
+  assert.ok(out2.includes('data-action="dl-sall"') && !out2.includes('data-action="dl-snone"'));
   assert.ok(out2.includes('無人超標') && out2.includes('1 位超標'));
-  assert.ok(!out.includes('全不選') && !out2.includes('全不選'));
+  // 全部學生都勾了 → 按鈕變「全不選」
+  const all = { ...dl, selected: roster.flatMap((g) => g.students.map((x) => x.key)) };
+  const out3 = String(downloadDialog(all, { roster, stats: subjectStats(roster), plan, summary: { line: 'x', note: '' }, title: 't', trial: false }));
+  assert.match(out3, /data-action="dl-all" data-value=""[^>]*>全不選</);
 });
 
 test('從學生頁打開：只列這位學生，其他人收合；科目先列他超標的，其餘收在「其他 N 科」', () => {
@@ -188,14 +193,18 @@ test('參考試算：證據報告不能勾', () => {
   assert.ok(out.includes('參考試算不能下載證據報告'));
 });
 
-test('各頁原本的下載按鈕保留，旁邊多「自訂下載…」；選擇清單一律寫「取消選取」', () => {
+test('各頁原本的下載按鈕保留，旁邊多「自訂下載…」；選擇清單一律用全選／全不選元件', () => {
   const ov = readFileSync(new URL('../app/views/overview.js', import.meta.url), 'utf8');
   const stu = readFileSync(new URL('../app/views/student.js', import.meta.url), 'utf8');
   assert.equal((ov.match(/data-action="dl-open-dialog"/g) ?? []).length, 2, '全校與單班各一個');
   for (const a of ['report-bundle', 'slip-school', 'summary-school', 'slip-all', 'report-summary']) assert.ok(ov.includes(`data-action="${a}"`), a);
   assert.ok(stu.includes('data-action="dl-open-dialog" data-scope="student"'));
   assert.ok(stu.includes('下載預警單') && stu.includes('下載各科總表'));
-  for (const f of ['reportpick.js', 'settings.js', 'downloaddlg.js']) assert.ok(!readFileSync(new URL(`../app/views/${f}`, import.meta.url), 'utf8').includes('全不選'), f);
+  for (const f of ['reportpick.js', 'settings.js', 'downloaddlg.js']) {
+    const src = readFileSync(new URL(`../app/views/${f}`, import.meta.url), 'utf8');
+    assert.ok(/pick(All|Toggle)\(/.test(src), f);
+    assert.ok(!src.includes('取消選取'), f);
+  }
 });
 
 test('第 22 項：學生名單依嚴重程度排（已達 → 預警 → 提醒），同級依座號', async () => {

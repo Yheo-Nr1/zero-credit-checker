@@ -1767,3 +1767,15 @@ table.t.tw-table :is(th, td):nth-child(2) { text-align: center; white-space: now
 @media screen and (max-width: 719px) {
   .top .term-wrap { display: none; }
 }
+
+/* 全選／全不選（全站介面原則 2026-12-28）：按鈕＋已選幾項，同一行；不到兩項時 hidden */
+.pick-all-wrap { display: inline-flex; align-items: center; gap: var(--sp-sm); flex-wrap: wrap; }
+.pick-all-wrap[hidden] { display: none; }
+.pick-lead { color: var(--muted); }
+
+/* 設定頁「學分怎麼算」：兩行事實（標題欄固定寬、左對齊），再接課名規則（審稿 2026-12-28「這裡排版很亂」） */
+.fact-rows { margin: 0; display: grid; gap: var(--sp-xs); }
+.fact-rows > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--sp-md); align-items: baseline; }
+.fact-rows dt { color: var(--muted); font-size: var(--fs-sm); }
+.fact-rows dd { margin: 0; }
+.credit-rules > .sub-head { margin-top: var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line); }

@@ -1,5 +1,6 @@
 // 單一學生（DESIGN.md §5「學生」、mockups/學生.html）：三個分頁——各科判定、缺曠檢核、請假紀錄
 import { listNeighbours } from '../listorder.js';
+import { pickAll } from '../pickall.js';
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { leaveCounts, countsText } from '../leavecounts.js';
@@ -190,7 +191,8 @@ export function studentView(app, cls, result, studentId) {
         <p class="small muted">知道日期與節次時用這裡；要一次補登多天，按右邊「新增請假」在週課表上點。</p>
         <label class="field">日期<input type="date" value="${date}" data-action="ui-input" data-key="absDate" min="${app.data.semester.startDate}" max="${app.data.semester.endDate}"></label>
         <div class="field">節次（勾選；科目依當天實際課表自動對應）
-          <div class="stack-2">
+          ${slots.length > 1 ? html`<div class="toolbar">${pickAll('abs-period', { what: '要登記的節次', unit: '節' })}</div>` : ''}
+          <div class="stack-2" data-pick="abs-period">
             ${slots.length ? slots.map((s) => slotChoice(app, cls, result, att, studentId, date, s)) : html`<span class="muted">這天沒有課（非上課日或沒有課表）。</span>`}
           </div>
           <span class="small muted">右邊是登記曠課、事假、缺時的影響；其他假別只記錄，不計入缺課。</span>

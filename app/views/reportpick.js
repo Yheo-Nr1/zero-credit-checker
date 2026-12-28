@@ -1,6 +1,7 @@
 // 證據報告「選擇項目」面板（設計稿 1a，使用者 2026-12-06 選定）：
 // 原本的下載按鈕維持完整版；按「選擇項目…」開這個面板，基本資料一定包含，其餘項目可勾選。
 import { REPORT_SECTIONS } from '../../src/report/index.js';
+import { pickAll, pickToggle } from '../pickall.js';
 import { html, modeLabel, officialOf } from '../ui.js';
 
 export const DEFAULT_CUSTOM_SECTIONS = ['conclusion', 'crossing', 'weekly', 'signoff'];
@@ -41,11 +42,10 @@ export function reportPickView(app) {
           <label class="pick-item fixed"><input type="checkbox" checked disabled>基本資料<span class="pill info pick-tag">一定包含</span></label>
           ${REPORT_SECTIONS.map((x) => html`<label class="pick-item"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${on.has(x.key) ? 'checked' : ''}>${x.label}</label>`)}
         </div>
-        <div class="pick-row"><span class="actions"><button class="btn sm" data-action="pick-all" data-value="1">全選</button><button class="btn sm" data-action="pick-all" data-value="0">取消選取</button></span>
-          <span class="small muted">已選 ${on.size}／${REPORT_SECTIONS.length} 項</span></div>`
+        <div class="pick-row">${pickToggle('pick-all', on.size, REPORT_SECTIONS.length, { what: '報告項目' })}</div>`
         : html`<p class="note info">● 完整版包含全部 ${REPORT_SECTIONS.length} 個項目，與「下載 Word／Excel」按鈕相同。</p>`}
       ${custom && !full ? html`<p class="note warn">! 檔名與報告首頁會標示「選擇版」；未選的工作表，Excel 公式改存數值。</p>` : ''}
-      <div class="pick-row"><span class="actions">
+      <div class="pick-row"><span class="actions" data-pick="pick-format">${pickAll('pick-format', { what: '格式', unit: '種' })}
         <label class="check"><input type="checkbox" data-action="pick-format" data-key="pickWord" ${word ? 'checked' : ''}>Word</label>
         <label class="check"><input type="checkbox" data-action="pick-format" data-key="pickExcel" ${excel ? 'checked' : ''}>Excel</label></span></div>
       <div class="pick-row"><button class="btn" data-action="pick-close">取消</button>

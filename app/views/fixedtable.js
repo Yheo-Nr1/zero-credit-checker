@@ -2,6 +2,7 @@
 // 放在學期卡和扣除清單中間：依「學期、國定假日、定期考、模擬考、自訂、使用者自填」分組；
 // 每列：固定項目、適用、扣節、日期、來源、操作。改日期與新增項目用對話框。
 import { html, raw, esc, fmtDate } from '../ui.js';
+import { pickAll } from '../pickall.js';
 import { GROUPS, BUILTIN_ITEMS, fixedCounts, dateRuns, termName, itemsFor } from '../../src/fixed-events.js';
 import { fixedRows, termOf, isRange, NOTE_MAX } from '../fixed.js';
 import { fileButton } from './shell.js';
@@ -157,10 +158,10 @@ export function fixedNewDialog(app) {
     <header><h2 id="fx-new-title" tabindex="-1">新增固定項目</h2><span class="small muted">之後每學期都會列出來；匯入行事曆時用關鍵字對上日期。</span></header>
     <div class="body">
       <label class="field">項目名稱<input type="text" id="fx-n-name" value="${v.name ?? ''}" placeholder="例如：校慶補假"></label>
-      <fieldset class="field"><legend>適用年級</legend><div class="toolbar">${[1, 2, 3].map((g) => chk('fx-n-grade', g, (v.grades ?? [1, 2, 3]).includes(g), GRADE[g]))}</div></fieldset>
+      <fieldset class="field"><legend>適用年級</legend><div class="toolbar" data-pick="fx-n-grade">${pickAll('fx-n-grade', { what: '適用年級', unit: '個年級' })}${[1, 2, 3].map((g) => chk('fx-n-grade', g, (v.grades ?? [1, 2, 3]).includes(g), GRADE[g]))}</div></fieldset>
       <fieldset class="field"><legend>扣節</legend><div class="toolbar">${radio('day', '整天')}${radio('periods', '指定節次')}${radio('none', '不扣')}${radio('plus', '加 1 天（補行上課）')}</div></fieldset>
-      ${v.deduct === 'periods' ? html`<fieldset class="field"><legend>扣哪幾節</legend><div class="toolbar">${[1, 2, 3, 4, 5, 6, 7].map((p) => chk('fx-n-period', p, (v.periods ?? []).includes(p), `第 ${p} 節`))}</div></fieldset>` : ''}
-      <fieldset class="field"><legend>學期</legend><div class="toolbar">${chk('fx-n-term', 1, (v.term ?? [1, 2]).includes(1), '上學期')}${chk('fx-n-term', 2, (v.term ?? [1, 2]).includes(2), '下學期')}</div></fieldset>
+      ${v.deduct === 'periods' ? html`<fieldset class="field"><legend>扣哪幾節</legend><div class="toolbar" data-pick="fx-n-period">${pickAll('fx-n-period', { what: '扣哪幾節', unit: '節' })}${[1, 2, 3, 4, 5, 6, 7].map((p) => chk('fx-n-period', p, (v.periods ?? []).includes(p), `第 ${p} 節`))}</div></fieldset>` : ''}
+      <fieldset class="field"><legend>學期</legend><div class="toolbar" data-pick="fx-n-term">${pickAll('fx-n-term', { what: '學期', unit: '個學期' })}${chk('fx-n-term', 1, (v.term ?? [1, 2]).includes(1), '上學期')}${chk('fx-n-term', 2, (v.term ?? [1, 2]).includes(2), '下學期')}</div></fieldset>
       <label class="field">比對用的關鍵字<input type="text" id="fx-n-words" value="${v.keywords ?? ''}" placeholder="例如：校慶、運動會（用頓號分開；空白就用項目名稱）"></label>
       ${v.error ? html`<div class="note danger">✕ ${v.error}</div>` : ''}
     </div>

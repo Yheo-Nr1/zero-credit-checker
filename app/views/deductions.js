@@ -2,6 +2,7 @@
 // 單科明細的算式與清單、第 3 步的全校版清單、新增／修改／刪除對話框、匯入預覽的「日期改了要不要帶過去」。
 // 清單只有一份資料（app/calendar-list.js）；這裡只負責畫面。
 import { computeClass, entryImpact, halfDayPeriods, judge } from '../../src/index.js';
+import { pickAll } from '../pickall.js';
 import { isEnrolled } from '../../src/enrollment.js';
 import { scopeOf } from '../../src/import/calendar.js';
 import { CAL_RULES, calRulesOf } from '../../src/calendar-rules.js';
@@ -536,7 +537,8 @@ function formDialog(app, cls, student) {
         <fieldset><legend>節次</legend>${periodRow('cal-period', v.periods)}</fieldset>
         <fieldset><legend>適用年級</legend><div class="actions">${box('cal-grade-all', 'all', '全校', v.allSchool)}${[1, 2, 3].map((n) => box('cal-grade', n, GRADE[n], v.grades.includes(n)))}</div></fieldset>
         <fieldset><legend>只適用特定班級（勾了就以班級為準）</legend>
-          <div class="actions">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></fieldset>`}
+          <div class="toolbar">${pickAll('cal-class', { what: '適用的班級', unit: '班' })}</div>
+          <div class="actions" data-pick="cal-class">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></fieldset>`}
         ${v.type === 'exam' ? html`<fieldset><legend>考完之後</legend><div class="actions">${box('cal-dismiss', '1', '考完就放學：最後一節考試之後的節次當假日，一併不上課', !!v.dismiss)}</div>
           <p class="small muted">半天考、考完照常上課的話不要勾。整天考的年級不受影響。</p></fieldset>` : ''}
         <fieldset><legend>這天上不上課</legend><div class="actions">${radio('follow', '跟類別')}${radio('yes', '不上課')}${radio('no', '照常上課')}</div></fieldset>
@@ -576,7 +578,8 @@ export function carryBlock(app, cal) {
   if (!plan.length) return '';
   const drop = new Set(app.ui.impIcsDrop ?? []);
   const word = (c) => (c.actual ? '不上課' : '照常上課');
-  return html`<div class="note info ics-carry"><b>你單筆指定過算不算上課的 ${plan.length} 筆</b>
+  return html`<div class="note info ics-carry" data-pick="ics-carry"><b>你單筆指定過算不算上課的 ${plan.length} 筆</b>
+    ${pickAll('ics-carry', { what: '要帶到新日期的單筆指定', unit: '筆' })}
     <ul>${plan.map((c) => html`<li>${c.moved
       ? html`! ${fmtDate(c.date)} ${readableDates(c.label)}：新檔改成 ${c.targets.map((x) => fmtDate(x.date)).join('、')}。
         <label class="check"><input type="checkbox" data-action="ics-carry" data-key="${c.key}" ${drop.has(c.key) ? '' : raw('checked')}>把「${word(c)}」帶到新日期（不勾＝新日期照類別）</label>`
