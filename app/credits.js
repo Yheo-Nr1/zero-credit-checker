@@ -1,5 +1,5 @@
 // 每週節數與學分檢核、學期應有學分驗算（使用者 2026-12-26）。純函式，不碰畫面。
-import { resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS, creditJudge, nonCreditReason, creditRulesOf } from '../src/index.js';
+import { resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS, creditJudge, nonCreditReason, creditRulesOf, subjectAliases, renameVersions, renameSettings } from '../src/index.js';
 import { normGrade, schoolClassOf, countedPeriodsOf } from './model.js';
 
 /** 每學期應有學分：高一 31、高二與高三 30（三年 182） */
@@ -37,10 +37,13 @@ export const weeklyText = ({ odd, even }) => (odd === even ? String(odd) : `單 
  */
 export function creditStats(data, cls, version) {
   const school = schoolClassOf(data, cls);
-  const versions = school?.timetableVersions ?? cls.timetableVersions ?? [];
-  const v = version ?? versionsByDate(versions).at(-1);
+  const raw = school?.timetableVersions ?? cls.timetableVersions ?? [];
+  // 同一科的不同寫法（「體育(雙語)」「體育」）照引擎併成一科、學分相加
+  const alias = subjectAliases(raw);
+  const versions = renameVersions(raw, alias);
+  const v = version ? versions.find((x) => x.id === version.id) ?? renameVersions([version], alias)[0] : versionsByDate(versions).at(-1);
   const counted = new Set(countedPeriodsOf(data.settings).map(periodKey));
-  const settings = cls.subjectSettings ?? {};
+  const settings = renameSettings(cls.subjectSettings ?? {}, alias);
   const weekly = weeklyCounts(v, counted);
   const names = new Set(weekly.keys());
   for (const other of versions) for (const name of weeklyCounts(other, counted).keys()) names.add(name);   // 其他版本才有的科目也列出
@@ -55,6 +58,8 @@ export function creditStats(data, cls, version) {
   const total = rows.reduce((n, r) => n + (r.credited && r.credits != null ? r.credits : 0), 0);
   const unfilled = rows.filter((r) => r.credited && r.credits == null).length;
   const expected = SEMESTER_CREDITS[normGrade(cls.grade ?? school?.grade)] ?? null;
+  const merged = [...alias].reduce((m, [from, to]) => m.set(to, [...(m.get(to) ?? []), from]), new Map());
+  for (const r of rows) if (merged.has(r.subject)) r.alsoAs = merged.get(r.subject);
   return { rows, total, unfilled, expected, version: v ?? null, versions };
 }
 

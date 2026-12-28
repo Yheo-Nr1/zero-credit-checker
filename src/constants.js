@@ -138,6 +138,12 @@ export const ELECTIVE_NAMES = Object.freeze({ cross: '跨班選修', group: '分
 export const ELECTIVE_NOTE = '照該時段的課表名稱計算，學生該時段實際修的課請自行對照';
 export const ELECTIVE_REACHED = '該時段的課表名稱已達 1/3';
 
+/**
+ * 授課標記（使用者 2026-12-28）：課名後面括號寫的是授課方式，不是另一門課。
+ * 「體育(雙語)」和「體育」是同一科、學分相加（src/subject-names.js）。
+ */
+export const DELIVERY_MARKERS = Object.freeze(['雙語']);
+
 /** 曠課累計提示門檻 */
 export const ABSENT_ALERT_THRESHOLD = 42;
 

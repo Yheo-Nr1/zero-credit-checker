@@ -26,6 +26,7 @@ const RULES = {
   loose: [],
 };
 import { MODE_LABELS } from './constants.js';
+import { canonicalInput } from './subject-names.js';
 const MODES = ['narrow', 'broad', 'loose'];
 
 const VARIANTS = ['noExclusion', 'majorExcluded'];
@@ -510,7 +511,8 @@ export function recompute(input) {
  *   mismatches：{ kind:'subjects'|'total'|'student', subject?, studentId?, mode?, variant?, expected, actual, message }
  *   checked：比對過的數字個數
  */
-export function crossCheck(input, result) {
+export function crossCheck(rawInput, result) {
+  const input = canonicalInput(rawInput);   // 和引擎一樣先把同一科的不同寫法併成一種
   const me = recompute(input);
   if (me.skipped) return { skipped: me.skipped, ok: true, checked: 0, mismatches: [] };
   const mismatches = [];

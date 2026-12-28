@@ -4,5 +4,6 @@ export { buildActualSchedule, daySlots, abbreviationMatches, periodKey } from '.
 export { isDeducted, entryImpact } from './deduction.js';
 export { creditRulesOf, creditJudge, nonCreditReason } from './credit-rules.js';
 export * from './constants.js';
+export { canonicalInput, subjectAliases, renameVersions, renameSettings, stripDelivery, stripTrack, subjectFoldKey } from './subject-names.js';
 export * as dates from './date.js';
 export * as importers from './import/index.js';

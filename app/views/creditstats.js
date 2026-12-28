@@ -11,6 +11,9 @@ export function creditBadge(stats) {
   return html`<span class="pill ${PILL[c.state]} credit-sum" role="status">${c.text}</span>`;
 }
 
+/** 併進這一科的其他寫法（「體育(雙語)」併進「體育」） */
+export const alsoAs = (r) => (r.alsoAs?.length ? html`<div class="small muted">含 ${r.alsoAs.join('、')}</div>` : '');
+
 export function creditInput(row, cls) {
   const set = cls.subjectSettings?.[row.subject] ?? {};
   const value = row.credited ? (set.credits ?? row.credits ?? '') : 0;
@@ -38,7 +41,7 @@ export function creditStatsCard(app, cls, version) {
     <div class="scroll" data-pick="credited"><table class="t stack stats-credit">
       <thead><tr><th>科目</th><th>每週節數</th><th>學分</th><th>納入檢核</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : r.credited ? '' : 'row-zero'}">
-        <td class="td-head nw">${r.subject}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
+        <td class="td-head nw">${r.subject}${alsoAs(r)}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
         <td data-label="學分">${creditInput(r, cls)}${creditDoubt(r) ? html`<div class="small st-warn">! 需確認學分：${creditDoubt(r)}</div>` : ''}</td><td class="nw" data-label="納入檢核">${creditedBox(r, { compact: true })}</td></tr>`)}
         <tr class="tot"><td class="td-head">合計</td><td data-label="每週節數">${weeklyText(rows.reduce((n, r) => ({ odd: n.odd + r.weekly.odd, even: n.even + r.weekly.even }), { odd: 0, even: 0 }))}</td><td data-label="學分">${stats.total}</td><td></td></tr>
       </tbody></table></div>

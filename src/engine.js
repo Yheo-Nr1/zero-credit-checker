@@ -12,6 +12,7 @@ import { resolveMissing } from './pending-leave.js';
 import { buildActualSchedule, periodKey, compareSlotPos, moveName } from './schedule.js';
 import { isDeducted } from './deduction.js';
 import { VERSION } from './version.js';
+import { canonicalInput } from './subject-names.js';
 
 export const ENGINE_VERSION = VERSION;
 
@@ -231,7 +232,9 @@ function buildMarkIndex(input, semester, anomalies, MARK_TYPES) {
  * 計算整班。
  * @param {object} input 見 README「輸入資料結構」
  */
-export function computeClass(input) {
+export function computeClass(rawInput) {
+  // 同一科的不同寫法（「體育(雙語)」「體育」）先併成一種，之後全部照併好的名稱算
+  const input = canonicalInput(rawInput);
   const anomalies = [];
   const semester = input.semester;
   for (const k of ['startDate', 'endDate']) {

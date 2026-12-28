@@ -16,7 +16,7 @@ import { pinnedCount } from './deductions.js';
 import { fixedSettingsCard, fixedNewDialog } from './fixedtable.js';
 import { creditStats, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts, whyText } from '../credits.js';
 import { creditRulesOf } from '../../src/index.js';
-import { creditBadge, creditInput, creditedBox, sortedRows } from './creditstats.js';
+import { creditBadge, creditInput, creditedBox, sortedRows, alsoAs } from './creditstats.js';
 import { pickAll, pickToggle } from '../pickall.js';
 
 const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
@@ -138,7 +138,7 @@ function subjectCard(app, cls, result) {
     <div class="scroll" data-pick="credited"><table class="t stack stats-credit">
       <thead><tr><th>科目</th><th>任課</th><th>每週節數</th><th>學分</th><th>納入檢核</th><th>狀態</th></tr></thead>
       <tbody>${sortedRows(cls, stats.rows).map((r) => html`<tr class="${r.credited && r.credits == null ? 'row-warn' : r.credited ? '' : 'row-zero'}">
-        <td class="td-head nw">${r.subject}</td><td data-label="任課">${(teachers.get(r.subject) ?? []).join('、')}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
+        <td class="td-head nw">${r.subject}${alsoAs(r)}</td><td data-label="任課">${(teachers.get(r.subject) ?? []).join('、')}</td><td class="nw" data-label="每週節數">${weeklyText(r.weekly)}</td>
         <td data-label="學分">${creditInput(r, cls)}</td><td class="nw" data-label="納入檢核">${creditedBox(r, { compact: true })}</td><td>${status(r)}</td></tr>`)}
         <tr class="tot"><td class="td-head">合計學分</td><td></td><td></td><td data-label="學分">${stats.total}</td><td></td><td></td></tr>
       </tbody></table></div>
