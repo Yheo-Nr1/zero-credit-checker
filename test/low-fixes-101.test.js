@@ -19,7 +19,8 @@ import { demoInput, demoOptions } from '../examples/demo-input.js';
 const event = (uid, start, end, summary) => ['BEGIN:VEVENT', `DTSTART;VALUE=DATE:${start}`, `DTEND;VALUE=DATE:${end}`, `SUMMARY:${summary}`, `UID:${uid}`, 'END:VEVENT'];
 const ics = (...events) => ['BEGIN:VCALENDAR', ...events.flat(), 'END:VCALENDAR'].join('\r\n');
 const SEM = { startDate: '2026-08-31', endDate: '2027-01-20' };
-const emptyCalendar = () => { const d = demoData(); d.school.calendar = { dayMarks: [], periodMarks: [] }; return d; };
+// 這組拿虛構戶外教學當「待確認」的例子：關掉「活動一律不扣」判讀規則，活動才會留在待確認
+const emptyCalendar = () => { const d = demoData(); d.school.calendar = { dayMarks: [], periodMarks: [] }; d.settings.calRules = { activity: false }; return d; };
 const dialog = (data, cal, ui = {}) => String(importDialog({ data, ui: { ...freshUi(), imp: { ics: cal }, impIcsAccept: [], ...ui } }));
 const OUTING = ics(event('o1', '20261102', '20261103', '虛構戶外教學'));
 

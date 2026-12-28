@@ -3,14 +3,16 @@
 // 課表頁點格子標的單班項目存在班級裡，一併列出；在清單改過就搬到全校，適用範圍仍是那一班。
 // 扣除清單（使用者 2026-12-23）：每一筆可單獨指定「實際有上課」扣不扣（actual）、刪掉的可復原（trash）、
 // 始業式與休業式是清單上的「自動」兩列（設定存在 data.settings.ceremonies）。
-import { classKeyOf, marksOf, normGrade, uid } from './model.js';
+import { classKeyOf, marksOf, modeRulesOf, normGrade, syncCalendar, uid } from './model.js';
+import { calRulesOf } from '../src/calendar-rules.js';
 import { eachDay, isValidDate, toDayNumber, weekdayOf } from '../src/date.js';
 import { DEFAULT_OPENING_PERIODS, halfDayPeriods, officialModeOf } from '../src/constants.js';
 import { morningOnly } from '../src/engine.js';
 import { taiwanDate } from '../src/report/model.js';
 
 export const markKey = (m) => `${m.source}|${m.date}`;
-export const isImported = (m) => String(m.source ?? '').startsWith('ics:');
+// 行事曆匯入的，和依判讀規則推出來的（rule:）：改了記成已修改、刪了重整也不會回來
+export const isImported = (m) => /^(ics|rule):/.test(String(m.source ?? ''));
 
 const calOf = (data) => {
   const cal = data.school.calendar;
@@ -27,11 +29,11 @@ const pinOf = (m) => (hasPin(m) ? { actual: m.actual, ...(m.actualAt ? { actualA
 /** 清單與開關看哪一種算法的勾選：正式判定算法；「照學分算」不扣任何日子，看「只算授課」 */
 export const ruleModeOf = (data) => { const m = officialModeOf(data.settings.officialMode); return m === 'loose' ? 'narrow' : m; };
 /** 這個類別在「計算設定」那一欄有沒有勾 */
-export const categoryDeducts = (data, type) => data.settings.modeRules[ruleModeOf(data)].includes(type);
+export const categoryDeducts = (data, type) => modeRulesOf(data)[ruleModeOf(data)].includes(type);
 /** 清單上的這一筆扣不扣 */
 export const deductsActual = (data, e) => (hasPin(e) ? e.actual : categoryDeducts(data, e.type));
 /** 會讓「只算授課」或「到校都算」和類別勾選不同的才標「單筆指定」 */
-export const isPinned = (data, e) => hasPin(e) && ['narrow', 'broad'].some((m) => e.actual !== data.settings.modeRules[m].includes(e.type));
+export const isPinned = (data, e) => hasPin(e) && ['narrow', 'broad'].some((m) => e.actual !== modeRulesOf(data)[m].includes(e.type));
 /** 切開關的結果：和類別一樣就回到跟類別（null、undefined 也是） */
 const switchTo = (data, type, value, now) => (typeof value !== 'boolean' || value === categoryDeducts(data, type) ? {} : { actual: value, actualAt: taiwanDate(now) });
 const withPin = (m, pin) => {
@@ -76,7 +78,7 @@ export function ceremonyEntries(data, cls = null) {
   }
   const present = new Set([...marks.dayMarks, ...marks.periodMarks].map(typeOf));
   return Object.keys(CEREMONY_NAMES)
-    .filter((w) => !present.has(w) && data.settings.ceremonies?.[w] !== false)
+    .filter((w) => !present.has(w) && data.settings.ceremonies?.[w] !== false && !(w === 'opening' && calRulesOf(data.settings).activity))
     .map((w) => ceremonyEntry(data, w, data.settings.ceremonies?.[w]));
 }
 
@@ -181,7 +183,7 @@ function block(data, m) {
 }
 
 /** 刪除＝當作沒有這件事（實際上課、應上課都不再扣）。留一份在 trash，可復原 */
-export function deleteEntry(data, ref, { now = new Date() } = {}) {
+function deleteEntryRaw(data, ref, { now = new Date() } = {}) {
   const cal = calOf(data);
   const deletedAt = taiwanDate(now);
   if (ref.store === 'ceremony') {
@@ -216,7 +218,7 @@ export function listTrash(data) {
 }
 
 /** 復原一筆已刪除的項目。回傳錯誤訊息；null＝已復原 */
-export function restoreEntry(data, index) {
+function restoreEntryRaw(data, index) {
   const cal = calOf(data);
   const t = cal.trash[index];
   if (!t) return '找不到這筆項目，請重新整理清單';
@@ -322,7 +324,7 @@ function sameContent(data, ref, m, v, label) {
 /** 考完就放學只對有指定節次的考試有意義（整天考本來就整天不計入） */
 const isPartialExam = (v) => v.type === 'exam' && (v.periods ?? []).length > 0 && (v.periods ?? []).length < ALL_PERIODS.length;
 
-export function saveEntry(data, ref, v, { typeName = '', now = new Date() } = {}) {
+function saveEntryRaw(data, ref, v, { typeName = '', now = new Date() } = {}) {
   const error = checkValues(v, data.semester);
   if (error) return error;
   const cal = calOf(data);
@@ -381,7 +383,7 @@ export function saveEntry(data, ref, v, { typeName = '', now = new Date() } = {}
 }
 
 /** 採用待確認項目。回傳錯誤訊息（例如補課日還沒指定星期）；null＝已採用。 */
-export function adoptEntry(data, ref) {
+function adoptEntryRaw(data, ref) {
   const cal = calOf(data);
   const m = cal.pending[ref.i];
   if (!m) return '找不到這筆項目，請重新整理清單';
@@ -504,3 +506,10 @@ export function examsToPeriods(data, periods) {
   }
   return n;
 }
+
+// 改了行事曆項目之後，依判讀規則推出來的項目（學期最後一天沒考年級的下午）跟著重算
+const synced = (fn) => (data, ...rest) => { const r = fn(data, ...rest); syncCalendar(data); return r; };
+export const deleteEntry = synced(deleteEntryRaw);
+export const restoreEntry = synced(restoreEntryRaw);
+export const saveEntry = synced(saveEntryRaw);
+export const adoptEntry = synced(adoptEntryRaw);

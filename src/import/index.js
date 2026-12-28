@@ -6,13 +6,14 @@ import { marksForClass } from './calendar.js';
 import { classKey } from './common.js';
 
 export { parseTimetableDocx, parseTimetableBlocks, assembleVersions, splitCellEntries, parseVersionRemark, SPECIAL_PERIOD_ROWS } from './timetable.js';
-export { parseMovesDocx, parseMovesBlocks, checkMovesAgainstTimetable, checkMoveFiles, toEngineMoves } from './moves.js';
+export { parseMovesDocx, parseMovesBlocks, checkMovesAgainstTimetable, checkMoveFiles, compareTempLessons, readTempTimetable, toEngineMoves } from './moves.js';
 export { parseIcs, parseIcsDateTime } from './ics.js';
 export { importCalendar, classifyCalendar, reclassifyCalendar, classifyEvent, marksForClass, sourceIdOf, scopeOf, classesOf, periodsFromTitle, periodsFromTime, DEFAULT_PERIOD_TIMES } from './calendar.js';
 export { readDocx, parseDocumentXml, tableGrid } from './docx.js';
 export { docxKindOf } from './docxkind.js';
 export { parseRosterFile, parseRosterBlocks, rosterFromSheets, parseDelimited } from './roster.js';
 export { openZip } from './zip.js';
+export { extractArchive, expandArchives, isArchiveName } from './archive.js';
 export { checkImportFile, checkFile, MAX_IMPORT_BYTES } from './filecheck.js';
 export { classKey, gradeOfClass } from './common.js';
 

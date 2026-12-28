@@ -7,6 +7,7 @@ import { buildActualSchedule, daySlots, dates } from '../src/index.js';
 
 const { eachDay } = dates;
 import { emptyData, movesSignature, newClass, newSchoolClass, uid } from './model.js';
+import { applyCalendarRules, DEFAULT_CAL_RULES } from '../src/calendar-rules.js';
 
 const T = (subject, teacher) => ({ subject, teacher });
 const TEACH = { 國文: '丙老師', 英文: '丁老師', 數學: '甲老師', 歷史: '戊老師', 地理: '己老師', 公民: '庚老師', 物理: '乙老師', 化學: '辛老師', 生物: '壬老師', 體育: '癸老師', 音樂: '子老師', 美術: '午老師', 資訊: '丑老師', 彈性學習: '導師', 自主學習: '導師', 社團: '導師', 自治活動: '導師', 晨讀: '導師', 輔導課: '甲老師', 課後營隊: '寅老師' };
@@ -69,23 +70,26 @@ export function demoData() {
   };
   // 行事曆標記全校一份（依年級／班級套到各班）
   const src = (k) => `ics:範例-${k}`;
-  d.school.calendar = {
+  // 期中考、期末考各年級不同步（使用者 2026-12-28 規則）：只扣有考的年級；學期最後一場期末考的最後一天全校中午放學，
+  // 沒考的年級（高三）只扣下午，由判讀規則自動加上；校慶預演是活動，依規則不扣（記在「依規則不扣」）
+  d.school.calendar = applyCalendarRules({
     dayMarks: [
       { date: '2026-09-28', type: 'holiday', label: '教師節', source: src(1) },
       { date: '2026-10-09', type: 'holiday', label: '國慶日補假', source: src(2) },
       { date: '2026-10-14', endDate: '2026-10-15', type: 'exam', label: '第一次期中考', source: src(3) },
-      { date: '2026-11-05', type: 'mock', label: '學測模擬考', source: src(4) },
-      { date: '2026-12-02', endDate: '2026-12-03', type: 'exam', label: '第二次期中考', source: src(5) },
-      // 期末考：第一天全校整天；第二天高三整天，高一、高二考到中午就放學（下午當假日）
-      { date: '2027-01-18', type: 'exam', label: '期末考', source: src(6) },
-      { date: '2027-01-19', type: 'exam', label: '期末考', grades: [3], source: src(9) },
+      { date: '2026-11-05', type: 'mock', label: '學測模擬考', grades: [3], source: src(4) },
+      { date: '2026-11-19', endDate: '2026-11-20', type: 'exam', label: '高三第二次期中考', grades: [3], source: src(11) },
+      { date: '2026-12-02', endDate: '2026-12-03', type: 'exam', label: '高一二第二次期中考', grades: [1, 2], source: src(5) },
+      { date: '2026-12-21', endDate: '2026-12-22', type: 'exam', label: '高三期末考', grades: [3], source: src(12) },
       { date: '2027-01-01', type: 'holiday', label: '元旦', source: src(7) },
+      { date: '2027-01-15', type: 'exam', label: '高一二期末考(Day1/3)', grades: [1, 2], source: src(6) },
+      { date: '2027-01-18', type: 'exam', label: '高一二期末考(Day2/3)', grades: [1, 2], source: src(9) },
+      { date: '2027-01-19', type: 'exam', label: '高一二期末考(Day3/3)', grades: [1, 2], source: src(10) },
     ],
     periodMarks: [
       { date: '2026-11-25', periods: [5, 6, 7], kind: 'activity', label: '校慶預演', source: src(8) },
-      { date: '2027-01-19', periods: [1, 2, 3, 4], kind: 'exam', label: '期末考', grades: [1, 2], dismiss: true, source: src(10) },
     ],
-  };
+  }, DEFAULT_CAL_RULES, { amLast: d.settings.amLast });
 
   // 高一甲班：整班檢核
   const a = newClass('高一甲班', 'class');

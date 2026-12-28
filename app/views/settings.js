@@ -2,7 +2,8 @@
 import { remindFor } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
-import { allMarkTypes, emptyData, countedPeriodsOf } from '../model.js';
+import { allMarkTypes, emptyData, countedPeriodsOf, modeRulesOf } from '../model.js';
+import { CAL_RULES, FIXED_CAL_PRINCIPLES, calRulesOf } from '../../src/calendar-rules.js';
 import { ATTENDANCE_CODES, ATTENDANCE_TYPE_LABELS } from '../../src/attendance/engine.js';
 import { classPicker } from './scope.js';
 import { scopeSettings } from './classes.js';
@@ -22,7 +23,7 @@ export const TAB_DESC = { rules: '算法、扣除、節次', remind: '預警門�
 export const TAB_ALIAS = { credits: 'rules', report: 'school', backup: 'data' };
 /** 每區有哪些設定（算「已改過」與「本區還原預設」） */
 export const SECTION_KEYS = {
-  rules: ['officialMode', 'modeRules', 'weekRule', 'weekCount', 'amLast', 'countedPeriods'],
+  rules: ['officialMode', 'calRules', 'modeRules', 'weekRule', 'weekCount', 'amLast', 'countedPeriods'],
   remind: ['near', 'absentAlert', 'defaultScope', 'defaultPage', 'defaultSort', 'listSize'],
   school: ['schoolName', 'signers', 'reportSections'],
   import: ['autoSeat', 'attendanceCodes'],
@@ -41,16 +42,42 @@ function rulesTab(app) {
   const mark = (m) => (m === official ? '（正式）' : '');
   const weeksText = s.weekRule === 'count' ? '指定的週數' : '學期涵蓋週數（開學週、休業式週按實際上課日算）';
   const custom = Object.keys(types).some((k) => !(k in MARK_TYPES));   // 沒有自訂類別就不顯示「操作」欄
+  const cal = calRulesOf(s);
   return html`<section class="card">
     <div class="card-head"><h2>不計入總節數的節次 ${changed(s, 'modeRules')}</h2></div>
     <p class="small">總節數 ＝ 學分 × ${weeksText} − 勾選的扣除節數。休業式當天下午放學、沒有課，「${modeLabel('broad')}」「${modeLabel('narrow')}」固定扣除。</p>
     <div class="scroll"><table class="t stack"><thead><tr><th>扣除類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
-      <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div></td>
-        ${MODES.map((m) => html`<td data-label="${modeLabel(m)}"><label class="btn-icon check"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}扣除" data-action="rule" data-mode="${m}" data-type="${k}" ${s.modeRules[m].includes(k) ? 'checked' : ''}></label></td>`)}
+      <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
+        ${MODES.map((m) => {
+          const fixed = byRule(cal, k, m);
+          if (fixed) return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check" title="${fixed.why}"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}${fixed.on ? '扣除' : '不扣'}（${fixed.why}）" ${fixed.on ? 'checked' : ''} disabled></label></td>`;
+          return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}扣除" data-action="rule" data-mode="${m}" data-type="${k}" ${s.modeRules[m].includes(k) ? 'checked' : ''}></label></td>`;
+        })}
         ${custom ? html`<td class="td-end">${k in MARK_TYPES ? html`<span class="small muted">內建</span>` : html`<button class="btn sm row-del ${app.ui.armed === `marktype-del:${k}` ? 'confirm' : ''}" data-action="marktype-del" data-type="${k}">${app.ui.armed === `marktype-del:${k}` ? '確定刪除？' : '刪除'}</button>`}</td>` : ''}</tr>`)}</tbody></table></div>
     ${pinnedCount(app.data) ? html`<p class="small"><a href="#/calendar">另有 ${pinnedCount(app.data)} 筆單筆指定 ›</a> <span class="muted">單筆指定的項目不跟著上面的勾選（「${modeLabel('broad')}」「${modeLabel('narrow')}」都照指定）。</span></p>` : ''}
     <div class="actions"><input class="w220" type="text" id="new-marktype" placeholder="新類別名稱，例如：校外教學"><button class="btn" data-action="marktype-add">＋ 新增自訂類別</button></div>
     <p class="small muted">新增的類別會出現在課表的標示工具裡。三種算法的扣除應逐層包含，才能保證 ${MODES.map(modeLabel).join(' ≤ ')}。</p>
+  </section>`;
+}
+
+/** 行事曆判讀規則決定的類別：休業式整天扣（只算授課、到校都算固定扣）、開學典禮不扣（活動一律不扣） */
+function byRule(cal, k, m) {
+  if (k === 'closing' && cal.closingWholeDay && m !== 'loose') return { on: true, why: '依行事曆判讀規則「休業式整天扣」' };
+  if (k === 'opening' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律不扣」，開學典禮照常上課' };
+  return null;
+}
+const ruleNote = (cal, k) => (k === 'closing' && cal.closingWholeDay ? html`<div class="small rule-note">依行事曆判讀規則：整天扣</div>`
+  : k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課，不扣</div>` : '');
+
+/** 行事曆判讀規則（清單第 17 項，使用者 2026-12-28）：逐條開關，預設全開；關掉的回到逐筆待確認 */
+function calRulesCard(app) {
+  const s = app.data.settings;
+  const on = calRulesOf(s);
+  return html`<section class="card" id="cal-rules" tabindex="-1">
+    <div class="card-head"><h2>行事曆判讀規則 ${changed(s, 'calRules')}</h2></div>
+    <p class="small">匯入行事曆時照這些規則自動判讀，不用逐筆確認。關掉某一條，那一類項目回到逐筆待確認。</p>
+    <ul class="cal-rule-list">${CAL_RULES.map((r) => html`<li><label class="cal-rule"><input type="checkbox" data-action="cal-rule" data-key="${r.key}" ${on[r.key] ? 'checked' : ''}><span><b>${r.label}</b><span class="small muted">${r.desc}</span></span></label></li>`)}</ul>
+    <details class="cal-fixed"><summary class="small">固定原則（一律照做，不能關）</summary><ul class="small">${FIXED_CAL_PRINCIPLES.map((t) => html`<li>${t}</li>`)}</ul></details>
   </section>`;
 }
 
@@ -62,7 +89,7 @@ const changed = (s, key) => (!isChanged(s, key) ? ''
 
 /** 正式判定算法：影響全部頁面，放在分頁上面最顯眼的地方（第三批回饋第 26 項） */
 function officialCard(app) {
-  const rules = app.data.settings.modeRules;
+  const rules = modeRulesOf(app.data);   // 含判讀規則決定的（休業式整天扣）
   const official = officialOf(app.data);
   const types = allMarkTypes(app.data);
   const SPAN = ['分母最小、最嚴格', '分母居中', '分母最大、最寬鬆'];
@@ -254,7 +281,7 @@ export function settingsView(app, cls, result, scoped = {}) {
   const s = app.data.settings;
   const n = changedCount(s, tab);
   const armedKey = `section-reset:${tab}`;
-  const body = tab === 'rules' ? html`${officialCard(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}<section class="card" id="scope" tabindex="-1"><h2>檢核範圍（進階）</h2><p class="small muted">全校每班預設整班檢核。個別班不檢核，或只檢核幾位學生時，在這裡改。</p></section>${scopeSettings(app)}`
+  const body = tab === 'rules' ? html`${officialCard(app)}${calRulesCard(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}<section class="card" id="scope" tabindex="-1"><h2>檢核範圍（進階）</h2><p class="small muted">全校每班預設整班檢核。個別班不檢核，或只檢核幾位學生時，在這裡改。</p></section>${scopeSettings(app)}`
     : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${backupTab(app)}${wipeCards(app, {
       calendar: fileButton('ics', '重新匯入行事曆…', '.ics,text/calendar'),
       moves: fileButton('mv', '匯入調課單…', '.docx'),

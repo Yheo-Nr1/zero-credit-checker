@@ -100,6 +100,20 @@ function monthDays(y, mo, byDay, byMonthDay, d0) {
   return [...out].sort((a, b) => a - b).map((d) => first + d - 1);
 }
 
+/** DURATION（RFC 5545：P1W、P2D、PT1H30M、P1DT2H）加到開始時間；看不懂回傳 null */
+function addDuration(s, value) {
+  const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/i.exec(String(value ?? '').trim());
+  if (!m) return null;
+  const days = Number(m[1] ?? 0) * 7 + Number(m[2] ?? 0);
+  const mins = Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0);
+  if (s.allDay || !s.time) return { date: fromDayNumber(toDayNumber(s.date) + Math.max(days, 1)), time: null, allDay: true };
+  const [h, mi] = s.time.split(':').map(Number);
+  const total = h * 60 + mi + mins;
+  const date = fromDayNumber(toDayNumber(s.date) + days + Math.floor(total / 1440));
+  const t = total % 1440;
+  return { date, time: `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`, allDay: false };
+}
+
 /**
  * 展開重複事件：回傳每次發生的開始日期（含第一次，DTSTART 所在時區的日期）。
  * 不支援的頻率回傳 null；不支援的規則部分略過，列在 partial。
@@ -234,6 +248,13 @@ export function parseIcs(text, { tzOffsetMinutes = 480, semester = null, referen
     const s = parseIcsDateTime(P.DTSTART.value, P.DTSTART.params, tzOffsetMinutes);
     if (!s) { warnings.push({ severity: 'warning', code: 'ics_bad_date', message: `事件「${P.SUMMARY?.value ?? '?'}」日期無法解析：${P.DTSTART.value}` }); continue; }
     let e = P.DTEND ? parseIcsDateTime(P.DTEND.value, P.DTEND.params, tzOffsetMinutes) : null;
+    // 沒有 DTEND 但有 DURATION（PT2H、P1D、P1DT3H30M）：用開始時間加上長度
+    if (!e && P.DURATION && s) e = addDuration(s, P.DURATION.value);
+    // 結束早於開始（資料打錯）：當作沒寫結束時間，不讓日期倒過來
+    if (e && (e.date < s.date || (!s.allDay && e.date === s.date && e.time && s.time && e.time < s.time))) {
+      warnings.push({ severity: 'info', code: 'ics_end_before_start', message: `事件「${P.SUMMARY?.value ?? '?'}」結束早於開始，當作沒寫結束時間` });
+      e = null;
+    }
     let endDate;
     let endTime = null;
     if (s.allDay) {

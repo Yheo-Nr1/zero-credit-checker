@@ -1,11 +1,11 @@
 // 第 4 步 調課單：匯入調課單（預覽對話框）、調課紀錄、待確認的調課、手動新增、「本學期沒有調課」
 import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates } from '../ui.js';
 import { moveNote } from './movenote.js';
-import { movesStatus } from './movesconfirm.js';
+import { movesStatus, movesConfirmedText } from './movesconfirm.js';
+import { movesConfirmed, autoSupersededOf } from '../model.js';
 import { manualCheck, sideNote, goBlock } from './movecheck.js';
 import { stepHead, choiceCards, fileButton, noteStack } from './shell.js';
 import { trackedKeys, leftoverMovesOf } from '../school.js';
-import { autoSupersededOf } from '../model.js';
 import { scopeTag, scopeLabel, onlyNote } from './scope.js';
 import { resolveMoves, issuedDateOf, sheetLabel, buildActualSchedule, daySlots } from '../../src/schedule.js';
 import { noticeKey } from '../../src/move-notices.js';
@@ -42,7 +42,8 @@ export function movesView(app, cls, result, scoped = {}) {
   const auto = rows.filter((r) => r.auto).length;
   const missing = missingSheets(rows);
   return html`<div class="page">${head()}
-    ${noteStack(movesStatus(app.data), scoped.cross ? '' : moveNote(app), missing.length ? html`<div class="note warn">! 調課單張次不連續，可能漏匯：${missing.map((g) => `${g.day} 發缺第 ${g.nos.join('、')} 張`).join('；')}。</div>` : '')}
+    ${pendingStatus(app.data, rows)}
+    ${noteStack(pendingOf(rows).length && movesConfirmed(app.data) ? '' : movesStatus(app.data), scoped.cross ? '' : moveNote(app), missing.length ? html`<div class="note warn">! 調課單張次不連續，可能漏匯：${missing.map((g) => `${g.day} 發缺第 ${g.nos.join('、')} 張`).join('；')}。</div>` : '')}
     ${only}
     ${auto ? html`<div class="note info auto-sum" role="status">● 本次自動取代 ${auto} 筆：後發的調課單和先前的不一致，以後發的為準；被取代的那筆標「已由…取代」，按「恢復」可改回。</div>` : ''}
     ${leftoverNotes(app, keys)}
@@ -299,9 +300,18 @@ function moveTable(app, list, { multi, cls, result }) {
     })}</tbody></table></div>`;
 }
 
+const pendingOf = (rows) => rows.filter((r) => r.m.pending || r.state === 'conflict');
+
+/** 設計稿 P06：有待確認時，狀態列直接寫「! N 筆待確認　確認前照原課表計算」，已確認匯入完整的事放在同一列尾端 */
+function pendingStatus(data, rows) {
+  const n = pendingOf(rows).length;
+  if (!n) return '';
+  return html`<div class="status-bar warn page-status" role="status"><b>! ${n} 筆待確認</b><span>確認前照原課表計算</span>${movesConfirmed(data) ? html`<span class="small status-tail">${movesConfirmedText(data)}<button type="button" class="btn sm ghost no-print" data-action="moves-revoke">撤銷確認</button></span>` : ''}</div>`;
+}
+
 /** 待確認固定置頂（第 7 項）：依調課單分組，真正有問題的在前；「單據寫／課表是」對照；四種處理 */
 function pendingCard(app, rows) {
-  const list = rows.filter((r) => r.m.pending || r.state === 'conflict');
+  const list = pendingOf(rows);
   if (!list.length) return '';
   const sheets = new Map();
   for (const r of list) { const key = `${r.k}|${r.m.sheetId}|${r.m.source ?? ''}`; if (!sheets.has(key)) sheets.set(key, []); sheets.get(key).push(r); }
@@ -313,7 +323,7 @@ function pendingCard(app, rows) {
   const pick = kinds.includes(app.ui.mvKind) ? app.ui.mvKind : '';
   const kindName = (k) => (k === 'conflict' ? '同節多課' : k === 'linked' ? '同張單其他筆有問題' : KIND_NAMES[k]);
   return html`<section class="card pending-card" aria-label="待確認的調課">
-    <div class="card-head"><h2 class="title-bar">待確認 ${list.length} 筆</h2><span class="small muted">確認前照原課表計算</span></div>
+    <div class="card-head"><h2 class="title-bar">待確認 ${list.length} 筆</h2></div>
     ${kinds.length > 1 ? html`<div class="actions kind-filter no-print" role="group" aria-label="依問題類型篩選"><button type="button" class="chip" data-action="mv-kind" data-value="" aria-pressed="${!pick}">全部 ${list.length}</button>${kinds.map((k) => html`<button type="button" class="chip" data-action="mv-kind" data-value="${k}" aria-pressed="${pick === k}">${kindName(k)} ${list.filter((r) => kindOf(r) === k).length}</button>`)}</div>` : ''}
     ${[...sheets.values()].filter((g) => !pick || g.some((r) => kindOf(r) === pick)).map((g) => {
       const order = [...g].sort((a, b) => (pendingKind(a.m) === 'linked') - (pendingKind(b.m) === 'linked'));

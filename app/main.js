@@ -6,7 +6,8 @@ import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolde
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
 import { folderPopover, folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
-import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf } from './model.js';
+import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, SCOPES, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf, syncCalendar } from './model.js';
+import { CAL_RULES } from '../src/calendar-rules.js';
 import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confirmPendingMove, cancelMoves, cancelPendingSheet, fixPendingMove, toggleKeepMove, leftoverMovesOf, defaultTimetableChoice, timetablePublishDate, copyVersion, ensureClassRecord, setScope, setTracked, fillVersionDates, deleteMove, rememberedAccepts, calendarForSemester, forgetAlias, rejectPendingMoves, applyTimetableFiles, loadData } from './school.js';
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
@@ -24,13 +25,14 @@ import { timetableView } from './views/timetable.js';
 import { ttSnapshot, ttEntry, ttRevert } from './tt-undo.js';
 import { calendarLinks } from './gcal.js';
 import { canStartInDownloads, pickFromDownloads } from './pickfile.js';
+import { expandArchives, isArchiveName } from '../src/import/archive.js';
 import { scanFolder, defaultFolderChoice, folderQueue, filesFromEntries } from './folderimport.js';
 import { pendKey, pendSource, ackPending, deletePending, restorePending, dismissMoveNotice } from './pending.js';
 import { settingsView, SECTION_KEYS } from './views/settings.js';
 import { classesView, parseRoster, fillSeats, skipExisting, rosterIssues } from './views/classes.js';
 import { importDialog } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
-import { refKey, schoolEntries, formPreview, examKey, unconfirmedExams } from './views/deductions.js';
+import { refKey, schoolEntries, formPreview } from './views/deductions.js';
 import { ALL_PERIODS, formEntry, quickPressed, pickScope, saveEntry, deleteEntry, adoptEntry, checkValues, setActual, restoreEntry, entriesForClass, batchPending } from './calendar-list.js';
 import { movesView, manualValue, weekdayNote } from './views/moves.js';
 import { manualCheck, sideNote, goBlock } from './views/movecheck.js';
@@ -254,12 +256,7 @@ function showMigration(data) {
   const m = migrationNoteOf(data);
   const say = [];
   if (m?.schoolWide) say.push(`已轉成全校檢核：${m.schoolWide} 班改為整班。要排除某班，到「設定」的「檢核範圍（進階）」改。`);
-  // 舊存檔裡還沒決定扣法的考試：照通案（整天不計入）記下來，只說一次
-  const exams = data === app.data ? unconfirmedExams(data) : [];
-  if (exams.length) {
-    change((d) => { d.settings.examWholeOk = [...new Set([...(d.settings.examWholeOk ?? []), ...exams.map(examKey)])]; }, { rerender: false });
-    say.push(`已依規則自動設定 ${exams.length} 筆考試整天不計入（只考上午、考完就放學的也一樣）。`);
-  }
+  if (m?.calRules) say.push(`已依行事曆判讀規則整理行事曆：${[m.calRules.activity ? `${m.calRules.activity} 筆活動不扣` : '', m.calRules.exam ? `${m.calRules.exam} 筆考試改成有考的年級整天扣` : ''].filter(Boolean).join('、')}。規則可在「設定」逐條關掉。`);
   if (say.length) toast(say.join(''));
 }
 
@@ -548,7 +545,8 @@ function render() {
   // 復原列放在位置列下面、只畫一次（設計稿第二份第 20 項）
   // 狀態列（說明文字第二層）畫在步驟頁頁首下面：要等 flow 算完才知道
   const ph = root.querySelector('.page-head[data-step]');
-  if (ph) ph.insertAdjacentHTML('afterend', String(statusBar(flow, ph.dataset.step, pageWarn(ph.dataset.step))));
+  // 頁面自己畫了狀態列（.page-status，例如調課單有待確認）就不再加一條
+  if (ph && !root.querySelector('.page-status')) ph.insertAdjacentHTML('afterend', String(statusBar(flow, ph.dataset.step, pageWarn(ph.dataset.step))));
   const pageEl = root.querySelector('.page');
   const undo = String(undoBar(app));
   if (pageEl) {
@@ -1277,15 +1275,6 @@ root.addEventListener('click', async (e) => {
         if (t.getAttribute('aria-pressed') !== 'true') change((data) => { setActual(data, calRef(d), d.v === 'off'); });
         break;
       case 'ded-check': document.getElementById('ded-school')?.scrollIntoView({ behavior: 'smooth' }); break;
-      case 'exam-case': {   // 考試三種扣法：整天考＝記下已確認；半天考＝打開修改、預勾上午
-        const ref = calRef(d);
-        const found = schoolEntries(app.data).find((x) => refKey(x.ref) === refKey(ref));
-        if (!found) break;
-        if (d.v === 'whole') { change((data) => { data.settings.examWholeOk = [...new Set([...(data.settings.examWholeOk ?? []), examKey(found)])]; }); toast(`「${found.label || '考試'}」維持整天不計入`); break; }
-        const half = halfDayPeriods(app.data.settings.amLast);
-        app.ui.calForm = { ref, error: '', imported: found.source.startsWith('ics:'), values: { ...calValues(found), periods: [...half.am], dismiss: d.v === 'leave' } };
-        render(); break;
-      }
       case 'ded-follow': change((data) => { setActual(data, calRef(d), null); }); break;
       case 'ded-zero': app.ui.dedZero = !app.ui.dedZero; render(); break;
       case 'ded-trash': app.ui.dedTrash = !app.ui.dedTrash; break;
@@ -1296,12 +1285,24 @@ root.addEventListener('click', async (e) => {
       }
 
       // 設定
-      case 'default-restore': change((data) => { data.settings[d.key] = structuredClone(emptyData().settings[d.key]); }); toast('已還原預設'); break;
+      case 'default-restore': change((data) => { data.settings[d.key] = structuredClone(emptyData().settings[d.key]); if (['calRules', 'amLast'].includes(d.key)) syncCalendar(data); }); toast('已還原預設'); break;
+      case 'cal-rule': {   // 行事曆判讀規則逐條開關（預設全開，只存關掉的）
+        const on = t.checked;
+        change((data) => {
+          const next = { ...(data.settings.calRules ?? {}) };
+          if (on) delete next[d.key]; else next[d.key] = false;
+          data.settings.calRules = next;
+          syncCalendar(data);
+        });
+        const name = CAL_RULES.find((r) => r.key === d.key)?.label ?? '規則';
+        toast(on ? `已開啟「${name}」，行事曆照規則重新判讀` : `已關閉「${name}」，那些項目回到逐筆待確認`);
+        break;
+      }
       case 'section-reset': {
         // 第 15 項：整區還原預設（按兩次確認）
         if (!armed(`section-reset:${d.value}`)) break;
         const keys = SECTION_KEYS[d.value] ?? [];
-        change((data) => { for (const k of keys) data.settings[k] = structuredClone(emptyData().settings[k]); });
+        change((data) => { for (const k of keys) data.settings[k] = structuredClone(emptyData().settings[k]); syncCalendar(data); });
         toast('這區已還原預設'); break;
       }
       case 'attcode-add': {
@@ -2198,12 +2199,20 @@ async function startFolder() {
 }
 
 /** 讀檔並開預覽對話框。調課單、缺曠檔可以一次多個：讀不了的列出原因，其他照常預覽。next＝套用後接著匯入的檔 */
-async function readImport(kind, files, next = null) {
+async function readImport(kind, files, next = null, zipNote = null) {
   if (!files.length) return;
   const mine = { error: null, next, kind };   // 同時只開一個預覽對話框
   app.ui.imp = mine;
   const read = [];
   const failed = [];
+  // 調課單、課表可以直接選 .zip：解開取 Word／PDF，略過的檔與重複的檔在預覽裡說明
+  if (ZIP_KINDS.has(kind) && files.some((f) => isArchiveName(f.name))) {
+    const ex = await expandArchives(files.map((file) => ({ file, path: file.name })));
+    files = ex.list.map((x) => x.file);
+    zipNote = mergeZipNote(zipNote, ex);
+    if (!files.length) { Object.assign(mine, { error: ex.skipped.find((s) => isArchiveName(s.path))?.reason ?? '壓縮檔裡沒有 Word 或 PDF', zip: zipNote }); render(); return; }
+  }
+  if (zipNote) mine.zip = zipNote;
   if (files.length > 1 && !MULTI_KINDS.has(kind)) mine.error = `${KIND_NAME[kind]}一次只能匯入一個檔案，這次選了 ${files.length} 個。`;
   else for (const file of files) {
     try {
@@ -2237,12 +2246,19 @@ async function readImport(kind, files, next = null) {
 async function dropImport(files) {
   if (!app.data) { problem('請先建立或開啟資料，再把檔案拖進來匯入'); return; }
   if (modalDialog()) { problem('請先關閉目前的視窗，再把檔案拖進來'); return; }
+  let zipNote = null;
+  if (files.some((f) => isArchiveName(f.name))) {
+    const ex = await expandArchives(files.map((file) => ({ file, path: file.name })));
+    zipNote = mergeZipNote(null, ex);
+    files = ex.list.map((x) => x.file);
+    if (!files.length) { app.ui.imp = { error: ex.skipped[0]?.reason ?? '壓縮檔裡沒有 Word 或 PDF', zip: zipNote }; render(); return; }
+  }
   const list = await kindsForDrop(files);
   const plan = planDrop(list);
   if (plan.kind) {
     app.ui.weekBefore = null;
     const of = (k) => files.filter((_, i) => list[i].kind === k);
-    await readImport(plan.kind, plan.next ? of(plan.kind) : files, plan.next ? { kind: plan.next, files: of(plan.next) } : null);
+    await readImport(plan.kind, plan.next ? of(plan.kind) : files, plan.next ? { kind: plan.next, files: of(plan.next) } : null, zipNote);
     return;
   }
   app.ui.imp = { error: plan.error };
@@ -2284,6 +2300,13 @@ window.addEventListener('drop', (e) => {
   const files = [...e.dataTransfer.files];
   if (files.length) dropImport(files).catch(fail);
 });
+/** 可以直接選 .zip 的種類 */
+const ZIP_KINDS = new Set(['mv', 'tt']);
+/** 預覽上方的說明：解開幾個壓縮檔、略過哪些檔、哪些內容重複只算一次 */
+function mergeZipNote(prev, ex) {
+  const n = prev ?? { archives: 0, skipped: [], duplicates: [] };
+  return { archives: n.archives + ex.archives, skipped: [...n.skipped, ...ex.skipped], duplicates: [...n.duplicates, ...ex.duplicates] };
+}
 const semesterOrNull = () => (app.data.semester.startDate && app.data.semester.endDate ? { startDate: app.data.semester.startDate, endDate: app.data.semester.endDate } : undefined);
 
 /** 對話框裡改了學期起訖：用新的起訖重新判讀整份行事曆，標記才會是新學期的。有改變回傳 true */

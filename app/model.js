@@ -9,6 +9,7 @@ import { applyHolds } from '../src/gate.js';
 import { applyMoveNotices, moveNotices, isMoveProblem } from '../src/move-notices.js';
 import { applyRanges, moveItems } from '../src/uncertainty.js';
 import { overlayOf, rollAbsences, cellKey } from './roll.js';
+import { applyCalendarRules, calRulesOf, effectiveModeRules } from '../src/calendar-rules.js';
 
 // 2：三種節數算法定案（2026-12-11）。新增始業式、休業式扣除類別；「學分×週數」零星週算整週。
 // 3：Issue #9 全校每日正式課表（2026-12-11）。課表、調課、行事曆標記改存全校一份（data.school）；
@@ -18,7 +19,9 @@ import { overlayOf, rollAbsences, cellKey } from './roll.js';
 // 5：模擬考預設改為列為上課（2026-12-26），舊存檔的「實際上課扣模擬考」改掉一次並提示
 // 6：分母規則定案（2026-12-26）。「到校都算」只扣假日、天災停課、考試節次，且改為正式判定預設；舊存檔換一次並提示。
 // 8：零星週改回按實際上課日算、休業式中午以後不列入（2026-12-27），提示一次
-export const DATA_VERSION = 9;
+// 9：預設檢核全校，舊存檔自動改整班（2026-12-28）
+// 10：行事曆判讀規則（2026-12-28 清單第 17 項）：活動不扣、考試整天扣等，舊存檔的全校行事曆照規則整理一次並提示
+export const DATA_VERSION = 10;
 
 export const SCOPES = Object.freeze({ class: '整班', students: '只挑幾位', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
@@ -49,6 +52,7 @@ export function emptyData() {
       noMoves: false,              // 使用者按了「本學期沒有調課」：調課單這一步算完成
       movesConfirmed: null,        // 「調課單都已匯入」的確認 { sig, at }；調課單或缺曠有新匯入就要再確認
       amLast: DEFAULT_AM_LAST,     // 停課半天：上午＝第 1～amLast 節，下午＝之後到第 7 節
+      calRules: {},                // 行事曆判讀規則（src/calendar-rules.js）：{ 規則: false } 才是關；沒寫＝開
       ceremonies: {},              // 始業式、休業式（不計入總節數的節次「自動」兩列）：false＝停用，或 { date, periods, actual, actualAt }
       countedPeriods: null,        // 第 15 項：計入節次範圍；null＝第 1～7 節
       attendanceCodes: {},         // 第 15 項：缺曠代碼對照（學校自訂代碼 → 既有假別）
@@ -234,12 +238,32 @@ export function normalizeData(d) {
     if (!SCOPES[x.scope]) x.scope = 'class';
     return x;
   });
+  const note = {};
   if (from < 9) {
     const changed = migrateSchoolWide(out);
-    if (changed) migrationNotes.set(out, { schoolWide: changed });
+    if (changed) note.schoolWide = changed;
   }
+  if (from < 10) {
+    const ruled = migrateCalendarRules(out);
+    if (ruled) note.calRules = ruled;
+  }
+  if (Object.keys(note).length) migrationNotes.set(out, note);
   if (!out.classes.some((c) => c.id === out.currentClassId)) out.currentClassId = out.classes[0]?.id ?? null;
   return out;
+}
+
+/**
+ * 第 9 版 → 第 10 版：全校行事曆照判讀規則整理一次（活動、開學典禮不扣也不再待確認；考試整天扣；
+ * 學期最後一場期末考最後一天，沒考的年級扣下午）。整理前的項目記在 calendar.ruled，關掉規則就復原。
+ * 回傳 { activity, exam }：拿掉的活動筆數、改成整天的考試筆數；都沒有回傳 null。
+ */
+export function migrateCalendarRules(data) {
+  const before = data.school?.calendar;
+  if (!before) return null;
+  data.school.calendar = applyCalendarRules(before, calRulesOf(data.settings), { amLast: data.settings.amLast });
+  const n = (k) => (data.school.calendar.ruled ?? []).filter((r) => r.rule === k && !r.added).length;
+  const out = { activity: n('activity'), exam: n('examWholeDay') };
+  return out.activity || out.exam ? out : null;
 }
 
 /** 這次打開時做過的一次性移轉（不寫進存檔；給畫面顯示一次） */
@@ -448,6 +472,17 @@ export function customCountedPeriods(settings) {
   if (!list.length || list.join() === DEFAULT_COUNTED_PERIODS.join()) return null;
   return list;
 }
+/** 行事曆照目前開著的判讀規則重整一次（切規則、改上午節數、改考試項目之後呼叫；重複呼叫結果相同） */
+export function syncCalendar(data) {
+  const cal = data.school?.calendar;
+  if (!cal) return;
+  // 原物件就地更新：呼叫端（例如存檔中途刪掉自動列）可能還拿著同一個物件
+  const next = applyCalendarRules(cal, calRulesOf(data.settings), { amLast: data.settings.amLast });
+  for (const k of Object.keys(cal)) if (!(k in next)) delete cal[k];
+  Object.assign(cal, next);
+}
+/** 實際用來算的各算法扣除類別（判讀規則「休業式整天扣」會讓兩種算法都扣休業式上午） */
+export const modeRulesOf = (data) => effectiveModeRules(data.settings.modeRules, calRulesOf(data.settings));
 /** 目前計入的節次（畫面顯示用） */
 export const countedPeriodsOf = (settings) => customCountedPeriods(settings) ?? [...DEFAULT_COUNTED_PERIODS];
 
@@ -470,7 +505,7 @@ function buildInput(data, clsOrView) {
     dayMarks: marks.dayMarks,
     periodMarks: marks.periodMarks,
     markTypes: s.markTypes,
-    modeRules: s.modeRules,
+    modeRules: effectiveModeRules(s.modeRules, calRulesOf(s)),
     subjectSettings: cls.subjectSettings ?? {},
     near: s.near,
     students,
@@ -484,6 +519,8 @@ function buildInput(data, clsOrView) {
   }
   // 沒動過就不帶：引擎照開學日、休業式日期自動扣，舊資料的輸入（與報告指紋）也不變
   if (Object.keys(s.ceremonies ?? {}).length) input.ceremonies = s.ceremonies;
+  // 行事曆判讀規則「活動一律不扣」：開學典禮當天正式上課，不自動扣始業式
+  if (calRulesOf(s).activity) input.ceremonies = { ...(input.ceremonies ?? {}), opening: false };
   // 計入節次範圍（第 15 項）：改過才帶，沒改過的資料報告指紋不變
   const counted = customCountedPeriods(s);
   if (counted) input.countedPeriods = counted;

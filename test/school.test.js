@@ -1,4 +1,5 @@
 // Issue #9：全校每日正式課表＋彈性 0 學分檢核對象（虛構資料）
+import { CAL_RULES } from '../src/calendar-rules.js';
 import { readableDates } from '../app/model.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +42,9 @@ function v2Data() {
     dayMarks: [...cal.dayMarks], periodMarks: [...cal.periodMarks],
     subjectSettings: {}, students: demo.classes[1].students, absences: demo.classes[1].absences,
   };
-  return { dataVersion: 2, semester: demo.semester, settings: demo.settings, classes: [cls1, cls2], currentClassId: 'c1' };
+  // 這組驗第 3 版的搬移：判讀規則全關，第 10 版的行事曆整理不介入（規則本身見 calendar-rules.test.js）
+  const calRules = Object.fromEntries(CAL_RULES.map((r) => [r.key, false]));
+  return { dataVersion: 2, semester: demo.semester, settings: { ...demo.settings, calRules }, classes: [cls1, cls2], currentClassId: 'c1' };
 }
 
 /** 第 2 版的引擎輸入（照舊版 engineInput 組法） */
@@ -64,7 +67,7 @@ test('遷移 v2→v3：課表、調課、行事曆標記搬到全校；手動標
   const old = v2Data();
   const d = normalizeData(structuredClone(old));
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.equal(DATA_VERSION, 9);
+  assert.equal(DATA_VERSION, 10);
   assert.deepEqual(Object.keys(d.school.classes).sort(), ['高一乙', '高一甲']);
   assert.equal(d.school.classes['高一甲'].timetableVersions.length, 2);
   assert.equal(d.school.classes['高一甲'].moves.length, 5);
@@ -193,6 +196,7 @@ async function threeClasses() {
 function base() {
   const d = emptyData();
   d.semester = { ...SEM, label: '測試' };
+  d.settings.calRules = { activity: false };   // 拿戶外教學當單班項目的例子：關掉「活動一律不扣」
   return d;
 }
 

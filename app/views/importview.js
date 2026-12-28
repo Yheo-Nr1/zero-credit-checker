@@ -16,6 +16,15 @@ const SEV = { error: 'danger', warning: 'warn', info: 'info' };
 const DEC = { holiday: '放假', typhoon: '天災停課', exam: '考試', mock: '模擬考', activity: '活動停課', makeup: '補課', ignore: '略過', semesterStart: '開學日', semesterEnd: '休業式', opening: '始業式' };
 
 /** 目前開著的匯入對話框（同時只有一個）；沒有就回傳空字串 */
+/** 直接選 .zip 時：解開了幾個壓縮檔、略過與重複的檔（列出檔名，摺起來） */
+export function zipNote(z) {
+  if (!z?.archives) return '';
+  const n = z.skipped.length + z.duplicates.length;
+  const head = `● 已解開 ${z.archives} 個壓縮檔，取出裡面的 Word 和 PDF${n ? `；另有 ${n} 個檔沒有讀` : ''}。`;
+  if (!n) return html`<div class="note info zip-note">${head}</div>`;
+  return html`<details class="note info zip-note"><summary>${head}看清單</summary><ul>${z.skipped.map((s) => html`<li>${s.path}：${s.reason}</li>`)}${z.duplicates.map((x) => html`<li>${x.path}：和「${x.sameAs}」內容相同，只算一次</li>`)}</ul></details>`;
+}
+
 export function importDialog(app) {
   const p = app.ui.imp ?? {};
   let d = null;
@@ -38,7 +47,7 @@ export function importDialog(app) {
         ${d.sub ? html`<span class="small muted">${d.sub}</span>` : ''}
         ${d.pills ? html`<div class="actions">${d.pills}</div>` : ''}
       </header>
-      <div class="body">${p.error && d.kind !== 'error' ? html`<div class="note danger">✕ ${p.error}</div>` : ''}${p.next ? html`<div class="note info import-next">● 套用後接著預覽${KIND_NAME[p.next.kind]}（${p.next.files.length} 個檔案）。${p.next.next ? `之後還有：${laterKinds(p.next.next)}。按「取消」後面的都不匯入。` : '按「取消」兩種都不匯入。'}</div>` : ''}${d.body}</div>
+      <div class="body">${zipNote(p.zip)}${p.error && d.kind !== 'error' ? html`<div class="note danger">✕ ${p.error}</div>` : ''}${p.next ? html`<div class="note info import-next">● 套用後接著預覽${KIND_NAME[p.next.kind]}（${p.next.files.length} 個檔案）。${p.next.next ? `之後還有：${laterKinds(p.next.next)}。按「取消」後面的都不匯入。` : '按「取消」兩種都不匯入。'}</div>` : ''}${d.body}</div>
       <footer><span class="small muted">${d.note}</span><button class="btn" data-action="import-clear">${d.close ?? (d.apply ? '取消' : '關閉')}</button>${p.next ? html`<button class="btn" data-action="import-next">略過${KIND_NAME[p.kind] ?? '調課單'}，看${KIND_NAME[p.next.kind]}</button>` : ''}${d.apply}</footer>
     </section>
   </div>`;
@@ -322,6 +331,18 @@ export function mvWarnings(mv) {
   return html`${warnList(own)}${rest.length ? html`<details class="small"><summary class="pick-row">其他班級的匯入說明 ${rest.length} 則${rest.some((w) => w.severity !== 'info') ? `（${rest.filter((w) => w.severity !== 'info').length} 則要留意）` : ''}</summary>${warnList(rest)}</details>` : ''}`;
 }
 
+/** 臨時課表（帶日期的週課表）：幾班幾節、和課表不同的格子列為待確認 */
+export function tempBlock(mv) {
+  const t = mv.temp ?? [];
+  if (!t.length) return '';
+  const groups = [...new Set(t.map((x) => `${x.fileName}｜${x.title}`))];
+  const diff = t.filter((x) => !x.same);
+  const head = `臨時課表（${new Set(t.map((x) => x.className)).size} 班 ${t.length} 節）`;
+  return html`<div class="note ${diff.length ? 'warn' : 'info'} temp-tt"><span class="strong">${diff.length ? '!' : '●'} ${head}：${diff.length ? `${diff.length} 節和課表不同，待確認` : '每一節都和課表相同，不必調整'}</span>
+    <div class="small">${groups.join('、')}</div>
+    ${diff.length ? html`<ul>${diff.map((x) => html`<li>${x.message}</li>`)}</ul><p class="small muted">臨時課表沒寫原本那節的課改到哪裡，所以不會自動套用；請對照原始檔，需要時在「調課單」手動登記。</p>` : ''}</div>`;
+}
+
 function mvPreview(app, mv) {
   const confirmed = new Set(app.ui.impMvConfirm ?? []);
   const restored = new Set(app.ui.impMvRestore ?? []);
@@ -348,8 +369,8 @@ function mvPreview(app, mv) {
   const match = FILTERS[filter] ?? FILTERS.all;
   const rows = [...mv.rows.filter((r) => r.tracked), ...mv.rows.filter((r) => !r.tracked)].filter(match);
   // [畫面短標籤, 長訊息]：長訊息另起一列，不擠在同一格
-  const st = (r) => r.status === 'substitute' ? ['info', '● 代課，不影響課表'] : off(r) ? ['info', '● 先前刪除過，不會加回'] : acked(r) ? ['ok', '✓ 已匯入，你已確認'] : saved(r) && !saved(r).pending && r.status !== 'mismatch' ? ['info', '● 已匯入過'] : r.status === 'ok' ? (r.targetWarning ? ['warn', '! 相符，請留意'] : ['ok', '✓ 可套用']) : r.status === 'cancelled' ? ['warn', '! 可能已取消', r.message] : r.status === 'mismatch' ? ['warn', '! 要確認', r.message] : ['danger', '✕ 無法套用', r.message];
-  const okN = live.filter((r) => r.status === 'ok').length;
+  const st = (r) => r.status === 'substitute' ? ['info', '● 代課，不影響課表'] : r.superseded ? ['info', '● 以班級通知單為準', r.message] : off(r) ? ['info', '● 先前刪除過，不會加回'] : acked(r) ? ['ok', '✓ 已匯入，你已確認'] : saved(r) && !saved(r).pending && r.status !== 'mismatch' ? ['info', '● 已匯入過'] : r.status === 'ok' ? (r.targetWarning ? ['warn', '! 相符，請留意'] : ['ok', '✓ 可套用']) : r.status === 'cancelled' ? ['warn', '! 可能已取消', r.message] : r.status === 'mismatch' ? ['warn', '! 要確認', r.message] : ['danger', '✕ 無法套用', r.message];
+  const okN = live.filter((r) => r.status === 'ok' && !r.superseded).length;
   const badN = live.filter((r) => !['ok', 'cancelled', 'mismatch', 'substitute'].includes(r.status)).length;
   const misN = live.filter((r) => r.status === 'mismatch' && !acked(r)).length;
   const cancelN = live.filter((r) => r.status === 'cancelled' && !acked(r)).length;
@@ -371,6 +392,7 @@ function mvPreview(app, mv) {
         <ul>${mv.missing.slice(0, 12).map((m) => html`<li>${m.className} ${m.subject ?? ''}：${fmtDate(m.from.date)} ${periodLabel(m.from.period)} → ${fmtDate(m.to.date)} ${periodLabel(m.to.period)}</li>`)}${mv.missing.length > 12 ? html`<li>⋯ 另外 ${mv.missing.length - 12} 筆</li>` : ''}</ul>
         <label class="check"><input type="checkbox" data-action="ui-check" data-key="impMvDropMissing" ${app.ui.impMvDropMissing ? 'checked' : ''}> 這次是更正版，一併刪除這 ${mv.missing.length} 筆（不勾就保留）</label></div>` : ''}
       ${mv.ignored?.length ? html`<div class="note info">● 下列內容沒有當成調課單，不影響其他資料：<ul>${mv.ignored.map((u) => html`<li>${mv.many ? `${u.fileName}：` : ''}${u.tableIndex ? `第 ${u.tableIndex} 張表：` : ''}${u.reason}</li>`)}</ul></div>` : ''}
+      ${tempBlock(mv)}
       ${reviewBlock(mv, need, moveN, confirmed, app.ui.impMvPrev ?? [])}
       ${mvWarnings(mv)}
       <p class="small muted">點上方的標籤只列那一類。沒有 0 學分檢核對象的班排在後面，一樣會存進全校調課。</p>

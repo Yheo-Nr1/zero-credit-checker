@@ -161,6 +161,8 @@ const make = () => {
   // 這組測試要有「整類照扣」的模擬考（新資料預設不扣，見 mock-default.test.js）
   d.settings.modeRules = { ...d.settings.modeRules, narrow: [...d.settings.modeRules.narrow, 'mock'] };
   d.settings.officialMode = 'narrow';   // 開關與清單跟著正式算法（另一組見下方「到校都算」）
+  // 這組測清單與始業式、休業式兩列的機制：關掉「活動不扣（含開學典禮）」「休業式整天扣」兩條判讀規則（規則本身見 calendar-rules.test.js）
+  d.settings.calRules = { activity: false, closingWholeDay: false };
   d.semester = { startDate: '2026-09-07', endDate: '2026-10-30', label: '虛構學期' };
   const cls = newClass('高一甲班');
   cls.grade = 10;

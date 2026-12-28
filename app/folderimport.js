@@ -1,5 +1,6 @@
 // 整個資料夾匯入：逐檔分辨種類、說明內容或不能匯入的原因，再排成依序預覽的佇列。畫面與測試共用。
 import { importers } from '../src/index.js';
+import { expandArchives } from '../src/import/archive.js';
 import { classifyFile } from './importbatch.js';
 
 export const MAX_FOLDER_FILES = 500;
@@ -8,9 +9,6 @@ const JUNK = /^(~\$|\._|\.DS_Store$|desktop\.ini$|Thumbs\.db$)/i;
 const extOf = (name) => (/\.([^.\\/]+)$/.exec(name)?.[1] ?? '').toLowerCase();
 const WHY_EXT = {
   doc: '舊版 Word 檔（.doc）。請用 Word「另存新檔」成 .docx',
-  zip: '壓縮檔。請先解壓縮，再選解開後的資料夾',
-  rar: '壓縮檔。請先解壓縮，再選解開後的資料夾',
-  '7z': '壓縮檔。請先解壓縮，再選解開後的資料夾',
   json: '存檔檔案不跟著資料夾匯入，請用「開啟存檔檔案」',
 };
 for (const e of ['jpg', 'jpeg', 'png', 'heic', 'gif', 'bmp', 'webp', 'tif', 'tiff']) WHY_EXT[e] = '圖片。本工具不做文字辨識（OCR）';
@@ -66,13 +64,18 @@ export async function scanFile({ file, path }, { semester } = {}) {
  * @returns {Promise<{ name: string, items: Array<{ id, path, file, kind, detail?, reason? }> }>}
  */
 export async function scanFolder(list, { onProgress, ...options } = {}) {
+  // 資料夾裡的 .zip 解開來一起分辨；略過與重複的檔照樣列出原因
+  const ex = await expandArchives(list);
+  const asItem = (path, reason) => ({ path, reason, file: new File([], path.split('/').at(-1)) });
+  list = [...ex.list, ...ex.skipped.map((s) => asItem(s.path, s.reason)), ...ex.duplicates.map((d) => asItem(d.path, `和「${d.sameAs}」內容相同，只算一次`))];
   const files = list.filter((x) => !JUNK.test(x.file.name)).sort((a, b) => a.path.localeCompare(b.path, 'zh-Hant', { numeric: true }));
   const tops = new Set(files.map((x) => (x.path.includes('/') ? x.path.split('/')[0] : '')));
   const name = tops.size === 1 && [...tops][0] ? [...tops][0] : `${files.length} 個檔案`;
   const items = [];
   for (const x of files.slice(0, MAX_FOLDER_FILES)) {
     await onProgress?.(items.length + 1, Math.min(files.length, MAX_FOLDER_FILES), x.path);
-    items.push({ ...await scanFile(x, options), id: String(items.length) });
+    // 壓縮檔裡略過的檔、重複的檔：expandArchives 已寫好原因
+    items.push({ ...(x.reason ? { path: x.path, file: x.file, kind: null, reason: x.reason } : await scanFile(x, options)), id: String(items.length) });
   }
   for (const x of files.slice(MAX_FOLDER_FILES)) items.push({ ...x, id: String(items.length), kind: null, reason: `一次最多讀 ${MAX_FOLDER_FILES} 個檔，請分資料夾匯入` });
   return { name, items };

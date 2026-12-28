@@ -284,12 +284,15 @@ function movePreview(data, preview, fileName, check, sem) {
   const hasTimetable = (k) => !!data.school?.classes?.[k]?.timetableVersions?.length;
   const unmatched = [
     ...preview.sheets.filter((s) => s.moves.length && !hasTimetable(s.classKey)).map((s) => ({ tableIndex: s.source.tableIndex, text: s.classText, count: s.moves.length })),
-    ...preview.skipped.filter((s) => s.reason !== '國中部班級' && s.reason !== NOT_SLIP).map((s) => ({ tableIndex: s.tableIndex, text: null, count: null, reason: s.reason })),
+    ...preview.skipped.filter((s) => s.reason !== '國中部班級' && s.reason !== NOT_SLIP && !s.temp).map((s) => ({ tableIndex: s.tableIndex, text: null, count: null, reason: s.reason })),
   ];
   // 不是調課單的表格、整個檔讀不到表格：不算錯誤，列出來讓使用者自己看
   const ignored = preview.skipped.filter((s) => s.reason === NOT_SLIP).map((s) => ({ tableIndex: s.tableIndex, reason: s.reason }));
+  // 臨時課表：逐格對照課表，不同的格子列為待確認（只提醒，不能自動套用）
+  const keyOf = (name) => { const k = classKeyOf(name); return data.school?.classes?.[k] ? k : null; };
+  const temp = sem && preview.temps?.length ? importers.compareTempLessons(preview.temps, versionsByClass(data), sem, keyOf).map((t) => ({ ...t, tracked: tracked.has(t.classKey) })) : [];
   if (!preview.sheets.length && !preview.skipped.length) ignored.push({ tableIndex: null, reason: '讀不到調課單表格，請人工處理' });
-  return { fileName, preview, check, rows: [...rows.map((r) => ({ ...r, unmatched: !hasTimetable(r.classKey) })), ...substitutes.map((r) => ({ ...r, unmatched: false }))], unmatched, ignored };
+  return { fileName, preview, check, rows: [...rows.map((r) => ({ ...r, unmatched: !hasTimetable(r.classKey) })), ...substitutes.map((r) => ({ ...r, unmatched: false }))], unmatched, ignored, temp };
 }
 
 /**
@@ -323,6 +326,7 @@ export function combineMoves(files, failed = []) {
     unmatched: files.flatMap((f) => f.unmatched.map((u) => ({ ...u, fileName: f.fileName }))),
     pairs: files.flatMap((f, i) => (f.check.pairs ?? []).map((p) => ({ ...p, key: `${i}|${p.sheetId}`, fileName: f.fileName }))),
     ignored: files.flatMap((f) => (f.ignored ?? []).map((u) => ({ ...u, fileName: f.fileName }))),
+    temp: files.flatMap((f) => (f.temp ?? []).map((t) => ({ ...t, fileName: f.fileName }))),
     warnings: files.flatMap((f) => f.preview.warnings.map((w) => (many ? { ...w, message: `${f.fileName}：${w.message}` } : w))),
   };
 }

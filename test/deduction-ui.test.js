@@ -77,12 +77,17 @@ test('正式判定是到校都算時：開關、算式卡、整類勾選都看�
   assert.doesNotMatch(String(calendarView(s.app, s.cls)), /ded-restore-all/);
 });
 
-test('第 3 步全校清單：含自動的始業式、休業式，列出該班各筆扣幾節', () => {
+test('第 3 步全校清單：含自動的休業式（開學典禮依判讀規則不扣、不列），列出該班各筆扣幾節', () => {
   const s = setup();
-  const out = String(calendarView(s.app, s.cls));
+  let out = String(calendarView(s.app, s.cls));
   assert.match(out, /不計入總節數的節次（行事曆）・全校/);
-  assert.match(out, /自動：開學日/);
+  assert.doesNotMatch(out, /自動：開學日/);
   assert.match(out, /自動：休業式日期/);
+  assert.match(out, /data-store="ceremony" data-i="" data-which="closing"/);
+  // 關掉「活動一律不扣」才回到自動扣始業式
+  s.data.settings.calRules = { activity: false };
+  out = String(calendarView(s.app, s.cls));
+  assert.match(out, /自動：開學日/);
   assert.match(out, /data-store="ceremony" data-i="" data-which="opening"/);
   assert.match(out, /高一甲班共扣/);
   assert.match(out, /<details class="ded-by"><summary>\d+ 節<\/summary>/);

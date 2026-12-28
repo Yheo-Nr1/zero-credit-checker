@@ -172,7 +172,7 @@ export function choiceCards(recommended, alternative) {
 
 /** 選檔按鈕：選好檔案就開預覽對話框（DESIGN.md §1 第 5 條）；調課單、缺曠檔可以一次選多個 */
 /** 課表、調課單一律收 Word 和 PDF */
-const ACCEPT = { tt: '.docx,.pdf', mv: '.docx,.pdf' };
+const ACCEPT = { tt: '.docx,.pdf,.zip', mv: '.docx,.pdf,.zip' };
 /** primary：true＝主要按鈕、'ghost'＝選單裡的項目、false＝一般 */
 export function fileButton(kind, label, accept, primary = false) {
   return html`<label class="btn ${primary === 'ghost' ? 'ghost' : primary ? 'primary' : ''}">${icon('upload', 18)} ${label}<input type="file" class="hidden" accept="${ACCEPT[kind] ?? accept}" data-action="import-file" data-kind="${kind}" ${MULTI_KINDS.has(kind) ? 'multiple' : ''}></label>`;

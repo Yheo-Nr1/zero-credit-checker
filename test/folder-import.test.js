@@ -40,7 +40,7 @@ test('分辨各檔種類；暫存檔不列；認不出的各有原因', async ()
   assert.equal(by['新.ics'], 'ics');
   assert.match(by['照片.jpg'], /OCR/);
   assert.match(by['公文.doc'], /\.docx/);
-  assert.match(by['全部.zip'], /解壓縮/);
+  assert.match(by['全部.zip'], /壓縮檔損毀/);   // .zip 現在會解開來讀，壞的才說明
   assert.match(by['說明.docx'], /看不出是課表、調課單還是名單/);
   assert.match(by['空的.pdf'], /空檔案/);
   assert.match(by['壞的.docx'], /zip|docx/);

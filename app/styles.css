@@ -1348,8 +1348,8 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .leave-t td.td-counted { font-weight: 700; }
 .leave-t .actions { flex-wrap: nowrap; }
 /* 調課：待確認卡（依單據分組，真正有問題的在前） */
-.pending-card { border-left: 4px solid var(--warn); }
-.pend-sheet { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--sp-sm) var(--sp-md); margin-top: var(--sp-2h); background: var(--surface); }
+.pending-card { }
+.pend-sheet { margin-top: var(--sp-2h); }
 .pend-sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1h) var(--sp-md); margin-bottom: var(--sp-1h); }
 .pend-sheet-head .actions { margin-left: auto; }
 .pend-t td { vertical-align: top; }
@@ -1555,3 +1555,17 @@ div.manage h3 { margin: 0; color: var(--muted); }
   .set-nav button { flex: none; }
   .mode-pick { grid-template-columns: 1fr; }
 }
+.status-bar > .status-tail { flex: 0 0 auto; margin-left: auto; }
+.stu-subj th.gap-col, .stu-subj td.gap-col { text-align: left; }
+/* 行事曆判讀規則（設定、行事曆頁判讀結果卡） */
+.cal-rule-list { list-style: none; margin: var(--sp-sm) 0 0; padding: 0; display: grid; gap: var(--sp-xs); }
+.cal-rule { display: flex; align-items: flex-start; gap: var(--sp-sm); padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
+.cal-rule input { margin-top: 3px; flex: 0 0 auto; }
+.cal-rule > span { display: flex; flex-direction: column; gap: 2px; }
+.cal-fixed { margin-top: var(--sp-md); }
+.cal-fixed ul { margin: var(--sp-xs) 0 0; padding-left: 1.4em; }
+.rule-note { color: var(--ink); }
+.rule-info .rule-h { font-size: var(--fs-md); margin: var(--sp-md) 0 var(--sp-xs); }
+/* 直接選 .zip：略過與重複的檔清單 */
+.zip-note summary { cursor: pointer; }
+.zip-note ul { margin: var(--sp-sm) 0 0; padding-left: var(--sp-5); max-height: 12rem; overflow: auto; }

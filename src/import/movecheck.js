@@ -47,7 +47,31 @@ export function checkMovesAgainstTimetable(movesPreview, versionsByClass, semest
     for (const mv of sheet.moves) {
       const r = { moveId: mv.id, sheetId: sheet.id, className: sheet.className, subject: mv.subject, status: 'ok', severity: null, message: '', timetableSubject: null, timetableTeacher: null, accepted: false };
       if (mv.warnings.some((w) => w.code === 'move_weekday_mismatch')) r.weekdayWarning = '星期與日期不符，以日期為準';
+      const byWd = mv.warnings.find((w) => w.code === 'move_read_by_weekday');
+      if (byWd) r.weekdayWarning = byWd.message.replace(/^.*?列：/, '');
       results.set(mv.id, r);
+    }
+  }
+
+  // 教師聯和班級通知單寫的不一樣（同班、同發單日、同原訂節次與科目，改訂不同）：以接得回起點的班級通知單為準，
+  // 教師聯那列只留提醒、不套用（也不擋套用），訊息寫明兩邊各寫什麼
+  const notices = new Map();
+  for (const sh of movesPreview.sheets) {
+    if (sh.teacherCopy) continue;
+    for (const m of sh.moves) if (m.from && m.to && !m.unclosed && !m.cancelled) notices.set(`${sh.classKey}|${sh.issuedDate ?? ''}|${at(m.from)}`, { m, sheet: sh });
+  }
+  const md = (x) => `${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8, 10))} 第${periodKey(x.period)}節`;
+  const superseded = new Set();
+  for (const sh of movesPreview.sheets) {
+    if (!sh.teacherCopy) continue;
+    for (const m of sh.moves) {
+      if (!m.from || !m.to || m.cancelled) continue;
+      const hit = notices.get(`${sh.classKey}|${sh.issuedDate ?? ''}|${at(m.from)}`);
+      if (!hit || at(hit.m.to) === at(m.to)) continue;
+      if (m.subject && hit.m.subject && !subjectMatches(m.subject, hit.m.subject) && !subjectMatches(hit.m.subject, m.subject)) continue;
+      superseded.add(m.id);
+      Object.assign(results.get(m.id), { status: 'ok', accepted: true, superseded: true, severity: 'warning',
+        message: `教師聯寫 ${md(m.from)}→${md(m.to)}，班級通知單寫 →${md(hit.m.to)}；以班級通知單為準（換課接得回起點），這列不另外套用` });
     }
   }
 
@@ -63,6 +87,7 @@ export function checkMovesAgainstTimetable(movesPreview, versionsByClass, semest
     for (const sheet of sheets) {
       for (const mv of sheet.moves) {
         const r = results.get(mv.id);
+        if (superseded.has(mv.id)) continue;
         if (mv.cancelled) Object.assign(r, { status: 'cancelled', severity: 'warning', message: `待確認：可能已取消（備註「${mv.note}」），勾選才套用` });
         else if (!mv.from || !mv.to || mv.warnings.some((w) => w.severity === 'error')) {
           const why = mv.warnings.filter((w) => w.severity === 'error').map((w) => w.message).join('；');
@@ -269,4 +294,32 @@ export function checkMoveFiles(previews, versionsByClass, semester, context = {}
       stopped: p.stopped.map(bare), applied: p.applied.map(bare),
     })),
   }));
+}
+
+/**
+ * 臨時課表逐格對照當天課表：相同的格子不動；不同的列為待確認並說明（臨時課表沒寫原本那節的課改到哪裡，不能自動套用）。
+ * @param {Array<{ lessons: object[], title, parityNote }>} temps parseMovesBlocks 的 temps
+ * @param {(className: string) => string|null} keyOf 班名 → classKey
+ * @returns {Array<{ className, classKey, date, period, subject, timetableSubject, same: boolean, message }>}
+ */
+export function compareTempLessons(temps, versionsByClass, semester, keyOf) {
+  const weekOneMonday = semester.weekOneMonday ?? mondayOf(semester.startDate);
+  const out = [];
+  const day = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}（週${'一二三四五六日'[weekdayOf(d) - 1]}）`;
+  for (const t of temps ?? []) {
+    for (const l of t.lessons) {
+      const ck = keyOf(l.className);
+      const versions = ck ? versionsByClass[ck] : null;
+      const v = versions && (covering(versions, l.date) ?? earliestOf(versions));
+      const cell = v ? cellAt(v, l.date, l.period, weekOneMonday, new Map()) : null;
+      const names = cell ? (cell.group ? cell.group.map((g) => g.subject) : [cell.subject]) : [];
+      const same = !!l.subject && names.some((n) => subjectMatches(l.subject, n) || subjectMatches(n, l.subject));
+      const where = `${l.className} ${day(l.date)} 第${l.period}節`;
+      const message = !versions ? `${where}：沒有這班的課表，臨時課表這格無法對照`
+        : same ? `${where}：和課表相同（${names.join('、')}）`
+        : `${where}：臨時課表該節改上「${l.subject ?? '?'}」，課表原本是「${names.join('、') || '沒有課'}」，原本的課沒寫去向，待確認${t.parityNote ? '（單據有單雙週註記，請對照原檔）' : ''}`;
+      out.push({ className: l.className, classKey: ck, date: l.date, period: l.period, subject: l.subject, timetableSubject: names.join('、') || null, same, message, title: t.title });
+    }
+  }
+  return out;
 }

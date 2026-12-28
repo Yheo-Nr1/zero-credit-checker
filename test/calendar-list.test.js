@@ -8,6 +8,7 @@ const cls = (name, grade) => ({ ...newClass(name), grade });
 const make = () => {
   const d = emptyData();
   d.classes = [cls('高一甲班', 10), cls('高三乙班', 12)];
+  d.settings.calRules = { activity: false };   // 這組測清單機制，拿活動當一般項目；判讀規則另有 calendar-rules 測試
   return d;
 };
 const ics = () => ({

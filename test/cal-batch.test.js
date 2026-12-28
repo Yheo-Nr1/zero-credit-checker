@@ -9,6 +9,8 @@ import { freshUi } from '../app/ui.js';
 
 const setup = () => {
   const data = demoData();
+  // 這組測批次機制：示範的考試、活動要留在待確認，關掉「考試整天扣」「活動不扣」兩條判讀規則
+  data.settings.calRules = { examWholeDay: false, activity: false };
   data.school.calendar.pending = ['甲', '乙', '丙'].map((n, i) => ({ date: `2026-11-0${i + 3}`, type: i < 2 ? 'exam' : 'activity', label: `示範${n}`, source: `ics:x${i}:2026-11-0${i + 3}`, reason: '示範' }));
   return data;
 };

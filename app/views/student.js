@@ -63,7 +63,7 @@ function verdictBar(st, mode, variant, pend) {
   const reached = at('reached');
   const near = at('near');
   const nums = (list) => list.map((s) => `${s.subject} ${s.modes[mode][variant].numerator}／${s.modes[mode][variant].total}`).join('、');
-  if (reached.length) return html`<div class="status-bar danger" role="status"><b>✕ ${reached.length} 科已達 1/3（要 0 分）</b><span>${nums(reached)}</span><span class="small">${near.length ? `另有 ${near.length} 科預警` : '沒有其他科預警'}</span></div>`;
+  if (reached.length) return html`<div class="status-bar danger" role="status"><b>✕ ${reached.length} 科已達 1/3（要 0 分）</b><span>${nums(reached)}</span><span class="small status-tail">${near.length ? `另有 ${near.length} 科預警` : '沒有其他科預警'}</span></div>`;
   if (near.length) return html`<div class="status-bar warn" role="status"><b>! ${near.length} 科要預警（缺課達 1/4）</b><span>${nums(near)}</span></div>`;
   return html`<div class="status-bar ok" role="status"><b>✓ 各科都沒達預警</b><span>目前沒有要通知的科目。</span></div>`;
 }

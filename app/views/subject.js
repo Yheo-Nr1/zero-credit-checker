@@ -10,7 +10,7 @@ import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialO
 import { ELECTIVE_NAMES, ELECTIVE_NOTE } from '../../src/constants.js';
 import { enrollmentText, isEnrolled } from '../../src/enrollment.js';
 import { rangeText, uncertainNote } from '../../src/uncertainty.js';
-import { allMarkTypes, classView, movesConfirmed } from '../model.js';
+import { allMarkTypes, classView, modeRulesOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { coverageNote, moveAlerts } from './movenote.js';
 import { sheetLabel } from '../../src/schedule.js';
@@ -71,7 +71,7 @@ export function subjectView(app, cls, result, studentId, subject) {
   const v = verdictView(sr, variant, shown);
   const vo = verdictView(sr, other, shown);
   const markNames = allMarkTypes(app.data);
-  const rules = app.data.settings.modeRules;
+  const rules = modeRulesOf(app.data);
   const official = officialOf(app.data);
   const majorCount = st.absences.filter((a) => a.subject === subject && a.majorEvent && a.type === 'personal').length;
   const absById = new Map(st.absences.map((a) => [a.id, a]));
@@ -222,7 +222,7 @@ function trace(app, cls, result, s, a, markNames) {
     <div class="card-head"><h3>${fmtDate(a.date)} ${periodLabel(a.period)}・${a.typeLabel}</h3><button class="btn sm" data-action="sel-abs" data-id="">關閉</button></div>
     <div><b>課表：</b>${ver ? `版本「${ver.label}」` : '—'}${sess?.parity ? `（${sess.parity === 'odd' ? '單週' : '雙週'}）` : ''}，本節 ${s.subject}${sess?.teacher ? `（${sess.teacher}）` : ''}</div>
     <div><b>調課：</b>${sess?.move ? `${sheetLabel(result.moveLog.find((m) => m.id === sess.move.id) ?? {}) || '調課'}，原本在 ${fmtDate(sess.move.fromDate)} ${periodLabel(sess.move.fromPeriod)}，調到這一節` : '無'}</div>
-    <div><b>行事曆：</b>${sess?.deductions?.length ? sess.deductions.map((d) => `${d.label || markNames[d.type]}（${markNames[d.type] ?? d.type}${d.source ? `，來源 ${d.source}` : ''}${isDeducted(d, officialOf(app.data), app.data.settings.modeRules) ? '' : '，列為上課'}）`).join('、') : '一般上課日，無扣除'}</div>
+    <div><b>行事曆：</b>${sess?.deductions?.length ? sess.deductions.map((d) => `${d.label || markNames[d.type]}（${markNames[d.type] ?? d.type}${d.source ? `，來源 ${d.source}` : ''}${isDeducted(d, officialOf(app.data), modeRulesOf(app.data)) ? '' : '，列為上課'}）`).join('、') : '一般上課日，無扣除'}</div>
     <div><b>請假資料：</b>${a.source || '人工登記'}${a.note ? `；備註：${a.note}` : ''}</div>
     <div><b>計入：</b>${modesIn.length ? modesIn.map(modeLabel).join('、') : '不計入 1/3'}${a.majorEvent ? '（重大變故事假，選「排除」時不計）' : ''}</div>
     <a class="btn sm" href="#/timetable?date=${encodeURIComponent(a.date)}">看當天實際課表</a>`;

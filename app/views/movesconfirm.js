@@ -18,6 +18,12 @@ const atText = (at) => {
 };
 const factsText = (f) => (f.moves ? `匯入 ${f.sheets} 張調課單、${f.moves} 筆調課${f.latest ? `，最後一張 ${fmtDate(f.latest)} 發出` : '（沒有發單日資料）'}` : '還沒有匯入任何調課單') + (f.manual ? `；另有手動新增 ${f.manual} 筆` : '');
 
+/** 已確認的那一句（狀態列尾端與提示共用） */
+export function movesConfirmedText(data) {
+  const at = atText(data.settings.movesConfirmed?.at);
+  return `✓ 本學期調課單都已匯入${at ? `（${at} 確認）` : ''}`;
+}
+
 /** 狀態列：已確認（附時間、撤銷）或還沒確認（開確認框） */
 export function movesStatus(data) {
   if (movesConfirmed(data)) {

@@ -22,6 +22,10 @@ const NATIONAL_HOLIDAYS = /元旦|和平紀念日|二二八|兒童節|民族掃�
 const TYPHOON_WORDS = /颱風假|颱風停課|天災|停止上班上課|停班停課|豪雨停課|地震停課/;
 const HOLIDAY_WORDS = /補假|放假|國定假日|連假|全天停課|彈性放假/;
 const EXAM_WORDS = /期中考|期末考|段考|定期評量|第[一二三1-3]次(段考|評量)/;
+/** 標題被截斷，只剩「（年級）期中」「期末」 */
+const EXAM_TRUNCATED = /^(?:高[一二三、,]+|初[一二三、,]+|高中部?|全校)?期[中末]$/;
+/** 一看就是考試的行政作業（學生照常上課）：不扣、不進待確認 */
+const EXAM_STAFF_WORDS = /命題|審題|試題|送印|印製|閱卷|成績|登錄|監考|考場佈置|試務/;
 const MOCK_WORDS = /模擬考|模考/;
 const STOP_WORDS = /停課/;
 const MAKEUP_WORDS = /補課|補班|補行上課/;
@@ -44,15 +48,45 @@ const NONCREDIT_WORDS = /班會|社團\d|社團\s*\d|自主學習|晨讀|品學�
 const ADMIN_WORDS = /命題|審題|試題|成績|送印|印製|截止|公布|公告|提醒|繳交|登錄|報名|調查|會議|會報|研習/;
 const NOT_EXAM_WORDS = /重補修|自學|補考|考生服務|嘉勉|誓師|祈福|茶會|說明/;
 
+/**
+ * 判讀前先把標題整理成同一種寫法（顯示仍用原標題）：全形轉半形、各種括號統一成 ( )、
+ * 波浪號與破折號統一、去掉看不見的字元、連續空白合成一個。
+ */
+export function normalizeTitle(summary) {
+  return toHalfWidth(summary)
+    .replace(/[\u200b-\u200d\u2060\ufeff]/g, '')
+    .replace(/[【〔［\[「『〈《〖]/g, '(').replace(/[】〕］\]」』〉》〗]/g, ')')
+    .replace(/[〜∼～]/g, '~').replace(/[－—–‐−―]/g, '-')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/** 年級清單（「一二」「一、二」「一及高二」「一至三」「一~三」）→ [1,2,3] 中的幾個 */
+const GRADE_SEP = '、,，及與和&+/';
+const GRADE_RANGE = '~-至到';
+function gradeList(body) {
+  const out = new Set();
+  let prev = null;
+  let range = false;
+  for (const ch of body) {
+    const g = '一二三'.indexOf(ch) + 1;
+    if (g) {
+      if (range && prev) for (let i = Math.min(prev, g); i <= Math.max(prev, g); i++) out.add(i);
+      out.add(g);
+      prev = g; range = false;
+    } else if (GRADE_RANGE.includes(ch)) range = true;
+  }
+  return out;
+}
+
 /** 從標題抓年級範圍：回傳 { grades:Set<1|2|3>|null(全部), junior:boolean, high:boolean } */
 export function scopeOf(summary) {
   const s = toHalfWidth(summary);
   const grades = new Set();
   let high = false;
   let allHigh = false;
-  for (const m of s.matchAll(/高(?:、|,|，)?初?([一二三]+)/g)) {
+  for (const m of s.matchAll(/高(?:、|,|，)?初?([一二三](?:\s*[、,，及與和&+/~\-至到]?\s*高?[一二三])*)/g)) {
     high = true;
-    for (const ch of m[1]) grades.add('一二三'.indexOf(ch) + 1);
+    for (const g of gradeList(m[1])) grades.add(g);
   }
   if (/高(?:、|,|，)?初?中|高中部|全校|全體學生|高初中/.test(s)) { high = true; allHigh = true; }
   const junior = /初[一二三中]|國中|[七八九]年級|國[一二三](?![文語])/.test(s);
@@ -142,14 +176,17 @@ function weekdaysIn(startDate, endDate) {
 /** 單一事件判讀。考試、放假、天災停課的標題若含行政作業字樣，改列待確認 */
 export function classifyEvent(ev, options = {}) {
   const it = judgeEvent(ev, options);
-  const word = ['exam', 'mock', 'holiday', 'typhoon'].includes(it.decision) && ADMIN_WORDS.exec(toHalfWidth(ev.summary))?.[0];
+  const t = normalizeTitle(ev.summary);
+  const staff = ['exam', 'mock'].includes(it.decision) && EXAM_STAFF_WORDS.exec(t)?.[0];
+  if (staff) return { ...it, decision: 'ignore', confidence: 'high', periods: null, reason: `考試的行政作業（標題含「${staff}」），學生照常上課` };
+  const word = ['exam', 'mock', 'holiday', 'typhoon'].includes(it.decision) && ADMIN_WORDS.exec(t)?.[0];
   if (!word) return it;
   const kind = it.decision === 'exam' || it.decision === 'mock' ? '考試' : '不上課';
   return { ...it, confidence: 'medium', reason: `標題含「${word}」，可能只是行政作業，請確認當天是否真的${kind}` };
 }
 
 function judgeEvent(ev, { periodTimes = DEFAULT_PERIOD_TIMES, classNames = null } = {}) {
-  const s = toHalfWidth(ev.summary);
+  const s = normalizeTitle(ev.summary);
   const scope = scopeOf(s);
   const classes = classesOf(s, classNames);
   const base = {
@@ -198,22 +235,23 @@ function judgeEvent(ev, { periodTimes = DEFAULT_PERIOD_TIMES, classNames = null 
   const countedPeriods = periods.filter((p) => p >= 1 && p <= 7);
   if (dayPeriods) base.dayPeriods = dayPeriods;
 
-  if (EXAM_WORDS.test(s) && !NOT_EXAM_WORDS.test(s)) {
-    if (ev.allDay) return r('exam', 'high', '標題含考試字樣（期中考／期末考）');
+  const core = s.replace(/\([^)]*\)?/g, '').replace(/\s/g, '');
+  if ((EXAM_WORDS.test(s) || EXAM_TRUNCATED.test(core)) && !NOT_EXAM_WORDS.test(s)) {
+    if (ev.allDay) return r('exam', 'high', EXAM_WORDS.test(s) ? '標題含考試字樣（期中考／期末考）' : '標題截斷，看得出是期中考／期末考');
     return r('exam', 'medium', '考試事件但不是全天，請確認節次', { periods: countedPeriods.length ? countedPeriods : null });
   }
+  // 模擬考：照常上課的日子（扣不扣由設定的類別決定），不用確認；有時間就記下節次
   if (MOCK_WORDS.test(s) && !NOT_EXAM_WORDS.test(s)) {
-    if (ev.allDay) return r('mock', 'high', '標題含「模擬考」');
-    return r('mock', 'medium', '模擬考但不是全天，請確認節次', { periods: countedPeriods.length ? countedPeriods : null });
+    if (ev.allDay || !countedPeriods.length) return r('mock', 'high', '標題含「模擬考」');
+    return r('mock', 'high', `模擬考，依時間占第${countedPeriods.join('、')}節`, { periods: countedPeriods });
   }
-  if (TYPHOON_WORDS.test(s)) {
-    if (ev.allDay) return r('typhoon', 'high', '天災停課（颱風、豪雨等）');
-    return r('typhoon', 'medium', '天災停課但不是全天，請確認節次', { periods: countedPeriods.length ? countedPeriods : null });
-  }
-  if (HOLIDAY_WORDS.test(s) || (NATIONAL_HOLIDAYS.test(s) && !/慶祝|彩排|活動|晚會|禮拜|感恩/.test(s))) {
-    if (ev.allDay) return r('holiday', 'high', NATIONAL_HOLIDAYS.test(s) ? '國定假日' : '標題含放假／補假');
-    return r('holiday', 'medium', '假日事件但不是全天，請確認');
-  }
+  // 天災停課、假日：整天不上課；標題或時間寫明只有某些節次時照寫的（例：下午停課）；沒寫結束時間當整天
+  const partOrWhole = (decision, whole) => {
+    if (ev.allDay || !countedPeriods.length || countedPeriods.length === 7) return r(decision, 'high', whole);
+    return r(decision, 'high', `${whole}，依${periodsFromTitle(s).length || from != null ? '標題' : '時間'}只占第${countedPeriods.join('、')}節`, { periods: countedPeriods });
+  };
+  if (TYPHOON_WORDS.test(s)) return partOrWhole('typhoon', '天災停課（颱風、豪雨等）');
+  if (HOLIDAY_WORDS.test(s) || (NATIONAL_HOLIDAYS.test(s) && !/慶祝|彩排|活動|晚會|禮拜|感恩/.test(s))) return partOrWhole('holiday', NATIONAL_HOLIDAYS.test(s) ? '國定假日' : '標題含放假／補假');
   if (STOP_WORDS.test(s)) {
     if (periods.length && !countedPeriods.length) return r('ignore', 'high', `停課節次 ${periods.join('、')} 不在第1～7節`, { periods });
     if (countedPeriods.length) return r('activity', /隨班|照常|另行/.test(s) ? 'medium' : 'high', `標題寫明第${countedPeriods.join('、')}節停課${/隨班|照常|另行/.test(s) ? '（標題另有隨班／照常說明，請確認哪幾節真的停課）' : ''}`, { periods: countedPeriods });
@@ -280,9 +318,41 @@ export function reclassifyCalendar(cal, semester) {
   return { ...next, semesterSource: cal.semesterSource, ...(cal.fileName ? { fileName: cal.fileName } : {}) };
 }
 
+/** 同一件事匯出兩次（UID 不同、標題與起訖相同）只留一筆 */
+function dedupeEvents(events, warnings) {
+  const seen = new Set();
+  const out = [];
+  let dup = 0;
+  for (const ev of events) {
+    const k = [normalizeTitle(ev.summary).replace(/\s/g, ''), ev.startDate, ev.endDate, ev.allDay ? '' : `${ev.startTime ?? ''}-${ev.endTime ?? ''}`].join('|');
+    if (seen.has(k)) { dup++; continue; }
+    seen.add(k);
+    out.push(ev);
+  }
+  if (dup) warn(warnings, 'info', 'calendar_duplicate_events', `有 ${dup} 筆事件標題與時間和另一筆完全相同，只算一次`);
+  return out;
+}
+
+/**
+ * 考試年級判不出來：沒寫年級的考試，同一天又有寫明年級的考試 → 不知道沒寫的那筆是哪些年級，改列待確認並說明。
+ * （只有一筆、或都沒寫年級＝全校考，照常採用。）
+ */
+function flagUnclearExamGrades(items) {
+  const exams = items.filter((i) => i.decision === 'exam' && i.confidence === 'high' && !i.classes);
+  for (const it of exams) {
+    if (it.grades) continue;
+    const other = exams.find((o) => o !== it && o.grades && o.startDate <= it.endDate && it.startDate <= o.endDate);
+    if (!other) continue;
+    it.confidence = 'medium';
+    it.gradesUnclear = true;
+    it.reason = `這筆考試沒寫年級，同一天另有「${other.event.summary}」，判斷不出哪些年級要考，請確認`;
+  }
+}
+
 export function classifyCalendar(events, options = {}) {
   const warnings = [...(options.parseWarnings ?? [])];
-  const items = events.map((ev) => classifyEvent(ev, options));
+  const items = dedupeEvents(events, warnings).map((ev) => classifyEvent(ev, options));
+  flagUnclearExamGrades(items);
 
   // 學期候選：開學日 → 之後第一個休業式
   const starts = items.filter((i) => i.decision === 'semesterStart').sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -347,6 +417,7 @@ export function classifyCalendar(events, options = {}) {
     const meta = {
       label: it.event.summary, source: it.source,
       confidence: it.confidence, reason: it.reason, grades: it.grades, classes: it.classes,
+      ...(it.gradesUnclear ? { gradesUnclear: true } : {}),
       needsReview: it.needsReview, accepted: it.accepted,
     };
     const s = it.startDate < semester.startDate ? semester.startDate : it.startDate;

@@ -1,5 +1,6 @@
 // 全校資料的匯入與維護（Issue #9）：課表、調課單、行事曆一律存全校一份（data.school），
 // 只有「0 學分檢核對象」才建立班級資料。這裡全是純函式（直接修改傳入的 data），網頁介面與測試共用。
+import { applyCalendarRules, calRulesOf, stripCalendarRules } from '../src/calendar-rules.js';
 import { mergeImport, markKey, isImported } from './calendar-list.js';
 import { importers } from '../src/index.js';
 import { classKey, termYearFor, nearestYearDate, ymd, toHalfWidth } from '../src/import/common.js';
@@ -362,6 +363,7 @@ export function applyMovesImport(data, preview, check, { confirmedIds = [], rest
     const restored = new Set();
     for (const mv of sheet.moves) {
       if (!mv.from || !mv.to) { skip(sheet, mv, '單據資料有誤'); continue; }
+      if (byId.get(mv.id)?.superseded) { n.superseded = (n.superseded ?? 0) + 1; continue; }   // 教師聯和班級通知單不同：以班級通知單為準
       if (previouslyDeleted(data, sheet.classKey, mv, sheet.issuedDate, fileName)) {
         if (!restore.has(mv.id)) { n.skippedDeleted = (n.skippedDeleted ?? 0) + 1; continue; }
         restored.add(deletedKey({ ...mv, issuedDate: sheet.issuedDate, source: fileName }));
@@ -630,10 +632,10 @@ function nextCalendar(data, cal, acceptedSources, dropMovedActual = []) {
   const strip = ({ needsReview, accepted, reason, ...rest }) => rest;
   const hold = ({ needsReview, accepted, ...rest }) => rest;   // 待確認：留理由，之後可在清單採用
   const pick = (list, yes, f) => (list ?? []).filter((m) => take(m) === yes).map(f);
-  return mergeImport(data.school.calendar,
+  return applyCalendarRules(mergeImport(stripCalendarRules(data.school.calendar),
     { dayMarks: pick(cal.dayMarks, true, strip), periodMarks: pick(cal.periodMarks, true, strip) },
     { dayMarks: pick(cal.dayMarks, false, hold), periodMarks: pick(cal.periodMarks, false, hold) },
-    { dropMoved: dropMovedActual });
+    { dropMoved: dropMovedActual }), calRulesOf(data.settings), { amLast: data.settings.amLast });
 }
 
 /**
