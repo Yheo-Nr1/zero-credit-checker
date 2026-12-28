@@ -83,7 +83,7 @@ test('新資料預設：零星週按實際上課日、只算授課扣休業式�
   assert.equal(d.settings.weekRule, 'partialActual');
   const input = engineInput({ ...d, semester: { startDate: '2026-09-07', endDate: '2026-10-30' } }, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] });
   assert.equal(input.weekRule, 'partialActual');
-  assert.ok(!input.modeRules.narrow.includes('opening') && input.modeRules.narrow.includes('closing'));   // 學校活動一律不扣：開學典禮照常上課
+  assert.ok(!input.modeRules.narrow.includes('opening') && !input.modeRules.narrow.includes('activity') && input.modeRules.narrow.includes('closing'));   // 學校活動一律不扣：開學典禮、活動都照常上課
   assert.ok(d.settings.modeRules.narrow.includes('opening'));   // 存檔裡的勾選不動，關掉判讀規則就恢復
   assert.deepEqual(input.modeRules.broad, ['holiday', 'typhoon', 'exam', 'closing']);   // 休業式依判讀規則整天扣
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);         // 存檔裡的勾選不動

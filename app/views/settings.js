@@ -64,10 +64,12 @@ function rulesTab(app) {
 function byRule(cal, k, m) {
   if (k === 'closing' && cal.closingWholeDay && m !== 'loose') return { on: true, why: '依行事曆判讀規則「休業式整天扣」' };
   if (k === 'opening' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律不扣」，開學典禮照常上課' };
+  if (k === 'activity' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律不扣」，活動照常上課' };
   return null;
 }
 const ruleNote = (cal, k) => (k === 'closing' && cal.closingWholeDay ? html`<div class="small rule-note">依行事曆判讀規則：整天扣</div>`
-  : k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課，不扣</div>` : '');
+  : k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課，不扣</div>`
+  : k === 'activity' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：活動照常上課，不扣</div>` : '');
 
 /** 行事曆判讀規則（清單第 17 項，使用者 2026-12-28）：逐條開關，預設全開；關掉的回到逐筆待確認 */
 function calRulesCard(app) {

@@ -110,7 +110,7 @@ test('刪除的項目列在「已刪除」可復原；刪除前的對話框提�
 
 test('對話框試算：新增一天會寫出各科總節數的變化；不動原資料', () => {
   const s = setup();
-  const values = { date: '2026-10-20', endDate: '', type: 'activity', followWeekday: null, label: '虛構校外教學', periods: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], grades: [], classes: [], allSchool: true, actual: null };
+  const values = { date: '2026-10-20', endDate: '', type: 'typhoon', followWeekday: null, label: '虛構颱風停課', periods: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], grades: [], classes: [], allSchool: true, actual: null };
   const snapshot = JSON.stringify(engineInput(s.data, s.cls));
   const out = String(formPreview(s.app, s.cls, values, null, s.st.student));
   assert.match(out, /存檔後 高一甲班 各科「只算授課」總節數：.*\d+→\d+/);
@@ -118,6 +118,10 @@ test('對話框試算：新增一天會寫出各科總節數的變化；不動�
   assert.equal(JSON.stringify(engineInput(s.data, s.cls)), snapshot);
   assert.match(String(formPreview(s.app, s.cls, { ...values, actual: false }, null)), /總節數不變/);
   assert.equal(formPreview(s.app, s.cls, { ...values, date: '' }, null), '');
+  // 「學校活動一律不扣」開著：活動跟類別就是列為上課，三種算法都不扣
+  const act = String(formPreview(s.app, s.cls, { ...values, type: 'activity', label: '虛構校外教學' }, null));
+  assert.match(act, /「跟類別」目前是列為上課/);
+  assert.match(act, /總節數不變/);
 });
 
 test('重新匯入預覽：日期改了才問要不要帶過去', () => {
