@@ -7,6 +7,7 @@ import { importSummary, applyAttendanceImport, matchStudents, fileRanges, staleO
 import { applyMovesImport, versionsByClass, trackedKeys, previouslyDeleted, movesContext, missingMoves, setTracked } from './school.js';
 import { newClass, classKeyOf, uid, trackedClasses, canCompute, compute } from './model.js';
 import { verdictView, officialResult } from './ui.js';
+import { compareClassName } from './dashboard.js';
 
 /** 可以一次選多個檔的種類；課表、行事曆、備份檔一次只能一個 */
 export const MULTI_KINDS = new Set(['mv', 'att', 'tt']);
@@ -237,7 +238,7 @@ export function levelSnapshot(data, rev, variant) {
  */
 export function newlyFlagged(before, after) {
   const list = [...after].filter(([k, x]) => x.rank > (before.get(k)?.rank ?? 0)).map(([, x]) => x);
-  list.sort((a, b) => b.rank - a.rank || a.className.localeCompare(b.className, 'zh-Hant') || (a.seat ?? 999) - (b.seat ?? 999) || a.subject.localeCompare(b.subject, 'zh-Hant'));
+  list.sort((a, b) => b.rank - a.rank || compareClassName(a.className, b.className) || (a.seat ?? 999) - (b.seat ?? 999) || a.subject.localeCompare(b.subject, 'zh-Hant'));
   const heldList = [...after.values()].filter((x) => x.held);
   return { list, held: heldList.length, heldInfo: heldSummary(heldList) };
 }

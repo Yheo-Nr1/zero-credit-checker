@@ -28,7 +28,7 @@ export function timetableView(app, cls, result, scoped = {}) {
   // 第 1、8 項：頁首選全校時列出各班，點一班就切過去看那一班的課表
   if (scoped.cross && anySchool) {
     const list = app.data.classes.filter((c) => schoolClassOf(app.data, c));
-    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, `全校課表已匯入 ${schoolN} 班。點一班看實際課表與課表版本。`, fileButton('tt', '新增班級課表…', '.docx'))}
+    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, list.length < schoolN ? `全校課表已匯入 ${schoolN} 班，下面列出有檢核的 ${list.length} 班；點一班看實際課表與課表版本。` : `全校課表已匯入 ${schoolN} 班。點一班看實際課表與課表版本。`, fileButton('tt', '新增班級課表…', '.docx'))}
       ${classPicker(list, { title: '各班課表', hint: '點一班，頁首「目前查看」會切到那一班；要回全校，在頁首選「全校」。', note: (c) => { const n = schoolClassOf(app.data, c)?.timetableVersions?.length ?? 0; return n ? `${n} 個版本` : '! 沒有課表'; } })}
     </div>`;
   }

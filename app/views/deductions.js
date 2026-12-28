@@ -229,7 +229,7 @@ export function schoolDeductions(app, cls) {
   const pickBox = (e) => (e.pending ? html`<label class="check no-print"><input type="checkbox" data-action="cal-pick" data-key="${pickKey(e)}" aria-label="勾選 ${e.label}" ${picked.has(pickKey(e)) ? 'checked' : ''}></label> ` : '');
   return html`${examBanner(app)}<section class="card" id="ded-school">
     <div class="card-head"><h2>不計入總節數的節次（行事曆）・全校</h2><button class="btn" data-action="cal-new">＋ 新增行事曆</button></div>
-    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `共扣節數看的是：${real.name}。` : ''}</p>
+    <p class="small muted">全校共用一份，依「適用」欄套到各班；改一筆會影響所有適用的班級（在課表頁對單一班級調整過的除外）。${ok ? `「共扣」欄是${real.name}的節數；要看別班，在頁首「目前查看」換班。` : ''}</p>
     ${waiting ? html`<div class="note warn">! ${waiting} 筆待確認，按「採用」前不會計入。</div>` : ''}
     <div class="toolbar">
       <label class="field">年級<select data-action="cal-filter" data-key="calGrade">${opt('', '全部', g || '')}${[1, 2, 3].map((n) => opt(n, GRADE[n], g))}</select></label>

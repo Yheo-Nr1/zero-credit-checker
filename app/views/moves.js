@@ -10,6 +10,7 @@ import { scopeTag, scopeLabel, onlyNote } from './scope.js';
 import { resolveMoves, issuedDateOf, sheetLabel, buildActualSchedule, daySlots } from '../../src/schedule.js';
 import { noticeKey } from '../../src/move-notices.js';
 import { dates } from '../../src/index.js';
+import { compareClassName } from '../dashboard.js';
 
 const PERIODS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -251,7 +252,7 @@ export function filterMoves(rows, f) {
 
 function filterBar(app, rows, shown, multi) {
   const f = app.ui.mvf ?? {};
-  const classes = [...new Map(rows.map((r) => [r.k, r.name]))].sort((a, b) => a[1].localeCompare(b[1], 'zh-Hant'));
+  const classes = [...new Map(rows.map((r) => [r.k, r.name]))].sort((a, b) => compareClassName(a[1], b[1]));
   const opt = (v, label, cur) => html`<option value="${v}" ${String(cur ?? '') === String(v) ? raw('selected') : ''}>${label}</option>`;
   const active = Object.values(f).some(Boolean);
   return html`<div class="toolbar move-filter" role="search" aria-label="篩選調課">

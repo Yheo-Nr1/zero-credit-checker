@@ -185,7 +185,7 @@ export function classesView(app, scoped = {}) {
   // 第 1 項：第 1 步只匯入名冊、檢查名單；檢核範圍（不檢核／只挑幾位）在設定頁
   return html`<div class="page">
     ${stepHead('classes', html`班級與學生 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學生名冊、檢查各班名單。全校每班預設整班檢核。',
-      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'} title="${cls ? '' : '先在下面點一班'}">貼上學生名單…</button><a class="btn ghost" href="#/settings?tab=rules#scope">改檢核範圍（進階）</a>`)}
+      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}<button class="btn" data-action="roster-open" data-id="${cls?.id ?? ''}" ${cls ? '' : 'disabled'}>${cls ? '貼上學生名單…' : '貼上名單：先在下面點一班'}</button><a class="btn ghost" href="#/settings?tab=rules#scope">改檢核範圍（進階）</a>`)}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
     ${cls ? onlyNote(cls.name, 1, rosterRows(app).length, '班') : ''}
     ${rosterCheck(app, cls)}

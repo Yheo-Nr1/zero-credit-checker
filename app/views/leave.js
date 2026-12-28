@@ -9,6 +9,7 @@ import { leavePreviewView } from './importview.js';
 import { attendanceEmpty, attFileButton } from './attendance.js';
 import { scopeTag, scopeLabel } from './scope.js';
 import { leaveCounts, sortTypes, typeLabel } from '../leavecounts.js';
+import { compareClassName } from '../dashboard.js';
 
 export function leaveView(app, cls, result, scoped = {}) {
   const pasteOpen = !!app.ui.leavePaste || !!app.ui.leaveText;
@@ -110,8 +111,8 @@ function leaveTable(app, classes, multi) {
   const dir = app.ui.attDir ?? (sort === 'seat' ? 1 : -1);
   const num = (r, t) => r.counts.get(t) ?? 0;
   const key = (r) => (sort.startsWith('t:') ? num(r, sort.slice(2)) : sort === 'counted' ? (r.pend ? -1 : r.counted) : sort === 'near' ? r.near : r.s.seat ?? 999);
-  const byClass = (a, b) => (multi && sort === 'seat' ? a.c.name.localeCompare(b.c.name, 'zh-Hant') : 0);
-  rows.sort((a, b) => byClass(a, b) || (key(a) - key(b)) * dir || a.c.name.localeCompare(b.c.name, 'zh-Hant') || (a.s.seat ?? 999) - (b.s.seat ?? 999));
+  const byClass = (a, b) => (multi && sort === 'seat' ? compareClassName(a.c.name, b.c.name) : 0);
+  rows.sort((a, b) => byClass(a, b) || (key(a) - key(b)) * dir || compareClassName(a.c.name, b.c.name) || (a.s.seat ?? 999) - (b.s.seat ?? 999));
   const size = Number(app.data.settings.listSize) || 50;
   const showAll = app.ui.attAll || rows.length <= size;
   const bad = rows.filter((r) => r.pend);
