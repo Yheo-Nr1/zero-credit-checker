@@ -305,9 +305,11 @@ function movePreview(data, preview, fileName, check, sem) {
 export function previewMoves(data, reads, failed = [], semester = undefined, options = {}) {
   const school = { ...data.school, classes: Object.fromEntries(Object.entries(data.school?.classes ?? {}).map(([k, c]) => [k, { ...c }])) };
   const sim = { ...data, school };
-  const checks = semester ? importers.checkMoveFiles(reads.map((r) => r.preview), versionsByClass(data), semester, movesContext(data), { previousVersion: options.previousVersion ?? [], learned: data.school?.learnedAliases ?? [] }) : reads.map(() => ({ results: [] }));
-  const files = reads.map(({ preview, fileName }, i) => {
-    const f = movePreview(sim, preview, fileName, checks[i], semester);
+  // 教師聯和班級通知單分在不同檔：整批合起來去重（只在一個檔裡比會把每一筆報成「只出現在任課教師聯」）
+  const previews = importers.dropTeacherDuplicatesAcrossFiles(reads.map((r) => r.preview)).previews;
+  const checks = semester ? importers.checkMoveFiles(previews, versionsByClass(data), semester, movesContext(data), { previousVersion: options.previousVersion ?? [], learned: data.school?.learnedAliases ?? [] }) : reads.map(() => ({ results: [] }));
+  const files = reads.map(({ fileName }, i) => {
+    const f = movePreview(sim, previews[i], fileName, checks[i], semester);
     applyMovesImport(sim, f.preview, f.check, { fileName });
     return f;
   });

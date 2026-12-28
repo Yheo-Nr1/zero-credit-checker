@@ -31,6 +31,14 @@ test('檔名表示整檔取消：仍整檔待確認', async () => {
   }
 });
 
+test('檔名表示整檔取消、但檔內的單自己標了已取消：照檔內標記，沒標的單照常', async () => {
+  const cancelled = swap('高一乙').replace('調　課　通　知　單', '調　課　通　知　單　　已取消');
+  const r = await parseMovesDocx(docx(swap() + cancelled), { ...OPT, fileName: '王老師調課(取消).docx' });
+  assert.ok(!r.warnings.some((w) => w.code === 'moves_maybe_cancelled'));
+  assert.ok(r.warnings.some((w) => w.code === 'moves_partly_cancelled'));
+  assert.deepEqual(r.sheets.map((s) => [s.classKey, s.slip, s.moves.some((m) => m.maybeCancelled)]), [['高一甲', null, false], ['高一乙', 'cancel', false]]);
+});
+
 test('日期和星期矛盾：照星期讀才接得回起點，就照星期讀並說明', async () => {
   // 第一列改到「9/10 星期二」（9/10 是週四），第二列從 9/8 週二換回 → 照星期讀成 9/8 才接得起來
   const r = await parseMovesDocx(docx(movesTable({ className: '高一甲', rows: [['數', [9, 7, 1, 1], [9, 10, 2, 2]], ['英', [9, 8, 2, 2], [9, 7, 1, 1]]], range, issued })), OPT);

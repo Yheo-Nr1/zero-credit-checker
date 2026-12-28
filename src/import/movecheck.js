@@ -228,7 +228,9 @@ export function checkMovesAgainstTimetable(movesPreview, versionsByClass, semest
       // 兩科剛好對調：多半是課表版本不同（規則 16）
       const bad = list.filter(({ m, hit }) => results.get(m.id).status === 'mismatch' && !hit);
       if (bad.length === 2 && subjectMatches(bad[0].m.subject, results.get(bad[1].m.id).timetableSubject) && subjectMatches(bad[1].m.subject, results.get(bad[0].m.id).timetableSubject)) {
-        for (const { m } of bad) Object.assign(results.get(m.id), { versionHint: true, cause: 'version', message: `${slotOf(m.from)} → ${slotOf(m.to)}：這張單和那一天的課表可能不是同一版，請確認套用的課表版本` });
+        // 只有那一天之前還有別版課表，才提示「改用前一版比對」；沒有前一版時照科目不符處理（多半是單據寫錯）
+        const hasPrevious = forced || bad.every(({ m }) => { const own = covering(versions, m.from.date); return own && previousOf(versions, own); });
+        if (hasPrevious) for (const { m } of bad) Object.assign(results.get(m.id), { versionHint: true, cause: 'version', message: `${slotOf(m.from)} → ${slotOf(m.to)}：這張單和那一天的課表可能不是同一版，請確認套用的課表版本` });
       }
       // 整張層級的暫緩原因
       for (const m of mine) {
@@ -236,6 +238,7 @@ export function checkMovesAgainstTimetable(movesPreview, versionsByClass, semest
         const r = results.get(m.id);
         if (src?.struck) problems.push({ row: src.row, why: '原始檔這一列有刪除線（可能已作廢）', cause: 'other', id: m.id });
         if (src?.unclosed) problems.push({ row: src.row, why: '和同一張單其他列的換課對不上', cause: 'other', id: m.id });
+        if (src?.copiesDiffer) problems.push({ row: src.row, why: '教師聯和班級通知單寫的不一樣，請對照原檔', cause: 'other', id: m.id });
         if (src?.maybeCancelled) problems.push({ row: src.row, why: `可能已取消（${src.maybeCancelled}）`, cause: 'pair', id: m.id });
         if (orphanCancel.has(m.id)) problems.push({ row: src?.row, why: '取消單找不到要取消的原單', cause: 'pair', id: m.id });
         if (problems.some((p) => p.id === m.id) && r.status === 'ok') {

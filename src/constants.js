@@ -51,8 +51,15 @@ export function normalizeLeaveType(t) {
 /** 預設計入的節次：第 1～7 節 */
 export const DEFAULT_COUNTED_PERIODS = Object.freeze([1, 2, 3, 4, 5, 6, 7]);
 
-/** 科目名稱含以下字樣者，預設為無學分（不納入）。可用 subjectSettings 逐科覆寫。 */
-export const DEFAULT_NON_CREDIT_KEYWORDS = Object.freeze(['自主學習', '彈性', '社團', '自治', '(輔)', '（輔）', '課後']);
+/**
+ * 有學分的課用排除法判斷（使用者 2026-12-28 定案：越簡單越好，對不上再由老師逐科歸類）：
+ * 第 8、9 節本來就不計入（DEFAULT_COUNTED_PERIODS）；課名含以下字樣不算（社團、自治、輔導等也沒有學分，使用者大原則）；
+ * 只排在 DEFAULT_NON_CREDIT_SLOTS 時段的課不算；其餘都算。可用 subjectSettings 逐科覆寫。
+ * 各班每週有學分節數要等於年級標準（高一 31、高二與高三 30），對不上就提醒。
+ */
+export const DEFAULT_NON_CREDIT_KEYWORDS = Object.freeze(['彈性', '充實', '自主學習', '社團', '自治', '(輔)', '（輔）', '課後']);
+/** 不算學分的時段：週三第 6、7 節（weekday 1＝週一） */
+export const DEFAULT_NON_CREDIT_SLOTS = Object.freeze([Object.freeze({ weekday: 3, periods: Object.freeze(['6', '7']) })]);
 
 /** 不上課標記類型 */
 export const MARK_TYPES = Object.freeze({

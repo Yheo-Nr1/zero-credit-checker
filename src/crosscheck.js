@@ -17,7 +17,9 @@ const LEAVE_CODE = {
 const CODES = ['absent', 'personal', 'sick', 'official', 'bereavement', 'menstrual', 'wellbeing', 'maternity', 'disaster', 'missing', 'late', 'early', 'self', 'other'];
 /** 計入 1/3：曠課、事假、缺 */
 const COUNTED = ['absent', 'personal', 'missing'];
-const NON_CREDIT_WORDS = ['自主學習', '彈性', '社團', '自治', '(輔)', '（輔）', '課後'];
+// 有學分的課（另外實作，不引用 credit-rules.js）：課名含這些字不算；只排在這些時段（星期#節次）的課不算
+const NON_CREDIT_WORDS = ['彈性', '充實', '自主學習', '社團', '自治', '(輔)', '（輔）', '課後'];
+const NON_CREDIT_SLOTS = [[3, ['6', '7']]];
 const BUILTIN_MARKS = ['holiday', 'typhoon', 'exam', 'mock', 'activity', 'opening', 'closing'];
 const RULES = {
   narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'activity'],
@@ -51,10 +53,30 @@ function leaveCode(t) {
   const s = String(t).trim();
   return CODES.includes(s) ? s : (Object.prototype.hasOwnProperty.call(LEAVE_CODE, s) ? LEAVE_CODE[s] : null);
 }
-function credited(subject, settings) {
-  const v = settings?.[subject]?.credited;
-  if (typeof v === 'boolean') return v;
-  return !NON_CREDIT_WORDS.some((w) => subject.includes(w));
+/** 課名 → 有沒有學分。rules＝input.creditRules（沒給用預設） */
+function creditOf(settings, versions, counted, rules) {
+  const words = Array.isArray(rules?.keywords) ? rules.keywords.map(String) : NON_CREDIT_WORDS;
+  const slots = Array.isArray(rules?.slots) ? rules.slots.map((x) => [Number(x.weekday), (x.periods ?? []).map(pk)]) : NON_CREDIT_SLOTS;
+  const badSlot = (wd, p) => slots.some(([w, ps]) => w === Number(wd) && ps.includes(pk(p)));
+  const where = new Map();   // 課名 → { bad, good }
+  for (const v of versions) for (const [wd, row] of Object.entries(v?.cells ?? {})) for (const [p, cell] of Object.entries(row ?? {})) {
+    if (!counted.has(pk(p))) continue;
+    const names = cell && (cell.odd !== undefined || cell.even !== undefined) ? [cell.odd?.subject, cell.even?.subject] : [cell?.subject];
+    for (const raw of names) {
+      const n = String(raw ?? '').trim();
+      if (!n) continue;
+      const w = where.get(n) ?? { bad: false, good: false };
+      if (badSlot(wd, p)) w.bad = true; else w.good = true;
+      where.set(n, w);
+    }
+  }
+  return (subject) => {
+    const v = settings?.[subject]?.credited;
+    if (typeof v === 'boolean') return v;
+    if (words.some((w) => subject.includes(w))) return false;
+    const w = where.get(String(subject).trim());
+    return !(w && w.bad && !w.good);
+  };
 }
 const issuedOf = (m) => m.issuedDate ?? /@(\d{4}-\d{2}-\d{2})(~\d+)?$/.exec(m.sheetId ?? '')?.[1] ?? null;
 const cancelledBySlip = (m) => !!m.slipCancel || (/取消|作廢|撤銷|不調/.test(m.note ?? '') && !!issuedOf(m));
@@ -79,6 +101,7 @@ export function recompute(input) {
   const counted = new Set((input.countedPeriods ?? [1, 2, 3, 4, 5, 6, 7]).map(pk));
   const settings = input.subjectSettings ?? {};
   const versions = input.timetableVersions ?? [];
+  const credited = creditOf(settings, versions, counted, input.creditRules);
 
   // 補課日：週六上某個星期幾的課
   const makeupOf = new Map();
@@ -340,7 +363,7 @@ export function recompute(input) {
   const sessions = new Map();   // subject -> Map('date|p' -> {narrow,broad,loose})
   for (const [iso, day] of actual) {
     for (const [p, subject] of day) {
-      if (!counted.has(p) || !credited(subject, settings) || noClassAt(iso, p)) continue;   // 休業式中午以後學期結束
+      if (!counted.has(p) || !credited(subject) || noClassAt(iso, p)) continue;   // 休業式中午以後學期結束
       const here = marksOn(iso, p);
       const inMode = {};
       for (const mode of MODES) inMode[mode] = !here.some((m) => takesOff(m, mode));
@@ -471,7 +494,7 @@ export function recompute(input) {
       if (d < s0 || d > s1) continue;
       if (here && !here(a.date)) continue;
       const subject = actual.get(a.date)?.get(p);
-      if (!subject || !counted.has(p) || noClassAt(a.date, p) || !credited(subject, settings) || !COUNTED.includes(type)) continue;
+      if (!subject || !counted.has(p) || noClassAt(a.date, p) || !credited(subject) || !COUNTED.includes(type)) continue;
       const inMode = sessions.get(subject).get(key);
       for (const mode of MODES) {
         if (!inMode[mode]) continue;

@@ -1,5 +1,6 @@
 // 0 學分計算引擎核心。全程整數運算。
 import { eachDay, isValidDate, weekIndex, addDays, weekdayOf } from './date.js';
+import { creditJudge } from './credit-rules.js';
 import {
   LEAVE_TYPES, COUNTED_LEAVE_TYPES, normalizeLeaveType, DEFAULT_COUNTED_PERIODS,
   DEFAULT_NON_CREDIT_KEYWORDS, MODES, MODE_LABELS, DEFAULT_MODE_RULES, DEFAULT_NEAR, ABSENT_ALERT_THRESHOLD, MARK_TYPES as BUILTIN_MARK_TYPES,
@@ -244,6 +245,7 @@ export function computeClass(input) {
   if (!MODES.includes(officialMode)) throw new Error(`officialMode 只能是 ${MODES.join('、')}：${officialMode}`);
   const countedPeriods = new Set((input.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(periodKey));
   const subjectSettings = input.subjectSettings ?? {};
+  const credited = creditJudge(subjectSettings, input.timetableVersions ?? [], input.creditRules, new Set((input.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(periodKey)));
 
   const schedule = buildActualSchedule(input);
   anomalies.push(...schedule.anomalies);
@@ -295,7 +297,7 @@ export function computeClass(input) {
     const day = schedule.days.get(date);
     for (const slot of day.values()) {
       if (!countedPeriods.has(slot.period) || ceremonies.ended.has(`${date}#${slot.period}`)) continue;
-      if (!isCredited(slot.subject, subjectSettings)) {
+      if (!credited(slot.subject)) {
         nonCredit.add(slot.subject);
         if (!marksAt(date, slot.period).some((d) => isDeducted(d, officialMode, modeRules))) otherEnrolled.add(`${date}#${slot.period}`);
         continue;
@@ -466,7 +468,7 @@ export function computeClass(input) {
 
   const ctx = {
     wholeTerm: new Map(),   // 科目 → 全學期在校學生共用的分母（#177）
-    customCounted: !!input.countedPeriods, knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, subjectIndex, subjectList, modeRules, near, remind, officialMode, otherEnrolled,
+    customCounted: !!input.countedPeriods, knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, credited, subjectIndex, subjectList, modeRules, near, remind, officialMode, otherEnrolled,
     weekOneMonday: schedule.weekOneMonday, otherLeaves: input.otherLeaves ?? [], coverage: input.attendanceCoverage ?? {},
   };
   const studentResults = students.map((st) => computeStudent(st, absencesByStudent.get(st.id), ctx));
@@ -519,7 +521,7 @@ function denominatorOf(s, student, ctx) {
 }
 
 function computeStudent(student, rawAbsences, ctx) {
-  const { knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, subjectIndex, subjectList, modeRules, near, remind, officialMode } = ctx;
+  const { knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, credited, subjectIndex, subjectList, modeRules, near, remind, officialMode } = ctx;
   const anomalies = [];
   const seen = new Map();
   const mapped = [];
@@ -605,7 +607,7 @@ function computeStudent(student, rawAbsences, ctx) {
     const clash = slot.displaced ? [slot.subject, ...slot.displaced.map((d) => d.subject)] : [];
     if (new Set(clash).size > 1) flag('absence_on_conflict', 'warning', `${a.date} 第${period}節 有同節多課衝突（${clash.join('／')}），先算在「${slot.subject}」，請確認`);
     if (!countedPeriods.has(period)) { rec.status = 'non_counted_period'; continue; }
-    if (!isCredited(slot.subject, subjectSettings)) { rec.status = 'non_credit'; continue; }
+    if (!credited(slot.subject)) { rec.status = 'non_credit'; continue; }
     if (!COUNTED_LEAVE_TYPES.includes(type)) { rec.status = 'not_counted_type'; continue; }
     rec.status = 'counted';
     const session = subjectIndex.get(slot.subject).sessions.find((s) => s.date === a.date && s.period === period);

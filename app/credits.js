@@ -1,5 +1,5 @@
 // 每週節數與學分檢核、學期應有學分驗算（使用者 2026-12-26）。純函式，不碰畫面。
-import { isCredited, resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS } from '../src/index.js';
+import { resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS, creditJudge, nonCreditReason } from '../src/index.js';
 import { normGrade, schoolClassOf, countedPeriodsOf } from './model.js';
 
 /** 每學期應有學分：高一 31、高二與高三 30（三年 182） */
@@ -44,10 +44,13 @@ export function creditStats(data, cls, version) {
   const weekly = weeklyCounts(v, counted);
   const names = new Set(weekly.keys());
   for (const other of versions) for (const name of weeklyCounts(other, counted).keys()) names.add(name);   // 其他版本才有的科目也列出
+  const rules = data.settings?.creditRules;
+  const judge = creditJudge(settings, versions, rules, counted);
   const rows = [...names].map((subject) => {
-    const credited = isCredited(subject, settings);
+    const credited = judge(subject);
     const r = credited ? resolveCredits(subject, settings, versions, data.semester ?? {}, counted) : null;
-    return { subject, weekly: weekly.get(subject) ?? { odd: 0, even: 0 }, credited, credits: credited ? r.credits : 0, source: r?.source ?? null, reason: r?.reason ?? null };
+    return { subject, weekly: weekly.get(subject) ?? { odd: 0, even: 0 }, credited, credits: credited ? r.credits : 0, source: r?.source ?? null, reason: r?.reason ?? null,
+      why: credited ? null : nonCreditReason(subject, settings, versions, rules, counted) };
   });
   const total = rows.reduce((n, r) => n + (r.credited && r.credits != null ? r.credits : 0), 0);
   const unfilled = rows.filter((r) => r.credited && r.credits == null).length;

@@ -91,6 +91,12 @@ test('兩科剛好對調：提示課表版本可能不同；改用前一版課�
   assert.ok(again.every((r) => r.previousVersion));
 });
 
+test('兩科剛好對調、但那一天之前沒有別版課表：不出「改用前一版」，照科目不符處理', () => {
+  const p = preview(sheet(1, '2026-09-01', [['數', MON, TUE], ['國', TUE, MON]]));
+  const r = checkMovesAgainstTimetable(p, { 甲: [V] }, SEM).results;
+  assert.ok(r.every((x) => x.status === 'mismatch' && !x.versionHint && x.cause === 'subject'), r.map((x) => x.message).join());
+});
+
 test('科目別名與近形字', () => {
   assert.ok(subjectMatches('靈', '靈智教育'));
   assert.ok(subjectMatches('數彈', '數學'));

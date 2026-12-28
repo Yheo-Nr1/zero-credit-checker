@@ -143,8 +143,11 @@ export function parseMovesBlocks(blocks, options = {}) {
   }
   const teacherDuplicates = dropTeacherDuplicates(sheets);
   for (let i = sheets.length - 1; i >= 0; i--) if (sheets[i].teacherCopy && !sheets[i].moves.length && !sheets[i].substitutes.length) sheets.splice(i, 1);
-  if (sheets.length && CANCEL_RE.test(options.fileName ?? '') && !wholeFileCancelled(options.fileName)) warn(warnings, 'info', 'moves_partly_cancelled', `檔名「${options.fileName}」寫有部分取消：依檔內標記（取消調課通知單、備註寫取消的列）處理，其他列照常`);
-  if (sheets.length && wholeFileCancelled(options.fileName)) warn(warnings, 'warning', 'moves_maybe_cancelled', `待確認：可能已取消（檔名「${options.fileName}」），整個檔案預設不套用，確認後再勾選`);
+  // 檔名寫取消，但檔內的單自己有標（標題寫取消、已取消）：照檔內標記，不把整個檔都當成取消
+  const marked = sheets.some((s) => saysCancel(s));
+  if (marked && wholeFileCancelled(options.fileName)) for (const s of sheets) for (const m of s.moves) delete m.maybeCancelled;
+  if (sheets.length && CANCEL_RE.test(options.fileName ?? '') && (marked || !wholeFileCancelled(options.fileName))) warn(warnings, 'info', 'moves_partly_cancelled', `檔名「${options.fileName}」寫有取消：依檔內標記（標題寫取消的單、備註寫取消的列）處理，其他列照常`);
+  if (sheets.length && !marked && wholeFileCancelled(options.fileName)) warn(warnings, 'warning', 'moves_maybe_cancelled', `待確認：可能已取消（檔名「${options.fileName}」），整個檔案預設不套用，確認後再勾選`);
   checkClosed(sheets);
   // 同班多張單：依序編號
   const byClass = new Map();
@@ -272,25 +275,116 @@ const sameSubject = (a, b) => !a || !b || abbreviationMatches(a, b) || abbreviat
  * 班級通知單已有的，教師聯那筆拿掉；教師聯彼此重複的也只留一筆。只在教師聯出現的保留，並提醒使用者確認。
  * @returns {number} 拿掉的筆數
  */
+/** 單據標題寫了取消（取消調課通知單、「更改…已取消」）：兩聯一聯寫取消、一聯沒寫，就不是同一份內容 */
+const saysCancel = (s) => s.slip === 'cancel' || !!s.ambiguous;
+
 function dropTeacherDuplicates(sheets) {
   const subKey = (s, x) => `${s.classKey}|${x.subject}|${x.from.date}#${x.from.period}`;
   const subs = new Set(sheets.filter((s) => !s.teacherCopy).flatMap((s) => s.substitutes.map((x) => subKey(s, x))));
   for (const s of sheets) if (s.teacherCopy) s.substitutes = s.substitutes.filter((x) => !subs.has(subKey(s, x)) && !!subs.add(subKey(s, x)));
-  const kept = sheets.filter((s) => !s.teacherCopy).flatMap((s) => s.moves.map((m) => ({ k: s.classKey, m })));
+  const kept = sheets.filter((s) => !s.teacherCopy).flatMap((s) => s.moves.map((m) => ({ k: s.classKey, m, c: saysCancel(s) })));
   let n = 0;
   for (const s of sheets) {
     if (!s.teacherCopy) continue;
     s.moves = s.moves.filter((m) => {
       // 讀不出班級的列（例如「此致」占掉班級欄）：用時段與科目對班級通知單
-      const dup = m.from && m.to && kept.some((x) => (s.classKey == null || x.k === s.classKey) && sameSlot(x.m.from, m.from) && sameSlot(x.m.to, m.to) && sameSubject(x.m.subject, m.subject));
+      const dup = m.from && m.to && kept.some((x) => (s.classKey == null || x.k === s.classKey) && x.c === saysCancel(s) && sameSlot(x.m.from, m.from) && sameSlot(x.m.to, m.to) && sameSubject(x.m.subject, m.subject));
       if (dup) { n++; return false; }
-      kept.push({ k: s.classKey, m });
-      if (s.classKey != null) warn(m.warnings, 'warning', 'move_teacher_only', `${s.className} ${m.subject ?? '無科目'}：只出現在任課教師聯，這個檔案的班級通知單沒有這一筆，請確認`);
+      kept.push({ k: s.classKey, m, c: saysCancel(s) });
+      // 取消單的列只用來指認原單，不需要班級通知單
+      if (s.classKey != null && s.slip !== 'cancel') warn(m.warnings, 'warning', 'move_teacher_only', `${s.className} ${m.subject ?? '無科目'}：只出現在任課教師聯，這個檔案的班級通知單沒有這一筆，請確認`);
       return true;
     });
     if (s.classKey == null && s.moves.length) warn(s.warnings, 'error', 'moves_no_class', `第 ${s.source.tableIndex} 張調課單第 ${s.moves.map((m) => m.row).join('、')} 列讀不出班級，沒有套用`);
   }
   return n;
+}
+
+/**
+ * 一次匯入多個檔時，任課教師聯和班級通知單常分在不同檔（學校把班級通知單放一個檔、教師聯依科別或逐師另存）。
+ * 逐檔去重找不到另一檔的班級通知單，會把每一筆都報成「只出現在任課教師聯」。這裡把整批的單合起來再比一次。
+ * 「同一筆」＝同班、原訂與改訂同日同節、兩聯的標題都寫取消或都沒寫（科目寫法不同、簡稱錯字不影響）：
+ * - 教師聯的列在任何一個檔的班級通知單裡有 → 拿掉，不提醒；
+ * - 教師聯彼此重複（同一筆出現在分科檔與逐師 PDF）→ 只留第一筆；
+ * - 取消調課通知單的列只用來指認要取消的原單，不需要班級通知單，不提醒；
+ * - 兩聯對不上（同班、同一天發的單、同一原訂節次，一聯調到別節，或一聯標題寫取消、一聯沒寫）→ 兩筆都留，改提醒「兩聯不一致」，
+ *   班級通知單那筆待確認後才套用。
+ * 不改動傳入的預覽，回傳新的一份（和 previews 同順序）。再跑一次結果相同。
+ * @param {Array<object>} previews parseMovesBlocks 的結果
+ * @returns {{ previews: object[], dropped: number }}
+ */
+export function dropTeacherDuplicatesAcrossFiles(previews) {
+  const out = previews.map((p) => structuredClone(p));
+  const at = (x) => `${x.date.slice(5).replace('-', '/')} 第 ${x.period} 節`;
+  const fromKey = (k, m) => (k != null && m.from && m.to ? `${k}|${m.from.date}#${m.from.period}` : null);
+  const fullKey = (k, m, c) => `${fromKey(k, m)}>${m.to.date}#${m.to.period}|${c ? '取消' : ''}`;
+  const notices = new Map();   // 同班同一原訂節次 → 班級通知單上的每一筆
+  const seen = new Set();      // 已經有的「同一筆」
+  for (const p of out) for (const s of p.sheets ?? []) {
+    if (s.teacherCopy) continue;
+    for (const m of s.moves) {
+      const f = fromKey(s.classKey, m);
+      if (!f) continue;
+      (notices.get(f) ?? notices.set(f, []).get(f)).push({ m, s, c: saysCancel(s) });
+      seen.add(fullKey(s.classKey, m, saysCancel(s)));
+    }
+  }
+  let dropped = 0;
+  const flagged = [];   // 兩聯不一致的班級通知單列：{ p, s, m, message }
+  for (const p of out) {
+    const quiet = new Set();     // 不再提醒「只出現在任課教師聯」的列（`${sheetId}#${row}`）
+    const differ = new Map();    // 改成「兩聯不一致」的列 → 訊息
+    let mine = 0;
+    for (const s of p.sheets ?? []) {
+      if (!s.teacherCopy) continue;
+      const c = saysCancel(s);
+      s.moves = s.moves.filter((m) => {
+        const f = fromKey(s.classKey, m);
+        if (!f) return true;
+        const k = fullKey(s.classKey, m, c);
+        if (seen.has(k)) { dropped++; mine++; return false; }
+        seen.add(k);
+        if (s.slip === 'cancel') quiet.add(`${s.id}#${m.row}`);
+        // 同一張單的兩聯發單日相同；不同天發的單（例如後來的取消單、更改單）各自配對原單，不算兩聯不一致
+        const other = (notices.get(f) ?? []).filter((x) => x.s.issuedDate && x.s.issuedDate === s.issuedDate && fullKey(x.s.classKey, x.m, x.c) !== k);
+        if (other.length) {
+          const how = (cancel, to) => (other.some((x) => x.c !== c) ? `標題${cancel ? '寫取消' : '沒寫取消'}` : `寫調到 ${at(to)}`);
+          const message = `${s.className} ${m.subject ?? '無科目'} ${at(m.from)}：教師聯${how(c, m.to)}，班級通知單${[...new Set(other.map((x) => how(x.c, x.m.to)))].join('、')}，兩聯不一致，請對照原檔`;
+          differ.set(`${s.id}#${m.row}`, message);
+          m.copiesDiffer = message;
+          for (const x of other) flagged.push({ ...x, message });
+        }
+        return true;
+      });
+    }
+    const fix = (sheetId, row) => (w) => {
+      if (w.code !== 'move_teacher_only') return w;
+      const id = `${sheetId ?? w.sheetId}#${row ?? w.row}`;
+      if (differ.has(id)) return { ...w, code: 'move_copies_differ', message: differ.get(id) };
+      const live = (p.sheets ?? []).some((s) => s.id === (sheetId ?? w.sheetId) && s.moves.some((m) => m.row === (row ?? w.row)));
+      return live && !quiet.has(id) ? w : null;
+    };
+    for (const s of p.sheets ?? []) {
+      if (!s.teacherCopy) continue;
+      for (const m of s.moves) m.warnings = m.warnings.map(fix(s.id, m.row)).filter(Boolean);
+      s.warnings = s.warnings.map(fix(s.id, null)).filter(Boolean);
+    }
+    p.warnings = (p.warnings ?? []).map(fix(null, null)).filter(Boolean);
+    p.sheets = (p.sheets ?? []).filter((s) => !s.teacherCopy || s.moves.length || s.substitutes.length);
+    if (p.stats) p.stats = { ...p.stats, sheets: p.sheets.length, moves: p.sheets.reduce((n, s) => n + s.moves.length, 0), teacherDuplicates: (p.stats.teacherDuplicates ?? 0) + mine };
+  }
+  // 班級通知單那一筆也標上，待確認才套用
+  for (const p of out) for (const s of p.sheets ?? []) for (const m of s.moves) {
+    const mine = flagged.filter((x) => x.m === m);
+    if (!mine.length || m.copiesDiffer) continue;
+    m.copiesDiffer = mine[0].message;
+    const w = { severity: 'warning', code: 'move_copies_differ', message: mine[0].message };
+    m.warnings.push(w);
+    s.warnings.push({ ...w, row: m.row });
+    p.warnings.push({ ...w, row: m.row, className: s.className, sheetId: s.id });
+  }
+  for (const p of out) if (p.stats) p.stats = { ...p.stats, reviews: p.warnings.filter((w) => w.severity === 'warning').length };
+  return { previews: out, dropped };
 }
 
 /** 表格前面的標題（「調課通知單」那一行；可能寫「取消」「已取消」「代課」） */
