@@ -100,7 +100,7 @@ test('打包清單跟著所選算法；打包另附每位達標學生的總表',
   assert.ok(!names.some((n) => n.includes('全班')), '打包檔不放全班總表（可能發給家長）');
 });
 
-test('畫面：下載集中兩處（設計稿第 14 項）：學生頁個人檔案、檢核結果「整批下載」；頁面上沒有算法下拉', () => {
+test('畫面：下載集中兩處（設計稿第 14 項）：學生頁個人檔案、檢核結果下載列；按鈕攤開不收下拉；頁面上沒有算法下拉', () => {
   const s = app();
   const st = s.result.students[0];
   s.app.ui.reportMode = 'broad';   // 舊的暫存值不再有作用
@@ -110,9 +110,10 @@ test('畫面：下載集中兩處（設計稿第 14 項）：學生頁個人檔�
     subject: String(subjectView(s.app, s.cls, s.result, st.student.id, '數學')),
   };
   for (const html of Object.values(pages)) assert.doesNotMatch(html, /data-action="(report-mode|calc-mode)"|pill info">參考試算/);
-  assert.match(pages.overview, /整批下載 ▾[\s\S]*data-action="report-bundle" data-scope="flagged"[\s\S]*data-action="slip-all"[\s\S]*data-action="report-summary" data-scope="class" data-kind="xlsx"/);
+  assert.match(pages.overview, /class="dl-bar[\s\S]*data-action="report-bundle" data-scope="flagged"[\s\S]*data-action="slip-all"[\s\S]*data-action="report-summary" data-scope="class" data-kind="xlsx"/);
   assert.doesNotMatch(pages.overview, /data-scope="student-flagged"|data-action="slip-dl"/);
   assert.match(pages.student, /data-action="report-summary" data-scope="student"/);
-  assert.match(pages.subject, /下載這科證據報告 ▾/);
+  assert.match(pages.subject, /證據報告 Word<\/button>/);
+  for (const html of Object.values(pages)) assert.doesNotMatch(html, /<details class="more">/);
   assert.ok(summaryReport(s.data, s.cls, s.result, st.student.id).model.scope === 'student');
 });

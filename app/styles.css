@@ -1450,3 +1450,8 @@ table td.frz.absent-alert { background: var(--danger-soft); }
 .mark.danger { color: var(--danger-text); }
 .mark.warn { color: var(--warn-text); }
 .mark.ok { color: var(--ok-text); }
+/* 下載列（設計稿 P02）：按鈕攤開，不收下拉 */
+.dl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); }
+.dl-bar .dl-label { font-weight: 700; margin-right: var(--sp-xs); }
+div.manage { border-top: 1px solid var(--line); padding-top: var(--sp-md); display: flex; flex-direction: column; gap: var(--sp-sm); }
+div.manage h3 { margin: 0; color: var(--muted); }

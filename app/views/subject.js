@@ -134,12 +134,10 @@ export function subjectView(app, cls, result, studentId, subject) {
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${subject}</h1>
         <p class="sub">${st.student.studentNo ? `學號 ${st.student.studentNo}・` : ''}${s.credits ?? '?'} 學分・任課 ${(s.teachers ?? []).join('、') || '—'}・${app.data.semester.label || ''}${modeTag(app)}</p></div>
       <div class="actions no-print">
-        <details class="more"><summary class="btn primary">${icon('download', 18)} 下載這科證據報告 ▾</summary><div class="pop more-menu">
-          <button class="btn sm ghost" data-action="report" data-kind="docx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">Word</button>
-          <button class="btn sm ghost" data-action="report" data-kind="xlsx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">Excel</button>
-          <button class="btn sm ghost" data-action="pick-open" data-scope="subject" data-student="${studentId}" data-subject="${subject}" aria-expanded="${app.ui.pick?.scope === 'subject'}" ${gate.reason ? 'disabled' : ''} title="${gate.reason}">選擇項目…</button>
-          <button class="btn sm ghost" data-action="print">列印這頁</button>
-        </div></details>
+        <button class="btn primary" data-action="report" data-kind="docx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">${icon('download', 18)} 證據報告 Word</button>
+        <button class="btn" data-action="report" data-kind="xlsx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">Excel</button>
+        <button class="btn" data-action="pick-open" data-scope="subject" data-student="${studentId}" data-subject="${subject}" aria-expanded="${app.ui.pick?.scope === 'subject'}" ${gate.reason ? 'disabled' : ''} title="${gate.reason}">選擇項目…</button>
+        <button class="btn" data-action="print">列印</button>
       </div>
     </div>
 

@@ -272,10 +272,10 @@ function rosterCard(app, cls) {
         <td class="td-name" data-label="姓名"><input type="text" value="${s.name ?? ''}" aria-label="姓名" data-action="student-field" data-id="${s.id}" data-key="name"></td>
         <td class="td-end"><button class="btn sm row-del ${app.ui.confirmDelStudent === s.id ? 'confirm' : ''}" data-action="student-del" data-id="${s.id}">${app.ui.confirmDelStudent === s.id ? '確定刪除？' : '刪除'}</button></td></tr>`)}</tbody>
     </table></div>` : html`<div class="empty-state">還沒有學生，可以整批貼上或逐一新增。</div>`}
-    <details class="manage" ${app.ui.confirmDelClass === cls.id || app.ui.armed === `renumber:${cls.id}` ? 'open' : ''}><summary class="small">管理（重編座號、刪除班級）</summary>
+    <div class="manage"><h3 class="small">管理這一班</h3>
       <div class="manage-row"><button class="btn sm" data-action="seat-renumber" ${cls.students.length ? '' : 'disabled'}>${app.ui.armed === `renumber:${cls.id}` ? '再按一次確定重編' : '依目前順序重編座號'}</button><span class="small muted">全班座號照現在的排列順序改成 1、2、3…；姓名、學號、請假紀錄不變。</span></div>
       <div class="manage-row"><button class="btn sm danger" data-action="class-del">${app.ui.confirmDelClass === cls.id ? '再按一次確定刪除（含名單與請假紀錄）' : '刪除班級'}</button><span class="small muted">刪掉「${cls.name}」的名單與請假紀錄；刪除前會先備份到資料夾。</span></div>
-    </details>
+    </div>
   </section>`;
 }
 

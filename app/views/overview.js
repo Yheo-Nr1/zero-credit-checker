@@ -108,16 +108,18 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const blockReason = trial ? '參考試算不能下載證據報告' : allHeld ? '整班暫停判定' : '';
   const reportCount = reportItems(result, { mode, variant }).length;
   // 整批下載（設計稿第 14 項）：個人檔案在學生頁的匯出卡，這裡只放整批
-  const downloads = html`<details class="more"><summary class="btn primary">${icon('download', 18)} 整批下載 ▾</summary><div class="pop more-menu">
-    ${cross ? html`<button type="button" class="btn sm ghost" data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾，打包成一個 zip'}">${rangeName(app.data, ui)}證據報告（每班一個資料夾）</button>
-      <p class="small muted">預警單、全班總表以班為單位：在頂端「目前查看」選一班再下載。</p>`
-      : html`<button type="button" class="btn sm ghost" data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表，打包成 zip'}">全部證據報告（${reportCount} 份）</button>
-      <button type="button" class="btn sm ghost" data-action="slip-all" data-mode="${mode}" data-students="${warn.map((x) => x.st.student.id).join(',')}" ${warn.length ? '' : 'disabled'}>全部預警單（${warn.length} 人）</button>
-      <button type="button" class="btn sm ghost" data-action="report-summary" data-scope="class" data-kind="docx">全班總表 Word</button>
-      <button type="button" class="btn sm ghost" data-action="report-summary" data-scope="class" data-kind="xlsx">全班總表 Excel</button>
-      <button type="button" class="btn sm ghost" data-action="pick-open" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'}>證據報告：選擇項目…</button>`}
-    <button type="button" class="btn sm ghost" data-action="print">列印這頁</button>
-  </div></details>`;
+  // 下載（設計稿 P02）：按鈕全部攤開，不收在下拉選單；主要按鈕只有一顆（證據報告）
+  const dl = (attrs, label, primary = false) => html`<button type="button" class="btn${primary ? ' primary' : ''}" ${raw(attrs)}>${primary ? icon('download', 18) : ''}${label}</button>`;
+  const downloads = html`<section class="dl-bar no-print" aria-label="下載"><span class="dl-label">下載</span>
+    ${cross ? html`${dl(`data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾'}"`, `${rangeName(app.data, ui)}證據報告（每班一個資料夾）`, true)}
+      <span class="small muted">預警單、全班總表以班為單位：在頁首「目前查看」選一班再下載。</span>`
+      : html`${dl(`data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表'}"`, `證據報告（${reportCount} 份）`, true)}
+      ${dl(`data-action="slip-all" data-mode="${mode}" data-students="${warn.map((x) => x.st.student.id).join(',')}" ${warn.length ? '' : 'disabled'}`, `預警單（${warn.length} 人）`)}
+      ${dl('data-action="report-summary" data-scope="class" data-kind="docx"', '全班總表 Word')}
+      ${dl('data-action="report-summary" data-scope="class" data-kind="xlsx"', '全班總表 Excel')}
+      ${dl(`data-action="pick-open" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'}`, '挑選證據報告項目…')}`}
+    ${dl('data-action="print"', '列印這頁')}
+  </section>`;
   const open = (st, subject) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${subject ?? ''}"`;
   const nameBtn = (st, subject) => html`<button type="button" class="ov-name" ${open(st, subject)}>${cross ? `${st.className} ` : ''}${seatName(st.student)}</button>`;
   const numbers = (sr) => officialResult(sr, variant, mode);
@@ -168,7 +170,8 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
 
   return html`
   <div class="page ov">
-    ${stepHead('overview', `檢核結果・${cross ? rangeName(app.data, ui) : cls.name}`, html`${!cross && cls.scope === 'students' ? '只檢核挑選的學生・' : ''}${sem.label || ''}・${fmtDate(sem.startDate, false)}～${fmtDate(sem.endDate, false)}・${students.length} 位學生${modeTag(app)}`, downloads)}
+    ${stepHead('overview', `檢核結果・${cross ? rangeName(app.data, ui) : cls.name}`, html`${!cross && cls.scope === 'students' ? '只檢核挑選的學生・' : ''}${sem.label || ''}・${fmtDate(sem.startDate, false)}～${fmtDate(sem.endDate, false)}・${students.length} 位學生${modeTag(app)}`)}
+    ${downloads}
     ${cross ? crossPanel(app, scope, ui.range?.grade ?? null) : ''}
     ${cross ? duplicateMessages(app.data).map((m) => html`<div class="note warn">! ${m}</div>`) : ''}
 
