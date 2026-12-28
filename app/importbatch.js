@@ -352,8 +352,28 @@ export function combineMoves(files, failed = []) {
     pairs: files.flatMap((f, i) => (f.check.pairs ?? []).map((p) => ({ ...p, key: `${i}|${p.sheetId}`, fileName: f.fileName }))),
     ignored: files.flatMap((f) => (f.ignored ?? []).map((u) => ({ ...u, fileName: f.fileName }))),
     temp: files.flatMap((f) => (f.temp ?? []).map((t) => ({ ...t, fileName: f.fileName }))),
-    warnings: files.flatMap((f) => f.preview.warnings.map((w) => (many ? { ...w, message: `${f.fileName}：${w.message}` } : w))),
+    warnings: many ? mergeFileWarnings(files) : files[0].preview.warnings,
+    // 教師聯和班級通知單是同一筆：已合併，不重複算（畫面寫出拿掉幾筆，筆數才對得上原始檔）
+    duplicates: files.reduce((n, f) => n + (f.preview.stats?.teacherDuplicates ?? 0), 0),
   };
+}
+
+/**
+ * 多個檔的匯入說明：整份檔的同一則說明（沒有班名、多個檔都出現，例如「這份調課單由 PDF 讀出」）
+ * 合成一行「N 個檔…」，檔名收在 files；其餘照舊在前面加檔名。
+ */
+export function mergeFileWarnings(files) {
+  const groups = new Map();
+  for (const f of files) for (const w of f.preview.warnings ?? []) {
+    const k = w.className ? null : `${w.severity}|${w.code ?? ''}|${w.message}`;
+    if (k && groups.has(k)) groups.get(k).files.push(f.fileName);
+    else groups.set(k ?? Symbol('one'), { w, files: [f.fileName] });
+  }
+  return [...groups.values()].map(({ w, files: names }) => {
+    if (names.length === 1) return { ...w, message: `${names[0]}：${w.message}` };
+    const rest = w.message.replace(/^這份(調課單|課表|檔案)?/, '');
+    return { ...w, message: rest !== w.message ? `${names.length} 個檔${rest}` : `${names.length} 個檔都有這則說明：${w.message}`, files: names };
+  });
 }
 
 /** 依序套用每個檔；confirmedKeys、restoreKeys 是預覽裡勾選的 key；dropMissing＝更正單上已經沒有的舊調課一併刪除 */

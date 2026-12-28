@@ -225,3 +225,37 @@ test('#210 設定頁「哪些課沒有學分」：關鍵字輸入框、時段勾
   out = page();
   assert.match(out, /data-action="credit-rules-reset"/);
 });
+
+// ---------- 調課單預覽：合併筆數、整份檔說明收成一行、同一張單只在一組、兩聯不一致自成一組 ----------
+import { mergeFileWarnings, combineMoves } from '../app/importbatch.js';
+import { reviewBlock, sheetCauses, groupOf, CAUSES } from '../app/views/mvreview.js';
+
+test('調課單預覽：多個檔都有「由 PDF 讀出」只寫一行，檔名收起來；有班名的說明照舊逐檔', () => {
+  const f = (fileName, warnings) => ({ fileName, preview: { warnings } });
+  const pdf = { severity: 'info', code: 'pdf_source', message: '這份調課單由 PDF 讀出' };
+  const out = mergeFileWarnings([f('a.pdf', [pdf]), f('b.pdf', [pdf, { severity: 'warning', code: 'x', className: '高一甲', message: '高一甲：虛構提醒' }]), f('c.docx', [])]);
+  assert.deepEqual(out.map((w) => w.message), ['2 個檔由 PDF 讀出', 'b.pdf：高一甲：虛構提醒']);
+  assert.deepEqual(out[0].files, ['a.pdf', 'b.pdf']);
+  // 只有一個檔有：照舊在前面加檔名
+  assert.deepEqual(mergeFileWarnings([f('a.pdf', [pdf]), f('c.docx', [])]).map((w) => w.message), ['a.pdf：這份調課單由 PDF 讀出']);
+});
+
+test('調課單預覽：同一張單各列原因不同時整張歸在最前面那一組，不會出現兩次；兩聯不一致自成一組', () => {
+  const r = (n, sheetId, cause) => ({ key: `0|m${n}`, sheetId, className: '高一甲', status: 'mismatch', cause, sheetHeld: true, message: `虛構 ${n}`, from: { date: '2026-10-05', period: n }, to: { date: '2026-10-06', period: n } });
+  const rows = [r(1, 'S1', 'subject'), r(2, 'S1', 'copies'), r(3, 'S2', 'version')];
+  const causes = sheetCauses(rows);
+  assert.equal(groupOf(causes, rows[0]), 'copies');
+  assert.equal(groupOf(causes, rows[2]), 'version');
+  assert.ok(CAUSES.findIndex(([k]) => k === 'copies') < CAUSES.findIndex(([k]) => k === 'subject'));
+  const out = String(reviewBlock({ rows, pairs: [], many: false }, rows, 5, new Set()));
+  assert.match(out, /兩聯寫的不一樣（教師聯和班級通知單）（2 筆）/);
+  assert.doesNotMatch(out, /科目與課表不符/);
+  assert.equal(out.match(/data-id="0\|m1,0\|m2"/g)?.length, 1, 'S1 整張只出現一次');
+});
+
+test('調課單預覽：拿掉的教師聯重複寫在副標題', () => {
+  const src = readFileSync(new URL('../app/views/importview.js', import.meta.url), 'utf8');
+  assert.match(src, /同一筆的教師聯另有 \$\{mv\.duplicates\} 份，已合併，不重複算/);
+  const file = (fileName, n) => ({ fileName, preview: { warnings: [], stats: { teacherDuplicates: n } }, rows: [], unmatched: [], check: {}, ignored: [], temp: [] });
+  assert.equal(combineMoves([file('a.docx', 3), file('b.pdf', 2), file('c.pdf')]).duplicates, 5);
+});

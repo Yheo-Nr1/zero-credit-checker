@@ -19,7 +19,7 @@ import { html, raw, icon, fmtDate, periodLabel, todayIso, verdictView, officialO
 import { overviewView, isClassHold, seatName } from './views/overview.js';
 import { todoView } from './views/todo.js';
 import { issuesFor, finalStatus, issueStep, issueHref, issueState, GROUPS } from './issues.js';
-import { askable, sheetKeys, suggestedKeys, causeOf } from './views/mvreview.js';
+import { askable, sheetKeys, suggestedKeys, sheetCauses, groupOf } from './views/mvreview.js';
 import { wipeZone, wipeDialog } from './views/wipe.js';
 import { wipe } from './wipe.js';
 import { subjectView } from './views/subject.js';
@@ -1977,7 +1977,8 @@ root.addEventListener('click', async (e) => {
       case 'mv-group': {
         const { mv } = app.ui.imp;
         const s = new Set(app.ui.impMvConfirm ?? []);
-        for (const r of mv.rows.filter((x) => askable(x) && causeOf(x) === d.cause)) for (const k of sheetKeys(mv, r.key)) if (d.value) s.add(k); else s.delete(k);
+        const causes = sheetCauses(mv.rows);
+        for (const r of mv.rows.filter((x) => askable(x) && groupOf(causes, x) === d.cause)) for (const k of sheetKeys(mv, r.key)) if (d.value) s.add(k); else s.delete(k);
         app.ui.impMvConfirm = [...s]; render(); break;
       }
       case 'mv-pair-confirm': {

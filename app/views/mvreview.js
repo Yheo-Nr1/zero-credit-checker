@@ -23,8 +23,26 @@ export function suggestedKeys(mv) {
   return [...bySheet.values()].filter((rows) => rows.some((r) => r.suggested) && rows.every((r) => r.suggested || (r.sheetHeld && r.hold && r.cause === 'subject'))).flatMap((rows) => rows.map((r) => r.key));
 }
 
-export const CAUSES = [['pair', '取消／更改配對'], ['subject', '科目與課表不符'], ['version', '課表版本'], ['other', '其他']];
+export const CAUSES = [['pair', '取消／更改配對'], ['copies', '兩聯寫的不一樣（教師聯和班級通知單）'], ['subject', '科目與課表不符'], ['version', '課表版本'], ['other', '其他']];
 export const causeOf = (r) => (CAUSES.some(([k]) => k === r.cause) ? r.cause : 'other');
+const rank = (c) => CAUSES.findIndex(([k]) => k === c);
+
+/**
+ * 每張單歸在哪一組：同一張單的各列原因不同時，整張歸到最前面那一組（清單順序），
+ * 不會同一張單在兩組各出現一次；整張一起勾、一起套用，看一處就好。
+ * @returns {Map<string, string>} sheetKey → cause
+ */
+export function sheetCauses(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const k = sheetKeyOf(r);
+    const c = causeOf(r);
+    if (!out.has(k) || rank(c) < rank(out.get(k))) out.set(k, c);
+  }
+  return out;
+}
+/** 這一列所在的單歸在哪一組（「這組全部套用」用） */
+export const groupOf = (causes, r) => causes.get(sheetKeyOf(r)) ?? causeOf(r);
 
 /** 同一張單併成一行 */
 function bySheet(rows) {
@@ -43,8 +61,9 @@ const nameOf = (r) => `${r.className}${r.sheetId ? `・${sheetLabel(r) || r.shee
  */
 export function reviewBlock(mv, need, total, confirmed, previous = []) {
   const prevSheets = [...new Set(mv.rows.filter((r) => previous.includes(r.sheetId)).map(sheetKeyOf))];
+  const causes = sheetCauses(mv.rows);
   const group = ([cause, title]) => {
-    const rows = need.filter((r) => causeOf(r) === cause).sort((a, b) => Number(!!b.tracked) - Number(!!a.tracked));   // 檢核班級排前面（設計稿第二份第 27 項）
+    const rows = need.filter((r) => groupOf(causes, r) === cause).sort((a, b) => Number(!!b.tracked) - Number(!!a.tracked));   // 檢核班級排前面（設計稿第二份第 27 項）
     if (!rows.length) return '';
     const can = rows.filter(askable);
     return html`<section class="mv-group" aria-label="${title}">
