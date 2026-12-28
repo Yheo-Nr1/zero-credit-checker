@@ -302,8 +302,9 @@ function ttListPreview(app, tts) {
           <td class="small l">${result(i)}${typed[i] && !inSem(typed[i]) ? html`<div>! ${typed[i]} 不在學期內，沒有採用</div>` : ''}</td></tr>`)}</tbody></table></div>
       ${conflicts ? html`<div class="note warn tt-same" role="radiogroup" aria-label="同一發布日的舊版本"><span class="strong">! ${conflicts} 班次同一發布日已有內容不同的課表，要取代舊版本嗎？</span>
         ${option('replace', '取代舊版本（照發布日順序，後面的蓋掉前面的）')}${option('keep', '兩份都保留（日期重疊，相關班級會暫停判定）')}</div>` : ''}
-      <details><summary class="pick-row strong">整班檢核的班級（已勾 ${chosen.size} 班）</summary>
-        <div class="chips">${classes.map((c) => html`<label class="check small"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''}> ${c.className}</label>`)}</div></details>`,
+      <fieldset><legend class="strong">整班檢核的班級（已勾 ${chosen.size}／${classes.length} 班）</legend>
+        <p class="small muted">預設全校每班都檢核；不想檢核的班取消勾選，之後也能在「設定」改。</p>
+        <div class="chips">${classes.map((c) => html`<label class="check small"><input type="checkbox" data-action="tt-choose" data-key="${c.classKey}" ${chosen.has(c.classKey) ? 'checked' : ''}> ${c.className}</label>`)}</div></fieldset>`,
     note: needDate ? '請先填缺的發布日。按套用前不會改動任何資料。' : conflicts && !choice ? '請先選擇要不要取代舊版本。按套用前不會改動任何資料。' : '按套用前不會改動任何資料。',
     apply: html`<button class="btn primary" data-action="tt-apply-many" ${ready ? '' : 'disabled'}>套用 ${tts.length} 份課表${chosen.size ? `（檢核 ${chosen.size} 班）` : ''}</button>`,
   };

@@ -79,7 +79,7 @@ function trashBlock(app) {
   if (!list.length) return '';
   const types = allMarkTypes(app.data);
   return html`<details class="ded-trash no-print" ${app.ui.dedTrash ? raw('open') : ''}>
-    <summary data-action="ded-trash">已刪除 ${list.length} 筆</summary>
+    <summary data-action="ded-trash">已刪除 ${list.length} 筆，可以復原 ▸</summary>
     <ul>${list.map((t) => html`<li><span>${dateText(t)}・${t.label || typeName(types, t.type)}（${typeName(types, t.type)}・${periodText(t.periods)}・${scopeText(t)}）<span class="small muted">　${fmtDate(t.deletedAt, false)} 刪除</span></span>
       <button type="button" class="btn sm" data-action="ded-restore" data-index="${t.index}">復原</button></li>`)}</ul>
   </details>`;
@@ -306,8 +306,8 @@ function formDialog(app, cls, student) {
         ${v.byGrade ? html`${[1, 2, 3].map((n) => html`<fieldset><legend>${box('cal-grade-on', n, `${GRADE[n]}適用`, !!v.byGrade[n])}　節次</legend>${periodRow(`cal-period-g${n}`, v.byGrade[n] ?? ALL_PERIODS, n)}</fieldset>`)}` : html`
         <fieldset><legend>節次</legend>${periodRow('cal-period', v.periods)}</fieldset>
         <fieldset><legend>適用年級</legend><div class="actions">${box('cal-grade-all', 'all', '全校', v.allSchool)}${[1, 2, 3].map((n) => box('cal-grade', n, GRADE[n], v.grades.includes(n)))}</div></fieldset>
-        <details ${v.classes.length ? raw('open') : ''}><summary class="pick-row strong">只適用特定班級（勾了就以班級為準）</summary>
-          <div class="actions">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></details>`}
+        <fieldset><legend>只適用特定班級（勾了就以班級為準）</legend>
+          <div class="actions">${classes.map((n) => box('cal-class', n, n, v.classes.includes(n)))}</div></fieldset>`}
         <fieldset><legend>這事件列入上課節數嗎</legend><div class="actions">${radio('follow', '跟類別')}${radio('yes', '不列上課')}${radio('no', '列為上課')}</div></fieldset>
         <div id="cal-preview">${formPreview(app, cls, v, f.ref, student)}</div>
       </div>

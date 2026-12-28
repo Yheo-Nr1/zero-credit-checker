@@ -24,6 +24,10 @@ export function stepOfRoute(name) {
 
 const trackedIds = (c) => new Set(trackedStudents(c).map((s) => s.id));
 
+/** 一件待處理屬於哪一步：由 app/issues.js 設定（避免互相 import）；沒設定時依分組 */
+let stepOfIssue = (it) => ({ slip: 'moves', crosscheck: 'leave', attendance: 'leave', enroll: 'classes' })[it.group] ?? 'overview';
+export function setIssueStep(fn) { stepOfIssue = fn; }
+
 /**
  * 這些班有沒有任何缺曠資料（缺曠檔涵蓋、手動登記、貼上或補登）。
  * 沒有資料不代表沒有缺課：畫面上不能寫成「0 人」「沒有已達」。
@@ -99,16 +103,17 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     : verdicts?.heldSubjects ? { state: 'attn', summary: `${verdicts.heldSubjects} 科暫停判定` }
     : { state: 'info', summary: verdicts ? (verdicts.students ? `已達 ${verdicts.students} 人` : '沒有已達') : '可以檢核' };   // 結果類資訊用中性樣式
 
-  // 第 4、5 步：和待處理頁讀同一份清單（分組見 app/issues.js GROUPS；調課單、驗算以外的都算第 5 步）
-  const LEAVE_GROUPS = ['ready', 'attendance', 'enroll', 'other'];
-  const slips = issues?.open.filter((x) => x.group === 'slip').length ?? 0;
-  if (slips) st.moves = { state: 'attn', summary: `${slips} 件待處理` };
-  const roster = issues?.open.filter((x) => LEAVE_GROUPS.includes(x.group) && x.students.size && !x.id.endsWith(':ready|moves_imported')).length ?? 0;
-  if (roster && ['done', 'info'].includes(st.leave.state)) st.leave = { state: 'attn', summary: `${roster} 件待處理` };
+  // 第 10 項（通案）：步驟狀態反映這一步所有未處理項目，和待處理頁讀同一份清單；有未處理就標「! N」，不打 ✓
+  const byStep = new Map();
+  for (const it of issues?.open ?? []) { const k = stepOfIssue(it); byStep.set(k, (byStep.get(k) ?? 0) + 1); }
+  for (const [k, n] of byStep) {
+    if (!st[k] || k === 'overview') continue;
+    st[k] = { state: 'attn', summary: `${n} 件待處理` };
+  }
 
-  if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: `${issues.open.length} 件待處理` };
+  if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok && !byStep.get('overview') ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: final.ok ? `${byStep.get('overview')} 件待核對` : `${issues.open.length} 件待處理` };
 
-  const steps = STEPS.map((s) => ({ ...s, ...st[s.key] }));
+  const steps = STEPS.map((s) => ({ ...s, ...st[s.key], open: byStep.get(s.key) ?? 0 }));
   const prep = steps.filter((s) => s.phase === 'prep');
   const prepDone = prep.every((s) => s.state !== 'todo');
   return {
@@ -117,6 +122,7 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     guide: !prepDone || !hasAtt,   // 第一次匯入缺曠前，底部保留「上一步／下一步」列帶著走
     prepCount: prep.filter((s) => s.state !== 'todo').length,
     attention: steps.filter((s) => s.state === 'attn').length,
+    open: issues?.open.length ?? 0,
   };
 }
 

@@ -30,7 +30,7 @@ export function sheetEvidence(app, item, open) {
   if (!cls) return '';
   const rows = sheetRows(app, cls, item.moveIds ?? []);
   if (!rows.length) return '';
-  return html`<details class="small" ${open ? 'open' : ''}><summary>整張調課單與前後課表（${rows.length} 筆）</summary>
+  return html`<details class="small sheet-fold" ${open ? 'open' : ''}><summary class="pick-row strong">點開看整張調課單與前後課表（${rows.length} 筆）</summary>
     <div class="scroll"><table class="t stack"><thead><tr><th>單號</th><th>單上科目</th><th>原訂</th><th>改訂</th><th></th></tr></thead>
     <tbody>${rows.map(({ m, tag, from, to }) => html`<tr class="${tag === '有問題' ? 'row-warn' : ''}">
       <td data-label="單號">${sheetLabel(m)}<div class="small muted">${tag}${m.pending ? '・待確認' : m.cancelled ? '・已取消' : ''}</div></td><td data-label="單上科目">${m.subject ?? '—'}</td>

@@ -8,6 +8,8 @@ import { MARK_TYPES, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
 import { movesOf, dismissedNotices, legacyActivityImpact } from './model.js';
 import { openItems, seatName } from './views/overview.js';
 import { fmtDate, periodLabel, readableDates } from './ui.js';
+import { fixTarget } from './views/fixlink.js';
+import { stepOfRoute, setIssueStep } from './flow.js';
 import { calendarBasis } from './dashboard.js';
 
 // 依「要做什麼」分組（設計稿第二份第 23 項）
@@ -48,6 +50,26 @@ const LEVEL_WORD = { reached: '已達 1/3', near: '預警', remind: '提醒', sa
 const onEvent = (a) => Object.keys(MARK_TYPES).some((t) => a.code === `absence_on_${t}`);
 
 /** 跨班時逐班算再合併 */
+/** 每件待處理屬於第幾步（第 10 項）：看它要去哪一頁處理；沒有頁面的依分組 */
+const GROUP_STEP = { slip: 'moves', crosscheck: 'leave', attendance: 'leave', enroll: 'classes', other: 'overview', ready: 'overview' };
+export function issueHref(item) {
+  if (item.href) return item.href;
+  const t = item.check ? fixTarget(item.check, { classId: item.classId }) : null;
+  return t?.href ?? (item.check?.code === 'moves_imported' ? '#/moves' : '#/todo');
+}
+export function issueStep(item) {
+  if (item.check?.code === 'moves_imported') return 'moves';
+  const route = /^#\/([a-z]+)/.exec(issueHref(item))?.[1];
+  return stepOfRoute(route) ?? GROUP_STEP[item.group] ?? 'overview';
+}
+setIssueStep(issueStep);
+/** 未處理項目依步驟分組：Map(step → items) */
+export function openByStep(issues) {
+  const m = new Map();
+  for (const it of issues?.open ?? []) { const k = issueStep(it); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }
+  return m;
+}
+
 export function issuesFor(app, view, result) {
   const list = result.classes ? result.classes.flatMap(({ cls, result: r }) => classIssues(app, cls, r, { prefix: `${cls.name}：` })) : classIssues(app, view, result);
   const open = list.filter((x) => x.status === 'open');

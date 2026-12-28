@@ -51,11 +51,13 @@ function enrollmentCard(app, st) {
   const s = st.student;
   const error = enrollmentError(s);
   const input = (key, label) => html`<label class="field">${label}<input type="date" value="${s[key] ?? ''}" data-action="enroll-field" data-key="${key}" data-student="${s.id}" min="${app.data.semester.startDate}" max="${app.data.semester.endDate}"></label>`;
-  return html`<details class="enroll no-print" ${hasEnrollment(s) ? raw('open') : ''}>
-    <summary class="small">在校期間（轉入、休學、復學）${enrollmentText(s) ? `：${enrollmentText(s)}` : '：全學期'}</summary>
-    <div class="toolbar">${input('enrolledFrom', '轉入日')}${input('suspendFrom', '休學起日')}${input('suspendTo', '休學迄日（復學前一天）')}</div>
-    ${error ? html`<div class="note danger">✕ ${error}</div>` : html`<p class="small muted">有填日期的學生，總節數與缺課只算在校期間；沒填照全學期。</p>`}
-  </details>`;
+  // 第 13 項：設定在校期間是功能，用看得到的按鈕打開，不收在摺疊裡
+  const open = hasEnrollment(s) || app.ui.enrollEdit === s.id;
+  return html`<section class="card enroll no-print">
+    <div class="card-head"><h2>在校期間：${enrollmentText(s) || '全學期'}</h2>${open ? '' : html`<button type="button" class="btn sm" data-action="ui" data-key="enrollEdit" data-value="${s.id}">填轉入／休學日期</button>`}</div>
+    ${open ? html`<div class="toolbar">${input('enrolledFrom', '轉入日')}${input('suspendFrom', '休學起日')}${input('suspendTo', '休學迄日（復學前一天）')}</div>
+    ${error ? html`<div class="note danger">✕ ${error}</div>` : html`<p class="small muted">有填日期的學生，總節數與缺課只算在校期間；沒填照全學期。</p>`}` : ''}
+  </section>`;
 }
 
 /** 手動登記的節次選項：送出前就寫出會不會計入；同一節已有紀錄就顯示原紀錄，勾選＝取代（規則 28、免學習方案 6） */
@@ -150,7 +152,8 @@ export function studentView(app, cls, result, studentId) {
 
     ${tab === 'leave' ? html`<section class="cols">
       <div class="card side no-print">
-        <h2>登記請假</h2>
+        <h2>逐筆登記</h2>
+        <p class="small muted">知道日期與節次時用這裡；要一次補登多天，按右邊「新增請假」在週課表上點。</p>
         <label class="field">日期<input type="date" value="${date}" data-action="ui-input" data-key="absDate" min="${app.data.semester.startDate}" max="${app.data.semester.endDate}"></label>
         <div class="field">節次（勾選；科目依當天實際課表自動對應）
           <div class="stack-2">
@@ -164,7 +167,8 @@ export function studentView(app, cls, result, studentId) {
         <button class="btn primary" data-action="add-absence" data-student="${studentId}" ${slots.length ? '' : 'disabled'}>加入請假紀錄</button>
       </div>
       <div class="card main">
-        <div class="card-head"><h2>請假紀錄（${absences.length}）</h2><span class="small muted">曠課、事假、缺計入 1/3<span class="no-print">・<a href="#/leave">從 Excel 批次貼上 →</a></span></span></div>
+        <div class="card-head"><h2>請假紀錄（${absences.length}）</h2><a class="btn primary no-print" href="#/roll?class=${encodeURIComponent(cls.id)}&student=${encodeURIComponent(studentId)}">新增請假</a></div>
+        <p class="small muted">計入 1/3 的假別：曠課、事假、缺。「新增請假」會打開週課表補登，已選好${seatName(st.student)}、停在最近一週。</p>
         ${absences.length ? leaveList(app, studentId, absences) : html`<div class="empty-state">還沒有請假紀錄。</div>`}
       </div>
     </section>` : ''}
@@ -189,7 +193,7 @@ function leaveList(app, studentId, absences) {
       <span class="small muted">顯示 ${rows.length}／${absences.length} 筆</span>
     </div>
     ${rows.length ? html`<div class="scroll"><table class="t stack abs-list">
-          <thead><tr><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>狀態</th><th class="no-print"></th></tr></thead>
+          <thead><tr><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>計入 1/3</th><th class="no-print"></th></tr></thead>
           ${months.map((m, i) => { const list = rows.filter((a) => a.date.startsWith(m)); const open = isOpen(m, i); return html`<tbody class="abs-month"><tr><td colspan="6" class="td-full"><button class="month-toggle" data-action="abs-month" data-key="${studentId}|${m}" data-value="${open ? '' : '1'}" aria-expanded="${open}"><span class="no-print">${open ? '▾' : '▸'} </span>${Number(m.slice(5))} 月・${list.length} 筆</button></td></tr></tbody>
           <tbody class="${open ? '' : 'collapsed'}">${list.map((a) => leaveRow(app, studentId, a))}</tbody>`; })}
         </table></div>` : html`<div class="empty-state">沒有符合篩選的紀錄。</div>`}`;
@@ -198,6 +202,16 @@ function leaveList(app, studentId, absences) {
 /** 第 5 項：這一節在行事曆上是活動、考試或假日，只註記，算不算照節次規則（狀態欄已寫） */
 const eventNote = (a) => { const names = [...new Set((a.deductions ?? []).map((d) => d.label).filter(Boolean))]; return names.length ? `當天是「${names.join('、')}」` : ''; };
 
+/** 第 12 項：每筆標「計入 1/3」或「不計入」，不計入時寫原因 */
+function countedCell(app, a) {
+  if (a.status === 'counted') {
+    if (a.counted?.[officialOf(app.data)]) return html`<span class="pill warn">計入 1/3</span>`;
+    return a.counted && Object.values(a.counted).some(Boolean) ? html`<span class="pill info">不計入</span><div class="muted">只在參考算法計入</div>` : html`<span class="pill info">不計入</span><div class="muted">當節停課</div>`;
+  }
+  const why = STATUS[a.status] ?? a.status;
+  return html`<span class="pill info">不計入</span>${why ? html`<div class="muted">${String(why).replace(/^不計入（(.+)）$/, '$1')}</div>` : ''}`;
+}
+
 function leaveRow(app, studentId, a) {
   // 「前往這一筆」指到的紀錄：日期（＋節次）相同
   const [date, period] = String(app.ui.stuAt ?? '').split('_');
@@ -205,8 +219,8 @@ function leaveRow(app, studentId, a) {
   return html`<tr ${at ? raw('class="row-focus" tabindex="-1"') : ''}>
             <td class="td-head">${fmtDate(a.date)}${at ? html` <span class="pill info no-print">● 前往的這一筆</span>` : ''}</td><td>${periodLabel(a.period)}</td><td>${a.subject ?? '—'}</td>
             <td>${a.typeLabel ?? a.type}${a.majorEvent ? html` <span class="badge v-safe">重大變故</span>` : ''}${a.status === 'counted' && missingNote(a) ? html`<div class="small muted">${missingNote(a)}</div>` : ''}${eventNote(a) ? html`<div class="small muted">${eventNote(a)}</div>` : ''}</td>
-            <td class="small td-end ${a.status === 'counted' ? '' : 'muted'}">${a.status === 'counted' ? (a.counted?.[officialOf(app.data)] ? '計入' : a.counted && Object.values(a.counted).some(Boolean) ? '計入（僅參考算法）' : '不計入（停課）') : STATUS[a.status] ?? a.status}</td>
-            <td class="no-print td-full">${a.source === '缺曠匯入' || a.source === '週課表補登' ? html`<div class="actions">${a.source === '週課表補登' ? html`<a class="small" href="#/roll">週課表補登 ›</a>` : html`<span class="small muted">來自缺曠檔</span>`}
+            <td class="small td-end" data-label="計入">${countedCell(app, a)}</td>
+            <td class="no-print td-full">${a.source === '缺曠匯入' || a.source === '週課表補登' ? html`<div class="actions">${a.source === '週課表補登' ? html`<a class="small" href="#/roll?class=${encodeURIComponent(app.data.currentClassId ?? '')}&student=${encodeURIComponent(studentId)}">在週課表修改 ›</a>` : html`<span class="small muted">來自缺曠檔</span>`}
               ${a.type === 'personal' ? html`<button class="btn sm" data-action="toggle-major-att" data-student="${studentId}" data-date="${a.date}" data-period="${a.period}">${a.majorEvent ? '取消重大變故' : '標為重大變故'}</button>` : ''}</div>` : html`<div class="actions">
               ${a.type === 'personal' ? html`<button class="btn sm" data-action="toggle-major" data-id="${a.id}">${a.majorEvent ? '取消重大變故' : '標為重大變故'}</button>` : ''}
               <button class="btn sm row-del ${app.ui.confirmDelAbs === a.id ? 'confirm' : ''}" data-action="del-absence" data-id="${a.id}">${app.ui.confirmDelAbs === a.id ? '確定刪除？' : '刪除'}</button></div>`}</td>

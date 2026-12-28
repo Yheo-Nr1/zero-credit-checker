@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { nextTrail, routeKey, backFor, locBar, TRAIL_MAX } from '../app/trail.js';
-import { noteStack, stepHead, nowLine } from '../app/views/shell.js';
+import { noteStack, stepHead, todoButton } from '../app/views/shell.js';
 import { checkCell } from '../app/views/leave.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r/g, '');
@@ -76,8 +76,8 @@ test('第 5 步只核對資料：核對欄寫一致、驗算不一致或待確�
 });
 
 test('待辦只在有事時出現一行（設計稿第 13 項）', () => {
-  assert.equal(String(nowLine('leave', { open: 0 })), '');
-  assert.match(String(nowLine('calendar', { open: 4 })), /還有 4 件要處理/);
+  assert.doesNotMatch(String(todoButton({ open: [] })), / has/);
+  assert.match(String(todoButton({ open: [1, 2, 3, 4] })), /待處理 <b>4<\/b>/);
   assert.doesNotMatch(read('app/main.js'), /nowCard/);
 });
 
@@ -87,7 +87,8 @@ test('同一區提示合成一則、依嚴重度排；頁首最多一顆主要�
   assert.equal(String(noteStack('', '<p class="note info">x</p>')), '<p class="note info">x</p>');
   const head = String(stepHead('moves', '調課單', '說明', '<label class="btn primary">匯入</label>', ['<button class="btn ghost">手動</button>']));
   assert.equal((head.match(/btn primary/g) ?? []).length, 1);
-  assert.match(head, /其他方式 ▾[\s\S]*手動[\s\S]*匯入整個資料夾/);
+  assert.match(head, /<span class="head-more">[\s\S]*手動[\s\S]*匯入整個資料夾/, '第 13 項：其他做法是看得到的按鈕');
+  assert.doesNotMatch(head, /其他方式 ▾|<details/);
 });
 
 test('各步驟頁頁首實際畫出來最多一顆主要按鈕（設計稿第 19 項）', async () => {
@@ -105,7 +106,7 @@ test('各步驟頁頁首實際畫出來最多一顆主要按鈕（設計稿第 1
   for (const [name, page] of Object.entries({ timetable: timetableView(app, view, r), calendar: calendarView(app, view), moves: movesView(app, view, r), leave: leaveView(app, view, r) })) {
     const head = /<div class="page-head">[\s\S]*?<\/div>\s*<\/div>/.exec(String(page))?.[0] ?? '';
     assert.ok((head.match(/class="btn primary"/g) ?? []).length <= 1, `${name} 頁首有兩顆主要按鈕`);
-    assert.match(head, /其他方式 ▾/, name);
+    assert.doesNotMatch(head, /其他方式 ▾|<details/, `${name}：第 13 項不收進下拉`);
   }
 });
 

@@ -77,15 +77,19 @@ export function noteStack(...parts) {
   return raw(`<div class="note-stack">${list.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([x]) => x).join('')}</div>`);
 }
 
-/** 頁首次要做法收進「其他方式 ▾」（設計稿第 19 項）：一頁只有一顆主要按鈕 */
+/** 同一個動作的不同格式（例如下載 PDF／Excel）才收進下拉（第 13 項）；會做事的功能不要用這個 */
 export function moreMenu(items, label = '其他方式') {
   const list = items.filter(Boolean);
   return list.length ? html`<details class="more"><summary class="btn">${label} ▾</summary><div class="pop more-menu">${list}</div></details>` : '';
 }
 
-/** 步驟頁頁首：actions 放這一步最該做的事（主要按鈕）；more 是其他做法，連同「匯入整個資料夾」收進選單 */
+/**
+ * 步驟頁頁首：actions 放這一步最該做的事（主要按鈕）；more 是其他做法。
+ * 第 13 項（通案）：會做事的功能一律是看得到的按鈕，不收進下拉選單；次要做法用 ghost 樣式排在主要按鈕後面。
+ */
 export function stepHead(key, title, desc, actions = '', more = []) {
-  const menu = moreMenu([...more, FOLDER_STEPS.has(key) ? folderButton() : '']);
+  const extra = [...more, FOLDER_STEPS.has(key) ? folderButton() : ''].filter(Boolean);
+  const menu = extra.length ? html`<span class="head-more">${extra}</span>` : '';
   return html`<div class="page-head">
     <div><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}${DONE_WHEN[key] ? html`<p class="small muted step-done">做到這樣就完成：${DONE_WHEN[key]}。</p>` : ''}</div>
     ${actions || menu ? html`<div class="actions no-print">${actions}${menu}</div>` : ''}
@@ -172,10 +176,44 @@ export function nextTask(flow, open = 0, final = null) {
  * 頂端一行待辦（設計稿第 13 項）：只有在有事時出現，待處理頁是唯一的待辦清單。
  * final.ok＝影響結論的事都處理完，剩下的只是可再核對。
  */
-export function nowLine(route, { open = 0, final = null } = {}) {
-  if (!open || route === 'todo') return '';
-  const text = final?.ok ? `還有 ${open} 件要核對（不影響結論）` : `還有 ${open} 件要處理`;
-  return html`<p class="now-line no-print"><span>${final?.ok ? '●' : '!'} ${text}</span><a href="#/todo">看待處理 ›</a></p>`;
+/** 第 10 項：頁首固定「待處理 N」按鈕（儲存狀態旁）：有事橘色、沒事灰色；取代每頁那一行「還有 N 件…」 */
+export function todoButton(issues, open = false) {
+  const n = issues?.open.length ?? 0;
+  return html`<button type="button" class="btn sm todo-btn${n ? ' has' : ''}" data-action="ui-toggle" data-key="todoSide" aria-expanded="${!!open}" aria-haspopup="dialog" title="${n ? `還有 ${n} 件要處理，點開看是哪幾件` : '目前沒有要處理的事'}">待處理 <b>${n}</b></button>`;
+}
+
+/** 第 10 項：點「待處理 N」打開的側邊清單：依步驟分組，每件都能直接跳到那一筆 */
+export function todoSide(issues, { stepOf, hrefOf }) {
+  const open = issues?.open ?? [];
+  const groups = STEPS.map((s) => ({ s, items: open.filter((it) => stepOf(it) === s.key) })).filter((g) => g.items.length);
+  return html`<div class="side-back no-print" data-action="ui-toggle" data-key="todoSide"></div>
+  <aside class="drawer todo-side no-print" role="dialog" aria-modal="true" aria-labelledby="todo-side-title">
+    <header class="todo-side-head"><h2 id="todo-side-title" tabindex="-1">待處理（${open.length} 件）</h2>
+      <button type="button" class="btn sm ghost" data-action="ui-toggle" data-key="todoSide" aria-label="關閉待處理清單">✕</button></header>
+    ${open.length ? groups.map(({ s, items }) => html`<section class="todo-side-group">
+        <h3><span class="num attn" aria-hidden="true">${s.num}</span> ${s.label} <small>${items.length} 件</small></h3>
+        <ul>${items.map((it) => html`<li><a href="${hrefOf(it)}" data-action="todo-side-go">${it.title}${it.detail ? html`<small>${it.detail}</small>` : ''}<span class="go">前往 ›</span></a></li>`)}</ul>
+      </section>`)
+    : html`<p class="muted">目前沒有要處理的事。</p>`}
+    <p class="small"><a href="#/todo" data-action="todo-side-go">看完整待處理頁（含已處理的）›</a></p>
+  </aside>`;
+}
+
+/** 第 10 項：下載報告／總表時還有未處理項目，跳一次確認並列出 */
+export function openAskDialog(app) {
+  const ask = app.ui.openAsk;
+  if (!ask) return '';
+  const shown = ask.list.slice(0, 8);
+  return html`<div class="dialog-back no-print"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="open-ask-title">
+    <header><h2 id="open-ask-title" tabindex="-1">還有 ${ask.list.length} 件沒處理，仍要下載嗎？</h2></header>
+    <div class="body">
+      <ul class="open-ask-list">${shown.map((it) => html`<li>${it.title}</li>`)}${ask.list.length > shown.length ? html`<li class="muted">等 ${ask.list.length} 件</li>` : ''}</ul>
+      <p class="small muted">這些項目可能讓報告的數字還不是最後結果。這次確認後，同樣的資料不會再問。</p>
+    </div>
+    <footer><button type="button" class="btn" data-action="open-ask-no">取消</button>
+      <button type="button" class="btn" data-action="open-ask-list">先去處理</button>
+      <button type="button" class="btn primary" data-action="open-ask-yes">仍要下載</button></footer>
+  </section></div>`;
 }
 
 /** 頂部只用文字寫檢核對象人數；設定在第 1 步（第三批回饋第 03 項） */

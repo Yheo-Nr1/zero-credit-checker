@@ -1,7 +1,7 @@
 // 第三批回饋（docs/交接-2026-12-27-第三批回饋清單.md）的測試案例。資料全部虛構。
 import { studentView } from '../app/views/student.js';
 import { errorHelp, hasHelp } from '../app/errorhelp.js';
-import { nowLine, nextTask, stepHead } from '../app/views/shell.js';
+import { todoButton, nextTask, stepHead } from '../app/views/shell.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statTotal, statRecords, isStatPeriod } from '../src/attendance/index.js';
@@ -269,10 +269,9 @@ test('待辦縮成頂端一行、只在有事時出現；步驟頁標題下寫�
   assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 3).text, /有 3 件待處理/);
   assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 0, { ok: true }).text, /可以定案/);
   assert.match(String(stepHead('timetable', '課表', '說明')), /做到這樣就完成：每班都有課表，學分合計符合規定/);
-  assert.equal(String(nowLine('timetable', { open: 0 })), '');
-  assert.equal(String(nowLine('todo', { open: 3 })), '');
-  assert.match(String(nowLine('leave', { open: 2, final: { ok: true } })), /還有 2 件要核對（不影響結論）[\s\S]*href="#\/todo">看待處理 ›/);
-  assert.match(String(nowLine('leave', { open: 1 })), /! 還有 1 件要處理/);
+  // 第 10 項（v1.19）：每頁那一行改成頁首固定的「待處理 N」按鈕
+  assert.match(String(todoButton({ open: [] })), /class="btn sm todo-btn"[^>]*>待處理 <b>0<\/b>/);
+  assert.match(String(todoButton({ open: [1, 2, 3] })), /todo-btn has[\s\S]*待處理 <b>3<\/b>/);
 });
 
 // ───────── 畫面組合：下一步列、對話框、步驟選單都要在同一次 innerHTML 裡 ─────────

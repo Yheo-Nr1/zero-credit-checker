@@ -14,7 +14,7 @@ import { versionsByDate } from './credits.js';
 import { html, icon, fmtDate, periodLabel, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, joinArrows, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold, seatName } from './views/overview.js';
 import { todoView } from './views/todo.js';
-import { issuesFor, finalStatus } from './issues.js';
+import { issuesFor, finalStatus, issueStep, issueHref } from './issues.js';
 import { askable, sheetKeys, suggestedKeys, causeOf } from './views/mvreview.js';
 import { wipeZone, wipeDialog } from './views/wipe.js';
 import { wipe } from './wipe.js';
@@ -39,7 +39,7 @@ import { rollView, weekModel, fullDiff } from './views/roll.js';
 import { PRESENT, RESET, BRUSHES, overlayOf, baseCodes, cellKey, effectiveCode, sameCode, planBrush, strokeMode, toEvents, undoLast, diffCsv, parseSeats, planCopyWeek, planCopyUntil, rectCells } from './roll.js';
 import { nextTrail, locBar } from './trail.js';
 import { FALLBACK, backTo } from './backto.js';
-import { flowNav, flowMobileButton, stepMenu, prevNextBar, nowLine, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
+import { flowNav, flowMobileButton, stepMenu, prevNextBar, todoButton, todoSide, openAskDialog, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
@@ -299,7 +299,7 @@ function setTheme(v) {
 }
 
 /** 頂部（DESIGN.md §3）：第一列品牌、目前班級、0 學分檢核對象、儲存狀態、配色、計算設定；第二列流程導覽列（手機改成步驟選單按鈕） */
-function nav(route, flow) {
+function nav(route, flow, issues) {
   // 學生頁、單科頁的步驟標在進來的那一步（第 5 步點進來就還在第 5 步）
   const cur = ['student', 'subject'].includes(route) && stepOfRoute(app.ui.from?.name) === 'leave' ? 'leave' : stepOfRoute(route);
   const viewing = app.ui.cross && crossRoute(route) ? rangeName(app.data, app.ui) : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
@@ -311,6 +311,7 @@ function nav(route, flow) {
       ${scopeText(app.data)}
       <span class="spacer"></span>
       <span class="save-wrap ${saveQuiet() ? 'quiet' : ''}">${saveStatus()}${app.ui.folderPop && app.mode === 'folder' ? folderPopover(app, lastSavedAt()) : ''}</span>
+      ${todoButton(issues, app.ui.todoSide)}
       ${app.mode === 'demo' ? html`<button class="btn sm leave-demo" data-action="goto-setup">${icon('exit', 16)} 離開範例，回開始頁</button>` : ''}
       <a href="#/settings" data-nav="root" class="btn sm top-settings ${route === 'settings' ? 'on' : ''}" aria-current="${route === 'settings' ? 'page' : 'false'}">${icon('gear', 16)} 設定</a>
       <span class="top-menu">${flowMobileButton(flow, cur, app.ui.stepMenu)}</span>
@@ -494,20 +495,22 @@ function render() {
   const focus = captureFocus();
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
-  root.innerHTML = slotSpacing(String(nav(r.name, flow)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
+  root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
-    + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
+    + String(reportPickView(app)) + String(movesAskDialog(app)) + String(openAskDialog(app))
+    + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : ''));
-  // 位置列在最上面（學生頁、科目頁、待處理頁自己畫）；有待辦時接一行「還有 N 件…」（設計稿第 7、13 項）
+  // 位置列在最上面（學生頁、科目頁、待處理頁自己畫）；待辦改由頁首「待處理 N」按鈕（第 10 項），頁內不再加一行
   // 復原列放在位置列下面、只畫一次（設計稿第二份第 20 項）
   const pageEl = root.querySelector('.page');
   const undo = String(undoBar(app));
   if (pageEl) {
     if (!pageEl.querySelector('.crumbs.loc')) pageEl.insertAdjacentHTML('afterbegin', String(pageLoc(r.name)));
     const loc = pageEl.querySelector('.crumbs.loc');
-    loc?.insertAdjacentHTML('afterend', joinArrows(String(nowLine(r.name, { open: issues?.open.length ?? 0, final })) + undo));
+    if (undo) loc?.insertAdjacentHTML('afterend', joinArrows(undo));
   } else if (undo) root.querySelector('.nav')?.insertAdjacentHTML('afterend', joinArrows(undo));
   app.ui.here = { hash: location.hash, label: hereLabel(r) };
+  app.lastIssues = issues;
   window.scrollTo(0, y);
   const dlg = document.querySelector('.dialog > .body');
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
@@ -796,6 +799,27 @@ function confirmMoves(el) {
   askMoves(el.dataset.action, { ...el.dataset });
   return false;
 }
+/** 第 10 項：下載報告／總表前，還有未處理項目就跳一次確認並列出（同一份資料確認過不再問） */
+function confirmOpen(el) {
+  const list = app.lastIssues?.open ?? [];
+  if (!list.length || app.ui.openAck === app.rev) return true;
+  app.ui.openAsk = { list, data: { ...el.dataset }, at: Date.now() };
+  render();
+  document.getElementById('open-ask-title')?.focus();
+  return false;
+}
+function answerOpen(e) {
+  const ask = app.ui.openAsk;
+  if (!ask || e.detail > 1 || Date.now() - ask.at < 600) return;
+  app.ui.openAsk = null;
+  app.ui.openAck = app.rev;
+  render();
+  const next = document.createElement('button');
+  Object.assign(next.dataset, ask.data);
+  root.appendChild(next);
+  next.click();
+  next.remove();
+}
 /** 確認框按「確認」：記下確認，再接著做原本要做的下載 */
 function answerMoves(e) {
   const ask = app.ui.movesAsk;
@@ -891,6 +915,10 @@ root.addEventListener('click', async (e) => {
       case 'closing-notice-ok': change((data) => { delete data.settings.closingNotice; }); break;
       case 'moves-confirm': askMoves(); break;
       case 'moves-ask-yes': answerMoves(e); break;
+      case 'open-ask-yes': answerOpen(e); break;
+      case 'open-ask-no': app.ui.openAsk = null; render(); break;
+      case 'open-ask-list': app.ui.openAsk = null; app.ui.todoSide = true; render(); document.getElementById('todo-side-title')?.focus(); break;
+      case 'todo-side-go': app.ui.todoSide = false; if (t.getAttribute('href') === location.hash) render(); break;
       case 'moves-ask-no': app.ui.movesAsk = null; if (t.getAttribute('href') === location.hash || !t.getAttribute('href')) render(); break;
       case 'moves-revoke': change((data) => { data.settings.movesConfirmed = null; }); toast('已撤銷確認'); break;
       case 'sel-abs': app.ui.selAbs = app.ui.selAbs === d.id ? '' : d.id; render(); break;
@@ -1290,7 +1318,7 @@ root.addEventListener('click', async (e) => {
 
       // 證據報告
       case 'report': {
-        if (!officialOnly() || !confirmMoves(t)) break;
+        if (!officialOnly() || !confirmMoves(t) || !confirmOpen(t)) break;
         const result = compute(app.data, c, app.rev);
         try {
           const out = subjectReport(app.data, c, result, d.student, d.subject, undefined, { mode: reportModeOf(app) });
@@ -1300,7 +1328,7 @@ root.addEventListener('click', async (e) => {
         break;
       }
       case 'report-bundle': {
-        if (!officialOnly() || !confirmMoves(t)) break;
+        if (!officialOnly() || !confirmMoves(t) || !confirmOpen(t)) break;
         const result = compute(app.data, c, app.rev);
         downloadBundle(c, result, d.scope, d.student, ['docx', 'xlsx'], undefined);
         break;
@@ -1308,7 +1336,7 @@ root.addEventListener('click', async (e) => {
 
       // 缺課達 1/3 總表（每生或全班）
       case 'report-summary': {
-        if (!confirmMoves(t)) break;
+        if (!confirmMoves(t) || !confirmOpen(t)) break;
         const result = compute(app.data, c, app.rev);
         try {
           const out = summaryReport(app.data, c, result, d.scope === 'student' ? d.student : undefined, { mode: reportModeOf(app) });
@@ -1326,7 +1354,7 @@ root.addEventListener('click', async (e) => {
       case 'pick-mode': app.ui.pickMode = d.value; app.ui.pickModeSet = true; render(); break;
       case 'pick-all': change((data) => { data.settings.reportSections = d.value === '1' ? REPORT_SECTIONS.map((x) => x.key) : []; }); break;
       case 'pick-download': {
-        if (!officialOnly() || !confirmMoves(t)) break;
+        if (!officialOnly() || !confirmMoves(t) || !confirmOpen(t)) break;
         const p = app.ui.pick;
         const kinds = [app.ui.pickWord !== false ? 'docx' : null, app.ui.pickExcel !== false ? 'xlsx' : null].filter(Boolean);
         const sections = pickedSections(app);
