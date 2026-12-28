@@ -44,7 +44,7 @@ const nameOf = (r) => `${r.className}${r.sheetId ? `・${sheetLabel(r) || r.shee
 export function reviewBlock(mv, need, total, confirmed, previous = []) {
   const prevSheets = [...new Set(mv.rows.filter((r) => previous.includes(r.sheetId)).map(sheetKeyOf))];
   const group = ([cause, title]) => {
-    const rows = need.filter((r) => causeOf(r) === cause);
+    const rows = need.filter((r) => causeOf(r) === cause).sort((a, b) => Number(!!b.tracked) - Number(!!a.tracked));   // 檢核班級排前面（設計稿第二份第 27 項）
     if (!rows.length) return '';
     const can = rows.filter(askable);
     return html`<section class="mv-group" aria-label="${title}">
@@ -58,7 +58,8 @@ export function reviewBlock(mv, need, total, confirmed, previous = []) {
         ${list.some((r) => r.versionHint) ? html`<button type="button" class="btn sm" data-action="mv-prev" data-sheet="${list[0].sheetId}">改用前一版課表比對</button>` : ''}
       </li>`; })}</ul></section>`;
   };
-  return html`<p class="note info">● 程式已自動判斷 ${total - need.length} 筆，真正需要你看的 ${need.length} 筆。</p>
+  const mineN = need.filter((r) => r.tracked).length;
+  return html`<p class="note info">● 程式已自動判斷 ${total - need.length} 筆，真正需要你看的 ${need.length} 筆${need.length ? `（檢核的班 ${mineN} 筆${mineN ? '，排在最前面' : ''}）` : ''}。</p>
     ${CAUSES.map(group)}
     ${prevSheets.length ? html`<p class="note info">● 有 ${prevSheets.length} 張單改用前一版課表比對。${previous.map((id) => html`<button type="button" class="btn sm" data-action="mv-prev" data-sheet="${id}">改回原版本（${sheetLabel({ sheetId: id }) || id}）</button> `)}</p>` : ''}
     ${pairBlock(mv, confirmed)}`;

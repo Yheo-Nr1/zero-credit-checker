@@ -234,6 +234,26 @@ export function applyTimetableFiles(data, files, chosenKeys, options = {}) {
 }
 
 /** 多份課表的預覽：在資料副本上依序試套，回傳每份（照原順序）各班會怎麼處理 */
+/**
+ * 一份課表匯入後，各班從哪天起用（設計稿第二份第 25 項：發布日和各班起用日分開寫，和實際套用一致）。
+ * 已匯入過、要填日期、同日內容不同的班不算。
+ * @returns {Array<{ at: string, n: number, opening: boolean, remark: boolean, first: boolean }>} 依日期排
+ */
+export function startDaySummary(plan, semester = null) {
+  const opening = semester?.startDate || '';
+  const groups = new Map();
+  for (const p of plan) {
+    if (p.duplicate || p.status === 'needdate' || p.status === 'conflict') continue;
+    const at = p.at || opening;
+    const remark = !!p.tc?.version?.startsFromRemark && p.startDate === p.tc.version.startDate && at !== opening;
+    const key = `${at}|${remark}`;
+    const g = groups.get(key) ?? groups.set(key, { at, n: 0, opening: !!opening && at === opening, remark, first: true }).get(key);
+    g.n++;
+    if (p.status !== 'first') g.first = false;
+  }
+  return [...groups.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+
 export function planTimetableFiles(data, files, chosenKeys, options = {}) {
   const semester = options.semester ?? null;
   const copy = structuredClone(data);

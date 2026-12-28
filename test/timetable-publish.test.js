@@ -122,15 +122,15 @@ test('舊版網站先匯了最後一版的資料：重新匯入後開學版回�
   assert.deepEqual(shape(d).甲, EXPECT.甲);
 });
 
-test('備註和檔名都沒有日期、班級已有版本：要先填生效日，不默默跳過；填了就新增', () => {
+test('備註和檔名都沒有日期、班級已有版本：要先填發布日，不默默跳過；填了就新增', () => {
   const d = data();
   imp(d, V1());
   const next = () => file('新課表.docx', ['甲', '數學'], ['己', '公民']);
   assert.deepEqual(planTimetableImport(d, next(), SEM).map((p) => p.status), ['needdate', 'first']);
   const html = view(d, next());
-  assert.match(html, /備註和檔名都沒有日期：1 班已經有課表，填了生效日才能套用/);
+  assert.match(html, /備註和檔名都沒有日期：1 班已經有課表，填了發布日才能套用/);
   assert.match(html, /data-action="tt-apply" disabled/);
-  assert.match(html, /套用：請先填生效日/);
+  assert.match(html, /套用：請先填發布日/);
   const filled = view(d, next(), { impTtFrom: '2026-10-05' });
   assert.doesNotMatch(filled, /data-action="tt-apply" disabled/);
   assert.equal(imp(d, next(), { from: '2026-10-05' }).versions, 2);

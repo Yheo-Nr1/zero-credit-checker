@@ -99,10 +99,11 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     : verdicts?.heldSubjects ? { state: 'attn', summary: `${verdicts.heldSubjects} 科暫停判定` }
     : { state: 'info', summary: verdicts ? (verdicts.students ? `已達 ${verdicts.students} 人` : '沒有已達') : '可以檢核' };   // 結果類資訊用中性樣式
 
-  // 第 4、5 步：和待處理頁讀同一份清單
+  // 第 4、5 步：和待處理頁讀同一份清單（分組見 app/issues.js GROUPS；調課單、驗算以外的都算第 5 步）
+  const LEAVE_GROUPS = ['ready', 'attendance', 'enroll', 'other'];
   const slips = issues?.open.filter((x) => x.group === 'slip').length ?? 0;
   if (slips) st.moves = { state: 'attn', summary: `${slips} 件待處理` };
-  const roster = issues?.open.filter((x) => x.group === 'roster' && x.students.size && !x.id.endsWith(':ready|moves_imported')).length ?? 0;
+  const roster = issues?.open.filter((x) => LEAVE_GROUPS.includes(x.group) && x.students.size && !x.id.endsWith(':ready|moves_imported')).length ?? 0;
   if (roster && ['done', 'info'].includes(st.leave.state)) st.leave = { state: 'attn', summary: `${roster} 件待處理` };
 
   if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: `${issues.open.length} 件待處理` };

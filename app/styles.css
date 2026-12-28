@@ -1146,6 +1146,15 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .ov-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; min-height: 36px; text-align: left; text-decoration: underline; }
 .ov-line { display: flex; flex-wrap: wrap; gap: 4px 10px; min-height: 36px; align-items: center; color: inherit; border-bottom: 1px dashed var(--line); text-decoration: none; }
 .ov-line::after { content: '›'; margin-left: auto; color: var(--muted); }
+a.ov-line { flex-direction: column; flex-wrap: nowrap; gap: 2px; min-height: 44px; align-items: stretch; justify-content: center; padding: 6px 0; }
+a.ov-line::after { content: none; }
+/* 第一行：科目＋關鍵數字（設計稿第二份第 34 項）；第二行明細，數字不拆行 */
+.ov-line .ov-top { display: flex; align-items: baseline; gap: 8px; }
+.ov-line .ov-key { margin-left: auto; white-space: nowrap; font-weight: 700; }
+.ov-line.danger .ov-key { color: var(--danger-text); }
+.ov-line.warn .ov-key { color: var(--warn); }
+.ov-line .ov-detail { color: var(--muted); }
+.nw { white-space: nowrap; }
 .ov-line.danger b { color: var(--danger-text); }
 .ov-line.warn b { color: var(--warn); }
 .ov-bar { display: grid; grid-template-columns: minmax(7em, max-content) 1fr max-content; gap: 8px; align-items: center; min-height: 36px; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 2px 0; font: inherit; color: inherit; cursor: pointer; text-align: left; width: 100%; }

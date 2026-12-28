@@ -26,12 +26,18 @@ export function coverageNote(app, classes, today) {
   return html`<p class="note ${stale ? 'warn' : 'info'}">${stale ? '!' : '●'} 缺曠紀錄到 ${same ? fmtDate(list[0].through, false) : list.map((x) => `${x.name} ${x.through ? fmtDate(x.through, false) : '（沒有匯入）'}`).join('、')}${stale ? '，超過一週沒有匯入新的缺曠' : ''}；${tail}</p>`;
 }
 
+/**
+ * 調課單匯入到哪一張（設計稿第二份第 32 項）：先講匯入到哪天發的單，再講其中最晚調到哪天，
+ * 不說「某天以前的調課都已算進去」（那天之前的單如果漏匯，這句話就不對）。
+ */
 export function moveNoteText({ count, appliedThrough, latestIssued, unknown, pending }) {
   if (!count) return '目前沒有調課紀錄。';
-  const issued = latestIssued ? `（最新調課單 ${fmtDate(latestIssued, false)} 發出）` : '（沒有發單日資料）';
-  if (unknown) return `還不能判斷調課反映到哪一天，請檢查學期日期與課表${issued}`;
+  const head = latestIssued ? `調課單已匯入到 ${fmtDate(latestIssued, false)} 發的那一張` : '';
   const waiting = pending ? `；另有 ${pending} 筆待確認，還沒算進去` : '';
-  return `${appliedThrough ? `${fmtDate(appliedThrough, false)} 以前的調課都已算進去` : '還沒有已套用的調課'}${issued}${waiting}`;
+  if (unknown) return `${head ? `${head}；` : ''}還不能判斷調課調到哪一天，請檢查學期日期與課表`;
+  if (!appliedThrough) return `${head ? `${head}（還沒有已套用的調課）` : '還沒有已套用的調課（沒有發單日資料）'}${waiting}`;
+  const latest = fmtDate(appliedThrough, false);
+  return `${head ? `${head}（其中最晚調到 ${latest}）` : `已套用的調課最晚調到 ${latest}（沒有發單日資料）`}${waiting}`;
 }
 
 /** 調課單頁、檢核結果、儀表板同一個數字（第三批回饋第 14 項）：一律看全部檢核班級 */

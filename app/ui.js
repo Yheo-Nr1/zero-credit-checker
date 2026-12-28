@@ -202,6 +202,9 @@ export function freshUi() {
 
 /** 換整份資料時保留的顯示偏好（不指向任何一筆資料）；其餘暫存（預覽、表單、草稿、日期、選取）一律清掉 */
 const UI_PREFS = ['mode', 'variant', 'overviewView', 'mobileView', 'onlyAlerts', 'pickMode', 'pickModeSet', 'pickWord', 'pickExcel', 'attSort', 'attDir'];
+/** 連結、按鈕結尾的「›」和前一個字黏在一起，不會單獨掉到下一行（設計稿第二份第 36 項） */
+export const joinArrows = (markup) => markup.replace(/ ›(?=\s*<\/(?:a|button)>)/g, '\u00a0›');
+
 export function resetUi(ui = {}) {
   const out = freshUi();
   for (const k of UI_PREFS) if (k in ui) out[k] = ui[k];

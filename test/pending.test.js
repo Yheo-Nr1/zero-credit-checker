@@ -64,7 +64,7 @@ test('清單：錯誤只有修改／刪除，提醒多「確認」；點開看�
   const items = openItems(app, view, result, result.students);
   app.ui.pendOpen = pendKey(items[0]);
   const page = String(todoView(app, view, result));
-  assert.match(page, /缺曠與修課名單/);
+  assert.match(page, /其他要核對/);   // 設計稿第二份第 23 項：依要做的事分組
   assert.equal((page.match(/data-action="pend-ack"/g) ?? []).length, 1);
   assert.match(page, /class="pend-detail small"/);
   assert.match(page, /暫停判定，處理後才顯示/);

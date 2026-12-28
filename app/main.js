@@ -11,7 +11,7 @@ import { applyTimetableImport, applyCalendarImport, calendarImportChanges, confi
 import { demoData } from './demo.js';
 import { watchForUpdate } from './update.js';
 import { versionsByDate } from './credits.js';
-import { html, icon, fmtDate, periodLabel, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
+import { html, icon, fmtDate, periodLabel, todayIso, verdictView, officialOf, reportModeOf, freshUi, resetUi, joinArrows, saveFocus, findFocus, focusablesIn, initialFocusIn, tabTarget } from './ui.js';
 import { overviewView, isClassHold, seatName } from './views/overview.js';
 import { todoView } from './views/todo.js';
 import { issuesFor, finalStatus } from './issues.js';
@@ -38,7 +38,7 @@ import { leaveView } from './views/leave.js';
 import { rollView, weekModel, fullDiff } from './views/roll.js';
 import { PRESENT, RESET, BRUSHES, overlayOf, baseCodes, cellKey, effectiveCode, sameCode, planBrush, strokeMode, toEvents, undoLast, diffCsv, parseSeats, planCopyWeek, planCopyUntil, rectCells } from './roll.js';
 import { nextTrail, locBar } from './trail.js';
-import { FALLBACK } from './backto.js';
+import { FALLBACK, backTo } from './backto.js';
 import { flowNav, flowMobileButton, stepMenu, prevNextBar, nowLine, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
@@ -271,7 +271,8 @@ function saveQuiet() {
 const wide = (text) => html`<span class="tab-long">${text}</span>`;
 function saveStatus() {
   if (app.mode === 'demo') return html``;   // 下方黃色提示已寫明不存檔，頂端列的位置留給「離開範例」
-  if (app.mode === 'manual') return html`<span id="save-status" class="actions"><span class="pill ${app.manualDirty ? 'warn' : 'ok'}"><span>${app.manualDirty ? html`! ${wide('手動存檔：')}${app.manualDirty} 項${wide('修改尚')}未下載` : html`✓ 已下載${wide('最新存檔')}`}</span></span><button class="btn sm" data-action="manual-download">${icon('download', 16)} <span>下載${wide('存檔')}</span></button></span>`;
+  // 手動模式還沒改過也沒下載過：寫「還沒有修改」，不說「已下載」（設計稿第二份第 35 項）
+  if (app.mode === 'manual') return html`<span id="save-status" class="actions"><span class="pill ${app.manualDirty ? 'warn' : app.manualDownloaded ? 'ok' : 'info'}"><span>${app.manualDirty ? html`! ${wide('手動存檔：')}${app.manualDirty} 項${wide('修改尚')}未下載` : app.manualDownloaded ? html`✓ 已下載${wide('最新存檔')}` : '還沒有修改'}</span></span><button class="btn sm" data-action="manual-download">${icon('download', 16)} <span>下載${wide('存檔')}</span></button></span>`;
   const s = app.save;
   const name = app.store?.name ?? '';
   if (s.state === 'saving' || s.state === 'pending') return html`<span id="save-status" class="pill info">● 儲存中…</span>`;
@@ -355,6 +356,9 @@ function render() {
     document.title = '0 學分檢核小幫手'; return;
   }
   if (r.name === 'import') { location.replace('#/classes'); return; }   // 舊「匯入資料」頁已取消：入口分散到各步驟
+  // 常見的舊名稱轉到現在對應的頁（設計稿第二份第 24 項）
+  if (ROUTE_ALIAS[r.name]) { location.replace(`#/${ROUTE_ALIAS[r.name]}`); return; }
+  if (r.name !== 'classes') delete app.ui.clsFirst;   // 下次進第 1 步重新排：要檢核的班在前
   if (['student', 'subject'].includes(r.name) && r.query.get('class')) {
     // 跨班總覽點進來：切到該生所在班級（返回總覽時仍是跨班）
     const id = r.query.get('class');
@@ -457,7 +461,7 @@ function render() {
     case 'roll': body = rollView(app, view, ready ? result : null); break;
     case 'settings': body = settingsView(app, view, ready ? result : null); break;
     case 'classes': body = classesView(app); break;
-    default: body = needs('找不到這個頁面');
+    default: body = notFound(backTo(app));
   }
   if (!verdicts && ready && !app.ui.cross) verdicts = countVerdicts(result);
   const issues = ready && !app.ui.cross ? issuesFor(app, view, result) : null;
@@ -468,16 +472,19 @@ function render() {
   const focus = captureFocus();
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
-  root.innerHTML = slotSpacing(String(nav(r.name, flow)) + String(undoBar(app)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
+  root.innerHTML = slotSpacing(String(nav(r.name, flow)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(movesAskDialog(app)) + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : ''));
   // 位置列在最上面（學生頁、科目頁、待處理頁自己畫）；有待辦時接一行「還有 N 件…」（設計稿第 7、13 項）
+  // 復原列放在位置列下面、只畫一次（設計稿第二份第 20 項）
   const pageEl = root.querySelector('.page');
+  const undo = String(undoBar(app));
   if (pageEl) {
     if (!pageEl.querySelector('.crumbs.loc')) pageEl.insertAdjacentHTML('afterbegin', String(pageLoc(r.name)));
-    pageEl.querySelector('.crumbs.loc')?.insertAdjacentHTML('afterend', String(nowLine(r.name, { open: issues?.open.length ?? 0, final })));
-  }
+    const loc = pageEl.querySelector('.crumbs.loc');
+    loc?.insertAdjacentHTML('afterend', String(nowLine(r.name, { open: issues?.open.length ?? 0, final })) + undo);
+  } else if (undo) root.querySelector('.nav')?.insertAdjacentHTML('afterend', undo);
   app.ui.here = { hash: location.hash, label: hereLabel(r) };
   window.scrollTo(0, y);
   const dlg = document.querySelector('.dialog > .body');
@@ -485,11 +492,19 @@ function render() {
   keepRollList(rollScroll);
   restoreFocus(focus);
   paintProblem();
-  const page = ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
+  const page = !KNOWN_ROUTES.includes(r.name) ? '找不到這個頁面' : ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', settings: '計算設定與備份', classes: '班級與學生' })[r.name] ?? '';
   document.title = `${page}・0 學分檢核小幫手`;
 }
 
 const PAGE_NAMES = { todo: '待處理', overview: '檢核結果', roll: '週課表補登', settings: '計算設定與備份' };
+const KNOWN_ROUTES = ['todo', 'overview', 'student', 'subject', 'timetable', 'calendar', 'moves', 'leave', 'roll', 'settings', 'classes'];
+const ROUTE_ALIAS = { semester: 'calendar', term: 'calendar', absences: 'leave', attendance: 'leave', results: 'overview', check: 'overview' };
+/** 不存在的網址：有名字的頁面、回得去的按鈕（設計稿第二份第 24 項） */
+function notFound(back) {
+  return html`<div class="page">${locBar(back, ['找不到這個頁面'])}
+    <div class="card empty-state"><h2>找不到這個頁面</h2><p>網址可能打錯，或是舊版的連結。</p>
+    <div class="actions"><a class="btn primary" href="#/overview" data-nav="root">回檢核結果</a>${back && back.hash !== '#/overview' ? html` <a class="btn" href="${back.hash}" data-nav="back">回上一頁</a>` : ''}</div></div></div>`;
+}
 /** 其他頁的位置列：有上一頁就「‹ 回上一頁」；從步驟條進來的步驟頁寫「第 n 步，共 6 步」 */
 function pageLoc(name) {
   const step = STEPS.find((s) => s.key === name);
@@ -672,17 +687,18 @@ function toast(msg) {
   const el = document.createElement('div');
   el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
   document.body.appendChild(el);
-  // 對話框開著時放在標題列下方，不蓋住右上角的 ✕（排版完成後才量得到）
+  // 對話框開著時放在標題列下方，不蓋住右上角的 ✕；平常放在頂端導覽（含步驟條）下方，不遮住步驟條（設計稿第二份第 28 項）
   setTimeout(() => {
-    const head = document.querySelector('.dialog-back .dialog > header');
-    if (head) { el.style.top = `${head.getBoundingClientRect().bottom + 8}px`; el.style.bottom = 'auto'; }
+    const head = document.querySelector('.dialog-back .dialog > header') ?? document.querySelector('.nav');
+    if (head) { el.style.top = `${Math.max(12, head.getBoundingClientRect().bottom + 8)}px`; el.style.bottom = 'auto'; }
   });
   setTimeout(() => el.remove(), Math.max(3000, msg.length * 100));
 }
 
 // ---------- 事件 ----------
 /** 「11/28（六） 第 1 節」併成「11/28（六）第 1 節」（第三批回饋規則 21） */
-const slotSpacing = (markup) => markup.replace(/） 第 /g, '）第 ');
+const slotSpacing = (markup) => joinArrows(markup.replace(/） 第 /g, '）第 '));
+
 const val = (id) => document.getElementById(id)?.value ?? '';
 const checkedValue = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
 /** 手動新增的欄位：記下選擇，只更新欄位旁的說明與送出鈕（不整頁重畫、不捲動） */
@@ -874,8 +890,8 @@ root.addEventListener('click', async (e) => {
       case 'use-recalled': await useFolder(app.recalled, { fresh: app.mode === 'demo' }); break;
       case 'regrant': if (await app.store.ensurePermission(true)) { await app.saver.flush(); } break;
       case 'manual-new': if (!(await okToSwitchSource('manual-new'))) break;
-        app.data = emptyData(); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.rev++; location.hash = '#/classes'; render(); break;
-      case 'manual-download': downloadData(app.data, { appVersion: ENGINE_VERSION }); app.manualDirty = 0; render(); break;
+        app.data = emptyData(); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.manualDownloaded = false; app.rev++; location.hash = '#/classes'; render(); break;
+      case 'manual-download': downloadData(app.data, { appVersion: ENGINE_VERSION }); app.manualDirty = 0; app.manualDownloaded = true; render(); break;
       case 'export-backup': downloadData(app.data, { filename: `0學分資料-備份-${todayIso()}.json`, appVersion: ENGINE_VERSION }); break;
 
       // 學生頁
@@ -1674,8 +1690,10 @@ document.addEventListener('keydown', (e) => {
 function closeImport() {
   const next = app.ui.imp?.next;
   app.ui.imp = {}; app.ui.impTtClasses = null; app.ui.impTtFrom = ''; app.ui.impMvConfirm = []; app.ui.impMvRestore = []; app.ui.mvFilter = ''; app.ui.impIcsAccept = []; app.ui.impIcsDrop = [];
-  if (next) { const names = []; for (let n = next; n; n = n.next) names.push(KIND_NAME[n.kind]); toast(`已取消；${names.join('、')}也沒有匯入${finishImportBatch()}`); }
-  else finishImportBatch();   // 前一種已套用、這一種取消：照樣列出新增的
+  // 前一種已套用、這一種取消：照樣列出新增的；結果放到前一種的復原列
+  const note = finishImportBatch();
+  if (note && app.ui.undo?.rev === app.rev) app.ui.undo.notes = [...(app.ui.undo.notes ?? []), note];
+  if (next) { const names = []; for (let n = next; n; n = n.next) names.push(KIND_NAME[n.kind]); toast(`已取消；${names.join('、')}也沒有匯入`); }
   render();
 }
 
@@ -1833,7 +1851,7 @@ root.addEventListener('change', async (e) => {
         const f = t.files?.[0]; if (!f) return;
         t.value = '';
         if (!(await okToSwitchSource('manual-open'))) return;
-        try { app.data = loadData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.rev++; location.hash = '#/overview'; render(); }
+        try { app.data = loadData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.manualDirty = 0; app.manualDownloaded = false; app.rev++; location.hash = '#/overview'; render(); }
         catch (err) { problem(err.message); } break;
       }
       case 'import-file': { const files = [...(t.files ?? [])]; t.value = ''; app.ui.folderPop = false; await readImport(d.kind, files); break; }
@@ -1958,9 +1976,15 @@ function finishImportBatch() {
   const after = levelSnapshot(app.data, app.rev, app.ui.variant);
   if (!after.size) return '';   // 還不能計算（沒有學期、課表）
   const changes = newlyFlagged(before, after);
-  if (!changes.list.length) return noChangeText(changes);
+  if (!changes.list.length) return changes.held ? { tone: 'warn', text: noChangeText(changes), href: '#/todo', link: '看待處理' } : { tone: 'info', text: noChangeText(changes) };
   app.ui.imp = { changes };
-  return '';
+  return null;
+}
+/** 整批結束的結果放到復原列（設計稿第二份第 28、29 項） */
+function addBatchNote(undo, next) {
+  if (next) return;
+  const note = finishImportBatch();
+  if (note) undo.notes = [...(undo.notes ?? []), note];
 }
 /** 排在後面的檔案：接著開它的預覽 */
 async function nextImport(next) {
@@ -2184,10 +2208,17 @@ function applyMoves() {
   markBeforeImport();
   let n;
   const undo = applyUndoable((data) => { n = applyMovesBatch(data, mv, app.ui.impMvConfirm ?? [], app.ui.impMvRestore ?? [], { dropMissing: !!app.ui.impMvDropMissing }); });
-  undo.label = `已套用 ${n.applied} 筆調課${n.pending ? `，${n.pending} 筆待確認` : ''}`;
+  undo.label = `已套用 ${n.applied} 筆調課${n.cleaned ? `，清掉先前記錯班或重複的 ${n.cleaned} 筆` : ''}${n.dropped ? `，刪除更正單上已沒有的 ${n.dropped} 筆` : ''}${n.skippedDeleted ? `，${n.skippedDeleted} 筆先前刪除過沒有加回` : ''}`;
   app.ui.imp = {};
   const leftover = [...new Set(mv.files.flatMap((f) => f.preview.sheets.map((s) => s.classKey)))].reduce((k, ck) => k + leftoverMovesOf(app.data, ck).length, 0);
-  (mv.failed.length || mv.unmatched.length ? problem : toast)(`${mv.failed.length ? `注意：${mv.failed.length} 個檔案讀不了，沒有匯入。` : ''}${mv.unmatched.length ? `注意：${mv.unmatched.length} 張調課單對不到課表，沒有套用。` : ''}已套用 ${n.applied} 筆調課${n.pending ? `；${n.pending} 筆簡稱不符或單據有疑慮（刪除線、可能取消、換課對不上），存成「待確認」，確認前不套用` : ''}${n.cleaned ? `；清掉先前記錯班或重複的 ${n.cleaned} 筆` : ''}${n.dropped ? `；刪除更正單上已沒有的 ${n.dropped} 筆` : ''}${leftover ? `；注意：${leftover} 節同節多課可能是舊調課沒作廢，請到「調課單」確認` : ''}${n.skippedDeleted ? `；${n.skippedDeleted} 筆先前刪除過，沒有加回` : ''}${next ? '' : finishImportBatch()}`);
+  undo.notes = [
+    ...(n.pending ? [{ tone: 'warn', text: `${n.pending} 筆待確認（確認前不套用）`, href: '#/moves', link: '看待確認' }] : []),
+    ...(leftover ? [{ tone: 'warn', text: `${leftover} 節同節多課，可能是舊調課沒作廢`, href: '#/moves', link: '到調課單' }] : []),
+  ];
+  addBatchNote(undo, next);
+  const skipped = [mv.failed.length ? `${mv.failed.length} 個檔案讀不了，沒有匯入。` : '', mv.unmatched.length ? `${mv.unmatched.length} 張調課單對不到課表，沒有套用。` : ''].join('');
+  if (skipped) problem(skipped + `其他的已套用 ${n.applied} 筆調課。`);
+  else toast(`已套用 ${n.applied} 筆調課`);
   continueImport(next);
 }
 
@@ -2207,7 +2238,6 @@ function applyAttendance() {
     out = applyAttendanceBatch(data, items);
     for (const x of keep) confirmSameName(data, x, typedNames[x.fixKey]);
   });
-  undo.label = `已匯入缺曠檔${left ? `（另有 ${left} 個檔案沒有匯入）` : ''}`;
   app.ui.imp = {}; app.ui.attSel = null;
   const kept = live.length === 1 ? live[0].summary.plan.reduce((n, p) => n + p.kept, 0) : 0;
   const cleared = live.reduce((n, x) => n + x.summary.plan.reduce((m, p) => m + p.cleared, 0), 0);
@@ -2215,7 +2245,14 @@ function applyAttendance() {
   // 清掉的範圍外紀錄也算在取代、移除裡，訊息分開講才不會重複
   const inRange = out.replaced - cleared;
   const gone = out.removed - cleared;
-  (left ? problem : toast)(`${left ? `注意：${left} 個檔案沒有匯入。` : ''}${live.length === 1 ? `已匯入缺曠：對到名單 ${live[0].summary.matched} 人` : `已匯入 ${out.files} 個缺曠檔`}；新增 ${added} 筆${inRange ? `，同日期範圍的舊紀錄 ${inRange} 筆改用新檔${gone ? `（其中 ${gone} 筆新檔沒有、已移除）` : ''}` : ''}${kept ? `，之前的 ${kept} 筆保留` : ''}${cleared ? `；依勾選清掉範圍外舊紀錄 ${cleared} 筆` : ''}${live.every((x) => x.analysis.verification.ok) ? '' : '；驗算不一致，相關學生標「待驗算」'}${joined ? `；名單加入 ${joined} 人（全勤學生不在缺曠檔裡，請到「班級與學生」補齊）` : ''}${next ? '' : finishImportBatch()}`);
+  undo.label = `${live.length === 1 ? `已匯入缺曠，有紀錄 ${live[0].summary.matched} 人` : `已匯入 ${out.files} 個缺曠檔`}，新增 ${added} 筆${inRange ? `，同日期範圍的舊紀錄 ${inRange} 筆改用新檔${gone ? `（其中 ${gone} 筆新檔沒有、已移除）` : ''}` : ''}${kept ? `，之前的 ${kept} 筆保留` : ''}${cleared ? `，依勾選清掉範圍外舊紀錄 ${cleared} 筆` : ''}`;
+  undo.notes = [
+    ...(live.every((x) => x.analysis.verification.ok) ? [] : [{ tone: 'warn', text: '驗算不一致，相關學生標「待驗算」', href: '#/leave', link: '看是哪幾位' }]),
+    ...(joined ? [{ tone: 'warn', text: `名單加入 ${joined} 人；全勤學生不在缺曠檔裡，要到第 1 步補齊`, href: '#/classes', link: '到第 1 步' }] : []),
+  ];
+  addBatchNote(undo, next);
+  if (left) problem(`${left} 個檔案沒有匯入。其他的已匯入，新增 ${added} 筆。`);
+  else toast(live.length === 1 ? '已匯入缺曠檔' : `已匯入 ${out.files} 個缺曠檔`);
   if (parseRoute().name !== 'leave') location.hash = '#/leave';
   continueImport(next);
 }

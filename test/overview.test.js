@@ -14,21 +14,24 @@ const render = (ui = {}) => String(overviewView({ data: d, rev: 1, ui: { ...fres
 
 test('第一屏：結論句、狀態標籤、進度與資料範圍；下面是三張名單卡與原因清單', () => {
   const s = render();
-  assert.match(s, /class="card ov-verdict"[\s\S]*2 人已達 1\/3[\s\S]*(可定案|還不能定案|部分可定案)[\s\S]*尚未匯入缺曠檔[\s\S]*以前的調課都已算進去[\s\S]*看扣除清單/);
+  assert.match(s, /class="card ov-verdict"[\s\S]*2 人已達 1\/3[\s\S]*(可定案|還不能定案|部分可定案)[\s\S]*尚未匯入缺曠檔[\s\S]*調課單已匯入到[\s\S]*看扣除清單/);
   assert.match(s, /ov-reached[\s\S]*ov-near[\s\S]*ov-absent[\s\S]*id="reasons"[\s\S]*ov-matrix/);
   assert.ok(!s.includes('aria-label="判定前檢查"'));
 });
 
 test('名單卡：座號姓名、各科缺課與應上節數；「調課單都已匯入」沒確認時下載鈕照常可按，按下去出確認框', () => {
   const s = render();
-  assert.match(s, /1 號 林一帆[\s\S]*數學[\s\S]*缺 37（曠課 \d+・事假 \d+）／總節數 93（門檻 31）・超過 6 節/);
+  // 設計稿第二份第 34 項：第一行「科目＋超過 N 節 ›」，第二行明細，數字不拆行
+  assert.match(s, /1 號 林一帆[\s\S]*<b>數學<\/b><span class="ov-key">超過 6 節 ›<\/span>[\s\S]*<span class="nw">缺 37<\/span>（曠課 \d+・事假 \d+）／<span class="nw">總節數 93<\/span>・<span class="nw">門檻 31<\/span>/);
   assert.doesNotMatch(s, /data-scope="student-flagged"[^>]*disabled/);
   const other = demoData();
   delete other.settings.movesConfirmed;
   const c = other.classes[0];
   const unconfirmed = String(overviewView({ data: other, rev: 1, ui: freshUi() }, classView(other, c), compute(other, c, 9001)));
   assert.doesNotMatch(unconfirmed, /data-scope="student-flagged"[^>]*disabled/);
-  assert.match(unconfirmed, /還差一步：還沒確認調課單都已匯入，按下載會先跳出確認框/);
+  // 設計稿第二份第 33 項：只在頁首與原因清單講一次，不在每個人、卡底重複
+  assert.doesNotMatch(unconfirmed, /下載前要先確認調課單|還差一步：還沒確認調課單/);
+  assert.match(unconfirmed, /調課單要先確認都匯入了/);
   assert.match(unconfirmed, /還沒確認調課單都已匯入[\s\S]*data-action="moves-confirm"/);
   assert.match(unconfirmed, /還不能定案（\d+ 件待處理）/);
 });
@@ -57,7 +60,7 @@ test('事假和曠課分開寫：合計旁列出各假別，不把事假算成�
   const r = result.students[0].subjects.find((x) => x.subject === '數學').modes[officialOf(d)].noExclusion;
   assert.ok(r.personal > 0 && r.absent > 0);
   assert.equal(r.absent + r.personal + r.missing, r.numerator);
-  assert.ok(render().includes(`缺 ${r.numerator}（曠課 ${r.absent}・事假 ${r.personal}）`));
+  assert.ok(render().includes(`缺 ${r.numerator}</span>（曠課 ${r.absent}・事假 ${r.personal}）`));
   const drawer = render({ drawer: { student: result.students[0].student.id, subject: '數學' } });
   assert.ok(drawer.includes(`曠課 ${r.absent}・事假 ${r.personal}`));
 });

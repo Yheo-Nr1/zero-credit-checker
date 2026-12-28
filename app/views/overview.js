@@ -86,9 +86,11 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const stale = cov.some((x) => x.stale);
 
   const zero = (n, some, none) => (n ? some : none);
+  // 結論句的「要預警」不含已達的人（設計稿第二份第 31 項）：同一人不重複算
+  const warnOnly = warn.filter((x) => !reached.some((r) => r.st === x.st));
   const sentence = unknown
     ? `—　${unknown}${unknown === '整班暫停判定' ? '' : '，不代表沒有缺課'}`
-    : `${lastDate ? `截至 ${fmtDate(lastDate, false)}：` : ''}${zero(reached.length, `${reached.length} 人已達 1/3`, '沒有人達 1/3')}、${zero(warn.length, `${warn.length} 人要預警`, '沒有人要預警')}、${zero(heldNames.length, `${heldNames.length} 科暫停判定`, '沒有科目暫停判定')}`;
+    : `${lastDate ? `截至 ${fmtDate(lastDate, false)}：` : ''}${zero(reached.length, `${reached.length} 人已達 1/3`, '沒有人達 1/3')}、${zero(warnOnly.length, `${reached.length ? '另 ' : ''}${warnOnly.length} 人要預警`, reached.length ? '沒有其他人要預警' : '沒有人要預警')}、${zero(heldNames.length, `${heldNames.length} 科暫停判定`, '沒有科目暫停判定')}`;
   const next = trial ? '這是參考試算，不能當正式結果，也不能下載證據報告。'
     : status.blockedAll ? '先把下面的原因處理完（調課單要先確認都匯入了），才能下載證據報告。'
       : status.key === 'yes' ? (issues.open.length ? `可以下載報告了；另有 ${issues.open.length} 件可再核對，不影響結論。` : '可以下載報告了。')
@@ -112,25 +114,25 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const open = (st, subject) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${subject ?? ''}"`;
   const nameBtn = (st, subject) => html`<button type="button" class="ov-name" ${open(st, subject)}>${cross ? `${st.className} ` : ''}${seatName(st.student)}</button>`;
   const numbers = (sr) => officialResult(sr, variant, mode);
-  const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : !confirmedMoves ? html`<span class="small st-warn">! 下載前要先確認調課單</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
+  const own = (st) => { const n = st.subjects.filter((x) => x.hold?.length).length; return blockReason ? html`<span class="small st-warn">! 暫不能出報告</span>` : n ? html`<span class="small st-warn">! 另有 ${n} 科暫停判定</span>` : html`<span class="small st-ok">✓ 可出報告</span>`; };
 
   const reachedCard = html`<section class="card ov-card ov-reached" aria-label="已達 1/3">
     <div class="card-head"><h2>✕ 已達 1/3，這科 0 分</h2><span class="small muted">${headCount(reached.length, reached.reduce((n, x) => n + x.reached.length, 0))}</span></div>
     ${reached.map(({ st, reached: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}${own(st)}</div>
-      ${list.map((sr) => { const r = numbers(sr); const over = r.numerator - Math.ceil(r.total / 3); return html`<a class="ov-line danger" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺 ${r.numerator}（${splitText(r, true)}）／總節數 ${r.total}（門檻 ${Math.ceil(r.total / 3)}）・${over > 0 ? `超過 ${over} 節` : '剛好達 1/3'}</span>${doubtMark(doubt(st, sr.subject))}</a>`; })}
+      ${list.map((sr) => { const r = numbers(sr); const over = r.numerator - Math.ceil(r.total / 3); return ovLine('danger', subjHref(st, sr.subject), sr.subject, over > 0 ? `超過 ${over} 節` : '剛好達 1/3', r, doubtMark(doubt(st, sr.subject))); })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button></div>
     </div>`)}
-    ${reached.length ? (blockReason ? html`<p class="small muted">${blockReason}。</p>` : confirmedMoves ? '' : html`<p class="small st-warn">! 還差一步：還沒確認調課單都已匯入，按下載會先跳出確認框。</p>`) : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人達 1/3。'}</p>`}
+    ${reached.length ? (blockReason ? html`<p class="small muted">${blockReason}。</p>` : '') : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人達 1/3。'}</p>`}
   </section>`;
 
   const warnCount = warn.reduce((n, x) => n + x.near.length, 0);
   const onlyRemind = [...remindIds].filter((id) => !warn.some((x) => x.st.student.id === id) && !reached.some((x) => x.st.student.id === id)).length;
   const warnCard = html`<section class="card ov-card ov-near" aria-label="要預警">
-    <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${headCount(warn.filter((x) => !reached.some((r) => r.st === x.st)).length, warnCount)}（不含已達的人）${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
+    <div class="card-head"><h2>! 要預警（缺課達 ${near.numerator}/${near.denominator}）</h2><span class="small muted">${headCount(warnOnly.length, warnCount)}${warn.length > warnOnly.length ? '（已達的人列在左邊）' : ''}${onlyRemind ? `・另有 ${onlyRemind} 人達 ${remindFor(near).numerator}/${remindFor(near).denominator} 提醒` : ''}</span></div>
     ${warn.map(({ st, near: list }) => html`<div class="ov-person">
       <div class="row">${nameBtn(st, list[0].subject)}</div>
-      ${list.map((sr) => { const r = numbers(sr); return html`<a class="ov-line warn" href="${subjHref(st, sr.subject)}"><b>${sr.subject}</b><span>缺 ${r.numerator}（${splitText(r, true)}）／總節數 ${r.total}（門檻 ${Math.ceil(r.total / 3)}）・再缺 ${r.remaining + 1} 節達 1/3</span>${doubtMark(doubt(st, sr.subject))}</a>`; })}
+      ${list.map((sr) => { const r = numbers(sr); return ovLine('warn', subjHref(st, sr.subject), sr.subject, `再缺 ${r.remaining + 1} 節`, r, doubtMark(doubt(st, sr.subject))); })}
       <div class="actions no-print"><button type="button" class="btn sm" ${open(st, list[0].subject)}>看明細</button></div>
     </div>`)}
     ${warn.length ? '' : html`<p class="muted">${unknown ? `—（${unknown}）` : '目前沒有人要預警。'}</p>`}
@@ -150,7 +152,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const BUTTON = { crosscheck: (x) => `看 ${x.links?.length || x.lines.length} 處`, elective: () => '對照名單', activity: () => '一次處理', slip: () => '去核對' };
   const label = (x) => (x.group === 'crosscheck' ? BUTTON.crosscheck(x) : x.id.includes(':elective|') ? BUTTON.elective() : x.id.includes(':activity|') ? BUTTON.activity() : x.group === 'slip' ? BUTTON.slip() : '去處理');
   const reason = (x) => html`<li class="reason ${x.status}">
-    <span class="dot ${x.status === 'done' ? 'ok' : x.students.size ? 'danger' : 'warn'}" aria-hidden="true">${x.status === 'done' ? '✓' : '●'}</span>
+    <span class="dot ${x.status === 'done' ? 'ok' : 'warn'}" aria-hidden="true">${x.status === 'done' ? '✓' : '●'}</span>
     <span class="what"><b>${x.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small muted one-line" title="${x.detail}">${x.status === 'done' ? '已處理' : x.check?.code === 'moves_imported' ? issueState(x) : x.id.includes(':elective|') || x.check ? x.detail : x.students.size || x.affected?.size || !x.detail ? issueState(x) : x.detail}</span></span>
     ${x.status === 'done' ? '' : x.id.endsWith(':ready|moves_imported') ? html`<button type="button" class="btn sm no-print" data-action="moves-confirm">確認都匯入了</button>`
       : html`<a class="btn sm no-print" href="#/todo?item=${encodeURIComponent(x.id)}">${label(x)}</a>`}
@@ -370,3 +372,13 @@ export function pendRow(app, a) {
   </li>`;
 }
 
+
+/**
+ * 預警／已達卡的一科（設計稿第二份第 34 項）：第一行「科目＋關鍵數字 ›」，第二行明細；
+ * 數字與單位用 .nw 包起來，不會在中間換行。
+ */
+export function ovLine(tone, href, subject, key, r, mark = '') {
+  const nw = (t) => html`<span class="nw">${t}</span>`;
+  return html`<a class="ov-line ${tone}" href="${href}"><span class="ov-top"><b>${subject}</b><span class="ov-key">${key} ›</span></span>
+    <span class="ov-detail small">${nw(`缺 ${r.numerator}`)}（${splitText(r, true)}）／${nw(`總節數 ${r.total}`)}・${nw(`門檻 ${Math.ceil(r.total / 3)}`)}${mark}</span></a>`;
+}

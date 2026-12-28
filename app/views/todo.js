@@ -5,16 +5,20 @@ import { locBar } from '../trail.js';
 import { backTo } from '../backto.js';
 import { issuesFor, issueState } from '../issues.js';
 import { openItems, pendRow, seatName } from './overview.js';
-import { fixLink } from './fixlink.js';
+import { fixLink, fixTarget } from './fixlink.js';
 
 const act = (a) => html`<button type="button" class="btn sm ${a.primary ? 'primary' : ''}" data-action="${a.action}" ${Object.entries(a.data).map(([k, v]) => html`data-${k}="${v}" `)}>${a.label}</button>`;
 
 function row(app, item, focus, names) {
   const open = focus === item.id;
-  const tone = item.status === 'done' ? 'info' : item.students.size ? 'danger' : 'warn';
-  const link = item.href ? html`<a class="btn sm" href="${item.href}">${item.group === 'slip' ? '看調課單（修改、刪除）' : '前往處理'}</a>` : item.check ? fixLink(item.check, { classId: item.classId }) : '';
+  // 紅色只代表已達 1/3（DESIGN.md §14 第 4 項）：待處理一律黃色 !
+  const tone = item.status === 'done' ? 'info' : 'warn';
+  // 同一件事只放一顆按鈕（設計稿第二份第 21 項）：連結要做的動作已經有按鈕時不再加
+  const target = !item.href && item.check ? fixTarget(item.check, { classId: item.classId }) : null;
+  const dup = target?.action && item.actions.some((a) => a.action === target.action);
+  const link = item.href ? html`<a class="btn sm" href="${item.href}">${item.group === 'slip' ? '看調課單（修改、刪除）' : '前往處理'}</a>` : item.check && !dup ? fixLink(item.check, { classId: item.classId }) : '';
   return html`<li class="note ${tone} issue ${item.status === 'done' ? 'issue-done' : ''} ${open ? 'row-focus' : ''}" id="iss-${item.id}" tabindex="-1">
-    <div class="issue-head"><b>${item.status === 'done' ? '✓ ' : item.students.size ? '✕ ' : '! '}${item.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small">${issueState(item)}</span></div>
+    <div class="issue-head"><b>${item.status === 'done' ? '✓ ' : '! '}${item.title}</b>${app.data.demo ? html` <span class="pill info">範例示範</span>` : ''}<span class="small">${issueState(item)}</span></div>
     ${item.detail ? html`<div class="small">${item.detail}</div>` : ''}
     ${item.anomalies && item.status === 'open' ? html`<details class="small" ${open || item.anomalies.length <= 3 ? 'open' : ''}><summary>逐筆修改、確認、刪除（${item.anomalies.length}）</summary><ul class="issue-sub">${item.anomalies.map((a) => pendRow(app, a))}</ul></details>` : ''}
     ${item.lines.length > 1 ? html`<details class="small" ${open ? 'open' : ''}><summary>連帶影響 ${item.lines.length} 筆</summary><ul class="issue-sub">${item.lines.map((l) => html`<li>${l}</li>`)}</ul></details>` : ''}

@@ -150,6 +150,16 @@ function attBatch(app, { items, failed, roster }) {
   };
 }
 
+/**
+ * 「有紀錄 33 人（全班 35 人，另 2 人沒有缺曠）」（設計稿第二份第 30 項）：
+ * 缺曠檔只列有紀錄的人，名單上其他人是全勤，不是對不到。
+ */
+export function recordCount(summary) {
+  const total = summary.classes.reduce((n, c) => n + (c.students ?? []).length, 0);
+  const rest = total - summary.matched;
+  return `有紀錄 ${summary.matched} 人${total > summary.matched ? `（${summary.classes.length > 1 ? '名單' : '全班'} ${total} 人，另 ${rest} 人沒有缺曠）` : ''}`;
+}
+
 /** 一個檔案的預覽；batch＝放在多檔預覽裡（衝突的處理方式只在總表勾一次） */
 function attOne(app, p, batch = false, roster = null) {
   const { analysis, summary } = p;
@@ -167,13 +177,14 @@ function attOne(app, p, batch = false, roster = null) {
   const accept = !!app.ui.impAttConflict;
   const blocked = (conflicts.length && !accept) || !summary.matched;
   const rows = rowsOf(analysis);
+  const who = recordCount(summary);
   const tile = (t, n, d = '') => html`<div class="tile plain"><span class="t">${t}</span><span class="n">${n}</span>${d ? html`<span class="d">${d}</span>` : ''}</div>`;
   return {
     title: '匯入缺曠：先確認再匯入',
     sub: `${pv.fileName ?? ''}${pv.sheetName ? `・工作表「${pv.sheetName}」` : ''}`,
     pills: html`${ok ? html`<span class="pill ok">✓ 驗算通過</span>` : html`<span class="pill danger">✕ 驗算不一致</span>`}
       ${mergedOk ? '' : html`<span class="pill danger">✕ 合併後驗算不一致</span>`}
-      <span class="pill ok">✓ 對到名單 ${summary.matched} 人</span>
+      <span class="pill ok">✓ ${who}</span>
       ${summary.unmatched.length ? html`<span class="pill warn">! 名單沒有 ${summary.unmatched.length} 人</span>` : ''}
       ${conflicts.length ? html`<span class="pill danger">✕ 衝突 ${conflicts.length} 格</span>` : ''}`,
     body: html`
@@ -194,7 +205,7 @@ function attOne(app, p, batch = false, roster = null) {
         ${batch ? '' : conflictCheck(accept)}` : ''}
       ${[...errors, ...others].length ? html`<ul class="att-list">${[...errors, ...others].map((a) => { const sev = a.code === 'unknown_code' ? 'warning' : a.severity; return html`<li class="note ${SEV[sev] ?? 'info'}">${SEV_MARK[sev] ?? '●'} ${readableDates(a.message)}</li>`; })}</ul>` : ''}
       <div><h3>對名單</h3>
-        <p class="small">對到 ${summary.matched} 人（${summary.classes.map((c) => c.name).join('、') || '沒有'}）。學號優先，其次班級＋座號。</p>
+        <p class="small">${who}・${summary.classes.map((c) => c.name).join('、') || '沒有對到班級'}。學號優先，其次班級＋座號。</p>
         ${summary.unmatched.length ? html`<div class="note warn">! 名單上找不到 ${summary.unmatched.length} 人，這些人的缺曠不會匯入：${summary.unmatched.slice(0, 12).map((s) => `${s.className || s.classCode || ''} ${s.seat ?? ''} ${s.name ?? ''}`.trim()).join('、')}${summary.unmatched.length > 12 ? '⋯' : ''}。要檢核他們，${roster?.groups.length ? '勾選上面的建名單，或' : ''}到第 1 步加入名單。</div>` : ''}
         ${diffs.length ? nameDiffTable(app, diffs) : ''}
       </div>

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rosterCandidates, addRoster, prepareAttendance, applyAttendanceBatch, levelSnapshot, newlyFlagged, noChangeText, planDrop } from '../app/importbatch.js';
+import { rosterCandidates, addRoster, prepareAttendance, applyAttendanceBatch, levelSnapshot, newlyFlagged, noChangeText, heldSummary, heldText, planDrop } from '../app/importbatch.js';
 import { readAttendanceFile, matchStudents } from '../app/attendance.js';
 import { emptyData, newClass } from '../app/model.js';
 import { importDialog } from '../app/views/importview.js';
@@ -111,9 +111,24 @@ test('長訊息停留久一點：兩個分頁互相覆蓋的提示 3 秒讀不�
 });
 
 test('整班暫停判定時，匯入完成訊息不能說「沒有學生新變成接近或已達」', () => {
-  assert.match(noChangeText({ held: 7 }), /7 人次暫停判定，沒辦法確認/);
-  assert.doesNotMatch(noChangeText({ held: 7 }), /沒有學生/);
-  assert.equal(noChangeText({ held: 0 }), '；沒有學生新變成「預警」或「已達」');
+  assert.match(noChangeText({ held: 7 }), /7 個學生科目暫停判定，沒辦法確認/);
+  assert.doesNotMatch(noChangeText({ held: 7 }), /沒有學生|人次/);
+  assert.equal(noChangeText({ held: 0 }), '沒有學生新變成「預警」或「已達」');
+  // 設計稿第二份第 29 項：寫原因、用「幾位學生、幾科」
+  const info = heldSummary([
+    { className: '甲', studentId: 's1', subject: '國文', holdReason: '還沒匯入行事曆：沒有行事曆就算不出總節數' },
+    { className: '甲', studentId: 's1', subject: '數學', holdReason: '還沒匯入行事曆：沒有行事曆就算不出總節數' },
+    { className: '甲', studentId: 's2', subject: '國文', holdReason: '還沒匯入行事曆：沒有行事曆就算不出總節數' },
+  ]);
+  assert.deepEqual([info.students, info.subjects], [2, 2]);
+  assert.equal(noChangeText({ held: 3, heldInfo: info }), '還沒匯入行事曆，2 位學生、2 科先暫停判定');
+  const two = heldSummary([
+    { className: '甲', studentId: 's1', subject: '國文', holdReason: '還沒匯入行事曆：x' },
+    { className: '甲', studentId: 's2', subject: '國文', holdReason: '還沒匯入行事曆：x' },
+    { className: '乙', studentId: 's1', subject: '英文', holdReason: '缺曠匯入驗算不一致：y' },
+  ]);
+  assert.equal(two.students, 3, '不同班的同一個學號是不同學生');
+  assert.equal(heldText(two), '還沒匯入行事曆，3 位學生、2 科先暫停判定（另有 1 個原因，看待處理）');
 });
 
 test('手機：列內刪除鈕的確認字樣不折成直排', () => {
@@ -126,6 +141,6 @@ test('手機：列內刪除鈕的確認字樣不折成直排', () => {
 test('手機版面：建名單的姓名縮排、訊息不蓋住關閉鈕、扣除類別改卡片式', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.match(read('../app/styles.css'), /\.att-roster \.att-list li > div \{ padding-left: 33px; \}/);
-  assert.match(read('../app/main.js'), /dialog > header'\);\s*if \(head\)/);
+  assert.match(read('../app/main.js'), /dialog > header'\) \?\? document\.querySelector\('\.nav'\);\s*if \(head\)/);
   assert.match(read('../app/views/settings.js'), /<td class="td-head td-full l">[\s\S]*<td data-label=[\s\S]*<td class="td-end">/);
 });

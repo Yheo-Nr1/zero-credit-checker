@@ -526,41 +526,42 @@ export const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filte
 export function readinessChecks(data, cls, result) {
   const dismissed = dismissedNotices(data);
   const out = [];
-  const item = (code, label, ok, blocking, message) => out.push({ code, label, ok, blocking, message: ok ? '' : message });
+  // 沒達成時標題寫「還沒做的事」（設計稿第二份第 22 項）：label 是目標，todo 是還沒達成時的寫法
+  const item = (code, label, ok, blocking, message, todo = label) => out.push({ code, label: ok ? label : todo, goal: label, ok, blocking, message: ok ? '' : message });
   const errors = (code) => (result.anomalies ?? []).filter((a) => a.code === code);
 
   const versions = timetableOf(data, cls);
   const gaps = errors('no_timetable_version');
   item('timetable', '課表涵蓋整學期', versions.length > 0 && gaps.length === 0, true,
-    versions.length ? `${gaps.length} 個上課日沒有課表（例如 ${gaps[0]?.date}）` : '這班還沒有課表');
+    versions.length ? `${gaps.length} 個上課日沒有課表（例如 ${gaps[0]?.date}）` : '這班還沒有課表', versions.length ? '課表還沒涵蓋整學期' : '還沒匯入課表');
 
   const marks = marksOf(data, cls);
   const offDays = [...marks.dayMarks, ...marks.periodMarks].filter((m) => (m.type ?? m.kind) !== 'makeup');
-  item('calendar', '已匯入行事曆', offDays.length > 0, true, '沒有任何假期或停課標記，扣假的算法總節數會算多');
+  item('calendar', '已匯入行事曆', offDays.length > 0, true, '沒有任何假期或停課標記，扣假的算法總節數會算多', '還沒匯入行事曆');
 
   const cal = data.school?.calendar ?? { dayMarks: [], periodMarks: [] };
   const gradeScoped = [...cal.dayMarks, ...cal.periodMarks].filter((m) => m.grades?.length && !m.classes?.length).length;
   const grade = normGrade(cls.grade ?? schoolClassOf(data, cls)?.grade);
   item('grade', '班級年級已設定', !(gradeScoped > 0 && grade == null), true,
-    `行事曆有 ${gradeScoped} 筆只適用某些年級的標記，這班沒有設定年級，這些標記都沒有扣除`);
+    `行事曆有 ${gradeScoped} 筆只適用某些年級的標記，這班沒有設定年級，這些標記都沒有扣除`, '班級年級還沒設定');
 
   // 待確認的調課不擋判定，改在受影響的科目提示（src/move-notices.js）；提示都解除了就算通過
   const pendingMoves = pendingMovesOf(data, cls);
   const open = moveNotices(result, { classId: cls.id, pending: pendingMoves }).filter((n) => !dismissed.has(n.key));
-  item('moves', '調課都已確認', pendingMoves.length === 0 || !open.length, false, `有 ${pendingMoves.length} 筆調課待確認，還沒套用到課表`);
+  item('moves', '調課都已確認', pendingMoves.length === 0 || !open.length, false, `有 ${pendingMoves.length} 筆調課待確認，還沒套用到課表`, '還有調課待確認');
 
-  item('moves_imported', '調課單都已匯入', movesConfirmed(data, result.attendance?.stamps), false, '正式判定前請確認本學期的調課單都已匯入；確認後才能下載證據報告與總表');
+  item('moves_imported', '調課單都已匯入', movesConfirmed(data, result.attendance?.stamps), false, '確認本學期的調課單都已匯入後，才能下載證據報告與總表', '還沒確認調課單都已匯入');
 
   const students = trackedStudents(cls);
   const hasLeave = (result.attendance?.absences?.length ?? 0) + (result.attendance?.rollAbsences?.length ?? 0) + (cls.absences ?? []).length > 0;
-  item('leave', '已有請假或缺曠資料', students.length === 0 || hasLeave, false, '還沒有任何請假或缺曠資料，每位學生都會是 0 節');
+  item('leave', '已有請假或缺曠資料', students.length === 0 || hasLeave, false, '還沒有任何請假或缺曠資料，每位學生都會是 0 節', '還沒有請假或缺曠資料');
 
   const pend = (result.students ?? []).filter((st) => st.pendingVerify).length;
-  item('attendance', '缺曠匯入驗算通過', pend === 0, false, `${pend} 位學生缺曠驗算不一致（這些學生各自暫停判定）`);
+  item('attendance', '缺曠匯入驗算通過', pend === 0, false, `${pend} 位學生缺曠驗算不一致（這些學生各自暫停判定）`, '缺曠匯入驗算不一致');
 
   const cc = result.crosscheck;
   item('crosscheck', '第二套算法驗算一致', !!cc && cc.ok, false,
-    cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算');
+    cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算', cc ? '第二套算法驗算不一致' : '第二套算法還沒驗算');
 
   const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error' && !isMoveProblem(a)).length;
   item('errors', errs ? '有待處理的錯誤' : '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);

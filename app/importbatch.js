@@ -222,7 +222,7 @@ export function levelSnapshot(data, rev, variant) {
       const v = verdictView(sr, variant).cls;
       const m = sr.modes && officialResult(sr, variant);
       out.set(`${c.id}|${st.student.id}|${sr.subject}`, {
-        rank: v === 'all' ? 2 : v === 'near' ? 1 : 0, held: v === 'held',
+        rank: v === 'all' ? 2 : v === 'near' ? 1 : 0, held: v === 'held', holdReason: v === 'held' ? (sr.hold?.[0]?.message ?? '') : '',
         className: c.name, seat: st.student.seat ?? null, name: st.student.name ?? '', studentId: st.student.id,
         subject: sr.subject, missed: m?.numerator ?? 0, total: m?.total ?? 0, absent: m?.absent, personal: m?.personal, missing: m?.missing,
       });
@@ -233,17 +233,41 @@ export function levelSnapshot(data, rev, variant) {
 
 /**
  * 這次匯入後新變成「預警」或「已達」的學生與科目（預警升成已達也算）。已達在前，再依班級、座號。
- * @returns {{ list: Array, held: number }} held＝匯入後暫停判定、沒辦法比較的人次
+ * @returns {{ list: Array, held: number, heldInfo: object }} held＝匯入後暫停判定、沒辦法比較的學生科目數；heldInfo 見 heldSummary
  */
 export function newlyFlagged(before, after) {
   const list = [...after].filter(([k, x]) => x.rank > (before.get(k)?.rank ?? 0)).map(([, x]) => x);
   list.sort((a, b) => b.rank - a.rank || a.className.localeCompare(b.className, 'zh-Hant') || (a.seat ?? 999) - (b.seat ?? 999) || a.subject.localeCompare(b.subject, 'zh-Hant'));
-  return { list, held: [...after.values()].filter((x) => x.held).length };
+  const heldList = [...after.values()].filter((x) => x.held);
+  return { list, held: heldList.length, heldInfo: heldSummary(heldList) };
+}
+
+/**
+ * 暫停判定的摘要（設計稿第二份第 29 項）：寫原因、用「幾位學生、幾科」，不用「人次」。
+ * 原因取「：」前面的短句（判定前檢查的標題，例如「還沒匯入行事曆」）。
+ */
+export function heldSummary(list) {
+  const short = (m) => { const head = String(m || '暫停判定').split('：')[0].split(/[；。]/)[0]; return head.length > 24 ? `${head.slice(0, 23)}…` : head; };
+  const reasons = new Map();
+  for (const x of list) reasons.set(short(x.holdReason), (reasons.get(short(x.holdReason)) ?? 0) + 1);
+  return {
+    students: new Set(list.map((x) => `${x.className}|${x.studentId}`)).size,
+    subjects: new Set(list.map((x) => x.subject)).size,
+    reasons: [...reasons].sort((a, b) => b[1] - a[1]).map(([text, n]) => ({ text, n })),
+  };
+}
+
+/** 「還沒匯入行事曆，35 位學生、9 科先暫停判定」；原因不只一種時列最主要的一種 */
+export function heldText(info) {
+  if (!info?.students) return '';
+  const [main, ...more] = info.reasons;
+  return `${main.text}，${info.students} 位學生、${info.subjects} 科先暫停判定${more.length ? `（另有 ${more.length} 個原因，看待處理）` : ''}`;
 }
 
 /** 沒有新增可列時的完成訊息：有暫停判定就不能說「沒有」 */
-export function noChangeText({ held }) {
-  return held ? `；有 ${held} 人次暫停判定，沒辦法確認是否新變成「預警」或「已達」，請到「檢核結果」處理` : '；沒有學生新變成「預警」或「已達」';
+export function noChangeText({ held, heldInfo }) {
+  if (!held) return '沒有學生新變成「預警」或「已達」';
+  return heldText(heldInfo) || `${held} 個學生科目暫停判定，沒辦法確認是否新變成「預警」或「已達」`;
 }
 
 // ---------------------------------------------------------------- 調課單

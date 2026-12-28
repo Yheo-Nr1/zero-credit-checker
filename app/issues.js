@@ -10,7 +10,8 @@ import { openItems, seatName } from './views/overview.js';
 import { fmtDate, periodLabel, readableDates } from './ui.js';
 import { calendarBasis } from './dashboard.js';
 
-export const GROUPS = [['slip', '調課單'], ['crosscheck', '驗算不一致'], ['roster', '缺曠與修課名單']];
+// 依「要做什麼」分組（設計稿第二份第 23 項）
+export const GROUPS = [['ready', '資料還沒齊'], ['slip', '調課單'], ['crosscheck', '驗算不一致'], ['attendance', '缺曠登記要核對'], ['enroll', '修課名單要核對'], ['other', '其他要核對']];
 
 const sheetOf = (m) => (m.sheetId && m.sheetId !== '人工' ? `${m.source ?? ''}|${m.sheetId}` : `id|${m.id}`);
 const slotKey = (date, period) => `${date}#${String(period).trim()}`;
@@ -138,16 +139,16 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     for (const st of students) for (const sr of st.subjects) if (sr.subject === list[0].subject && (sr.hold ?? []).some((r) => r.kind === 'crosscheck')) touch(item, st, sr.subject);
   }
 
-  // ---------- 缺曠與修課名單 ----------
+  // ---------- 資料還沒齊、缺曠、修課名單 ----------
   for (const c of result.readiness ?? []) {
     if (c.ok || ['moves', 'errors', 'crosscheck', 'attendance'].includes(c.code)) continue;
-    const item = make('roster', `ready|${c.code}`, { title: c.label, detail: c.message, check: c });
+    const item = make('ready', `ready|${c.code}`, { title: c.label, detail: c.message, check: c });
     if (c.code === 'moves_imported') item.actions.push({ label: '確認都匯入了', action: 'moves-confirm', data: {}, primary: true });
     if (c.blocking || c.code === 'moves_imported') for (const st of students) for (const sr of st.subjects) if (!c.subjects?.length || c.subjects.includes(sr.subject)) touch(item, st, sr.subject);
   }
   const pend = students.filter((s) => s.pendingVerify);
   if (pend.length) {
-    const item = make('roster', 'attendance', { title: `缺曠匯入驗算不一致（${pend.length} 位學生）`, detail: pend.map(who).join('、'), href: '#/leave' });
+    const item = make('attendance', 'attendance', { title: `缺曠匯入驗算不一致（${pend.length} 位學生）`, detail: pend.map(who).join('、'), href: '#/leave' });
     for (const st of pend) for (const sr of st.subjects) touch(item, st, sr.subject);
   }
   // 規則 9＋31：活動上的曠課登記以「日期」合併成一項：同一天對到幾個活動都只列一次，一鍵決定整天
@@ -188,7 +189,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const list = [...seen.values()];
     const keys = groups.map(([key]) => key);
     const names = groups.map(([, g]) => `「${g.label}」`).join('、');
-    const item = make('roster', `activity|${date}`, {
+    const item = make('attendance', `activity|${date}`, {
       title: `${fmtDate(date)}${names}上有曠課登記（${list.length} 筆）`,
       detail: byPerson(list).join('、'),
       lines: byPerson(list),
@@ -198,19 +199,19 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
   }
   for (const [key, value] of Object.entries(decided)) {
     const [date, label] = key.split('|');
-    make('roster', `activity|${key}`, { status: 'done', title: `${fmtDate(date)}「${label}」的曠課登記：${value === 'skip' ? '全部改為不計' : '全部照登記'}`, actions: [{ label: '改回未決定', action: 'activity-decide', data: { class: cls.id, key, value: '' } }] });
+    make('attendance', `activity|${key}`, { status: 'done', title: `${fmtDate(date)}「${label}」的曠課登記：${value === 'skip' ? '全部改為不計' : '全部照登記'}`, actions: [{ label: '改回未決定', action: 'activity-decide', data: { class: cls.id, key, value: '' } }] });
   }
   for (const s of result.subjects ?? []) {
     if (!s.elective) continue;
     const key = `${cls.id}|${s.subject}`;
     const checked = app.data.electiveChecked?.[key];
-    make('roster', `elective|${s.subject}`, {
+    make('enroll', `elective|${s.subject}`, {
       title: `跨班選修／分組上課：${s.subject}${checked ? ' 已對照名單' : ' 請對照修課名單'}`, detail: ELECTIVE_NOTE,
       status: checked ? 'done' : 'open', actions: [{ label: checked ? '取消這個註記' : '已對照名單', action: 'elective-ok', data: { key } }],
     });
   }
   const calPending = calendarBasis(app.data).pending;
-  if (calPending) make('roster', 'calendar', { title: `行事曆 ${calPending} 筆待確認`, detail: '這幾天要不要扣節數還沒決定，目前不扣', href: '#/calendar' });
+  if (calPending) make('ready', 'calendar', { title: `行事曆 ${calPending} 筆待確認`, detail: '這幾天要不要扣節數還沒決定，目前不扣', href: '#/calendar' });
   // 其他待人工確認：同一類（同一科）併成一項
   const others = new Map();
   for (const a of rest.filter((x) => !onEvent(x))) {
@@ -221,7 +222,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const [a0] = list;
     const head = HEADLINES[a0.code]?.(a0) ?? clip(list.length > 1 || !a0.who ? a0.message : `${a0.who}：${a0.message}`);
     const names = list.length > 1 ? list.map((a) => a.who).filter(Boolean).join('、') : '';
-    const item = make('roster', `other|${key}`, { title: list.length > 1 ? `${head}（同類共 ${list.length} 筆）` : head, detail: names || (head === a0.message ? '' : a0.message), anomalies: list });
+    const item = make(a0.code?.startsWith('absence') || a0.absenceId ? 'attendance' : 'other', `other|${key}`, { title: list.length > 1 ? `${head}（同類共 ${list.length} 筆）` : head, detail: names || (head === a0.message ? '' : a0.message), anomalies: list });
     for (const a of list) {
       const st = a.studentId && students.find((x) => x.student.id === a.studentId);
       if (st) for (const sr of st.subjects) if ((sr.hold ?? []).some((r) => r.message === a.message)) touch(item, st, sr.subject);
@@ -239,7 +240,7 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     entry.list.push({ st, subject: sr.subject });
   }
   for (const [message, g] of loose) {
-    const item = make('roster', `hold|${message}`, { title: clip(message), detail: g.list.map((x) => `${who(x.st)}・${x.subject}`).join('、'), lines: [message], check: g.reason });
+    const item = make('other', `hold|${message}`, { title: clip(message), detail: g.list.map((x) => `${who(x.st)}・${x.subject}`).join('、'), lines: [message], check: g.reason });
     for (const x of g.list) touch(item, x.st, x.subject);
   }
   return out;

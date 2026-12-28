@@ -4,7 +4,11 @@ import { html } from '../ui.js';
 export function undoBar(app) {
   const u = app.ui.undo;
   if (!u || u.rev !== app.rev) return '';
-  return html`<div class="page undo-bar no-print"><div class="note info" role="status">✓ ${u.label}
+  // 要注意的細節留在這一列（設計稿第二份第 28 項）：浮動提示只寫一句話
+  const notes = u.notes ?? [];
+  const warn = notes.some((n) => n.tone === 'warn');
+  return html`<div class="undo-bar no-print"><div class="note ${warn ? 'warn' : 'info'}" role="status"><span>✓ ${u.label}</span>
+    ${notes.map((n) => html`<span>${n.tone === 'warn' ? '! ' : ''}${n.text}${n.href ? html` <a class="fix-link" href="${n.href}">${n.link ?? '去看'} ›</a>` : ''}</span>`)}
     <button type="button" class="btn sm" data-action="apply-undo">復原這次套用</button>
     <button type="button" class="btn ghost sm" data-action="apply-undo-close">知道了</button></div></div>`;
 }

@@ -71,8 +71,17 @@ function scopeRows(app) {
   const d = app.data;
   const keys = [...new Set([...Object.keys(d.school?.classes ?? {}), ...d.classes.map((c) => c.classKey)])];
   // 依全校課表的匯入順序（課表檔的班級順序），沒有課表的班接在後面
-  return keys.map((k) => ({ k, rec: d.classes.find((c) => c.classKey === k), sc: d.school?.classes?.[k] }))
+  const rows = keys.map((k) => ({ k, rec: d.classes.find((c) => c.classKey === k), sc: d.school?.classes?.[k] }))
     .map((r) => ({ ...r, name: r.rec?.name ?? r.sc?.className ?? r.k, scope: r.rec?.scope ?? 'none' }));
+  // 要檢核的班排在最前面（設計稿第二份第 36 項）。排序依「進到這頁時」的設定記住，
+  // 在這頁切換「不檢核／整班」時，那一列不會跳走
+  app.ui.clsFirst ??= rows.filter((r) => r.scope !== 'none').map((r) => r.k);
+  return trackedFirst(rows, new Set(app.ui.clsFirst));
+}
+
+/** 依 first 名單把班排前面，各自保持原來的順序 */
+export function trackedFirst(rows, first) {
+  return [...rows.filter((r) => first.has(r.k)), ...rows.filter((r) => !first.has(r.k))];
 }
 
 const hit = (q, ...xs) => xs.some((x) => String(x ?? '').toLowerCase().includes(q));
