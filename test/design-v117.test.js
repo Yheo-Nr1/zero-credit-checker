@@ -113,7 +113,8 @@ test('各步驟頁頁首實際畫出來最多一顆主要按鈕（設計稿第 1
 test('內容寬度全站一致，矩陣在卡片裡左右捲（設計稿第 18 項）', () => {
   assert.match(css, /\.page \{ max-width: 1392px;/);
   assert.doesNotMatch(css, /\.page:has\([^)]*\) \{ max-width/);
-  assert.match(css, /\.ov-matrix \.scroll \{ max-width: 100%; overflow-x: auto; \}/);
+  assert.match(css, /\.ov-matrix \.scroll \{ max-width: 100%; \}/);
+  assert.match(css, /\.scroll \{ position: relative; overflow-x: clip; \}/, 'v1.21.3：左右改由視窗底部的水平捲軸帶動');
 });
 
 test('返回原頁時先套上頂端收起的版面再捲回原位，避免畫面上移', () => {

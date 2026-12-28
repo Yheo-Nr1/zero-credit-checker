@@ -58,11 +58,14 @@ test('需要上下捲動多頁的清單都標 sticky-list：學生頁兩張、�
 
 test('長清單樣式：位移用頁首高度變數，矮畫面只黏欄名；捲動容器不擋住黏住；每頁一條捲軸', () => {
   assert.match(css, /\.sticky-list > \.card-head \{ position: sticky; top: var\(--nav-h\);/);
-  assert.match(css, /\.sticky-list table\.t > thead th, \.sticky-list table\.mx > thead th \{ position: sticky; top: calc\(var\(--nav-h\) \+ var\(--sl-title-h\)\);/);
-  assert.match(css, /\.sticky-list tr\.month-row > :is\(th, td\) \{ position: sticky; top: calc\(var\(--nav-h\) \+ var\(--sl-title-h\) \+ var\(--sl-thead-h\)\);/);
+  assert.match(css, /\.scroll > table > thead > tr > th \{ position: sticky; top: calc\(var\(--nav-h\) \+ var\(--sl-title-h, 0px\) \+ var\(--th-y, 0px\) - 1px\);/, 'v1.21.3：每張表的欄名都固定，不只長清單');
+  assert.match(css, /\.sticky-list tr\.month-row > :is\(th, td\) \{ position: sticky; top: calc\(var\(--nav-h\) \+ var\(--sl-title-h\) \+ var\(--sl-thead-h\) - 1px\);/);
+  // 量高度不取整數，欄名、月份列之間才不會露縫（v1.21.2 線上實測）
+  const js = readFileSync(new URL('../app/stickylist.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(js, /Math\.round/);
+  assert.match(js, /fonts\?\.ready/);
   const short = css.slice(css.indexOf('@media screen and (max-height: 700px)'));
-  assert.match(short.slice(0, 400), /\.sticky-list > \.card-head \{ position: static;[\s\S]*thead th \{ top: var\(--nav-h\); \}[\s\S]*month-row > :is\(th, td\) \{ position: static; \}/);
-  assert.match(css, /\.sticky-list \.scroll\.fits \{ overflow: visible; \}/);
+  assert.match(short.slice(0, 400), /\.sticky-list > \.card-head \{ position: static;[\s\S]*thead > tr > th \{ top: calc\(var\(--nav-h\) \+ var\(--th-y, 0px\)\); \}[\s\S]*month-row > :is\(th, td\) \{ position: static; \}/);
   assert.match(css, /\.card\.flush \{ padding: 0; overflow: clip; \}/, 'overflow:hidden 會讓裡面的 sticky 失效');
   assert.match(css, /html \{ scroll-padding-top: calc\(var\(--nav-h, 96px\) \+ var\(--sp-sm\)\); \}/, '跳到篩選列、錨點時不被頁首蓋住');
   assert.match(src('widetable.js'), /classList\.toggle\('fits', !s\.over\)/);

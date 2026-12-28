@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { freezeOffsets, scrollState, stepOf } from '../app/widetable.js';
+import { freezeOffsets, scrollState, clampX, wheelDx, revealX } from '../app/widetable.js';
 
 test('寬表格：前 N 欄固定的 left 位移是前面欄寬累加', () => {
   assert.deepEqual(freezeOffsets([80, 50, 90, 120, 100], 4), [0, 80, 130, 220]);
@@ -15,9 +15,17 @@ test('寬表格：判斷左右還有沒有內容（決定提示列、邊緣淡�
   assert.deepEqual(scrollState({ scrollLeft: 600, scrollWidth: 1600, clientWidth: 1000 }), { over: true, left: true, right: false });
 });
 
-test('寬表格：一次捲動可捲區的八成，至少 120px', () => {
-  assert.equal(stepOf(1000, 400), 480);
-  assert.equal(stepOf(200, 150), 120);
+test('寬表格（v1.21.3）：水平位置夾在 0～可捲寬度；滾輪橫向或 Shift 才左右捲；鍵盤移到被固定欄蓋住的格子會捲出來', () => {
+  assert.equal(clampX(-30, 1600, 1000), 0);
+  assert.equal(clampX(900, 1600, 1000), 600);
+  assert.equal(clampX(250.4, 1600, 1000), 250);
+  assert.equal(clampX(100, 800, 1000), 0);
+  assert.equal(wheelDx({ deltaX: 0, deltaY: 120 }), 0, '一般滾輪是上下捲整頁');
+  assert.equal(wheelDx({ deltaX: 0, deltaY: 120, shiftKey: true }), 120);
+  assert.equal(wheelDx({ deltaX: 40, deltaY: 10 }), 40);
+  assert.equal(revealX(0, { cellLeft: 1100, cellRight: 1200, clientWidth: 1000, frozen: 200 }), 200, '格子在右邊看不到：捲到右緣對齊');
+  assert.equal(revealX(500, { cellLeft: 550, cellRight: 650, clientWidth: 1000, frozen: 200 }), 350, '格子被固定欄蓋住：捲到固定欄右邊');
+  assert.equal(revealX(300, { cellLeft: 600, cellRight: 700, clientWidth: 1000, frozen: 200 }), 300, '看得到就不動');
 });
 
 test('寬表格：全班每科細節固定班級、座號、姓名、曠課累計；其他寬表固定識別欄', () => {

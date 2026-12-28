@@ -153,7 +153,7 @@ a.sline::after { content: '›'; flex: none; font-size: var(--fs-lg); color: var
 .peek-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-sm); }
 .peek-list li { padding: var(--sp-sm) 0; border-bottom: 1px solid var(--line); }
 /* 寬度全站一致（設計稿第 18 項）：全班矩陣在卡片裡左右捲 */
-.ov-matrix .scroll { max-width: 100%; overflow-x: auto; }
+.ov-matrix .scroll { max-width: 100%; }
 
 /* 按鈕與控制項 */
 .btn { font: inherit; font-weight: 400; min-height: 44px; padding: 0 var(--sp-lg); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: var(--sp-sm); text-decoration: none; }
@@ -217,7 +217,23 @@ table.folder-compare td, table.folder-compare th { min-width: 7em; }
 .tile.plain .n { color: var(--ink); }
 
 /* 表格 */
-.scroll { overflow-x: auto; position: relative; }
+/* 寬表格包裝不當捲動容器（overflow-x: clip），欄名、月份列的 sticky 才會對整頁有效；左右由下方 .hbar 捲軸帶動（widetable.js） */
+.scroll { position: relative; overflow-x: clip; }
+@supports not (overflow-x: clip) { .scroll { overflow-x: hidden; } }
+.scroll.over { touch-action: pan-y pinch-zoom; }
+.scroll > table { will-change: transform; }
+/* 欄名列：每張表都黏在頁首（與長清單標題）下方，多列欄名依序往下疊（stickylist.js 量 --th-y） */
+.scroll > table > thead > tr > th { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h, 0px) + var(--th-y, 0px) - 1px); z-index: 5; box-shadow: 0 1px 0 var(--line-strong); }
+:is(.drawer, .dialog, .pick, .dlg, [role="dialog"], .sheet-view) { --nav-h: 0px; --sl-title-h: 0px; }
+/* 水平捲軸：表格下方、黏在視窗底部，表格在畫面上就看得到 */
+.hbar { min-height: 12px; position: sticky; bottom: var(--foot-h, 0px); z-index: 7; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: var(--surface); border-top: 1px solid var(--line); scrollbar-width: auto; }
+.hbar[hidden] { display: none; }
+.hbar > div { height: 1px; }
+.hbar::-webkit-scrollbar { height: 14px; }
+.hbar::-webkit-scrollbar-track { background: var(--surface-sunk); }
+.hbar::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 7px; border: 3px solid var(--surface-sunk); }
+.hbar::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+@supports (-moz-appearance: none) { .hbar { scrollbar-color: var(--line-strong) var(--surface-sunk); } }
 table.t { border-collapse: collapse; width: 100%; }
 table.t th, table.t td { border-bottom: 1px solid var(--line); padding: var(--sp-sm) var(--sp-2h); text-align: center; vertical-align: middle; }
 table.t thead th { background: var(--surface-sunk); font-size: var(--fs-base); font-weight: 700; color: var(--ink); white-space: nowrap; position: sticky; top: 0; line-height: var(--lh-base); }
@@ -1092,8 +1108,8 @@ button.pill.filter-pill[aria-pressed="true"] { background: var(--select); border
 /* 調課紀錄：欄距收窄讓操作鈕放得下；再窄需要左右捲時，操作欄固定在右邊，刪除鈕不會被捲出畫面 */
 @media screen and (min-width: 720px) {
   table.t.moves-t th, table.t.moves-t td { padding-left: var(--sp-1h); padding-right: var(--sp-1h); }
-  table.t.moves-t :is(thead th, tr:not(.row-msg) > td):last-child { position: sticky; right: 0; box-shadow: -1px 0 0 var(--line); }
-  table.t.moves-t thead th:last-child { z-index: 1; }
+  table.t.moves-t :is(thead th, tr:not(.row-msg) > td):last-child { position: relative; z-index: 1; transform: translateX(var(--sxr, 0px)); box-shadow: -1px 0 0 var(--line); }
+  .scroll > table.t.moves-t > thead > tr > th:last-child { position: sticky; z-index: 6; }
   table.t.moves-t td.mv-state .actions { flex-wrap: wrap; max-width: 15em; margin: var(--sp-1h) auto 0; }
   table.t.moves-t tr:not(.row-msg):not(.row-warn) > td:last-child { background: var(--surface); }
 }
@@ -1207,7 +1223,7 @@ a.ov-line::after { content: none; }
 .ov-matrix button.c span { font-size: var(--fs-sm); line-height: var(--lh-sm); white-space: nowrap; }
 .mx th.name { text-align: left; font-weight: 700; white-space: nowrap; padding: 0 var(--sp-sm); }
 .ov-matrix .mx th.name { position: sticky; left: 0; background: var(--surface); z-index: 1; }
-.ov-matrix .mx thead th.name-col { left: 0; z-index: 2; }
+.ov-matrix .mx thead th.name-col { left: 0; z-index: 6; }
 .dr-split { font-size: var(--fs-base); font-weight: 700; line-height: var(--lh-base); }
 .drawer-back { position: fixed; inset: 0; z-index: 30; background: var(--scrim); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 31; width: min(480px, 100%); overflow: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow-pop); padding: var(--sp-lg); display: flex; flex-direction: column; gap: var(--sp-2h); }
@@ -1220,7 +1236,7 @@ a.ov-line::after { content: none; }
 .dr-bar i { display: block; height: 100%; background: var(--select); }
 .dr-weeks li.quarter .dr-bar i { background: var(--warn); }
 .dr-weeks li.third .dr-bar i { background: var(--danger); }
-@media screen and (max-width: 719px) { .page.ov .page-head .actions { width: 100%; } .ov-matrix .scroll { max-width: 100%; overflow-x: auto; } }
+@media screen and (max-width: 719px) { .page.ov .page-head .actions { width: 100%; } .ov-matrix .scroll { max-width: 100%; } }
 .drawer > * { flex-shrink: 0; }
 @media print { .drawer, .drawer-back { display: none !important; } }
 
@@ -1446,19 +1462,18 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .exam-card .exam-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunk); }
 :is(.exam-card, .rule-info) .exam-what { display: flex; flex-direction: column; }
 .exam-card .seg .btn { white-space: nowrap; }
-/* 寬表格（設計系統「表格」）：提示列＋邊緣淡出＋左側固定欄 */
-.scroll-hint { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-sm); margin-bottom: var(--sp-xs); color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.scroll-hint[hidden] { display: none; }
-.scroll-hint > span { margin-right: auto; }
-.scroll-hint .btn { min-width: 36px; justify-content: center; }
+/* 寬表格（設計系統「表格」）：下方水平捲軸＋邊緣淡出＋左側固定欄（固定欄跟著表格的反方向平移，看起來不動） */
 .scroll.can-right { -webkit-mask-image: linear-gradient(to right, var(--ink) calc(100% - 48px), transparent); mask-image: linear-gradient(to right, var(--ink) calc(100% - 48px), transparent); }
-table :is(th, td).frz { position: sticky; z-index: 1; background: var(--surface); }
-table thead :is(th, td).frz { z-index: 3; background: var(--surface-sunk); }
+table :is(th, td).frz { position: relative; z-index: 1; background: var(--surface); transform: translateX(var(--sx, 0px)); }
+.scroll > table > thead > tr > th.frz { position: sticky; z-index: 6; background: var(--surface-sunk); }
+.scroll > table > tbody > tr > .frz { z-index: 2; }   /* 固定欄蓋住捲過去的格子，但在欄名列下面 */
+.scroll > table tr.month-row > :is(th, td) { transform: translateX(var(--sx, 0px)); }
 .scroll.can-left table .frz-last { box-shadow: 4px 0 6px -4px var(--scrim-strong); }
 table td.frz.absent-alert { background: var(--danger-soft); }
-@media print { .scroll.can-right { -webkit-mask-image: none; mask-image: none; } table .frz { position: static; box-shadow: none; } }
+@media print { .scroll.can-right { -webkit-mask-image: none; mask-image: none; } .scroll > table { transform: none !important; } table .frz, .scroll > table tr.month-row > * { position: static; box-shadow: none; transform: none; } }
 /* 手機上 stack 表格變成卡片，固定欄失效 */
-@media screen and (max-width: 719px) { table.stack .frz { position: static; box-shadow: none; } }
+@media screen and (min-width: 720px) { table.leave-t :is(th, td) { white-space: nowrap; } }
+@media screen and (max-width: 719px) { table.stack .frz { position: static; box-shadow: none; transform: none; } }
 /* 分段切換與頁籤（設計系統）：選中＝深底白字（暗色模式反過來）；狀態符號用自帶底色的徽章；名稱不逐字斷行，放不下整列左右捲動 */
 .seg { max-width: 100%; overflow-x: auto; }
 .seg button, .tabs button { white-space: nowrap; flex: none; }
@@ -1599,22 +1614,20 @@ div.manage h3 { margin: 0; color: var(--muted); }
 /* ---------- 長清單：標題與欄名黏在頁首下方、月份分隔列（設計系統「長清單」，使用者 2026-12-28 通案） ----------
    用法：section.card.sticky-list（第一列 .card-head 是標題）＋裡面的 table.t；依日期排的清單用 withMonthRows() 插 tr.month-row。
    位移由 stickylist.js 量好寫進 --nav-h、--sl-title-h、--sl-thead-h。每頁只有一條捲軸：不再用固定高度的內層捲動框。 */
-:root { --nav-h: 0px; }
+:root { --nav-h: 0px; --foot-h: 0px; }
 .sticky-list { --sl-title-h: 0px; }
 .sticky-list > .card-head { position: sticky; top: var(--nav-h); z-index: 6; background: var(--surface); flex-wrap: nowrap; align-items: center; margin: calc(-1 * var(--sp-sm)) 0; padding-block: var(--sp-sm); box-shadow: 0 1px 0 var(--line); }
 .sticky-list > .card-head > :is(h2, h3, span:first-child) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sticky-list > .card-head > :not(:first-child) { flex: none; }
 .sticky-list table { --sl-thead-h: 0px; }
-.sticky-list table.t > thead th, .sticky-list table.mx > thead th { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h)); z-index: 5; box-shadow: 0 1px 0 var(--line-strong); }
-.sticky-list tr.month-row > :is(th, td) { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h) + var(--sl-thead-h)); z-index: 4; background: var(--surface-sunk); color: var(--ink); text-align: left; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 700; padding: var(--sp-2xs) var(--sp-md); border-top: 1px solid var(--line-strong); }
-.sticky-list .scroll.fits { overflow: visible; }   /* 不用左右捲動時不當捲動容器（widetable.js 標 .fits） */
+.sticky-list tr.month-row > :is(th, td) { position: sticky; top: calc(var(--nav-h) + var(--sl-title-h) + var(--sl-thead-h) - 1px); z-index: 4; background: var(--surface-sunk); color: var(--ink); text-align: left; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 700; padding: var(--sp-2xs) var(--sp-md); border-top: 1px solid var(--line-strong); }
 @media screen and (max-height: 700px) {   /* 矮畫面只黏欄名 */
   .sticky-list > .card-head { position: static; box-shadow: none; }
-  .sticky-list table.t > thead th, .sticky-list table.mx > thead th { top: var(--nav-h); }
+  .sticky-list .scroll > table > thead > tr > th { top: calc(var(--nav-h) + var(--th-y, 0px)); }
   .sticky-list tr.month-row > :is(th, td) { position: static; }
 }
 @media screen and (max-width: 719px) {   /* 手機的 stack 表沒有欄名列：月份列改成區塊、黏在標題下方 */
   .sticky-list table.stack > tbody > tr.month-row { display: block; padding: 0; border: 0; }
   .sticky-list table.stack > tbody > tr.month-row > :is(th, td) { display: block; top: calc(var(--nav-h) + var(--sl-title-h)); }
 }
-@media print { .sticky-list > .card-head, .sticky-list thead th, .sticky-list tr.month-row > :is(th, td) { position: static; box-shadow: none; } }
+@media print { .scroll > table > thead > tr > th, .sticky-list > .card-head, .sticky-list thead th, .sticky-list tr.month-row > :is(th, td) { position: static; box-shadow: none; } }
