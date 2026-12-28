@@ -127,7 +127,7 @@ export function studentView(app, cls, result, studentId) {
     <div class="cols stu-main">
     <section class="card main">
       <div class="card-head"><h2>各科判定</h2>${modeTag(app)}</div>
-      <div class="scroll ${app.ui.allModes ? '' : 'ref-hidden'}"><table class="t stack stu-subj">
+      <div class="scroll ${app.ui.allModes ? '' : 'ref-hidden'}"><table class="t stack stu-subj" data-freeze="1">
         <thead><tr><th>科目</th><th>${trial ? html`判定（參考試算：${modeLabel(mode)}）` : '正式判定'}</th>${MODES.map((k) => html`<th class="num${on(k)}${ref(k)}">${modeLabel(k)}${k === official ? '（正式）' : ''}</th>`)}<th class="num">${GAP_HEAD}（${trial ? '參考' : '正式'}）</th><th></th></tr></thead>
         <tbody>${subs.map((sr) => { const v = verdictView(sr, variant, mode); const m = (k) => sr.modes[k][variant];
           if (pend) return html`<tr><td class="td-head">${sr.subject}</td><td class="td-verdict"><span class="pill danger">✕ 待驗算</span></td>${MODES.map((k) => html`<td class="num muted td-num${on(k)}${ref(k)}" data-label="${MODE_SHORT[k]}">—</td>`)}<td class="num muted td-rest" data-label="${GAP_HEAD}">—</td><td></td></tr>`;

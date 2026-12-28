@@ -1,7 +1,7 @@
 // 檢核結果頁的明細抽屜（清單 27-5）：一位學生、一科的逐週缺課、每次缺席與扣掉的節次。
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
-import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes } from '../ui.js';
+import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes, markBadge } from '../ui.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
 import { DEFAULT_NEAR } from '../../src/constants.js';
 
@@ -52,7 +52,7 @@ export function drawerView(app, result, { variant, mode, seatName, actions }) {
   <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="dr-title">
     <div class="row"><h2 id="dr-title" tabindex="-1">${seatName(st.student)}</h2><button type="button" class="btn ghost sm" data-action="drawer-close" aria-label="關閉明細">✕</button></div>
     <p class="small">曠課累計 ${st.absentTotal} 節${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
-    ${tabs.length > 1 ? html`<div class="seg" role="group" aria-label="科目">${tabs.map((s) => html`<button type="button" aria-pressed="${s === subject}" data-action="drawer" data-student="${st.student.id}" data-subject="${s}" class="${levelOf(s) === 'reached' ? 'tab-danger' : ''}">${levelOf(s) === 'reached' ? '✕ ' : levelOf(s) === 'near' ? '! ' : ''}${s}</button>`)}</div>` : subject ? html`<h3>${subject}</h3>` : ''}
+    ${tabs.length > 1 ? html`<div class="seg seg-scroll" role="group" aria-label="科目">${tabs.map((s) => html`<button type="button" aria-pressed="${s === subject}" data-action="drawer" data-student="${st.student.id}" data-subject="${s}" class="${levelOf(s) === 'reached' ? 'tab-danger' : ''}">${markBadge(levelOf(s))}${s}</button>`)}</div>` : subject ? html`<h3>${subject}</h3>` : ''}
     ${!sr ? html`<p>沒有科目缺課達 ${frac(nearOf(one))}。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant, totalDoubts(app.data, app.data.classes.find((c) => c.id === (st.classId ?? app.data.currentClassId)) ?? {}, one).get(subject))}
     <div class="actions">${actions(st, sr)}<a class="btn sm" href="#/student/${encodeURIComponent(st.student.id)}${st.classId ? `?class=${encodeURIComponent(st.classId)}` : ''}">到學生頁</a></div>
   </section>`;

@@ -39,7 +39,8 @@ import { rollView, weekModel, fullDiff } from './views/roll.js';
 import { PRESENT, RESET, BRUSHES, overlayOf, baseCodes, cellKey, effectiveCode, sameCode, planBrush, strokeMode, toEvents, undoLast, diffCsv, parseSeats, planCopyWeek, planCopyUntil, rectCells } from './roll.js';
 import { nextTrail, locBar } from './trail.js';
 import { FALLBACK, backTo } from './backto.js';
-import { flowNav, flowMobileButton, stepMenu, prevNextBar, todoButton, todoSide, openAskDialog, stepHead, scopeText, classSelect, themeSwitch } from './views/shell.js';
+import { enhanceWideTables, watchWideTables } from './widetable.js';
+import { flowNav, flowMobileButton, stepMenu, prevNextBar, todoButton, todoSide, openAskDialog, stepHead, scopeText, classSelect, themeSwitch, statusBar, helpSide } from './views/shell.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
@@ -306,6 +307,7 @@ function nav(route, flow, issues) {
   const viewing = app.ui.cross && crossRoute(route) ? rangeName(app.data, app.ui) : app.data.classes.find((c) => c.id === app.data.currentClassId)?.name ?? '';
   const title = route === 'todo' ? '待處理' : route === 'roll' ? '週課表補登' : STEPS.find((s) => s.key === cur)?.label ?? (route === 'settings' ? '設定' : '');
   return html`<header class="nav no-print">
+    ${app.mode === 'demo' ? html`<div class="demo-strip">範例模式：虛構資料，修改不會存檔。<button type="button" class="link" data-action="goto-setup">離開範例</button></div>` : ''}
     <div class="top">
       <a class="brand" href="#/overview" data-nav="root" title="回到檢核結果"><span class="brand-mark">${icon('cal', 24)}</span> <span class="brand-text">0 學分檢核小幫手</span><span class="brand-page">${title}${viewing ? html` <small>${viewing}</small>` : ''}</span></a>
       ${focusedClass(route)}
@@ -313,19 +315,17 @@ function nav(route, flow, issues) {
       <span class="spacer"></span>
       <span class="save-wrap ${saveQuiet() ? 'quiet' : ''}">${saveStatus()}${app.ui.folderPop && app.mode === 'folder' ? folderPopover(app, lastSavedAt()) : ''}</span>
       ${todoButton(issues, app.ui.todoSide)}
-      ${app.mode === 'demo' ? html`<button class="btn sm leave-demo" data-action="goto-setup">${icon('exit', 16)} 離開範例，回開始頁</button>` : ''}
       <a href="#/settings" data-nav="root" class="btn sm top-settings ${route === 'settings' ? 'on' : ''}" aria-current="${route === 'settings' ? 'page' : 'false'}">${icon('gear', 16)} 設定</a>
       <span class="top-menu">${flowMobileButton(flow, cur, app.ui.stepMenu)}</span>
       ${themeSwitch(app.theme)}
     </div>
-    ${flowNav(flow, cur)}
-    ${datesLine()}
+    ${flowNav(flow, cur, stepDates())}
   </header>
   ${app.data.settings.denomNotice ? html`<div class="banner note info no-print" role="status">● 分母規則已更新：「到校都算」只扣假日、天災停課、考試節次（始業式、休業式上午改回計入），正式判定改依「到校都算」，總節數與判定會跟著變。可到<a href="#/settings">設定</a>查看或改選。<button class="u-ml8 btn sm" data-action="denom-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.weekNotice ? html`<div class="banner note info no-print" role="status">● 節數算法已更新：開學週、休業式週改按實際上課日算（不再算整週），休業式中午以後不列入。總節數通常變少、門檻跟著變嚴，判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="week-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.closingNotice ? html`<div class="banner note info no-print" role="status">● 休業式只上半天：休業式當天下午放學、沒有課，「到校都算」「只算授課」的總節數與缺課不再計入下午的節次，總節數與判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="closing-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.mockNotice ? html`<div class="banner note info no-print" role="status">● 模擬考已改為預設「列為上課」（原本不列上課），這份資料的總節數與判定會跟著變。要改回，到<a href="#/settings">設定</a>勾回「模擬考」。<button class="u-ml8 btn sm" data-action="mock-notice-ok">知道了</button></div>` : ''}
-  ${app.mode === 'demo' && !app.ui.demoNoteOff ? html`<div class="flat note warn no-print demo-note">! 虛構範例資料，修改不會存檔。<button type="button" class="btn sm ghost" data-action="demo-note-off" aria-label="關閉這則提示">✕</button></div>` : ''}`;
+`;
 }
 
 /** 第 1、8 項：頁首「目前查看」在每一頁都能選全校；學生頁、單科明細只屬一班（點進來自動切到該生班級，返回時仍是全校） */
@@ -347,6 +347,12 @@ function focusedClass(route, id = 'class-switch') {
   return select ? html`<span class="class-focus"><span class="lbl" aria-hidden="true">目前查看</span>${select}</span>` : '';
 }
 
+/** 各步驟卡上的資料更新日：課表、調課單、缺曠 */
+function stepDates() {
+  const d = dataDates(app.data);
+  const when = (x) => (x.state === 'date' ? (x.from === 'issued' ? `${fmtDate(x.date, false)} 發單` : x.from === 'manual' ? `登記到 ${fmtDate(x.date, false)}` : `${fmtDate(x.date, false)} 匯入`) : x.state === 'unknown' ? '日期未知' : '');
+  return { timetable: when(d.timetable), moves: when(d.moves), leave: when(d.attendance) };
+}
 const datesLine = () => html`<div class="data-dates small muted"><span class="strong">資料更新</span>　${dataDatesText(dataDates(app.data), (d) => fmtDate(d, false))}</div>`;
 
 /** 選單裡放頂端列收起來的東西：目前查看、離開範例、資料更新日 */
@@ -499,10 +505,14 @@ function render() {
   root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(movesAskDialog(app)) + String(openAskDialog(app))
-    + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
+    + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '')
+    + (app.ui.helpSide ? String(helpSide(app.ui.helpSide)) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', menuExtra(r.name))) : ''));
   // 位置列在最上面（學生頁、科目頁、待處理頁自己畫）；待辦改由頁首「待處理 N」按鈕（第 10 項），頁內不再加一行
   // 復原列放在位置列下面、只畫一次（設計稿第二份第 20 項）
+  // 狀態列（說明文字第二層）畫在步驟頁頁首下面：要等 flow 算完才知道
+  const ph = root.querySelector('.page-head[data-step]');
+  if (ph) ph.insertAdjacentHTML('afterend', String(statusBar(flow, ph.dataset.step)));
   const pageEl = root.querySelector('.page');
   const undo = String(undoBar(app));
   if (pageEl) {
@@ -516,6 +526,8 @@ function render() {
   const dlg = document.querySelector('.dialog > .body');
   if (dlg && dlgScroll) dlg.scrollTop = dlgScroll;
   keepRollList(rollScroll);
+  enhanceWideTables(root);
+  watchWideTables(() => root);
   restoreFocus(focus);
   paintProblem();
   const page = !KNOWN_ROUTES.includes(r.name) ? '找不到這個頁面' : ({ todo: '待處理', overview: '檢核結果', student: '學生', subject: '單科明細', timetable: '課表', calendar: '學期與行事曆', moves: '調課單', leave: '請假與缺曠', roll: '週課表補登', settings: '設定', classes: '班級與學生' })[r.name] ?? '';
@@ -551,12 +563,8 @@ function hereLabel(r) {
   return PAGE_NAMES[r.name] ?? '上一頁';
 }
 
-/** 每一頁固定位置的版號（含開始頁） */
-function legendLine() {
-  const near = app.data?.settings.near;
-  return near ? html`<p class="legend">符號：✓ 完成沒問題　! 要注意或待處理　✕ 已達 1/3（要 0 分）。缺課層級：提醒 ${remindFor(near).numerator}/${remindFor(near).denominator}＜預警 ${near.numerator}/${near.denominator}＜已達 1/3。顏色只跟正式判定走。</p>` : '';
-}
-function appFoot() { return html`<footer class="app-foot small muted no-print">${legendLine()}0 學分檢核小幫手　版本 ${ENGINE_VERSION}</footer>`; }
+/** 每一頁固定位置的版號（含開始頁）；符號說明只放在用到符號的表格旁（使用者 2026-12-28 定案的設計稿） */
+function appFoot() { return html`<footer class="app-foot small muted no-print">0 學分檢核小幫手　版本 ${ENGINE_VERSION}</footer>`; }
 
 /** 週課表補登的學生清單：重畫後停在原捲動位置；換到清單外的學生（↑↓）時捲到看得到 */
 function keepRollList(top) {
@@ -642,7 +650,7 @@ window.addEventListener('hashchange', () => {
   // 第 14 項：進出明細頁（學生頁、單科明細）時保留名單頁的搜尋字
   const detail = (n) => ['student', 'subject'].includes(n);
   const keepQuery = detail(r.name) || detail(lastRoute.split('/')[0]);
-  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; window.scrollTo(0, 0); }
+  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; window.scrollTo(0, 0); }
   // 算法比較與重大變故事假切換只在學生頁、科目頁；離開就回到正式判定，不影響其他頁（設計稿第 9 項）
   if (!['student', 'subject'].includes(r.name)) { app.ui.variant = 'noExclusion'; app.ui.allModes = false; }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯
@@ -924,6 +932,8 @@ root.addEventListener('click', async (e) => {
     switch (a) {
       case 'ui': app.ui[d.key] = d.value; if (d.key === 'ttTool') app.ui.ttSel = ''; if (d.key.startsWith('roll')) { app.ui.rollMenu = null; app.ui.rollAnchor = null; } render(); break;
       case 'ui-toggle': app.ui[d.key] = !app.ui[d.key]; render(); break;
+      case 'help-open': app.ui.helpSide = d.v; app.ui.todoSide = false; render(); document.getElementById('help-side-title')?.focus(); break;
+      case 'help-close': app.ui.helpSide = ''; render(); break;
       case 'cal-view': app.ui.calView = d.value; render(); break;
       case 'mv-kind': app.ui.mvKind = d.value; render(); break;
       case 'mv-day': app.ui.mvDay = app.ui.mvDay === d.value ? '' : d.value; render(); break;
@@ -1429,7 +1439,6 @@ root.addEventListener('click', async (e) => {
       case 'import-backdrop': if (e.target === t) closeImport(); break;
       // 頂部 0 學分檢核對象：先開摘要浮層
       case 'page-top': window.scrollTo({ top: 0, behavior: 'smooth' }); break;
-      case 'demo-note-off': app.ui.demoNoteOff = true; render(); break;
       // 第 1、8 項：頁內的班級清單點一班＝把頁首「目前查看」切到那一班；「改看全校」切回全校
       case 'pick-class': if (app.data.classes.some((x) => x.id === d.id)) { app.data.currentClassId = d.id; app.ui.cross = false; app.ui.range = null; app.ui.ttVersion = ''; app.ui.ttSel = ''; } render(); break;
       case 'view-school': app.ui.cross = true; app.ui.range = null; render(); break;
@@ -1542,6 +1551,8 @@ document.addEventListener('keydown', (e) => {
   else if (app.ui.drawer) { app.ui.drawer = null; render(); }
   else if (app.ui.peek) { app.ui.peek = null; render(); }
   else if (app.ui.stepMenu) { app.ui.stepMenu = false; render(); }
+  else if (app.ui.helpSide) { app.ui.helpSide = ''; render(); }
+  else if (app.ui.todoSide) { app.ui.todoSide = false; render(); }
 });
 
 /**

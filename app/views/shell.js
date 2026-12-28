@@ -14,19 +14,21 @@ const STATE_WORD = { info: '有資料', done: '已完成', attn: '待處理', to
 /** 目前步驟沒完成時摘要寫「進行中」（模擬頁 第一次準備.html）；完成加 ✓、待處理加 ! */
 const summaryOf = (s, current) => (s.key === current && s.state === 'todo' ? '進行中' : s.state === 'done' ? `✓ ${s.summary}` : s.state === 'attn' ? `! ${s.summary}` : s.summary);
 
-function stepLink(s, current) {
+function stepLink(s, current, dates = {}) {
   const cur = s.key === current;
-  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}" title="${s.label}：${s.summary}">${numOf(s, current)}<span><b>${s.label}</b><small>${summaryOf(s, current)}</small></span></a>`;
+  const when = dates[s.key];
+  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}${when ? `，${when}` : ''}" title="${s.label}：${s.summary}">${numOf(s, current)}<span><b>${s.label}</b><small>${summaryOf(s, current)}</small>${when ? html`<small class="st-date">${when}</small>` : ''}</span></a>`;
 }
 
 /** 桌機流程導覽列（DESIGN.md §4）：六步永遠全部顯示，分「一次準備」「每週例行」兩組 */
-export function flowNav(flow, current) {
+/** dates：各步驟的資料更新日（「資料更新」併進步驟卡，使用者 2026-12-28 定案的設計稿） */
+export function flowNav(flow, current, dates = {}) {
   const arrow = html`<span class="flow-arrow" aria-hidden="true">${icon('right', 16)}</span>`;
   const group = (phase, label) => {
     const steps = flow.steps.filter((s) => s.phase === phase);
     return html`<div class="flow-group" role="group" aria-label="${label}">
       <span class="lbl">${label}（第 ${steps[0].num}～${steps.at(-1).num} 步）</span>
-      <div class="flow-steps">${steps.map((s, i) => html`${i ? arrow : ''}${stepLink(s, current)}`)}</div></div>`;
+      <div class="flow-steps">${steps.map((s, i) => html`${i ? arrow : ''}${stepLink(s, current, dates)}`)}</div></div>`;
   };
   return html`<nav class="flow" aria-label="工作流程">${group('prep', '一次準備')}${group('weekly', '每週例行')}</nav>`;
 }
@@ -90,10 +92,59 @@ export function moreMenu(items, label = '其他方式') {
 export function stepHead(key, title, desc, actions = '', more = []) {
   const extra = [...more, FOLDER_STEPS.has(key) ? folderButton() : ''].filter(Boolean);
   const menu = extra.length ? html`<span class="head-more">${extra}</span>` : '';
-  return html`<div class="page-head">
-    <div><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}${DONE_WHEN[key] ? html`<p class="small muted step-done">做到這樣就完成：${DONE_WHEN[key]}。</p>` : ''}</div>
-    ${actions || menu ? html`<div class="actions no-print">${actions}${menu}</div>` : ''}
+  // 說明文字三層（使用者 2026-12-28 定案的設計稿）：標題下一句話；完成條件變成狀態列（main 畫在 page-head 後面）；細節規則在「這頁怎麼用」
+  return html`<div class="page-head" ${key ? raw(`data-step="${key}"`) : ''}>
+    <div class="ph-main"><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}</div>
+    <div class="actions no-print">${actions}${menu}${helpButton(key ?? 'settings')}</div>
   </div>`;
+}
+
+/** 「這頁怎麼用」按鈕：右上角有字的按鈕，打開右側說明欄 */
+export const helpButton = (key) => (HELP[key] ? html`<button type="button" class="btn sm help-btn" data-action="help-open" data-v="${key}" aria-haspopup="dialog">${icon('help', 16)} 這頁怎麼用</button>` : '');
+
+/**
+ * 狀態列（第二層）：取代「做到這樣就完成」。✓ 已完成＋完成條件；! 還差什麼＋處理按鈕；● 還沒開始＋該做的事。
+ * flow 是 flowStatus 的結果；回傳空字串＝這頁不畫（檢核結果有自己的結論列）。
+ */
+export function statusBar(flow, key) {
+  const s = flow?.steps.find((x) => x.key === key);
+  if (!s || key === 'overview') return '';
+  if (complete(s)) return html`<div class="status-bar ok" role="status"><b>✓ 已完成</b><span>${DONE_WHEN[key]}</span></div>`;
+  if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
+  const href = fixRoute(s);
+  const here = href === s.route;
+  return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${s.summary}</span>${here ? '' : html`<a class="btn sm" href="${href}" data-nav="root">去處理 ${icon('right', 16)}</a>`}</div>`;
+}
+
+/**
+ * 第三層「這頁怎麼用」：每頁的完成條件與規則說明。只放說明，不放任何功能（功能都在頁面上）。
+ * done＝這一步要做到；items＝[標題, 一兩句說明]。
+ */
+export const HELP = {
+  classes: { items: [['名冊', '匯入全校學生名冊後，每班預設整班檢核。名單可從 Excel 或 Word 複製貼上。'], ['檢核範圍', '要只檢核部分學生，在班級列按「改檢核範圍」挑人；不檢核的班仍可看課表。'], ['範圍由頁首決定', '要看哪一班或全校，一律在頁首「目前查看」切換。']] },
+  timetable: { items: [['全校課表', '匯入學校的 Word 或文字型 PDF 課表，一次就有全校各班。'], ['課表版本', '學期中換課表時再匯入新的一份，系統依起用日期分成不同版本。'], ['學分合計', '各科每週節數和學分要相符；不符的在「設定」的科目學分修正。']] },
+  calendar: { items: [['學期日期', '開學日與休業式決定總節數的範圍。'], ['不計入總節數的節次', '假日、考試、停課等標記用在三種算法的扣除；各類別扣不扣，在「設定」調整。'], ['考試三種情形', '整天考整天不計入；半天考、考完照常上課只扣考試節次；半天考、考完就放學，之後的節次當假日一併不計入。'], ['休業式', '只上半天，當天下午固定不計入。'], ['待確認', '從行事曆檔匯入但看不出要不要扣的項目，按「採用」前不會計入。']] },
+  moves: { items: [['匯入調課單', '每週把學校的 Word 調課單匯入，系統依日期節次核對全校課表。'], ['待確認', '調課單和課表對不上的會列出來，確認前照原課表計算。'], ['都匯入了', '本學期調課單都匯入後按「確認都匯入了」，下載正式報告時才不會再問。']] },
+  leave: { items: [['缺曠紀錄', '匯入學務處系統匯出的 .xls；同一段日期重複匯入會自動合併。'], ['計入 1/3', '曠課、事假、缺計入缺課；病假、公假等不計入。'], ['週課表補登', '點名不確實時，在週課表直接補登學生出缺，補登疊在匯入的紀錄上。']] },
+  overview: { items: [['能不能定案', '影響結論的事都處理完才能定案；只是可再核對的事不影響結論。'], ['算法', '正式判定依設定裡選的算法，其他算法只供參考試算。'], ['下載', '證據報告、預警單、全班總表以班為單位；全校時每班一個資料夾。'], ['符號', '✓ 沒問題，! 要注意或預警，✕ 已達 1/3（要 0 分）。']] },
+  roll: { items: [['補登', '點一格切換出缺；補登的紀錄疊在匯入的缺曠上，可隨時改回。'], ['範圍', '要補登哪一班，在頁首「目前查看」切換。']] },
+  settings: { items: [['立即重算', '改了設定所有判定立即重算，報表會記下用的規則。'], ['還原', '改過的項目標「已改過」，可以單項或整區還原預設。']] },
+  student: { items: [['差幾節達 1/3 門檻', '再缺幾節就達到全學期 1/3。差 1 節時寫「不能再缺課」。'], ['算法', '正式判定依設定裡選的算法；其他算法的數字只供參考。'], ['回到原頁', '左上角「回」會回到你點進來的那一頁。']] },
+};
+HELP.subject = HELP.student;
+
+/** 右側說明欄 */
+export function helpSide(key) {
+  const h = HELP[key];
+  if (!h) return '';
+  return html`<div class="side-back no-print" data-action="help-close"></div>
+  <aside class="drawer help-side no-print" role="dialog" aria-modal="true" aria-labelledby="help-side-title">
+    <header class="todo-side-head"><h2 id="help-side-title" tabindex="-1">這頁怎麼用</h2>
+      <button type="button" class="btn sm ghost" data-action="help-close" aria-label="關閉說明">✕</button></header>
+    ${DONE_WHEN[key] ? html`<section class="help-item"><h3>這一步要做到</h3><p>${DONE_WHEN[key]}。</p></section>` : ''}
+    ${h.items.map(([t, d]) => html`<section class="help-item"><h3>${t}</h3><p>${d}</p></section>`)}
+    <p class="small muted">這裡只放說明，所有功能都在頁面上。</p>
+  </aside>`;
 }
 
 /** 標題下的算法標示（設計稿第 9 項）：各頁只顯示用哪一種，要改到計算設定 */

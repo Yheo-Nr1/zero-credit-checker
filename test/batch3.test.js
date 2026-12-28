@@ -195,7 +195,7 @@ test('內部代號不出現；調課問題卡帶整張單與原始／現在課�
   assert.match(todo, /找不到剛才那一項[\s\S]*整張調課單與前後課表/);
   const c = d.classes[0];
   const drawer = String(overviewView({ data: d, rev: 7402, ui: { ...freshUi(), drawer: { student: 's1', subject: '數學' } } }, classView(d, c), compute(d, c, 7402)));
-  assert.match(drawer, /class="tab-danger">✕ 數學/);
+  assert.match(drawer, /class="tab-danger"><span class="mark danger" aria-label="已達 1\/3">✕<\/span>數學/);
   assert.match(drawer, /pill danger">✕ 已達 1\/3<\/span>/);
 });
 
@@ -268,7 +268,7 @@ test('待辦縮成頂端一行、只在有事時出現；步驟頁標題下寫�
   assert.equal(nextTask(flowStatus(emptyData())).href, '#/classes');
   assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 3).text, /有 3 件待處理/);
   assert.match(nextTask({ steps: flow.steps.map((s) => ({ ...s, state: 'done' })) }, 0, { ok: true }).text, /可以定案/);
-  assert.match(String(stepHead('timetable', '課表', '說明')), /做到這樣就完成：每班都有課表，學分合計符合規定/);
+  assert.match(String(stepHead('timetable', '課表', '說明')), /data-step="timetable"[\s\S]*這頁怎麼用/);
   // 第 10 項（v1.19）：每頁那一行改成頁首固定的「待處理 N」按鈕
   assert.match(String(todoButton({ open: [] })), /class="btn sm todo-btn"[^>]*>待處理 <b>0<\/b>/);
   assert.match(String(todoButton({ open: [1, 2, 3] })), /todo-btn has[\s\S]*待處理 <b>3<\/b>/);

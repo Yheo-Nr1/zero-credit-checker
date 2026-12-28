@@ -9,7 +9,7 @@ const page = (ui = {}, cls = null) => { const d = demoData(); return String(cale
 
 test('預設是年級並排：每列一天、欄是高一／高二／高三；可切回逐筆清單', () => {
   const s = page();
-  assert.match(s, /<table class="t cal-grid">[\s\S]*<th>日期<\/th><th>高一<\/th><th>高二<\/th><th>高三<\/th>/);
+  assert.match(s, /<table class="t cal-grid"[^>]*>[\s\S]*<th>日期<\/th><th>高一<\/th><th>高二<\/th><th>高三<\/th>/);
   assert.match(s, /data-action="cal-view" data-value="grade" aria-pressed="true"/);
   assert.match(s, /class="cal-chip[^"]*" data-action="cal-edit"/);
   const list = page({ calView: 'list' });

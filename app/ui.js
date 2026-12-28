@@ -67,8 +67,9 @@ export function icon(name, size = 20) {
     undo: 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-2', link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
     sun: 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
     moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z', monitor: 'M8 20h8M12 16v4',
+    help: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01',
   };
-  const extra = { cal: '<rect x="3" y="4" width="18" height="17" rx="2"></rect>', sun: '<circle cx="12" cy="12" r="4"></circle>', monitor: '<rect x="3" y="4" width="18" height="12" rx="2"></rect>' }[name] ?? '';
+  const extra = { cal: '<rect x="3" y="4" width="18" height="17" rx="2"></rect>', sun: '<circle cx="12" cy="12" r="4"></circle>', monitor: '<rect x="3" y="4" width="18" height="12" rx="2"></rect>', help: '<circle cx="12" cy="12" r="9"></circle>' }[name] ?? '';
   return raw(`<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}<path d="${paths[name]}"></path></svg>`);
 }
 
@@ -210,3 +211,12 @@ export function resetUi(ui = {}) {
   for (const k of UI_PREFS) if (k in ui) out[k] = ui[k];
   return out;
 }
+
+/**
+ * 狀態徽章（設計系統「狀態標籤」）：✕ 已達、! 預警、✓ 沒問題。
+ * 徽章自帶底色（白底＋狀態色字），放在任何底色（含被選中的深色按鈕）上都符合 WCAG AA 對比。
+ */
+export const markBadge = (level) => {
+  const m = { reached: ['danger', '✕', '已達 1/3'], near: ['warn', '!', '預警'], ok: ['ok', '✓', '沒問題'] }[level];
+  return m ? raw(`<span class="mark ${m[0]}" aria-label="${m[2]}">${m[1]}</span>`) : '';
+};

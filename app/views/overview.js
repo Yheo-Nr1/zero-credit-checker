@@ -282,7 +282,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
     <div class="mx-switch no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovTable" aria-pressed="${Boolean(app.ui.ovTable)}">${app.ui.ovTable ? '改看學生清單' : '改看表格'}</button></div>
     <div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.length ? rows.map((st) => studentCard(st, subjects, { variant, mode, cross })) : html`<p class="muted">沒有「${filter.label}」的學生。</p>`}</div>
     <div class="mx-wrap ${app.ui.ovTable ? '' : 'off'}">
-    ${rows.length ? html`<div class="scroll"><table class="mx compact">
+    ${rows.length ? html`<div class="scroll"><table class="mx compact" data-freeze="${cross ? 4 : 3}">
       <thead><tr>${cross ? html`<th scope="col">班級</th>` : ''}<th scope="col">座號</th><th scope="col" class="ta-left name-col">姓名</th><th class="nowrap" scope="col">曠課累計<div class="h2">紅底＝達 ${app.data.settings.absentAlert} 節</div></th>${subjects.map(head)}</tr></thead>
       <tbody>${rows.map((st) => html`<tr>
         ${cross ? html`<td class="nowrap">${st.className}</td>` : ''}

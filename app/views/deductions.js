@@ -275,7 +275,7 @@ function gradeGrid(data, rows, types) {
   const item = (e) => html`<button type="button" class="cal-chip${e.pending ? ' pending' : ''}${switchable(e) && !deductsActual(data, e) ? ' off' : ''}" data-action="cal-edit" ${refAttrs(e.ref)} title="${e.label}・${typeName(types, e.type)}，點一下修改">
     <b>${e.label}</b><span>${periodText(e.periods)}${e.pending ? '・待確認' : switchable(e) && !deductsActual(data, e) ? '・列為上課' : ''}</span>${e.classes ? html`<span class="small">只有 ${e.classes.join('、')}</span>` : ''}</button>`;
   const unsure = rows.filter(gradeUnsure);
-  return html`<div class="scroll"><table class="t cal-grid">
+  return html`<div class="scroll"><table class="t cal-grid" data-freeze="1">
     <thead><tr><th>日期</th>${[1, 2, 3].map((n) => html`<th>${GRADE[n]}</th>`)}</tr></thead>
     <tbody>${[...byDay.values()].map((list) => html`<tr class="${list.some((e) => e.pending) ? 'row-warn' : ''}">
       <th scope="row" class="nw">${dateText(list[0])}</th>

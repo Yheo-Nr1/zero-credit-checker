@@ -253,7 +253,7 @@ export function attendanceList(app, cls, att, tracked) {
       <div class="card-head"><span class="small muted">0 學分檢核對象 ${list.length} 人${att.imports.length > 1 ? `・合併 ${att.imports.length} 份匯入` : ''}${last ? `・最後匯入 ${md(localDate(last.imp.importedAt))} ${last.imp.fileName}（${last.analysis.preview.stats.dataRows} 列）` : ''}</span>
         <span class="actions"><span class="pill ok">✓ ${okN}</span>${bad.length ? html`<span class="pill danger">✕ ${bad.length}</span>` : ''}</span></div>
       <p class="small muted">各假別節數來自缺曠檔與週課表補登，含第 0 節晨讀，不含第 8、9 節。點姓名看各科判定。</p>
-      <div class="scroll"><table class="t att-students stack">
+      <div class="scroll"><table class="t att-students stack" data-freeze="2">
         <thead><tr>${head('seat')}<th class="m-hide">姓名</th>${types.map((t) => head(`t:${t}`, typeLabel(t)))}${head('counted')}<th class="m-hide">驗算</th><th class="m-hide"></th></tr></thead>
         <tbody>${list.map((r, i) => {
           const pend = att.pending.has(r.student.id);

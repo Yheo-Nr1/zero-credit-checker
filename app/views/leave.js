@@ -125,7 +125,7 @@ function leaveTable(app, classes, multi) {
     ${bad.length ? html`<div class="note danger">✕ 驗算：${rows.length} 人中 ${rows.length - bad.length} 人通過、${bad.length} 人不一致（${bad.slice(0, 5).map((r) => r.s.name).join('、')}${bad.length > 5 ? '⋯' : ''}）。不一致的學生不顯示計入數字，也不出報告。</div>` : ''}
     <section class="card">
       <div class="card-head"><h2>0 學分檢核對象 ${rows.length} 人</h2><span class="small muted">${last ? `缺曠檔最後匯入 ${fmtDate(String(last.importedAt ?? '').slice(0, 10), false)}・` : ''}計入 1/3 的假別：曠課、事假、缺</span></div>
-      <div class="scroll"><table class="t stack leave-t">
+      <div class="scroll"><table class="t stack leave-t" data-freeze="${multi ? 3 : 2}">
         <thead><tr>${multi ? html`<th>班級</th>` : ''}${head('seat')}<th>姓名</th>${types.map((t) => head(`t:${t}`, typeLabel(t)))}${head('counted')}<th>核對</th><th class="no-print"></th></tr></thead>
         <tbody>${rows.map((r, i) => html`<tr class="${r.pend ? 'row-danger' : ''}${!showAll && i >= size ? ' att-more' : ''}">
           ${multi ? html`<td class="nw" data-label="班級">${r.c.name}</td>` : ''}<td data-label="座號">${r.s.seat ?? ''}</td><td class="td-head"><a class="strong" href="${go(r, 'subjects')}">${r.s.name}</a></td>

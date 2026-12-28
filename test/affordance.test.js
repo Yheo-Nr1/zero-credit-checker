@@ -68,9 +68,10 @@ test('頂端列：計算設定是圖示＋文字的按鈕，配色切換在最�
   assert.match(top, /\$\{themeSwitch\(app\.theme\)\}\n\s*<\/div>/);
 });
 
-test('範例模式：頂端列固定有「離開範例，回開始頁」', () => {
-  const top = main.slice(main.indexOf('<div class="top">'), main.indexOf('${flowNav(flow, cur)}'));
-  assert.match(top, /app\.mode === 'demo' \? html`<button class="btn sm leave-demo" data-action="goto-setup">\$\{icon\('exit', 16\)\} 離開範例，回開始頁<\/button>`/);
+test('範例模式：頁首最上方一條細線，含「離開範例」（v1.20 設計系統：頁首變薄）', () => {
+  const head = main.slice(main.indexOf('<header class="nav no-print">'), main.indexOf('<div class="top">'));
+  assert.match(head, /app\.mode === 'demo' \? html`<div class="demo-strip">範例模式：虛構資料，修改不會存檔。<button type="button" class="link" data-action="goto-setup">離開範例<\/button><\/div>`/);
+  assert.doesNotMatch(main, /demo-note/);
 });
 
 test('版號固定在每一頁的頁尾，含開始頁', () => {
