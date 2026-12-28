@@ -560,10 +560,9 @@ function computeStudent(student, rawAbsences, ctx) {
       flag('absence_not_enrolled', 'warning', `${a.date} 第${period}節 在轉入前或休學期間，分子分母都不算`);
       continue;
     }
+    // 行事曆上這一節的活動、考試、假日：只留給明細註記「當天是○○」。
+    // 算不算一律跟這一節是否計入總節數（分子分母同一把尺，使用者 2026-12-28 第 5 項），不再另列待核對
     rec.deductions = marksAt(a.date, period);
-    for (const d of rec.deductions) {
-      flag(`absence_on_${d.type}`, 'warning', `${a.date} 第${period}節 是「${d.label}」，卻登記${rec.typeLabel}`);
-    }
     if (rec.deductions.some((d) => d.noClass)) { rec.status = 'after_term'; continue; }
     const slot = schedule.days.get(a.date)?.get(period);
     // 不計入 1/3 的節次（第 0、8、9 節）沒課是常態：只記錄，不列「沒課」異常

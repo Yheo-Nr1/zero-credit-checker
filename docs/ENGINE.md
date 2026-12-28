@@ -274,6 +274,6 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 - 使用者確認過的「單據寫法＝課表科目」記下來，下次同班同科直接帶入建議（設定頁可刪）。
 - 同節多課只在全部套用後檢查；公式節數與逐節計數的差異先自行歸因，解釋不了的才列 `total_basis_mismatch`。
 - 驗算不一致只暫停受影響的學生×科目。
-- 活動上的曠課（含缺）可整組決定「不計」（`cls.activityDecisions`，缺曠狀態 `activity_skipped`，不進分子與曠課累計）。事假、病假、公假等請過的假不受影響。
+- 行事曆活動、考試、假日上的缺曠：算不算一律跟該節是否計入總節數（分子分母同一把尺），不逐筆問、不擋定案；缺曠明細的 `deductions` 只供畫面註記「當天是○○」（1.19 起）。舊資料的 `cls.activityDecisions` 不再套用，`app/model.js` 的 `legacyActivityImpact` 在升級時比對新舊算法，列出改變的學生科目，按「知道了」後設 `activityDecisionsReviewed`。引擎仍接受輸入的 `activitySkipped`（狀態 `activity_skipped`），供相容與測試。
 - 待處理事項由 `app/issues.js` 依根因分組，檢核結果頁、待處理頁、步驟列都讀它。
 

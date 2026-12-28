@@ -1072,16 +1072,10 @@ root.addEventListener('click', async (e) => {
         break;
       }
       case 'issue-move-cancel': { let n = 0; change((data) => { n = rejectPendingMoves(data, d.ck, d.ids.split(',')); }); toast(`已記成不套用 ${n} 筆；要改回來在調課紀錄按「恢復」`); break; }
-      case 'activity-decide': {
-        change((data) => {
-          const cls2 = data.classes.find((x) => x.id === d.class);
-          if (!cls2) return;
-          const all = { ...(cls2.activityDecisions ?? {}) };
-          // 同一天的幾個活動一起決定（規則 31）：key 以換行分隔
-          for (const key of String(d.key).split('\n')) { if (d.value) all[key] = d.value; else delete all[key]; }
-          cls2.activityDecisions = all;
-        });
-        toast(d.value === 'skip' ? '這天活動上的曠課改為不計' : d.value === 'count' ? '照原本的登記計算' : '已改回未決定');
+      case 'activity-legacy-ok': {
+        // 第 5 項升級說明看過了：舊的活動決定留在存檔（相容），不再套用也不再提示
+        change((data) => { const cls2 = data.classes.find((x) => x.id === d.class); if (cls2) cls2.activityDecisionsReviewed = true; });
+        toast('知道了；活動上的曠課照節次規則計算');
         break;
       }
       case 'alias-delete': change((data) => { forgetAlias(data, Number(d.i)); }); toast('已刪除這筆對應'); break;

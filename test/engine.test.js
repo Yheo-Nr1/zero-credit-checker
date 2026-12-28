@@ -135,7 +135,8 @@ test('三模式：假日、期中考、模擬考、活動停課的扣除差異',
   assert.equal(allModes(sr, 'broad').numerator, 0); // 假日、考試節都不在分母，分子也不算
   assert.equal(allModes(sr, 'narrow').numerator, 0);
   const st = r.students[0];
-  assert.deepEqual(codes(st.anomalies), ['absence_on_exam', 'absence_on_holiday']);
+  // 假日、考試上的缺曠照節次規則算，不另列提醒（2026-12-28 第 5 項）
+  assert.deepEqual(codes(st.anomalies), []);
 
   // 可追溯：被扣除的節次附原因
   const ded = subjectOf(r, '數學').sessions.filter((s) => !s.inMode.narrow);

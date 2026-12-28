@@ -398,7 +398,7 @@ function buildInput(data, clsOrView) {
     subjectSettings: cls.subjectSettings ?? {},
     near: s.near,
     students,
-    absences: skipActivity(cls, marks, [...manual, ...att.absences]),
+    absences: [...manual, ...att.absences],
   };
   // 有「缺」才需要判斷返校日（其他假別的缺席與缺曠資料涵蓋日期）；沒有就不帶，報告指紋不變
   if (input.absences.some((a) => ids.has(a.studentId) && normalizeLeaveType(a.type) === 'missing')) {
@@ -449,14 +449,56 @@ export const activityKey = (date, label) => `${date}|${label}`;
 /** 活動上可以設為「不計」的假別：曠課與缺。事假等請過的假不受影響 */
 export const SKIPPABLE_TYPES = Object.freeze(['absent', 'missing']);
 
-/** 使用者把某個活動上的曠課登記設為「不計」（cls.activityDecisions）：那些曠課（含缺）不進分子 */
-function skipActivity(cls, marks, absences) {
+/**
+ * 舊版（1.18 以前）「活動上的曠課設為不計」（cls.activityDecisions）的套用方式。
+ * 1.19 起改成通案規則：缺曠算不算一律跟該節是否計入總節數，這個函式只留給升級影響比對用。
+ */
+function legacyActivitySkip(cls, marks, absences) {
   const skip = Object.entries(cls.activityDecisions ?? {}).filter(([, v]) => v === 'skip').map(([k]) => k);
   if (!skip.length) return absences;
   const all = [...marks.dayMarks, ...marks.periodMarks];
   const hit = (a) => all.some((m) => m.date <= a.date && a.date <= (m.endDate ?? m.date) && skip.includes(activityKey(m.date, m.label ?? ''))
     && (!m.periods?.length || m.periods.map(String).includes(String(a.period))));
   return absences.map((a) => (SKIPPABLE_TYPES.includes(normalizeLeaveType(a.type)) && hit(a) ? { ...a, activitySkipped: true } : a));
+}
+
+/** 這班還有沒看過的舊「活動上的曠課設為不計」決定 */
+export const hasLegacyActivitySkips = (cls) => !cls?.activityDecisionsReviewed && Object.values(cls?.activityDecisions ?? {}).includes('skip');
+
+/**
+ * 升級影響（第 5 項）：舊資料設過「全部改為不計」的活動，1.19 起照節次規則算。
+ * 用同一份輸入各算一次（舊規則／新規則），列出分子或判定等級改變的學生科目（正式算法、不排除重大變故）。
+ * @returns {{ rows: { studentId, seat, name, subject, before: {numerator, level}, after: {numerator, level} }[], levelChanged: number, numeratorOnly: number } | null}
+ */
+const impactMemo = new Map();   // 班級 id → { sig, value }：每次重畫都會問，算兩次引擎太重，資料沒變就用上次的
+export function legacyActivityImpact(data, cls) {
+  const real = data.classes.find((c) => c.id === cls?.id) ?? cls;
+  if (!hasLegacyActivitySkips(real) || !canCompute(data, real)) return null;
+  const sig = inputSignature(data, real);
+  const hit = impactMemo.get(real.id);
+  if (hit?.sig === sig) return hit.value;
+  const value = legacyImpactOf(data, real);
+  impactMemo.set(real.id, { sig, value });
+  return value;
+}
+function legacyImpactOf(data, real) {
+  const { input } = buildInput(data, real);
+  const mode = officialModeOf(data.settings.officialMode);
+  const before = computeClass({ ...input, absences: legacyActivitySkip(real, marksOf(data, real), input.absences) });
+  const after = computeClass(input);
+  const rows = [];
+  for (const st of after.students ?? []) {
+    const old = before.students?.find((x) => x.student.id === st.student.id);
+    for (const sr of st.subjects) {
+      const o = old?.subjects.find((x) => x.subject === sr.subject)?.modes[mode].noExclusion;
+      const n = sr.modes[mode].noExclusion;
+      if (!o || (o.numerator === n.numerator && o.level === n.level)) continue;
+      rows.push({ studentId: st.student.id, seat: st.student.seat, name: st.student.name, subject: sr.subject,
+        before: { numerator: o.numerator, level: o.level }, after: { numerator: n.numerator, level: n.level } });
+    }
+  }
+  const levelChanged = rows.filter((r) => r.before.level !== r.after.level).length;
+  return { rows, levelChanged, numeratorOnly: rows.length - levelChanged };
 }
 
 /** 缺曠檔事假的重大變故標記：[{ studentId, date, period }]（period 存字串） */

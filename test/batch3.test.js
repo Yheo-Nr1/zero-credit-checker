@@ -125,9 +125,9 @@ test('範例：學分合計相符、沒有單雙週；只留刻意放的問題�
   for (const c of d.classes) {
     assert.equal(creditCheck(creditStats(d, c)).state, 'ok', c.name);
     const issues = issuesFor({ data: d, rev: 1, ui: {} }, classView(d, c), compute(d, c, 7000 + d.classes.indexOf(c)));
-    assert.equal(issues.open.length, 1, `${c.name}：${issues.open.map((x) => x.title).join('／')}`);
+    // 第一班的刻意問題原本是「考試日的曠課」：1.19 起照節次規則自動處理，不再列待處理
+    assert.equal(issues.open.length, c === d.classes[0] ? 0 : 1, `${c.name}：${issues.open.map((x) => x.title).join('／')}`);
   }
-  assert.ok(d.classes[0].absences.some((a) => a.note === DEMO_NOTE));
   assert.ok(d.school.classes.高一乙.moves.some((m) => m.pendingReason?.includes(DEMO_NOTE)));
 });
 
@@ -234,17 +234,20 @@ test('檢核結果看全校時：登記與計入的節數差額列原因（缺�
   assert.match(page, /缺曠紀錄共 \d+ 節：計入 \d+ 節，另外 \d+ 節不計入/);
 });
 
-// ───────── 同一天同一事件合併成一列（第 24 項） ─────────
-test('考試日的多節事假併成一列，可一次確認', () => {
+// ───────── 考試日的缺曠照節次規則算，不列待處理（2026-12-28 第 5 項） ─────────
+test('考試日的事假不列待處理；明細註記當天的考試，該節不計入就不算', () => {
   const d = sample();
   const c = d.classes[0];
   const exam = d.school.calendar.dayMarks.find((m) => m.type === 'exam');
   for (const period of ['1', '2', '3']) c.absences.push({ id: `ex${period}`, studentId: 's3', date: exam.date, period, type: 'personal' });
   const result = compute(d, c, 7700);
-  const rows = openItems({ data: d, rev: 7700 }, classView(d, c), result, result.students).filter((a) => a.code === 'absence_on_exam' && a.studentId === 's3' && a.date === exam.date);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].members.length, 3);
-  assert.match(rows[0].message, /登記事假 3 節（第 1、2、3 節）/);
+  const rows = openItems({ data: d, rev: 7700 }, classView(d, c), result, result.students).filter((a) => a.studentId === 's3' && a.date === exam.date);
+  assert.equal(rows.length, 0);
+  const recs = result.students.find((s) => s.student.id === 's3').absences.filter((a) => a.date === exam.date);
+  assert.ok(recs.length >= 3);
+  for (const r of recs) {
+    assert.ok(r.deductions.some((x) => x.type === 'exam'), '明細拿得到當天的考試');
+  }
 });
 
 // ───────── 訊息位置（第 30 項、規則 24） ─────────

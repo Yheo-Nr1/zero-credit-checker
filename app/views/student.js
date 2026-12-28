@@ -195,13 +195,16 @@ function leaveList(app, studentId, absences) {
         </table></div>` : html`<div class="empty-state">沒有符合篩選的紀錄。</div>`}`;
 }
 
+/** 第 5 項：這一節在行事曆上是活動、考試或假日，只註記，算不算照節次規則（狀態欄已寫） */
+const eventNote = (a) => { const names = [...new Set((a.deductions ?? []).map((d) => d.label).filter(Boolean))]; return names.length ? `當天是「${names.join('、')}」` : ''; };
+
 function leaveRow(app, studentId, a) {
   // 「前往這一筆」指到的紀錄：日期（＋節次）相同
   const [date, period] = String(app.ui.stuAt ?? '').split('_');
   const at = a.date === date && (period === undefined || String(a.period) === period);
   return html`<tr ${at ? raw('class="row-focus" tabindex="-1"') : ''}>
             <td class="td-head">${fmtDate(a.date)}${at ? html` <span class="pill info no-print">● 前往的這一筆</span>` : ''}</td><td>${periodLabel(a.period)}</td><td>${a.subject ?? '—'}</td>
-            <td>${a.typeLabel ?? a.type}${a.majorEvent ? html` <span class="badge v-safe">重大變故</span>` : ''}${a.status === 'counted' && missingNote(a) ? html`<div class="small muted">${missingNote(a)}</div>` : ''}</td>
+            <td>${a.typeLabel ?? a.type}${a.majorEvent ? html` <span class="badge v-safe">重大變故</span>` : ''}${a.status === 'counted' && missingNote(a) ? html`<div class="small muted">${missingNote(a)}</div>` : ''}${eventNote(a) ? html`<div class="small muted">${eventNote(a)}</div>` : ''}</td>
             <td class="small td-end ${a.status === 'counted' ? '' : 'muted'}">${a.status === 'counted' ? (a.counted?.[officialOf(app.data)] ? '計入' : a.counted && Object.values(a.counted).some(Boolean) ? '計入（僅參考算法）' : '不計入（停課）') : STATUS[a.status] ?? a.status}</td>
             <td class="no-print td-full">${a.source === '缺曠匯入' || a.source === '週課表補登' ? html`<div class="actions">${a.source === '週課表補登' ? html`<a class="small" href="#/roll">週課表補登 ›</a>` : html`<span class="small muted">來自缺曠檔</span>`}
               ${a.type === 'personal' ? html`<button class="btn sm" data-action="toggle-major-att" data-student="${studentId}" data-date="${a.date}" data-period="${a.period}">${a.majorEvent ? '取消重大變故' : '標為重大變故'}</button>` : ''}</div>` : html`<div class="actions">

@@ -5,7 +5,7 @@ import { noticeKey, isMoveProblem } from '../src/move-notices.js';
 import { sheetLabel } from '../src/schedule.js';
 import { ELECTIVE_NOTE, LEAVE_TYPES } from '../src/index.js';
 import { MARK_TYPES, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
-import { movesOf, dismissedNotices, activityKey, marksOf, SKIPPABLE_TYPES } from './model.js';
+import { movesOf, dismissedNotices, legacyActivityImpact } from './model.js';
 import { openItems, seatName } from './views/overview.js';
 import { fmtDate, periodLabel, readableDates } from './ui.js';
 import { calendarBasis } from './dashboard.js';
@@ -43,6 +43,8 @@ const byPerson = (list) => {
   }
   return [...groups.values()].map((g) => `${g.who}：第 ${g.periods.sort((x, y) => Number(x) - Number(y)).join('、')} 節（${LEAVE_TYPES[g.type] ?? '曠課'} ${g.periods.length} 節）`);
 };
+/** 判定等級的白話名稱（升級影響說明用） */
+const LEVEL_WORD = { reached: '已達 1/3', near: '預警', remind: '提醒', safe: '未達', no_sessions: '沒有節數' };
 const onEvent = (a) => Object.keys(MARK_TYPES).some((t) => a.code === `absence_on_${t}`);
 
 /** 跨班時逐班算再合併 */
@@ -151,55 +153,16 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const item = make('attendance', 'attendance', { title: `缺曠匯入驗算不一致（${pend.length} 位學生）`, detail: pend.map(who).join('、'), href: '#/leave' });
     for (const st of pend) for (const sr of st.subjects) touch(item, st, sr.subject);
   }
-  // 規則 9＋31：活動上的曠課登記以「日期」合併成一項：同一天對到幾個活動都只列一次，一鍵決定整天
-  const acts = new Map();
-  const labels = marksOf(app.data, real);
-  const marksAt = (date, period) => [...labels.dayMarks, ...labels.periodMarks].filter((m) => m.date <= date && date <= (m.endDate ?? m.date) && (!m.periods?.length || m.periods.map(String).includes(String(period))));
-  // 不計入 1/3 的節次（第 0、8、9 節）怎麼決定都不影響結果，不列
-  const counted = new Set((result.meta?.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(String));
-  // 只有曠課（含缺）要導師決定算不算；事假、病假、公假是請過的假，照原假別計算，不列進這一項
-  const typeOf = (a) => students.find((x) => x.student.id === a.studentId)?.absences?.find((x) => x.id === a.absenceId)?.type;
-  for (const a of rest.filter((x) => onEvent(x) && counted.has(String(x.period)) && SKIPPABLE_TYPES.includes(typeOf(x) ?? 'absent'))) {
-    for (const m of marksAt(a.date, a.period)) {
-      const key = activityKey(m.date, m.label ?? '');
-      if (!acts.has(key)) acts.set(key, { date: m.date, label: m.label ?? '活動', list: [] });
-      acts.get(key).list.push(a);
-    }
-  }
-  const decided = real.activityDecisions ?? {};
-  // 列出的筆數＝按「全部改為不計」會影響的筆數（含之前按過解除的），和 model.js 的套用範圍一致
-  const allMarks = [...labels.dayMarks, ...labels.periodMarks];
-  const onActivity = (key) => students.flatMap((st) => (st.absences ?? [])
-    .filter((a) => SKIPPABLE_TYPES.includes(a.type) && counted.has(String(a.period)) && !['duplicate', 'invalid', 'outside_semester'].includes(a.status)
-      && allMarks.some((m) => activityKey(m.date, m.label ?? '') === key && m.date <= a.date && a.date <= (m.endDate ?? m.date) && (!m.periods?.length || m.periods.map(String).includes(String(a.period)))))
-    .map((a) => ({ who: who(st), sid: st.student.id, date: a.date, period: a.period, type: a.type })));
-  const byDay = new Map();
-  for (const [key, g] of acts) {
-    if (decided[key]) continue;
-    if (!byDay.has(g.date)) byDay.set(g.date, []);
-    byDay.get(g.date).push([key, g]);
-  }
-  for (const [date, groups] of byDay) {
-    const seen = new Map();
-    for (const [key, g] of groups) {
-      const found = onActivity(key);
-      const list = found.length ? found : g.list.map((a) => ({ who: a.who ?? '', sid: a.studentId, date: a.date, period: a.period, type: typeOf(a) ?? 'absent' }));
-      for (const a of list) seen.set(`${a.sid ?? a.who}|${a.date}|${a.period}`, a);
-    }
-    const list = [...seen.values()];
-    const keys = groups.map(([key]) => key);
-    const names = groups.map(([, g]) => `「${g.label}」`).join('、');
-    const item = make('attendance', `activity|${date}`, {
-      title: `${fmtDate(date)}${names}上有曠課登記（${list.length} 筆）`,
-      detail: byPerson(list).join('、'),
-      lines: byPerson(list),
+  // 第 5 項（2026-12-28）：活動上的曠課不再逐筆問，照節次規則算。舊資料設過「全部改為不計」的，升級時列一次影響、按「知道了」收掉
+  const impact = legacyActivityImpact(app.data, real);
+  if (impact) {
+    const lines = impact.rows.map((r) => `${r.seat} 號 ${r.name}・${r.subject}：缺課 ${r.before.numerator} → ${r.after.numerator} 節${r.before.level !== r.after.level ? `（${LEVEL_WORD[r.before.level] ?? r.before.level} → ${LEVEL_WORD[r.after.level] ?? r.after.level}）` : ''}`);
+    const item = make('attendance', 'activity-legacy', {
+      title: impact.rows.length ? `活動上的曠課改照節次規則計算：${impact.rows.length} 個學生科目缺課節數改變${impact.levelChanged ? `，其中 ${impact.levelChanged} 個判定改變` : ''}` : '活動上的曠課改照節次規則計算：這班的結果沒有改變',
+      detail: '以前設為「全部改為不計」的活動，現在跟著行事曆：該節計入總節數，缺曠就算；活動不該計入，請到學期與行事曆把它設為不計入。',
+      lines, href: '#/calendar',
     });
-    const all = keys.join('\n');
-    item.actions.push({ label: '全部改為不計', action: 'activity-decide', data: { class: cls.id, key: all, value: 'skip' } }, { label: '全部照登記', action: 'activity-decide', data: { class: cls.id, key: all, value: 'count' } });
-  }
-  for (const [key, value] of Object.entries(decided)) {
-    const [date, label] = key.split('|');
-    make('attendance', `activity|${key}`, { status: 'done', title: `${fmtDate(date)}「${label}」的曠課登記：${value === 'skip' ? '全部改為不計' : '全部照登記'}`, actions: [{ label: '改回未決定', action: 'activity-decide', data: { class: cls.id, key, value: '' } }] });
+    item.actions.push({ label: '知道了', action: 'activity-legacy-ok', data: { class: cls.id }, primary: true });
   }
   for (const s of result.subjects ?? []) {
     if (!s.elective) continue;
