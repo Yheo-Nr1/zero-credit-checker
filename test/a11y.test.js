@@ -44,7 +44,7 @@ test('焦點穩定鍵：data-* 屬性相同就是同一個元件；勾選框再�
 test('重繪後找回焦點：依鍵與第幾個找回新畫面上的同一個元件', () => {
   const mk = () => [
     el('button', { data: { action: 'ui', key: 'mode', value: 'combined' } }),
-    el('button', { data: { action: 'ui', key: 'mode', value: 'narrow' } }),
+    el('button', { data: { action: 'ui', key: 'mode', value: 'loose' } }),
     el('button', { data: { action: 'print' } }),
     el('button', { data: { action: 'print' } }),
   ];

@@ -154,7 +154,7 @@ test('照常上課的行事每一筆都能改成不上課：存成手動項目�
   assert.ok(deductsActual(d, act));
 });
 
-test('判讀結果卡的活動清單每列有「列為不上課節次」；列了以後「只算授課」「到校都算」都扣（學校活動照常上課規則蓋不掉）', async () => {
+test('判讀結果卡的活動清單每列有「列為不上課節次」；列了以後「到校都算」要扣（學校活動照常上課規則蓋不掉）', async () => {
   const { schoolEntries, ruleSummary } = await import('../app/views/deductions.js');
   const { saveEntry, takeKey, formEntry } = await import('../app/calendar-list.js');
   const d = demo();
@@ -166,11 +166,10 @@ test('判讀結果卡的活動清單每列有「列為不上課節次」；列�
   const m = r.mark;
   const cls = d.classes.find((c) => !m.classes?.length || m.classes.includes(c.name));
   const totals = (mode, rev) => compute(d, d.classes.find((c) => c.id === cls.id), rev).subjects.reduce((a, s) => a + s.totals[mode], 0);
-  const before = { narrow: totals('narrow', 21), broad: totals('broad', 21) };
+  const before = { broad: totals('broad', 21) };
   assert.equal(saveEntry(d, null, formEntry({ date: m.date, endDate: '', type: m.type ?? m.kind, followWeekday: null, label: m.label, periods: [1, 2, 3, 4, 5, 6, 7], grades: [], classes: [], allSchool: true, actual: true, dismiss: false, took: takeKey(m) })), null);
   assert.ok(schoolEntries(d).some((e) => e.took === takeKey(m)));
   assert.equal(listed().length, n - 1, '列過的不再出現在照常上課清單');
-  assert.ok(totals('narrow', 22) < before.narrow, '只算授課要扣');
   assert.ok(totals('broad', 22) < before.broad, '到校都算要扣');
 });
 

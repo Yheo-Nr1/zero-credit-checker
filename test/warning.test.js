@@ -11,7 +11,7 @@ const unzipText = (bytes) => [...readZip(bytes).values()].map((d) => new TextDec
 const slips = () => result.students.filter((s) => !s.pendingVerify).map((s) => buildWarningSlip(result, { studentId: s.student.id, className: cls.name, generatedAt: '2026-12-14' }));
 
 test('每位學生三種算法都能產生，累計和明細節數一致、還差幾節正確', () => {
-  for (const mode of ['narrow', 'broad', 'loose']) {
+  for (const mode of ['broad', 'loose']) {
     for (const st of result.students.filter((s) => !s.pendingVerify)) {
       const m = buildWarningSlip(result, { studentId: st.student.id, mode });
       for (const s of m.subjects) {
@@ -58,8 +58,8 @@ test('預警單文字依計算設定的接近門檻與計入節次產生，不�
   assert.match(text, /第 1～6 節以外/);
   assert.doesNotMatch(text, /第 1～7 節/);
   // 都沒到接近門檻時的句子
-  const calmSt = result.students.find((s) => !s.pendingVerify && s.subjects.some((x) => x.modes.narrow.noExclusion.numerator > 0)
-    && s.subjects.every((x) => !['reached', 'near'].includes(x.modes.narrow.noExclusion.level)));
+  const calmSt = result.students.find((s) => !s.pendingVerify && s.subjects.some((x) => x.modes.broad.noExclusion.numerator > 0)
+    && s.subjects.every((x) => !['reached', 'near'].includes(x.modes.broad.noExclusion.level)));
   const calm = buildWarningSlip({ ...result, meta: { ...meta, near: { numerator: 1, denominator: 5 } } }, { studentId: calmSt.student.id });
   assert.equal(calm.headline, '貴子弟目前各科缺課都未達五分之一，請留意出席。');
 });

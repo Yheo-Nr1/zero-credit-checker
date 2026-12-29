@@ -20,7 +20,7 @@ test('預設以學分×週數計：學分由課表推算（數學每週3節→3�
   assert.equal(m.credits, 3);
   assert.equal(m.creditsSource, 'timetable');
   assert.equal(m.basis, 'credits');
-  assert.deepEqual(m.totals, { narrow: 24, broad: 24, loose: 24 });
+  assert.deepEqual(m.totals, { broad: 24, loose: 24 });
   assert.equal(subjectOf(r, '英文').totals.loose, 16);
   assert.equal(subjectOf(r, '物理').totals.loose, 8);
   // 單雙週科目無法推算學分 → 標錯誤並暫用逐節計數
@@ -38,10 +38,10 @@ test('三模式：全學期＝學分×週數，扣除假日／實際上課扣除
     ],
     periodMarks: [{ date: '2026-10-26', periods: [2, 3], kind: 'activity', label: '校慶預演' }],
   }));
-  // 數學 3×8=24；到校都算扣 09/28 兩節、10/14 考試 → 21；只算授課再扣 10/19 兩節、10/26 第2節 → 18
-  assert.deepEqual(subjectOf(r, '數學').totals, { narrow: 18, broad: 21, loose: 24 });
-  assert.deepEqual(subjectOf(r, '數學').deducted, { narrow: 6, broad: 3, loose: 0 });
-  assert.deepEqual(subjectOf(r, '國文').totals, { narrow: 5, broad: 7, loose: 8 });
+  // 數學 3×8=24；到校都算扣 09/28 兩節、10/14 考試 → 21；類別全勾再扣 10/19 兩節、10/26 第2節 → 18
+  assert.deepEqual(subjectOf(r, '數學').totals, { broad: 21, loose: 24 });
+  assert.deepEqual(subjectOf(r, '數學').deducted, { broad: 3, loose: 0 });
+  assert.deepEqual(subjectOf(r, '國文').totals, { broad: 7, loose: 8 });
 });
 
 test('2 學分科目：16 節，缺 5 節未達標（還能缺 0 節），缺 6 節達標', () => {
@@ -125,7 +125,7 @@ test('調課不影響學分×週數的應出席節數；調到假日的節次照
     moves: [{ id: 'm9', subject: '數', from: { date: '2026-09-30', period: 3 }, to: { date: '2026-09-28', period: 5 } }],
   }));
   // 24 − (09/28 第1、2節 ＋ 調入的第5節) = 21
-  assert.deepEqual(subjectOf(r, '數學').totals, { narrow: 21, broad: 21, loose: 24 });
+  assert.deepEqual(subjectOf(r, '數學').totals, { broad: 21, loose: 24 });
 });
 
 test('學分設定不是整數 → 錯誤並暫用逐節計數', () => {

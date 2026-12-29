@@ -263,7 +263,7 @@ export function computeClass(rawInput) {
     }
   }
   // 扣除規則應有 表定 ⊆ 應上 ⊆ 實際 的包含關係，才能保證 實際 ≤ 應上 ≤ 表定
-  const notNested = [['loose', 'broad'], ['broad', 'narrow']]
+  const notNested = [['loose', 'broad']]
     .filter(([a, b]) => modeRules[a].some((t) => !modeRules[b].includes(t)));
   if (notNested.length) {
     anomalies.push({
@@ -541,7 +541,7 @@ function computeStudent(student, rawAbsences, ctx) {
       id: a.id, date: a.date, period, type, typeLabel: type ? LEAVE_TYPES[type] : String(a.type ?? ''),
       majorEvent: !!a.majorEvent, note: a.note ?? '', source: a.source ?? null,
       subject: null, teacher: null, slotOrigin: null, move: null, deductions: [], status: null,
-      counted: { narrow: false, broad: false, loose: false },
+      counted: { broad: false, loose: false },
     };
     mapped.push(rec);
     const flag = (code, severity, message) => anomalies.push({ code, severity, absenceId: a.id, date: a.date, period, message });
@@ -705,7 +705,7 @@ export const VERDICT_LABELS = Object.freeze({
 /**
  * 正式判定：依學校選定的算法（officialMode，預設「到校都算」）是否達 1/3。
  * reached＝已達（該科 0 分）；none＝未達；no_sessions＝該算法的應出席節數為 0，無法判定。
- * reachedModes 列出三種算法中有哪些達標，只供參考。
+ * reachedModes 列出兩種算法中有哪些達標，只供參考。
  */
 export function combinedVerdict(modes, variant = 'noExclusion', officialMode = DEFAULT_OFFICIAL_MODE) {
   const official = modes[officialMode][variant];

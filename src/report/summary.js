@@ -14,7 +14,7 @@ import { enrollmentText } from '../enrollment.js';
  * @param {object} result computeClass(input) 的結果
  * @param {object} opts
  * @param {string} [opts.studentId] 給了就是個人總表，省略是全班總表
- * @param {'narrow'|'broad'|'loose'} [opts.mode] 省略＝學校正式判定的算法
+ * @param {'broad'|'loose'} [opts.mode] 省略＝學校正式判定的算法
  * 其餘同 buildSubjectReport：input、fingerprint、generatedAt、schoolName、termLabel、className、dataDates、dateStyle
  */
 export function buildSummary(result, opts = {}) {

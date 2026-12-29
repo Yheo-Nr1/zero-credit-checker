@@ -121,7 +121,7 @@ export function studentView(app, cls, result, studentId) {
   const trial = mode !== official;
   const gate = reportGate(app, movesConfirmed(app.data));
   const on = (k) => (k === mode ? ' on' : '');
-  const ref = () => ' ref-col';   // 設計稿 P08：預設只看長條；「看其他算法比較」才展開三種算法
+  const ref = () => ' ref-col';   // 設計稿 P08：預設只看長條；「看其他算法比較」才展開另一種算法
   const TABS = [['subjects', '各科判定'], ['att', '缺曠檢核'], ['leave', `請假紀錄（${st.absences.length}）`]];
   const tabName = { att: '缺曠檢核', leave: '請假紀錄' }[tab] ?? '各科判定';
   const from = backTo(app);

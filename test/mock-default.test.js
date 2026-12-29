@@ -1,4 +1,4 @@
-// 模擬考預設列為上課（使用者 2026-12-26）：新資料不扣模擬考，舊存檔讀進來改一次並提示。全部虛構資料。
+// 模擬考預設列為上課（使用者 2026-12-26）：新資料不扣模擬考，「只算授課」拿掉後舊勾選一併丟掉。全部虛構資料。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass, DEFAULT_MODE_RULES } from '../src/index.js';
@@ -17,26 +17,16 @@ test('預設規則：模擬考不扣、考試要扣；兩套算法一致', () =>
   delete input.totalBasis;
   const r = computeClass(input);
   // 3×8＝24，只扣考試 1 節；模擬考兩種算法都不扣
-  assert.deepEqual(subjectOf(r, '數學').totals, { loose: 24, broad: 23, narrow: 23 });
+  assert.deepEqual(subjectOf(r, '數學').totals, { loose: 24, broad: 23 });
   assert.deepEqual(crossCheck(input, r).mismatches, []);
-  assert.ok(!DEFAULT_MODE_RULES.narrow.includes('mock'));
-  assert.ok(DEFAULT_MODE_RULES.narrow.includes('exam'));
-  assert.ok(!emptyData().settings.modeRules.narrow.includes('mock'));
+  assert.ok(!DEFAULT_MODE_RULES.broad.includes('mock'));
+  assert.ok(!emptyData().settings.modeRules.broad.includes('mock'));
 });
 
-const saved = (narrow, dataVersion = 4) => ({ ...emptyData(), dataVersion, settings: { ...emptyData().settings, modeRules: { narrow, broad: ['holiday'], loose: [] } } });
-
-test('舊存檔：實際上課原本扣模擬考 → 改掉一次並記下要提示', () => {
-  const d = normalizeData(saved(['holiday', 'exam', 'mock', 'activity']));
+test('舊存檔裡「只算授課」扣模擬考的勾選隨該算法丟掉，「到校都算」原樣，不提示模擬考', () => {
+  const d = normalizeData({ ...emptyData(), dataVersion: 4, settings: { ...emptyData().settings, modeRules: { narrow: ['holiday', 'mock'], broad: ['holiday'], loose: [] } } });
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.deepEqual(d.settings.modeRules.narrow, ['holiday', 'exam', 'activity']);
-  assert.equal(d.settings.mockNotice, true);
-});
-
-test('使用者改回扣模擬考後，重新讀檔不再改；本來就沒扣的不提示', () => {
-  const again = normalizeData(saved(['holiday', 'mock'], DATA_VERSION));
-  assert.deepEqual(again.settings.modeRules.narrow, ['holiday', 'mock']);
-  assert.equal(again.settings.mockNotice, undefined);
-  const none = normalizeData(saved(['holiday', 'exam']));
-  assert.equal(none.settings.mockNotice, undefined);
+  assert.equal(d.settings.modeRules.narrow, undefined);
+  assert.ok(!d.settings.modeRules.broad.includes('mock'));
+  assert.equal(d.settings.mockNotice, undefined);
 });

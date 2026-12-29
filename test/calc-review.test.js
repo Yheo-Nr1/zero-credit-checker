@@ -26,7 +26,7 @@ test('只出現在部分課表版本的科目：不可拿每週節數乘整學�
   assert.deepEqual(codes(r), ['credits_unknown', 'credits_unknown']);
   assert.equal(subj(r, '國文').totals.loose, 8);
   assert.equal(subj(r, '音樂').totals.loose, 4, '實際只上 4 節，不是 1×8');
-  assert.equal(r.students[0].subjects.find((s) => s.subject === '音樂').modes.narrow.noExclusion.reached, true, '缺 2／4 已達，以前算成 2／8 未達');
+  assert.equal(r.students[0].subjects.find((s) => s.subject === '音樂').modes.broad.noExclusion.reached, true, '缺 2／4 已達，以前算成 2／8 未達');
   assert.equal(crossCheck(i1, r).ok, true);
   // 設定學分後照 學分×週數
   const i2 = input({ timetableVersions: versions, subjectSettings: { 音樂: { credits: 1 }, 美術: { credits: 1 } } });
@@ -57,9 +57,9 @@ test('行事曆標記有問題（日期、區間、節次）一律列錯誤，�
     assert.deepEqual(codes(r), ['mark_invalid_date'], name);
     assert.equal(crossCheck(i, r).ok, true, name);
   }
-  const same = computeClass(input({ periodMarks: [{ date: '2026-09-14', endDate: '2026-09-14', periods: ['１'], kind: 'activity' }] }));
+  const same = computeClass(input({ periodMarks: [{ date: '2026-09-14', endDate: '2026-09-14', periods: ['１'], kind: 'activity' }], modeRules: { broad: ['holiday', 'activity'] } }));
   assert.deepEqual(codes(same), [], '結束日同一天、全形節次可用');
-  assert.equal(subj(same, '國文').totals.narrow, 7);
+  assert.equal(subj(same, '國文').totals.broad, 7);
 });
 
 test('同一個補課日指定上不同星期幾的課：列錯誤；內容相同的重複標記不算', () => {
@@ -67,7 +67,7 @@ test('同一個補課日指定上不同星期幾的課：列錯誤；內容相�
   assert.deepEqual(codes(computeClass(input({ dayMarks: [mk(1), mk(2)] }))), ['makeup_conflict']);
   const r = computeClass(input({ dayMarks: [mk(1), mk(1)] }));
   assert.deepEqual(codes(r), []);
-  assert.equal(subj(r, '國文').totals.narrow, 9);
+  assert.equal(subj(r, '國文').totals.broad, 9);
 });
 
 test('標記錯誤會讓整班暫停判定', () => {

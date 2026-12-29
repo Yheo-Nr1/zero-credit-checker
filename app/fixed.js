@@ -37,6 +37,8 @@ export function fixedRows(data, today = new Date()) {
 
 const inSem = (data, d) => d >= data.semester.startDate && d <= data.semester.endDate;
 const TYPE = { day: 'holiday', periods: 'holiday', plus: 'makeup' };
+/** 這個固定項目扣節時屬於哪一個不上課類別（設定頁的勾選看這個） */
+export const markTypeOfItem = (it) => (it.group === 'exam' ? 'exam' : it.id === 'typhoon' ? 'typhoon' : TYPE[it.deduct] ?? 'holiday');
 
 /**
  * 依固定行事表重算 data.school.fixedMarks。重複呼叫結果相同。
@@ -78,7 +80,7 @@ export function syncFixed(data, today = new Date()) {
       for (const e of r.entries ?? r.dates.map((date) => ({ date }))) if (inSem(data, e.date)) out.dayMarks.push({ ...base, date: e.date, type: 'makeup', followWeekday: e.followWeekday ?? null });
       continue;
     }
-    const type = it.group === 'exam' ? 'exam' : it.id === 'typhoon' ? 'typhoon' : TYPE[it.deduct] ?? 'holiday';
+    const type = markTypeOfItem(it);
     const holidayShift = it.holiday && r.on && r.source === 'rule' && r.dates[0] && r.dates[0] !== r.on;
     for (const d of r.dates.filter((x) => inSem(data, x))) {
       const note = r.source === 'manual' ? noteOn(r.entries, d) : '';

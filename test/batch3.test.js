@@ -186,7 +186,7 @@ test('原訂週六沒有課：送出停用；改訂空白標紅；有疑慮先�
 
 // ───────── 提示能追到根因（第 01、31 項、規則 10～13） ─────────
 test('內部代號不出現；調課問題卡帶整張單與原始／現在課表；抽屜分頁標 ✕', () => {
-  assert.equal(readableDates('數學 narrow/noExclusion'), '數學 只算授課/不排除重大事假');
+  assert.equal(readableDates('數學 broad/noExclusion'), '數學 到校都算/不排除重大事假');
   const d = sample();
   const b = d.classes[1];
   const rows = sheetRows({ data: d, rev: 7400 }, b, ['m8']);
@@ -227,9 +227,9 @@ test('行事曆判讀規則自動套用（不列要決定）：判讀結果卡�
 // ───────── 月小計依上課日期歸月（第 21 項） ─────────
 test('跨月的週拆成兩列，月小計只含當月的上課日，合計不變', () => {
   const semester = { startDate: '2026-08-31', endDate: '2027-01-20' };
-  const day = (date, on = true) => ({ week: 14, date, period: '1', inMode: { narrow: on, broad: on, loose: true }, deductions: [] });
+  const day = (date, on = true) => ({ week: 14, date, period: '1', inMode: { broad: on, loose: true }, deductions: [] });
   const s = { sessions: [day('2026-11-30'), day('2026-12-02'), day('2026-12-03')] };
-  const week = { week: 14, monday: '2026-11-30', allotted: null, narrow: 3, broad: 3, loose: 3, ded: '', absences: [{ date: '2026-12-02', type: 'absent', countsTowardThird: true }] };
+  const week = { week: 14, monday: '2026-11-30', allotted: null, broad: 3, loose: 3, ded: '', absences: [{ date: '2026-12-02', type: 'absent', countsTowardThird: true }] };
   const [a, b] = splitByMonth([week], s, {}, semester, { mode: 'broad', rules: {} });
   assert.deepEqual([a.month, a.broad, a.counted, b.month, b.broad, b.counted], ['2026-11', 1, 0, '2026-12', 2, 1]);
   assert.equal(a.last, '2026-11-30');

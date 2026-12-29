@@ -10,7 +10,7 @@ import {
   planActualCarry, deductsActual, isPinned, adoptEntry,
 } from '../app/calendar-list.js';
 import { serialize, unwrap } from '../app/storage.js';
-import { baseInput, subjectOf, studentSubject, T } from './fixtures.js';
+import { ALL_TICKED, baseInput, subjectOf, studentSubject, T } from './fixtures.js';
 import { rng, randomCase } from './helpers/random-case.js';
 
 // 學分制、啟用預設始業式／休業式。學期 09/07～10/30 共 8 週；數學 3 學分（週一 1、2 節，週三第 3 節）
@@ -18,7 +18,7 @@ const input = (o = {}) => {
   const b = baseInput();
   delete b.totalBasis;
   delete b.ceremonies;
-  return { ...b, ...o };
+  return { ...b, modeRules: ALL_TICKED, ...o };
 };
 const EXAM = { date: '2026-10-14', type: 'exam', label: '期中考', source: 'ics:x:2026-10-14' };   // 週三：數學 1 節
 const MOCK = { date: '2026-10-19', type: 'mock', label: '模擬考', source: 'ics:m:2026-10-19' };   // 週一：數學 2 節
@@ -37,83 +37,80 @@ test('一筆指定「不扣」：只有實際上課節數變多、那幾節缺�
   const absences = [leave('2026-10-14', 3), leave('2026-10-19', 1)];
   const all = agree(input({ dayMarks: [EXAM, MOCK], absences }));
   const off = agree(input({ dayMarks: [EXAM, { ...MOCK, actual: false }], absences }));
-  // 3×8＝24；到校都算扣考試 1＝23；只算授課扣始業式 2、考試 1、模擬考 2
-  assert.deepEqual(math(all), { loose: 24, broad: 23, narrow: 19 });
-  assert.deepEqual(math(off), { loose: 24, broad: 23, narrow: 21 });
-  assert.equal(studentSubject(all, '數學').modes.narrow.noExclusion.numerator, 0);
-  assert.equal(studentSubject(off, '數學').modes.narrow.noExclusion.numerator, 1);
-  assert.equal(studentSubject(off, '數學').modes.broad.noExclusion.numerator, 1);   // 考試節的缺席不算
-  assert.deepEqual(subjectOf(off, '數學').deductedByType.narrow, { opening: 2, exam: 1 });
+  // 3×8＝24；類別全勾：扣始業式 2、考試 1、模擬考 2
+  assert.deepEqual(math(all), { loose: 24, broad: 19 });
+  assert.deepEqual(math(off), { loose: 24, broad: 21 });
+  assert.equal(studentSubject(all, '數學').modes.broad.noExclusion.numerator, 0);
+  assert.equal(studentSubject(off, '數學').modes.broad.noExclusion.numerator, 1);
+  assert.deepEqual(subjectOf(off, '數學').deductedByType.broad, { opening: 2, exam: 1 });
   // 週次表合計和判定用的應出席節數、分子一致
-  const wb = weeklyBreakdown(off, 's1', '數學', 'narrow');
+  const wb = weeklyBreakdown(off, 's1', '數學', 'broad');
   assert.equal(wb.totalSessions, 21);
   assert.equal(wb.totalCounted, 1);
 });
 
 test('整類不扣（模擬考不勾）但某一次指定要扣；依類別歸類，沒有 undefined', () => {
-  const modeRules = { narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam'] };
+  const modeRules = { broad: ['holiday', 'typhoon', 'opening', 'closing', 'exam'] };
   const second = { ...MOCK, date: '2026-10-05', source: 'ics:m2:2026-10-05' };
   const r = agree(input({ modeRules, dayMarks: [EXAM, MOCK, { ...second, actual: true }] }));
-  assert.equal(math(r).narrow, 19);   // 24 − 始業式2 − 期中考1 − 指定的那次模擬考2
-  assert.deepEqual(subjectOf(r, '數學').deductedByType.narrow, { opening: 2, exam: 1, mock: 2 });
+  assert.equal(math(r).broad, 19);   // 24 − 始業式2 − 期中考1 − 指定的那次模擬考2
+  assert.deepEqual(subjectOf(r, '數學').deductedByType.broad, { opening: 2, exam: 1, mock: 2 });
   assert.equal(isDeducted({ type: 'mock', actual: true }, 'broad', { broad: [] }), true, '到校都算也照單筆指定');
   assert.equal(isDeducted({ type: 'mock', actual: true }, 'loose', { loose: [] }), false, '照學分算不扣任何日子');
 });
 
 test('同一節被兩筆扣到只算一次；關掉一筆，另一筆仍扣', () => {
   const activity = { date: '2026-10-14', periods: [3], kind: 'activity', label: '演講', source: 'ics:v:2026-10-14' };
-  const rules = input().modeRules ?? { narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity'] };
+  const rules = input().modeRules;
   const entry = (m) => ({ date: m.date, endDate: m.date, periods: m.periods ?? null, type: m.type ?? m.kind, label: m.label, source: m.source });
   const both = agree(input({ dayMarks: [EXAM], periodMarks: [activity] }));
-  assert.equal(math(both).narrow, 21);
+  assert.equal(math(both).broad, 21);
   const s = subjectOf(both, '數學');
   assert.equal(entryImpact(s, entry(EXAM), rules).deducted.length, 1);
   assert.equal(entryImpact(s, entry(activity), rules).covered.length, 1);
   const off = agree(input({ dayMarks: [{ ...EXAM, actual: false }], periodMarks: [activity] }));
-  assert.equal(math(off).narrow, 21);
+  assert.equal(math(off).broad, 21);
   const t = subjectOf(off, '數學');
   assert.equal(entryImpact(t, entry(EXAM), rules).covered.length, 1);
   assert.equal(entryImpact(t, entry(activity), rules).deducted.length, 1);
   const none = agree(input({ dayMarks: [{ ...EXAM, actual: false }], periodMarks: [{ ...activity, actual: false }] }));
-  assert.equal(math(none).narrow, 22);
+  assert.equal(math(none).broad, 22);
   assert.equal(entryImpact(subjectOf(none, '數學'), entry(EXAM), rules).free.length, 1);
 });
 
-test('放假日指定列為上課：只算授課、到校都算都算進去，照學分算不變（跟著正式算法）', () => {
+test('放假日指定列為上課：到校都算算進去，照學分算不變（跟著正式算法）', () => {
   const r = agree(input({ dayMarks: [{ ...HOLIDAY, actual: false }] }));
-  assert.deepEqual([math(r).narrow, math(r).broad, math(r).loose], [22, 24, 24]);
+  assert.deepEqual([math(r).broad, math(r).loose], [22, 24]);
   const pinned = agree(input({ dayMarks: [{ ...EXAM, actual: false }] }));
-  assert.ok(math(pinned).narrow <= math(pinned).broad);
+  assert.ok(math(pinned).broad <= math(pinned).loose);
 });
 
 test('始業式、休業式：可切開關、改日期節次、停用；第二套算法一致', () => {
   const run = (ceremonies) => agree(input({ ceremonies }));
-  assert.equal(math(run({})).narrow, 22);
+  assert.equal(math(run({})).broad, 22);
   const off = run({ opening: { actual: false, actualAt: '2026-12-23' } });
-  assert.deepEqual([math(off).narrow, math(off).broad], [24, 24]);
+  assert.equal(math(off).broad, 24);
   assert.equal(off.meta.ceremonies[0].actual, false);
   assert.ok(!off.anomalies.some((x) => x.code === 'mark_actual_not_nested'), '到校都算本來就不扣始業式');
-  assert.equal(math(run({ opening: false })).narrow, 24);
-  assert.equal(math(run({ opening: { periods: [1] } })).narrow, 23);
-  assert.equal(math(run({ opening: { periods: [] } })).narrow, 22, '整天');
-  assert.equal(math(run({ opening: { date: '2026-09-14' } })).narrow, 22);
-  assert.equal(math(run({ opening: { date: '2026-09-14' } })).broad, 24);
+  assert.equal(math(run({ opening: false })).broad, 24);
+  assert.equal(math(run({ opening: { periods: [1] } })).broad, 23);
+  assert.equal(math(run({ opening: { periods: [] } })).broad, 22, '整天');
+  assert.equal(math(run({ opening: { date: '2026-09-14' } })).broad, 22);
   // 休業式 10/30（五）第 6 節雙週音樂在下午：固定沒有課，指定節次或指定不扣都不會讓它回來
   for (const ceremonies of [{}, { closing: { periods: [5] } }, { closing: { actual: false } }, { closing: false }]) {
     const m = subjectOf(run(ceremonies), '音樂').totals;
-    assert.deepEqual([m.narrow, m.broad, m.loose], [3, 3, 3], JSON.stringify(ceremonies));
+    assert.deepEqual([m.broad, m.loose], [3, 3], JSON.stringify(ceremonies));
   }
 });
 
 test('週末補課：有任何一筆要扣時才把補課節數加回，兩套算法一致', () => {
   const extra = {
     ceremonies: { opening: false, closing: false },
-    modeRules: { narrow: [], broad: [], loose: [] },
+    modeRules: { broad: [], loose: [] },
     dayMarks: [{ date: '2026-10-17', type: 'makeup', followWeekday: 1 }],
   };
-  assert.equal(math(agree(input(extra))).narrow, 24);
+  assert.equal(math(agree(input(extra))).broad, 24);
   const forced = agree(input({ ...extra, dayMarks: [...extra.dayMarks, { ...EXAM, actual: true }] }));
-  assert.equal(math(forced).narrow, 24 - 1 + 2);
   assert.equal(math(forced).broad, 24 - 1 + 2);
   assert.equal(math(forced).loose, 24);
 });
@@ -135,12 +132,12 @@ test('隨機 1500 組單筆指定與始業式休業式調整：引擎和第二�
       };
     };
     if (R.next() < 0.6) marked.ceremonies = { opening: cfg(), closing: cfg() };
-    if (R.next() < 0.1) marked.modeRules = { narrow: [], broad: [], loose: [] };
+    if (R.next() < 0.1) marked.modeRules = { broad: [], loose: [] };
     const r = computeClass(marked);
     const x = crossCheck(marked, r);
     assert.deepEqual(x.mismatches.slice(0, 2), [], `第 ${n} 組`);
     const plain = computeClass(c);
-    if (r.subjects.some((s) => s.totals.narrow !== plain.subjects.find((p) => p.subject === s.subject)?.totals.narrow)) changed++;
+    if (r.subjects.some((s) => s.totals.broad !== plain.subjects.find((p) => p.subject === s.subject)?.totals.broad)) changed++;
   }
   assert.ok(changed > 300, `單筆指定要真的有影響到夠多組：${changed}`);
 });
@@ -159,8 +156,8 @@ const moveExam = (cal, date, end) => ({ ...cal, dayMarks: cal.dayMarks.map((m) =
 const make = () => {
   const d = emptyData();
   // 這組測試要有「整類照扣」的模擬考（新資料預設不扣，見 mock-default.test.js）
-  d.settings.modeRules = { ...d.settings.modeRules, narrow: [...d.settings.modeRules.narrow, 'mock'] };
-  d.settings.officialMode = 'narrow';   // 開關與清單跟著正式算法（另一組見下方「到校都算」）
+  d.settings.modeRules = { ...d.settings.modeRules, broad: [...ALL_TICKED.broad.filter((t) => t !== 'closing')] };
+  d.settings.officialMode = 'broad';   // 開關與清單跟著正式算法
   // 這組測清單與始業式、休業式兩列的機制：關掉「活動不扣（含開學典禮）」「休業式整天扣」兩條判讀規則（規則本身見 calendar-rules.test.js）
   d.settings.calRules = { activity: false, closingWholeDay: false };
   d.semester = { startDate: '2026-09-07', endDate: '2026-10-30', label: '虛構學期' };
@@ -185,13 +182,13 @@ test('舊存檔（沒有新欄位）：讀進來後輸入與結果和以前相�
   delete old.school.calendar.trash;
   const d = normalizeData(old);
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.equal(d.settings.mockNotice, true);   // 第 5 版：模擬考改列為上課
+  assert.equal(d.settings.narrowNotice, undefined, '原本就是到校都算、沒有自訂類別也沒勾照學分算的扣除：不用提示');
   assert.deepEqual(d.settings.ceremonies, {});
   const i = engineInput(d, d.classes[0]);
   assert.ok(!('ceremonies' in i), '沒動過就不帶，報告指紋不變');
   assert.ok([...i.dayMarks, ...i.periodMarks].every((m) => !('actual' in m)));
-  // 3×8＝24；假日 2、考試 1；只算授課再扣始業式 2（模擬考 2 節改列為上課）
-  assert.deepEqual(totals(d), { loose: 24, broad: 21, narrow: 19 });
+  // 3×8＝24；第 6 版把「到校都算」換回定案項目：假日 2、考試 1
+  assert.deepEqual(totals(d), { loose: 24, broad: 21 });
   assert.deepEqual(listTrash(d), []);
 });
 
@@ -201,7 +198,7 @@ test('切開關：不算修改；和類別相同時回到跟類別', () => {
   let e = find(d, '模擬考');
   assert.deepEqual([e.actual, e.actualAt, e.edited], [false, '2026-12-23', false]);
   assert.ok(isPinned(d, e) && !deductsActual(d, e));
-  assert.deepEqual(totals(d), { loose: 24, broad: 21, narrow: 19 });
+  assert.deepEqual(totals(d), { loose: 24, broad: 19 });
   setActual(d, e.ref, true);
   e = find(d, '模擬考');
   assert.deepEqual([e.actual, isPinned(d, e)], [null, false]);
@@ -216,7 +213,7 @@ test('計算結果通過驗算與判定閘門（不會因單筆指定整班暫�
   const r = compute(d, d.classes[0], 1);
   assert.equal(r.crosscheck.ok, true);
   assert.equal(r.gate.held, 0);
-  assert.equal(r.students[0].subjects[0].modes.narrow.noExclusion.numerator, 1);
+  assert.equal(r.students[0].subjects[0].modes.broad.noExclusion.numerator, 1);
 });
 
 test('修改視窗只改了開關不標修改；改了事由才算修改且保留指定', () => {
@@ -304,7 +301,7 @@ test('刪除可復原：匯入、手動、單班、始業式；復原後重匯�
   for (const label of ['模擬考', '臨時停課', '小考']) deleteEntry(d, find(d, label).ref);
   deleteEntry(d, ceremonyEntries(d)[0].ref);
   assert.deepEqual(listTrash(d).map((t) => t.label), ['模擬考', '臨時停課', '小考', '始業式']);
-  assert.deepEqual(totals(d), { loose: 24, broad: 21, narrow: 21 });
+  assert.deepEqual(totals(d), { loose: 24, broad: 21 });
   assert.equal(ceremonyEntries(d).some((e) => e.type === 'opening'), false);
   applyCalendarImport(d, ics(), {});
   assert.equal(find(d, '模擬考'), undefined, '刪掉的重匯不會回來');
@@ -343,7 +340,7 @@ test('始業式、休業式兩列：修改只存和預設不同的；行事曆�
   assert.deepEqual(d.settings.ceremonies, {});
   assert.equal(saveEntry(d, open.ref, form(open, { periods: [1] })), null);
   assert.deepEqual(d.settings.ceremonies, { opening: { periods: [1] } });
-  assert.equal(totals(d).broad, 21);
+  assert.equal(totals(d).broad, 18);
   assert.match(saveEntry(d, open.ref, form(open, { date: '2027-03-01' })), /學期/);
   // 休業式預設照常上課，指定「不上課」才會記下來
   setActual(d, close.ref, true);

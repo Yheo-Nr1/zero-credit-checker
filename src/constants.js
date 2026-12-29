@@ -73,10 +73,10 @@ export const MARK_TYPES = Object.freeze({
 /** 始業式預設扣除的節次（第 1～3 節）。休業式上午照常上課，下午固定不列入（見下）。 */
 export const DEFAULT_OPENING_PERIODS = Object.freeze([1, 2, 3]);
 
-/** 計算模式（程式代號沿用 narrow／broad／loose，以免舊存檔失效） */
-export const MODES = Object.freeze(['narrow', 'broad', 'loose']);
+/** 計算模式（程式代號沿用 broad／loose，以免舊存檔失效） */
+export const MODES = Object.freeze(['broad', 'loose']);
 /** 畫面與報表上的名稱（使用者 2026-12-26 定案）：2026-12-27 加編號 */
-export const MODE_LABELS = Object.freeze({ narrow: '只算授課', broad: '到校都算', loose: '照學分算' });
+export const MODE_LABELS = Object.freeze({ broad: '到校都算', loose: '照學分算' });
 /** 手機、窄欄用的短寫 */
 export const MODE_SHORT = MODE_LABELS;
 
@@ -92,17 +92,15 @@ export function deductionText(modeRules, markTypes, mode) {
 }
 
 /**
- * 各模式要扣除的標記類型（預設，使用者 2026-12-26 定案）。使用者可用 input.modeRules 逐模式改勾，
- * 也可用 input.markTypes 新增自訂類別（例：{ fieldtrip: '校外教學' }）。
- * loose（照學分算）＝完整週×學分＋零星週按實際上課日的節數，不扣任何日子。
+ * 各模式要扣除的標記類型（預設，使用者 2026-12-26 定案）。使用者在設定改勾「到校都算」要扣哪些類別，
+ * 也可新增自訂類別（例：{ fieldtrip: '校外教學' }，預設不勾）。
+ * loose（照學分算）＝完整週×學分＋零星週按實際上課日的節數，固定不扣任何日子（使用者 2026-12-29）。
  * broad（到校都算，正式判定預設）＝loose − 假日、天災停課、考試節次。始業式留在分母；
  *   考試逐節標記時只扣考試的節次，考完當天照常上課的節次照算。
- * narrow（只算授課）＝loose − 假日、天災停課、始業式第 1～3 節、考試、學校活動。
- * 休業式（使用者 2026-12-29）：三種算法上午第 1～4 節照常上課；下午（預設第 5～7 節）是事實不是扣除類別，一律不列入。
- * 模擬考兩種都不扣（按節實施，歸到課表科目）。預設下 narrow ≤ broad ≤ loose。
+ * 休業式（使用者 2026-12-29）：兩種算法上午第 1～4 節照常上課；下午（預設第 5～7 節）是事實不是扣除類別，一律不列入。
+ * 模擬考兩種都不扣（按節實施，歸到課表科目）。預設下 broad ≤ loose。
  */
 export const DEFAULT_MODE_RULES = Object.freeze({
-  narrow: Object.freeze(['holiday', 'typhoon', 'opening', 'exam', 'activity']),
   broad: Object.freeze(['holiday', 'typhoon', 'exam']),
   loose: Object.freeze([]),
 });

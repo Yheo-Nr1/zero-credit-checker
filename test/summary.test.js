@@ -1,4 +1,5 @@
 // 單一算法報告與缺課達 1/3 總表（使用者 2026-12-26）。全部虛構資料。
+import { MORE_TICKED } from './fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass } from '../src/index.js';
@@ -12,25 +13,24 @@ import { studentView } from '../app/views/student.js';
 import { subjectView } from '../app/views/subject.js';
 
 const GEN = '2026-12-22T02:30:00Z';
-// 範例資料在「只算授課」才有達標的科目，本檔把它當正式判定算法（驗的是總表與參考試算的機制）
-const demoInput = { ...rawDemo, officialMode: 'narrow' };
+// 範例資料要「到校都算」多勾開學典禮、學校活動才有達標的科目，本檔把它當正式判定算法（驗的是總表與參考試算的機制）
+const demoInput = { ...rawDemo, modeRules: { broad: [...MORE_TICKED], loose: [] } };
 const dec = new TextDecoder();
 const textOf = (bytes) => [...readZip(bytes).entries()].filter(([n]) => /^(word|xl)\/.*\.xml$/.test(n)).map(([, d]) => dec.decode(d)).join('');
 const base = { input: demoInput, generatedAt: GEN, ...demoOptions };
 
 test('非正式算法的證據報告：標題、檔名、判定都寫「參考試算」，且不帶其他算法', () => {
   const result = computeClass(demoInput);
-  const out = exportSubjectReport(result, { studentId: 'st01', subject: '數學', ...base, mode: 'broad' });
+  const out = exportSubjectReport(result, { studentId: 'st01', subject: '數學', ...base, mode: 'loose' });
   assert.equal(out.model.trial, true);
   assert.equal(out.model.title, undefined);
   assert.ok(out.model.header.title.includes(TRIAL_TEXT));
   assert.match(out.docx.fileName, /^證據報告\(參考試算\)_/);
-  assert.match(out.model.conclusion[0].verdict.explain, /^參考試算，非正式判定：依「到校都算」未達 1\/3（本校正式判定依「只算授課」）$/);
-  assert.deepEqual(out.model.modes, [{ mode: 'broad', label: '到校都算' }]);
+  assert.match(out.model.conclusion[0].verdict.explain, /^參考試算，非正式判定：依「照學分算」未達 1\/3（本校正式判定依「到校都算」）$/);
+  assert.deepEqual(out.model.modes, [{ mode: 'loose', label: '照學分算' }]);
   for (const bytes of [out.docx.bytes, out.xlsx.bytes]) {
     const t = textOf(bytes);
     assert.ok(t.includes(TRIAL_TEXT));
-    assert.ok(!t.includes('照學分算'));
   }
 });
 
@@ -43,7 +43,7 @@ test('不認得的算法直接報錯', () => {
 test('總表：只列已達 1/3 的科目，數字和引擎一致', () => {
   const result = computeClass(demoInput);
   const m = buildSummary(result, { studentId: 'st01', ...base });
-  const want = result.students[0].subjects.filter((s) => !s.hold?.length && s.modes.narrow.noExclusion.reached).map((s) => s.subject);
+  const want = result.students[0].subjects.filter((s) => !s.hold?.length && s.modes.broad.noExclusion.reached).map((s) => s.subject);
   assert.deepEqual(m.rows.map((r) => r.subject), want);
   const math = m.rows.find((r) => r.subject === '數學');
   assert.deepEqual([math.total, math.numerator, math.threshold, math.over], [71, 24, 24, 0]);
@@ -79,7 +79,7 @@ test('總表：暫停判定的科目寫在表上，不默默漏掉', () => {
 
 const app = () => {
   const data = demoData();
-  data.settings.officialMode = 'narrow';
+  data.settings.officialMode = 'broad';
   const cls = data.classes[0];
   const a = { data, rev: 1, ui: { variant: 'noExclusion', selAbs: null, mode: 'combined', overviewView: 'list' } };
   return { data, cls, app: a, result: compute(data, cls, 1) };
@@ -89,9 +89,9 @@ test('打包清單跟著所選算法；打包另附每位達標學生的總表',
   const s = app();
   const count = (mode) => reportItems(s.result, { mode }).length;
   const want = (mode) => s.result.students.filter((st) => !st.pendingVerify).flatMap((st) => st.subjects.filter((x) => !x.hold?.length && x.modes[mode].noExclusion.reached)).length;
-  for (const mode of ['narrow', 'broad', 'loose']) assert.equal(count(mode), want(mode), mode);
-  const items = reportItems(s.result, { mode: 'narrow' });
-  const out = bundleReports(s.data, s.cls, s.result, items, ['docx'], '證據報告_已達', undefined, new Date(GEN), { mode: 'narrow', summaries: true });
+  for (const mode of ['broad', 'loose']) assert.equal(count(mode), want(mode), mode);
+  const items = reportItems(s.result, { mode: 'broad' });
+  const out = bundleReports(s.data, s.cls, s.result, items, ['docx'], '證據報告_已達', undefined, new Date(GEN), { mode: 'broad', summaries: true });
   const names = [...readZip(out.file.bytes).keys()];
   const people = new Set(items.map((x) => x.studentId)).size;
   assert.equal(out.summaryCount, people);

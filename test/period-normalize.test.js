@@ -21,7 +21,7 @@ test('缺曠節次寫成全形「１」：與半形相同，計入數學', () =>
   const full = computeClass(baseInput({ absences: abs('１') }));
   assert.equal(mathRec(full).status, 'counted');
   assert.equal(mathRec(full).subject, '數學');
-  const num = (r) => r.students[0].subjects.find((s) => s.subject === '數學').modes.narrow.noExclusion.numerator;
+  const num = (r) => r.students[0].subjects.find((s) => s.subject === '數學').modes.broad.noExclusion.numerator;
   assert.equal(num(full), num(half));
   assert.equal(num(full), 1);
 });

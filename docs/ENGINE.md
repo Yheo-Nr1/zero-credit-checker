@@ -3,23 +3,22 @@
 高中單科「(曠課＋事假＋缺) ÷ 該科全學期總節數 ≥ 1/3」檢核的計算核心。純 JavaScript ES module，瀏覽器與 Node 皆可執行，無任何相依套件。
 
 ```bash
-npm test   # node --test，全部測試（引擎、匯入、報表、介面；三種節數定案算法見 test/modes.test.js）
+npm test   # node --test，全部測試（引擎、匯入、報表、介面；節數定案算法見 test/modes.test.js）
 ```
 
 ## 計算規則
 
 依據《高級中等學校學生學習評量辦法》（114/12/18 修正）第25條：曠課及事假合計達該科目「全學期總修習節數」1/3，學期成績以零分計；第5條：每學期每週修習一節為一學分。
 
-### 三種總節數（預設 `totalBasis: 'credits'`，使用者 2026-12-11 定案）
+### 兩種總節數（預設 `totalBasis: 'credits'`，使用者 2026-12-11 定案）
 
 | 模式（代碼） | 總節數 |
 |---|---|
 | 照學分算（loose） | 完整週×學分＋零星週按實際上課日的節數，不扣任何日子 |
 | 到校都算（broad，正式判定預設） | 基準節數 − 該科落在假期、颱風假、考試節次的節數 |
-| 只算授課（narrow） | 基準節數 − 假期、颱風假、考試、學校活動、始業式第 1～3 節（模擬考預設不扣；休業式上午照常上課） |
 
 - 扣除依實際課表（含調課）逐節判斷；一節同時符合多個扣除類別只扣一次。
-- 週末補課（2026-12-15 使用者定案）：週六、週日上課的節次（行事曆補課日、或調課移到週末），只要該模式有扣除項目（只算授課、到校都算），就把這些節次**加回總節數**：總節數＝學分×週數 − 扣除 ＋ 週末補課。照學分算不扣也不加。調課連鎖時看最早的原訂日期：原本就在週末的課被調走再調回來，仍算週末補課。結果附 `added`（各模式加回節數）與 `makeupCount`。
+- 週末補課（2026-12-15 使用者定案）：週六、週日上課的節次（行事曆補課日、或調課移到週末），只要該模式有扣除項目（到校都算），就把這些節次**加回總節數**：總節數＝學分×週數 − 扣除 ＋ 週末補課。照學分算不扣也不加。調課連鎖時看最早的原訂日期：原本就在週末的課被調走再調回來，仍算週末補課。結果附 `added`（各模式加回節數）與 `makeupCount`。
 - 學分：`subjectSettings[科目].credits` 優先；未設定時由課表推算（學期內每個版本、單雙週的每週節數都一樣才採用，否則標 `credits_unknown` 並暫用逐節計數）。
 - 基準節數（`weekRule`）：預設 `partialActual`（2026-12-27 使用者定案，[裁決](dispatch/使用者裁決-2026-12-27-零星週與休業式.md)）＝週一到週五全在學期內的週以「學分」計，零星週按原始課表在實際上課日的節數（週末補課另外加回）。休業式剛好在週五時，該週學分扣掉中午以後的節數。
   可給 `semester.weekCount`（行事曆正式週數，學分×週數；結果的 `meta.weekRule` 為 `fixed`）。`weekRule: 'whole'`（零星週也算整週，2026-12-11～12-26 的預設）仍可指定，供相容。
@@ -30,7 +29,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 ### 始業式、休業式（`input.ceremonies`）
 
-- 預設由學期設定自動產生：始業式＝`semester.startDate` 第 1～3 節（`DEFAULT_OPENING_PERIODS`），休業式＝`semester.endDate` 上午第 1～`amLast` 節（預設 4）。類別代碼 `opening`、`closing`，預設只有 `opening` 在「只算授課」扣除；`closing` 三種算法都不扣（2026-12-29：休業式上午照常上課，下午見下節）。
+- 預設由學期設定自動產生：始業式＝`semester.startDate` 第 1～3 節（`DEFAULT_OPENING_PERIODS`），休業式＝`semester.endDate` 上午第 1～`amLast` 節（預設 4）。類別代碼 `opening`、`closing`，兩者預設都不扣（`opening` 可在設定勾選；休業式上午照常上課（2026-12-29：休業式上午照常上課，下午見下節）。
 - 行事曆（`dayMarks`／`periodMarks`）已有 `opening`／`closing` 類型的標記時，以行事曆為準，不再自動產生（行事曆匯入會把「始業式」事件判讀成 `opening`）。
 - `input.ceremonies = { opening?: false | { date?, periods?, actual?, actualAt? }, closing?: 同左 }`：`false` 關閉，或指定日期、節次、單筆指定。`periods` 沒寫＝預設（始業式第 1～3 節、休業式上午）；`null` 或 `[]`＝全日。
 - 該日不是週一～週五 → 不扣，列 `ceremony_not_school_day`；日期不在學期內 → `ceremony_invalid_date`。
@@ -40,7 +39,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 休業式當天第 `amLast`＋1～7 節（`input.amLast` 預設 4）不屬於上課時間：
 
-- 三種算法的基準節數、總節數、分子都不含，也不算「扣除」；第26條的修習總節數同樣不含。不看類別勾選，也不吃單筆指定。
+- 兩種算法的基準節數、總節數、分子都不含，也不算「扣除」；第26條的修習總節數同樣不含。不看類別勾選，也不吃單筆指定。
 - 這幾節的缺席紀錄狀態為 `after_term`，不進事曠累計與曠課累計。
 - 休業式是哪一天：行事曆或手動有適用的 `closing` 標記時用那些日期（學期內）；沒有時用 `ceremonies.closing.date`，再沒有用 `semester.endDate`。`ceremonies.closing: false` 只停用「扣上午」。
 - `meta.ceremonies` 仍列一筆 `source: 'fixed'`、`noClass: true`，只供說明；報告的行事曆依據寫「不列入節數」。
@@ -48,10 +47,10 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 ### 扣除清單：單筆指定（使用者 2026-12-23，`src/deduction.js`）
 
-- 每一筆標記（`dayMarks`、`periodMarks`、`ceremonies`）可帶 `actual`（布林）與 `actualAt`（指定日期）：**這一筆這天算不算上課**（`true`＝扣）。有指定時「只算授課」「到校都算」都照指定（使用者 2026-12-26：跟著正式算法），沒有照各自的 `modeRules` 類別勾選；「照學分算」不扣任何日子。
+- 每一筆標記（`dayMarks`、`periodMarks`、`ceremonies`）可帶 `actual`（布林）與 `actualAt`（指定日期）：**這一筆這天算不算上課**（`true`＝扣）。有指定時「到校都算」照指定（使用者 2026-12-26：跟著正式算法），沒有照 `modeRules` 類別勾選；「照學分算」不扣任何日子。
 - 同一節被兩筆以上扣到只算一次；任一筆「扣」就扣。`deductedByType` 只歸給真的扣的那些原因。
-- 有任何一筆指定「要扣」時，只算授課、到校都算的週末補課節數照「有扣除項目」處理（加回）。
-- 清單與開關顯示的是正式判定算法那一欄的勾選（正式判定是「照學分算」時看「只算授課」）；會讓只算授課或到校都算偏離類別勾選的才標「單筆指定」。
+- 有任何一筆指定「要扣」時，到校都算的週末補課節數照「有扣除項目」處理（加回）。
+- 清單與開關顯示的是正式判定算法那一欄的勾選（正式判定是「照學分算」時看「到校都算」）；會讓到校都算偏離類別勾選的才標「單筆指定」。
 - 扣除原因（`sessions[].deductions[]`）帶出 `actual`、`actualAt`、`manual`、`edited`、`auto`（沒有的不帶）。`entryImpact(科目, 清單項目, modeRules, 算法)` 回傳這一筆碰得到的節次，分成 `deducted`（算在這筆扣）、`covered`（由另一筆扣）、`free`（最後沒扣）。
 - 沒有上述欄位的舊資料，計算結果與以前相同。
 
@@ -73,7 +72,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 ### 判定
 
-- 正式判定 `verdict`（2026-12-26 使用者定案）：依 `input.officialMode`（`narrow`／`broad`／`loose`，省略＝`broad`，其他值丟出錯誤）。該算法達標＝`reached`「已達 1/3」，未達＝`none`「未達 1/3」，節數為 0＝`no_sessions`「無上課節數」。`verdict.mode` 與 `meta.officialMode` 記錄用的是哪一種；`reachedModes` 列出三種中達標的。`enrolled`（第26條修習總節數）同樣依它。舊的「三種都達標／部分達標（有爭議）」已取消。
+- 正式判定 `verdict`（2026-12-26 使用者定案）：依 `input.officialMode`（`broad`／`loose`，省略＝`broad`，其他值丟出錯誤）。該算法達標＝`reached`「已達 1/3」，未達＝`none`「未達 1/3」，節數為 0＝`no_sessions`「無上課節數」。`verdict.mode` 與 `meta.officialMode` 記錄用的是哪一種；`reachedModes` 列出兩種中達標的。`enrolled`（第26條修習總節數）同樣依它。舊的「全部達標／部分達標（有爭議）」已取消。
 
 - 全程整數：達標 ⇔ `(曠課+事假+缺) × 3 ≥ 總節數`（剛好 1/3 算達標）。
 - 還能再缺幾節：`floor((總節數−1)/3) − (曠課+事假+缺)`。
@@ -91,12 +90,11 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 | 模式 | 預設扣除 |
 |---|---|
-| narrow 只算授課 | 假期 holiday、颱風假 typhoon、始業式 opening、考試 exam、學校活動 activity（模擬考 mock 自 2026-12-26 起預設不扣；舊資料升級時一次移除並提示使用者） |
 | broad 到校都算 | 假期、颱風假、考試（2026-12-26 定案；舊資料升級時換成這組，自訂類別保留） |
 | loose 照學分算 | 不扣 |
 
   可用 `markTypes` 新增自訂類別（例 `{ fieldtrip: '校外教學' }`），再加進任一模式的 `modeRules`。每科輸出 `deductedByType` 列出各模式依類別扣了幾節（一節符合多類時，歸給該模式扣除清單中排在前面的類別，例如颱風假與始業式同一天歸颱風假）。
-  扣除清單不是逐層包含（「照學分算」扣的「到校都算」要扣、「到校都算」扣的「只算授課」要扣）時，列 `mode_rules_not_nested` 警告。
+  扣除清單不是逐層包含（「照學分算」扣的「到校都算」也要扣）時，列 `mode_rules_not_nested` 警告。
 
 - 一節缺席只有在該節屬於某模式的分母時，才計入該模式的分子。
 - 重大變故：只排除勾了 `majorEvent` 的「事假」；結果同時給 `noExclusion`（不排除）與 `majorExcluded`（排除）。
@@ -141,7 +139,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
   markTypes?: { fieldtrip: '校外教學' },
   subjectSettings: { '國文彈性': { credited: true }, '地理': { credits: 2 } },
   countedPeriods?: [1,2,3,4,5,6,7],
-  modeRules?: { narrow: [...], broad: [...], loose: [...] },
+  modeRules?: { broad: [...], loose: [...] },
   near?: { numerator: 1, denominator: 4 },
   students: [{ id, studentNo, seat, name }],
   absences: [{ id, studentId, date, period, type: '曠課'|'事假'|'缺'|'病假'|'公假'|'喜喪'|'生理假'|'天災'|'遲到'|'早退'|'自'|'其他', majorEvent?, note?, source? }],
@@ -154,11 +152,11 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 {
   meta: { engineVersion, semester, weeks, fullWeeks, firstWeek, lastWeek, weekRule, weekPlan, totalBasis, modeRules, markTypes, near, countedPeriods, ceremonies },
   subjects: [{ subject, teachers, credits, creditsSource: 'settings'|'timetable'|null, weeks, basis: 'credits'|'slots', creditFormula, weekAllotment,
-               totals: { narrow, broad, loose },          // 判定用（依 basis）
+               totals: { broad, loose },          // 判定用（依 basis）
                slotTotals, creditTotals, deducted,        // 核對用
                sessions: [{ date, period, week, teacher, origin: 'timetable'|'move', move, versionId, parity,
                             conflict, deductions: [{ type, label, scope, source, confidence }],
-                            inMode: { narrow, broad, loose } }] }],
+                            inMode: { broad, loose } }] }],
   nonCreditSubjects: [...],
   moveLog: [{ ...move, status: 'applied'|'cancelled'|'from_empty'|'outside_semester'|'invalid', resolvedSubject, resolvedTeacher }],
   anomalies: [{ code, severity: 'error'|'warning', message, ... }],     // 班級層級
@@ -167,10 +165,10 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
     summary: { noExclusion|majorExcluded: { reached, none, no_sessions } },   // 總覽用：各正式判定科目數
     absences: [{ id, date, period, type, typeLabel, majorEvent, subject, teacher, slotOrigin, move, deductions,
                  status: 'counted'|'not_counted_type'|'no_class'|'non_counted_period'|'non_credit'|'duplicate'|'superseded'|'outside_semester'|'unknown_type'|'invalid',   // superseded：手動登記被缺曠檔取代，列出不計入
-                 counted: { narrow, broad, loose } }],
+                 counted: { broad, loose } }],
     subjects: [{ subject, countedAbsenceIds, otherLeaveIds,
-                 verdict: { noExclusion|majorExcluded: { status: 'reached'|'none'|'no_sessions', label, mode: 'narrow', reachedModes } },
-                 modes: { narrow|broad|loose: { noExclusion|majorExcluded: {
+                 verdict: { noExclusion|majorExcluded: { status: 'reached'|'none'|'no_sessions', label, mode: 'broad', reachedModes } },
+                 modes: { broad|loose: { noExclusion|majorExcluded: {
                    total, absent, personal, missing, byType, numerator, excludedMajor, formula,
                    reached, remaining, level, crossing: { absenceId, date, period, cumulative } | null,
                    absenceIds, excludedAbsenceIds } } } }],
@@ -205,7 +203,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 | absence_unknown_student | error | 學生不在名單 |
 | mark_unknown_type / mark_invalid_date | error | 行事曆標記類別不明／標記有問題而沒有正確扣除（日期不存在、結束日早於開始日、逐節標記沒有節次或跨多天、補課日日期錯誤） |
 | mode_rule_unknown_type | error | 扣除項目勾了未定義的類別 |
-| mode_rules_not_nested | warning | 扣除設定不是逐層包含，可能違反 只算授課 ≤ 到校都算 ≤ 照學分算 |
+| mode_rules_not_nested | warning | 扣除設定不是逐層包含，可能違反 到校都算 ≤ 照學分算 |
 | ceremony_not_school_day | warning | 始業式／休業式日期不是週一～週五，未扣任何節次 |
 | ceremony_invalid_date | error | 始業式／休業式日期不在學期內，未扣除 |
 
@@ -217,7 +215,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 依本文件的規則從頭再寫一次，不引用 `engine.js`、`schedule.js`、`constants.js`、`date.js` 的任何程式，假別對照、扣除類別、調課套用、補課日、始業式休業式、學分推算、週數都各自實作。
 
-- `recompute(input)`：獨立算出每科三種總節數，與每位學生每科在兩種重大變故處理下的分子、分母、是否達標。
+- `recompute(input)`：獨立算出每科兩種總節數，與每位學生每科在兩種重大變故處理下的分子、分母、是否達標。
 - `crossCheck(input, result)`：拿 `computeClass` 的結果逐一比對，回傳 `{ ok, checked, mismatches }`。對不上的項目分 `total`（某科總節數）、`student`（某生某科）、`subjects`（科目清單不同）。
 - 目前不支援的設定（`weekRule: 'partialActual'` 且沒有固定週數、未知的 `totalBasis`）回傳 `skipped`，不算對不上。
 - 介面每次計算都會跑；第二套算法本身出錯也當成對不上。

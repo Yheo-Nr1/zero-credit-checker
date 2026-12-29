@@ -5,7 +5,7 @@ import { computeClass, combinedVerdict } from '../src/index.js';
 import { baseInput, subjectOf, studentSubject } from './fixtures.js';
 
 // 數學（3學分×8週＝24）：放假 09/28、10/05 各扣 2 節，期中考 10/14 扣 1 節，模擬考 10/19 扣 2 節
-//   照學分算 24（需缺 8 節）、到校都算 19（扣假日與考試；需缺 7 節：21≥19）、只算授課 17（需缺 6 節：18≥17）
+//   照學分算 24（需缺 8 節）、到校都算 19（扣假日與考試；需缺 7 節：21≥19）
 const marks = [
   { date: '2026-09-28', type: 'holiday', label: '虛構紀念日' },
   { date: '2026-10-05', type: 'holiday', label: '虛構補假' },
@@ -17,17 +17,18 @@ const slots = [
   ['2026-09-07', 1], ['2026-09-07', 2], ['2026-09-09', 3], ['2026-09-14', 1],
   ['2026-09-14', 2], ['2026-09-16', 3], ['2026-09-21', 1], ['2026-09-21', 2],
 ];
-const mk = (n, patch = (a) => a) => {
+const mk = (n, patch = (a) => a, extra = {}) => {
   const x = baseInput({
     dayMarks: marks,
+    ...extra,
     absences: slots.slice(0, n).map(([date, period], i) => patch({ id: `v${i + 1}`, studentId: 's1', date, period, type: '曠課' }, i)),
   });
   delete x.totalBasis; // 學分×週數
   return computeClass(x);
 };
 
-test('應出席節數：只算授課 17、到校都算 19、照學分算 24', () => {
-  assert.deepEqual(subjectOf(mk(0), '數學').totals, { narrow: 17, broad: 19, loose: 24 });
+test('應出席節數：到校都算 19、照學分算 24', () => {
+  assert.deepEqual(subjectOf(mk(0), '數學').totals, { broad: 19, loose: 24 });
 });
 
 test('缺 5 節：未達 1/3（到校都算 15<19）', () => {
@@ -35,20 +36,22 @@ test('缺 5 節：未達 1/3（到校都算 15<19）', () => {
   assert.deepEqual(v, { status: 'none', label: '未達 1/3', mode: 'broad', reachedModes: [] });
 });
 
-test('缺 6 節：正式判定未達（到校都算 18<19）；只算授課已達只供參考', () => {
+test('缺 6 節：兩種算法都未達', () => {
   const v = studentSubject(mk(6), '數學').verdict.noExclusion;
-  assert.deepEqual(v, { status: 'none', label: '未達 1/3', mode: 'broad', reachedModes: ['narrow'] });
+  assert.deepEqual(v, { status: 'none', label: '未達 1/3', mode: 'broad', reachedModes: [] });
 });
 
-test('缺 7 節：已達 1/3，參考：授課、到校達標', () => {
+test('缺 7 節：到校都算已達；正式算法改照學分算時未達、到校都算只供參考', () => {
   const v = studentSubject(mk(7), '數學').verdict.noExclusion;
   assert.equal(v.status, 'reached');
-  assert.deepEqual(v.reachedModes, ['narrow', 'broad']);
+  assert.deepEqual(v.reachedModes, ['broad']);
+  const loose = studentSubject(mk(7, undefined, { officialMode: 'loose' }), '數學').verdict.noExclusion;
+  assert.deepEqual(loose, { status: 'none', label: '未達 1/3', mode: 'loose', reachedModes: ['broad'] });
 });
 
-test('缺 8 節：已達 1/3，三種都達標', () => {
+test('缺 8 節：已達 1/3，兩種都達標', () => {
   const v = studentSubject(mk(8), '數學').verdict.noExclusion;
-  assert.deepEqual(v, { status: 'reached', label: '已達 1/3', mode: 'broad', reachedModes: ['narrow', 'broad', 'loose'] });
+  assert.deepEqual(v, { status: 'reached', label: '已達 1/3', mode: 'broad', reachedModes: ['broad', 'loose'] });
 });
 
 test('重大變故排除後，正式判定分開計算', () => {
@@ -64,15 +67,15 @@ test('學生總覽：各正式判定的科目數', () => {
   assert.deepEqual(st.summary.noExclusion, { reached: 1, none: 5, no_sessions: 0 });
 });
 
-test('到校都算節數為 0、其他兩種有節數 → 無上課節數（不給 0 分）', () => {
+test('到校都算節數為 0、另一種有節數 → 無上課節數（不給 0 分）', () => {
   const z = { total: 0, reached: false, level: 'no_sessions' };
   const y = { total: 10, reached: false, level: 'safe' };
-  const modes = { narrow: { noExclusion: y }, broad: { noExclusion: z }, loose: { noExclusion: y } };
+  const modes = { broad: { noExclusion: z }, loose: { noExclusion: y } };
   assert.equal(combinedVerdict(modes).status, 'no_sessions');
 });
 
-test('三種模式都沒有上課節數 → 無上課節數', () => {
+test('兩種模式都沒有上課節數 → 無上課節數', () => {
   const z = { total: 0, reached: false, level: 'no_sessions' };
-  const modes = { narrow: { noExclusion: z }, broad: { noExclusion: z }, loose: { noExclusion: z } };
+  const modes = { broad: { noExclusion: z }, loose: { noExclusion: z } };
   assert.equal(combinedVerdict(modes).status, 'no_sessions');
 });

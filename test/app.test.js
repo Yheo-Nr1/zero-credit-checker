@@ -45,7 +45,7 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
     dataVersion: 1,
     semester: { startDate: '2026-09-07', endDate: '2026-10-30', label: '測試學期' },
     settings: {
-      modeRules: { narrow: ['holiday', 'typhoon', 'exam', 'mock', 'activity', 'fieldtrip'], broad: ['holiday', 'typhoon', 'exam'], loose: [] },
+      modeRules: { broad: ['holiday', 'typhoon', 'exam'], loose: [] },
       markTypes: { fieldtrip: '校外教學' },
       weekRule: 'partialActual', weekCount: null,
     },
@@ -53,8 +53,8 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
   };
   const d = normalizeData(old);
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.deepEqual(d.settings.modeRules.narrow, ['holiday', 'typhoon', 'exam', 'activity', 'fieldtrip', 'opening']);   // 第 5 版：模擬考改列為上課；第 11 版：拿掉休業式
-  assert.equal(d.settings.mockNotice, true);
+  assert.equal(d.settings.modeRules.narrow, undefined);   // 「只算授課」的勾選丟掉
+  assert.deepEqual(d.settings.narrowNotice, { custom: ['校外教學'] });
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);   // 第 6 版：到校都算換成新預設
   assert.equal(d.settings.officialMode, 'broad');
   assert.equal(d.settings.denomNotice, true);
@@ -81,8 +81,6 @@ test('新資料預設：零星週按實際上課日、休業式上午照常上�
   assert.equal(d.settings.weekRule, 'partialActual');
   const input = engineInput({ ...d, semester: { startDate: '2026-09-07', endDate: '2026-10-30' } }, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] });
   assert.equal(input.weekRule, 'partialActual');
-  assert.ok(!input.modeRules.narrow.includes('opening') && !input.modeRules.narrow.includes('activity') && !input.modeRules.narrow.includes('closing'));   // 學校活動一律不扣：開學典禮、活動都照常上課
-  assert.ok(d.settings.modeRules.narrow.includes('opening'));   // 存檔裡的勾選不動，關掉判讀規則就恢復
   assert.deepEqual(input.modeRules.broad, ['holiday', 'typhoon', 'exam']);
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);         // 存檔裡的勾選不動
 });

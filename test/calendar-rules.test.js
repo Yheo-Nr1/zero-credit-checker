@@ -99,7 +99,7 @@ test('考試只扣有考的年級（年級不同步）', () => {
 test('休業式上午照常上課：任何算法都不扣休業式類別（下午固定不列入）', () => {
   const { d } = school();
   const i = engineInput(d, d.classes[0]);
-  assert.ok(!i.modeRules.narrow.includes('closing') && !i.modeRules.broad.includes('closing'));
+  assert.ok(!i.modeRules.broad.includes('closing'));
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam'], '存檔裡的勾選不動');
   // 開學典禮不扣：不自動扣始業式
   assert.equal(i.ceremonies?.opening, false);

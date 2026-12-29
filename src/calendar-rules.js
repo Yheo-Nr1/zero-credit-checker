@@ -135,9 +135,9 @@ export function stripCalendarRules(cal) {
   return out;
 }
 
-/** 給引擎與畫面的算法勾選：學校活動不扣開著時，三種算法都不扣活動停課與始業式 */
+/** 給引擎與畫面的算法勾選：學校活動不扣開著時，兩種算法都不扣活動停課與始業式 */
 export function effectiveModeRules(modeRules, rules) {
   if (!rules.activity) return modeRules;
   const drop = (list) => list.filter((k) => k !== 'opening' && k !== 'activity');
-  return { ...modeRules, narrow: drop(modeRules.narrow), broad: drop(modeRules.broad), loose: drop(modeRules.loose ?? []) };
+  return { ...modeRules, broad: drop(modeRules.broad), loose: drop(modeRules.loose ?? []) };
 }

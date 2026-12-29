@@ -25,10 +25,10 @@ test('逼近門檻的資料（同一科剛好差一節、剛好達標、多一�
   for (let i = 0; i < 200; i++) {
     const input = randomCase(R, { maxAbsences: 0 });
     const first = computeClass(input);
-    const subject = first.subjects.find((s) => s.totals.narrow > 0);
+    const subject = first.subjects.find((s) => s.totals.broad > 0);
     if (!subject) continue;
-    const slots = subject.sessions.filter((s) => s.inMode.narrow);
-    const need = Math.ceil(subject.totals.narrow / 3);
+    const slots = subject.sessions.filter((s) => s.inMode.broad);
+    const need = Math.ceil(subject.totals.broad / 3);
     const n = Math.max(0, Math.min(slots.length, need + R.int(-1, 1)));
     input.absences = slots.slice(0, n).map((s, k) => ({ id: `b${k}`, studentId: 's0', date: s.date, period: s.period, type: R.pick(['曠課', '事假', '缺']), majorEvent: R.next() < 0.3 }));
     const result = computeClass(input);
@@ -39,10 +39,10 @@ test('逼近門檻的資料（同一科剛好差一節、剛好達標、多一�
 test('計算引擎的應出席節數被改動時，第二套算法抓得到', () => {
   const input = baseInput({ absences: absencesAt(mathSlots(), ['曠課', '曠課']) });
   const result = computeClass(input);
-  result.subjects.find((s) => s.subject === '數學').totals.narrow -= 1;
+  result.subjects.find((s) => s.subject === '數學').totals.broad -= 1;
   const cc = crossCheck(input, result);
   assert.equal(cc.ok, false);
-  assert.ok(cc.mismatches.some((m) => m.kind === 'total' && m.subject === '數學' && m.mode === 'narrow'));
+  assert.ok(cc.mismatches.some((m) => m.kind === 'total' && m.subject === '數學' && m.mode === 'broad'));
 });
 
 test('學生分子被改動時，第二套算法抓得到', () => {

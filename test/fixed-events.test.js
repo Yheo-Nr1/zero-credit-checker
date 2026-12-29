@@ -8,6 +8,7 @@ import {
 import { emptyData, normalizeData } from '../app/model.js';
 import { syncFixed, fixedRows, setFixedDates, removeFixedItem, restoreFixedItems, addFixedItem, semesterSrcAfterImport, fixedMatchedKeys, emptyFixedSettings } from '../app/fixed.js';
 import { listEntries } from '../app/calendar-list.js';
+import { deductText } from '../app/views/fixedtable.js';
 
 const T1 = { year: 115, term: 1 };
 const T2 = { year: 115, term: 2 };
@@ -131,4 +132,21 @@ test('匯入行事曆後開學日、休業式的來源：檔案裡有就是「�
   assert.deepEqual(semesterSrcAfterImport({}, { startDate: '2026-08-31', endDate: '2027-01-20' }, file), { startDate: 'cal', endDate: 'cal' });
   const prev = { startDate: '2026-09-01', endDate: '2027-01-20', src: { startDate: 'manual' } };
   assert.deepEqual(semesterSrcAfterImport(prev, { startDate: '2026-09-01', endDate: '2027-01-20' }, file), { startDate: 'manual', endDate: 'cal' });
+});
+
+test('扣節欄跟著正式算法：不扣的列寫「不扣」，休業式下午兩種算法都扣', () => {
+  const d = school();
+  const text = () => {
+    syncFixed(d);
+    const rows = fixedRows(d);
+    return Object.fromEntries(['h-national', 'x1-mid1', 'typhoon', 'makeup', 'end', 'start', 'm1-2'].map((id) => [id,
+      String(deductText(rows.find((r) => r.item.id === id), d)).replace(/<[^>]*>/g, '')]));
+  };
+  assert.deepEqual(text(), { 'h-national': '1～7', 'x1-mid1': '1～7', typhoon: '1～7', makeup: '加 1 天', end: '5～7', start: '不扣', 'm1-2': '不扣' });
+  d.settings.officialMode = 'loose';
+  assert.deepEqual(text(), { 'h-national': '不扣', 'x1-mid1': '不扣', typhoon: '不扣', makeup: '不加', end: '5～7', start: '不扣', 'm1-2': '不扣' });
+  // 到校都算取消勾選某一類，那一類的列也寫「不扣」
+  d.settings.officialMode = 'broad';
+  d.settings.modeRules.broad = ['typhoon', 'exam'];
+  assert.deepEqual([text()['h-national'], text()['x1-mid1'], text().typhoon], ['不扣', '1～7', '1～7']);
 });

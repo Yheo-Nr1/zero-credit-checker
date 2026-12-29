@@ -21,13 +21,12 @@ const COUNTED = ['absent', 'personal', 'missing'];
 const NON_CREDIT_WORDS = ['彈性', '充實', '自主學習', '社團', '自治', '(輔)', '（輔）', '課後'];
 const BUILTIN_MARKS = ['holiday', 'typhoon', 'exam', 'mock', 'activity', 'opening', 'closing'];
 const RULES = {
-  narrow: ['holiday', 'typhoon', 'opening', 'exam', 'activity'],
   broad: ['holiday', 'typhoon', 'exam'],
   loose: [],
 };
 import { MODE_LABELS } from './constants.js';
 import { canonicalInput } from './subject-names.js';
-const MODES = ['narrow', 'broad', 'loose'];
+const MODES = ['broad', 'loose'];
 
 const VARIANTS = ['noExclusion', 'majorExcluded'];
 
@@ -67,7 +66,7 @@ const cancelledBySlip = (m) => !!m.slipCancel || (/取消|作廢|撤銷|不調/.
 
 /**
  * 獨立重算。只支援零星週按實際上課日、整週、指定週數三種；其他設定回傳 skipped。
- * @returns {{ skipped: string|null, totals: Map<subject,{narrow,broad,loose}>, students: Map<studentId, Map<subject, {mode:{variant:{total,numerator,reached}}}>> }}
+ * @returns {{ skipped: string|null, totals: Map<subject,{broad,loose}>, students: Map<studentId, Map<subject, {mode:{variant:{total,numerator,reached}}}>> }}
  */
 export function recompute(input) {
   const sem = input.semester ?? {};
@@ -290,7 +289,7 @@ export function recompute(input) {
     for (const p of day.keys()) if (!here.has(`${iso}|${p}`) && isoWeekday(dayNo(iso)) >= 6) makeupAt.add(`${iso}|${p}`);
   }
 
-  // 扣除標記（含始業式、休業式）。單筆指定（mark.actual）：「只算授課」「到校都算」都照指定，沒有照各自的類別勾選；「照學分算」不扣
+  // 扣除標記（含始業式、休業式）。單筆指定（mark.actual）：「到校都算」照指定，沒有照類別勾選；「照學分算」不扣
   const known = new Set([...BUILTIN_MARKS, ...Object.keys(input.markTypes ?? {})]);
   const rules = { ...RULES, ...(input.modeRules ?? {}) };
   const marks = new Map();
@@ -344,7 +343,7 @@ export function recompute(input) {
   const takesOff = (m, mode) => (mode !== 'loose' && m.pin !== null ? m.pin : rules[mode].includes(m.type));
 
   // 各科每一節在各模式是否上課
-  const sessions = new Map();   // subject -> Map('date|p' -> {narrow,broad,loose})
+  const sessions = new Map();   // subject -> Map('date|p' -> {broad,loose})
   for (const [iso, day] of actual) {
     for (const [p, subject] of day) {
       if (!counted.has(p) || !credited(subject) || noClassAt(iso, p)) continue;   // 休業式中午以後學期結束

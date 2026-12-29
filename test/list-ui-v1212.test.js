@@ -108,6 +108,6 @@ test('用詞：行事曆只用「不上課／照常上課」，分母一律「�
   }
   assert.match(src('half.js'), /條文：「除公假外，全學期缺課節數達修習總節數二分之一」/, '法規原文照舊');
   assert.match(src('half.js'), /全學期應出席節數/);
-  assert.match(src('views/settings.js'), /'應出席節數最少、最嚴格', '應出席節數居中', '應出席節數最多、最寬鬆'/);
+  assert.match(src('views/settings.js'), /'應出席節數較少、較嚴格', '應出席節數較多、較寬鬆'/);
   assert.match(src('views/student.js'), /計入 1\/3/, '學生缺課那側照舊');
 });

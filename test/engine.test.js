@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeClass, judge, weeklyBreakdown, daySlots, abbreviationMatches, dates } from '../src/index.js';
-import { baseInput, baseCells, T, mathSlots, absencesAt, subjectOf, studentSubject, codes } from './fixtures.js';
+import { ALL_TICKED, baseInput, baseCells, T, mathSlots, absencesAt, subjectOf, studentSubject, codes } from './fixtures.js';
 
 const allModes = (r, mode, v = 'noExclusion') => r.modes[mode][v];
 
@@ -38,7 +38,7 @@ test('應出席節數：無假日時三模式相同；第0節、課後輔導、�
   const got = Object.fromEntries(r.subjects.map((s) => [s.subject, s.totals.loose]));
   assert.deepEqual(got, { 數學: 24, 英文: 16, 國文: 8, 物理: 8, 美術: 4, 音樂: 3 });
   // 10/30 是休業式（學期結束日），中午以後學期結束，下午第6節的音樂三種算法都不列入（2026-12-27 裁決）
-  for (const s of r.subjects) assert.deepEqual([s.totals.narrow, s.totals.broad], [s.totals.loose, s.totals.loose], s.subject);
+  for (const s of r.subjects) assert.deepEqual([s.totals.broad, s.totals.broad], [s.totals.loose, s.totals.loose], s.subject);
   assert.deepEqual(r.nonCreditSubjects, ['國文彈性', '社團', '自主學習']);
   assert.ok(!r.subjects.some((s) => s.subject === '晨讀')); // 第0節
   assert.equal(r.anomalies.length, 0);
@@ -48,7 +48,7 @@ test('應出席節數：無假日時三模式相同；第0節、課後輔導、�
 test('剛好 1/3：數學 24 節，曠課5＋事假3＝8 → 達標，跨過點為第 8 筆', () => {
   const slots = mathSlots();
   const input = baseInput({ absences: absencesAt(slots, ['曠課', '曠課', '事假', '曠課', '事假', '曠課', '曠課', '事假']) });
-  const m = allModes(studentSubject(computeClass(input), '數學'), 'narrow');
+  const m = allModes(studentSubject(computeClass(input), '數學'), 'broad');
   assert.equal(m.total, 24);
   assert.equal(m.absent, 5);
   assert.equal(m.personal, 3);
@@ -94,14 +94,14 @@ test('應出席節數 25：缺 8 節未達標，缺 9 節達標', () => {
 test('只有曠課、事假計入；病假、公假、喜喪等不計', () => {
   const input = baseInput({ absences: absencesAt(mathSlots(), ['病假', '公假', '喜喪', '生理假', '天災', '曠課', '事假']) });
   const sr = studentSubject(computeClass(input), '數學');
-  assert.equal(allModes(sr, 'narrow').numerator, 2);
+  assert.equal(allModes(sr, 'broad').numerator, 2);
   assert.deepEqual(sr.otherLeaveIds, ['a1', 'a2', 'a3', 'a4', 'a5']);
 });
 
 test('跨過 1/3 的時間點依日期節次排序，與輸入順序無關', () => {
   const slots = mathSlots().slice(0, 8);
   const abs = absencesAt(slots, Array(8).fill('曠課')).reverse();
-  const m = allModes(studentSubject(computeClass(baseInput({ absences: abs })), '數學'), 'narrow');
+  const m = allModes(studentSubject(computeClass(baseInput({ absences: abs })), '數學'), 'broad');
   assert.equal(m.crossing.date, '2026-09-21'); // 第8節數學：W1×3、W2×3、09/21 第1、2節
   assert.equal(m.crossing.period, '2');
 });
@@ -121,25 +121,27 @@ test('三模式：假日、期中考、模擬考、學校活動的扣除差異',
     ],
   });
   const r = computeClass(input);
-  // 數學：照學分 24；到校都算 24−2(09/28)−1(10/14 考試)=21；只算授課 21−2(10/19)−1(10/26 第2節)=18
-  assert.deepEqual(subjectOf(r, '數學').totals, { narrow: 18, broad: 21, loose: 24 });
+  // 數學：照學分 24；到校都算 24−2(09/28)−1(10/14 考試)=21；類別全勾再扣 2(10/19 模擬考)−1(10/26 第2節 活動)＝18
+  const all = computeClass({ ...input, modeRules: ALL_TICKED });
+  assert.deepEqual(['數學', '英文', '國文', '物理'].map((s) => subjectOf(all, s).totals.broad), [18, 14, 5, 8]);
+  assert.deepEqual(subjectOf(r, '數學').totals, { broad: 21, loose: 24 });
   // 英文：模擬考 10/20 週二 2 節 → 實際上課 14
-  assert.deepEqual(subjectOf(r, '英文').totals, { narrow: 14, broad: 16, loose: 16 });
+  assert.deepEqual(subjectOf(r, '英文').totals, { broad: 16, loose: 16 });
   // 國文（週一第3節）：09/28 假日、10/19 模擬考、10/26 活動
-  assert.deepEqual(subjectOf(r, '國文').totals, { narrow: 5, broad: 7, loose: 8 });
+  assert.deepEqual(subjectOf(r, '國文').totals, { broad: 7, loose: 8 });
   // 物理（週四）不受影響
-  assert.deepEqual(subjectOf(r, '物理').totals, { narrow: 8, broad: 8, loose: 8 });
+  assert.deepEqual(subjectOf(r, '物理').totals, { broad: 8, loose: 8 });
 
   const sr = studentSubject(r, '數學');
   assert.equal(allModes(sr, 'loose').numerator, 2); // 假日、考試日的缺席都在全學期分母內
   assert.equal(allModes(sr, 'broad').numerator, 0); // 假日、考試節都不在分母，分子也不算
-  assert.equal(allModes(sr, 'narrow').numerator, 0);
+  assert.equal(allModes(sr, 'broad').numerator, 0);
   const st = r.students[0];
   // 假日、考試上的缺曠照節次規則算，不另列提醒（2026-12-28 第 5 項）
   assert.deepEqual(codes(st.anomalies), []);
 
   // 可追溯：被扣除的節次附原因
-  const ded = subjectOf(r, '數學').sessions.filter((s) => !s.inMode.narrow);
+  const ded = subjectOf(all, '數學').sessions.filter((s) => !s.inMode.broad);
   assert.equal(ded.length, 6);
   assert.deepEqual(
     ded.map((s) => `${s.date}#${s.period}:${s.deductions.map((d) => d.label).join('+')}`),
@@ -152,7 +154,7 @@ test('模式規則可由使用者覆寫（例：學校活動在扣除假日也�
     periodMarks: [{ date: '2026-10-26', periods: [2], kind: 'activity' }],
     modeRules: { broad: ['holiday', 'activity'] },
   });
-  assert.deepEqual(subjectOf(computeClass(input), '數學').totals, { narrow: 23, broad: 23, loose: 24 });
+  assert.deepEqual(subjectOf(computeClass(input), '數學').totals, { broad: 23, loose: 24 });
 });
 
 // ───────────── 調課 ─────────────
@@ -171,12 +173,12 @@ test('調課互換：缺席依實際課表對應科目，應出席節數不變',
   });
   const r = computeClass(input);
   assert.equal(r.anomalies.length, 0);
-  assert.equal(subjectOf(r, '數學').totals.narrow, 24);
-  assert.equal(subjectOf(r, '英文').totals.narrow, 16);
+  assert.equal(subjectOf(r, '數學').totals.broad, 24);
+  assert.equal(subjectOf(r, '英文').totals.broad, 16);
   const abs = Object.fromEntries(r.students[0].absences.map((a) => [a.id, a.subject]));
   assert.deepEqual(abs, { x1: '數學', x2: '英文' });
-  assert.equal(allModes(studentSubject(r, '數學'), 'narrow').absent, 1);
-  assert.equal(allModes(studentSubject(r, '英文'), 'narrow').personal, 1);
+  assert.equal(allModes(studentSubject(r, '數學'), 'broad').absent, 1);
+  assert.equal(allModes(studentSubject(r, '英文'), 'broad').personal, 1);
 
   const day = daySlots(r.schedule, '2026-09-21');
   assert.equal(day.find((s) => s.period === '1').subject, '英文');
@@ -199,7 +201,7 @@ test('單向調課到假日：該節移到假日後，扣除假日應出席節�
   });
   const r = computeClass(input);
   // 原本扣除假日 22，09/30 第3節移到假日 09/28 第5節 → 21；全學期仍 24
-  assert.deepEqual(subjectOf(r, '數學').totals, { narrow: 21, broad: 21, loose: 24 });
+  assert.deepEqual(subjectOf(r, '數學').totals, { broad: 21, loose: 24 });
   assert.deepEqual(codes(r.anomalies), ['move_on_marked_day']);
 });
 
@@ -212,7 +214,7 @@ test('跨週調課（單向移到空堂）：應出席節數不變、該節科�
     ],
   });
   const r = computeClass(input);
-  assert.equal(subjectOf(r, '數學').totals.narrow, 24);
+  assert.equal(subjectOf(r, '數學').totals.broad, 24);
   const a = Object.fromEntries(r.students[0].absences.map((x) => [x.id, [x.status, x.subject]]));
   assert.deepEqual(a, { y1: ['counted', '數學'], y2: ['no_class', null] });
   assert.deepEqual(codes(r.students[0].anomalies), ['absence_no_class']);
@@ -252,7 +254,7 @@ test('課表版本切換：10/05 起地理由週五第1節改為週五第2節＋
   });
   const r = computeClass(input);
   assert.equal(subjectOf(r, '地理').totals.loose, 12); // 4 + 4 + 4
-  const sr = allModes(studentSubject(r, '地理'), 'narrow');
+  const sr = allModes(studentSubject(r, '地理'), 'broad');
   assert.equal(sr.absent, 1);
   assert.equal(sr.personal, 1);
   assert.deepEqual(codes(r.students[0].anomalies), ['absence_no_class']);
@@ -280,7 +282,7 @@ test('課表版本缺漏與重疊會列為異常', () => {
 // ───────────── 補課日 ─────────────
 test('補課日：週六依週一課表上課，三模式都計入', () => {
   const r = computeClass(baseInput({ dayMarks: [{ date: '2026-10-17', type: 'makeup', followWeekday: 1, label: '補行上課' }] }));
-  assert.deepEqual(subjectOf(r, '數學').totals, { narrow: 26, broad: 26, loose: 26 });
+  assert.deepEqual(subjectOf(r, '數學').totals, { broad: 26, loose: 26 });
 });
 
 // ───────────── 重大變故 ─────────────
@@ -289,8 +291,8 @@ test('重大變故事假：同時輸出「不排除」與「排除」兩種結�
   abs[6].majorEvent = true;
   abs[6].note = '家庭重大變故，學務會議通過';
   const sr = studentSubject(computeClass(baseInput({ absences: abs })), '數學');
-  const a = sr.modes.narrow.noExclusion;
-  const b = sr.modes.narrow.majorExcluded;
+  const a = sr.modes.broad.noExclusion;
+  const b = sr.modes.broad.majorExcluded;
   assert.equal(a.numerator, 8);
   assert.equal(a.reached, true);
   assert.equal(b.numerator, 7);
@@ -303,7 +305,7 @@ test('重大變故勾在曠課上不會被排除（只排除事假）', () => {
   const abs = absencesAt(mathSlots(), ['曠課']);
   abs[0].majorEvent = true;
   const sr = studentSubject(computeClass(baseInput({ absences: abs })), '數學');
-  assert.equal(sr.modes.narrow.majorExcluded.numerator, 1);
+  assert.equal(sr.modes.broad.majorExcluded.numerator, 1);
 });
 
 // ───────────── 無學分與節次 ─────────────
@@ -319,12 +321,12 @@ test('無學分科目可由使用者修正；第0節、課後輔導、無學分�
     ],
   });
   const r = computeClass(input);
-  assert.equal(subjectOf(r, '國文彈性').totals.narrow, 8);
+  assert.equal(subjectOf(r, '國文彈性').totals.broad, 8);
   assert.equal(subjectOf(r, '物理'), undefined);
   const st = Object.fromEntries(r.students[0].absences.map((a) => [a.id, a.status]));
   assert.deepEqual(st, { n1: 'non_credit', n2: 'non_counted_period', n3: 'non_counted_period', n4: 'counted', n5: 'non_credit' });
-  assert.equal(allModes(studentSubject(r, '數學'), 'narrow').numerator, 0);
-  assert.equal(allModes(studentSubject(r, '國文彈性'), 'narrow').numerator, 1);
+  assert.equal(allModes(studentSubject(r, '數學'), 'broad').numerator, 0);
+  assert.equal(allModes(studentSubject(r, '國文彈性'), 'broad').numerator, 1);
   assert.equal(r.students[0].absentTotal, 4); // 曠課累計含沒對到科目的節次，但第 0 節不算
 });
 
@@ -364,7 +366,7 @@ test('曠課累計（#44）：曠課＋缺都算（缺就是曠），第 0、8�
   assert.equal(status.k2, 'non_counted_period');
   assert.equal(status.k3, 'non_counted_period');
   assert.deepEqual(codes(st.anomalies), ['absence_outside_semester']);
-  assert.equal(allModes(studentSubject(r, '數學'), 'narrow').numerator, 1);
+  assert.equal(allModes(studentSubject(r, '數學'), 'broad').numerator, 1);
 });
 
 // ───────────── 異常偵測 ─────────────
@@ -382,7 +384,7 @@ test('異常：重複請假（同假別警告、不同假別錯誤），以第�
     ['absence_duplicate', 'warning', 'd2'],
     ['absence_duplicate', 'error', 'd3'],
   ]);
-  assert.equal(allModes(studentSubject(r, '數學'), 'narrow').numerator, 1);
+  assert.equal(allModes(studentSubject(r, '數學'), 'broad').numerator, 1);
 });
 
 test('異常：沒課、學期外、假別無法辨識、學生不在名單', () => {
@@ -398,7 +400,7 @@ test('異常：沒課、學期外、假別無法辨識、學生不在名單', ()
   const r = computeClass(input);
   assert.deepEqual(codes(r.students[0].anomalies), ['absence_no_class', 'absence_no_class', 'absence_outside_semester', 'absence_unknown_type']);
   assert.deepEqual(codes(r.anomalies), ['absence_unknown_student']);
-  assert.equal(allModes(studentSubject(r, '數學'), 'narrow').numerator, 0);
+  assert.equal(allModes(studentSubject(r, '數學'), 'broad').numerator, 0);
 });
 
 test('異常：調課原訂沒課、科目簡稱不符、同節多課（調入有課節次／兩筆調入同一節）', () => {
@@ -444,9 +446,9 @@ test('可追溯：各模式應出席節數＝節次清單計數；週彙整小�
     ],
   });
   const r = computeClass(input);
-  for (const s of r.subjects) for (const m of ['narrow', 'broad', 'loose']) assert.equal(s.sessions.filter((x) => x.inMode[m]).length, s.totals[m]);
+  for (const s of r.subjects) for (const m of ['broad', 'loose']) assert.equal(s.sessions.filter((x) => x.inMode[m]).length, s.totals[m]);
 
-  const wb = weeklyBreakdown(r, 's1', '數學', 'narrow');
+  const wb = weeklyBreakdown(r, 's1', '數學', 'broad');
   assert.equal(wb.rows.length, 8);
   assert.deepEqual(wb.rows.map((x) => x.sessions), [3, 3, 3, 1, 3, 2, 3, 3]); // W4 假日扣2、W6 期中考扣1
   assert.deepEqual(wb.rows.map((x) => x.counted), [2, 0, 0, 0, 0, 1, 0, 0]);
@@ -479,7 +481,7 @@ test('分子不寫死假別：每個模式、兩種排除方式，分子＝計�
   const absences = absencesAt(slots, types).map((a, i) => (a.type === '事假' && i === 2 ? { ...a, majorEvent: true } : a));
   const r = computeClass(baseInput({ absences }));
   const sub = studentSubject(r, '數學');
-  for (const mode of ['narrow', 'broad', 'loose']) {
+  for (const mode of ['broad', 'loose']) {
     for (const v of ['noExclusion', 'majorExcluded']) {
       const x = sub.modes[mode][v];
       assert.equal(x.numerator, x.absenceIds.length, `${mode}/${v} 分子＝計入筆數`);

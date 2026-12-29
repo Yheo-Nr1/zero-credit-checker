@@ -70,7 +70,7 @@ test('週末補課日可以補登：週六多出一欄，補登計入該科，�
   const [a] = absenceAt(r, 's2', SAT, 3);
   assert.equal(a.subject, '數學');
   assert.equal(a.status, 'counted');
-  assert.equal(subjectOf(r, 's2', '數學').modes.narrow.noExclusion.numerator, 1);
+  assert.equal(subjectOf(r, 's2', '數學').modes.broad.noExclusion.numerator, 1);
 });
 
 test('缺曠檔涵蓋日期內：以檔為準只適用手動登記，補登是事後更正、以補登為準', () => {
@@ -149,7 +149,7 @@ test('重大變故標記跟著那一節走：缺曠檔事假、補登事假、�
   r = run(d);
   assert.deepEqual(absenceAt(r, 's1', MON, 3).map((a) => [a.source, a.majorEvent]), [['週課表補登', true]]);
   const sr = subjectOf(r, 's1', '數學');
-  assert.equal(sr.modes.narrow.noExclusion.numerator - sr.modes.narrow.majorExcluded.numerator, 1);
+  assert.equal(sr.modes.broad.noExclusion.numerator - sr.modes.broad.majorExcluded.numerator, 1);
 
   // 純補登的事假也能標、能取消
   roll(cls, 's1', '2026-09-14', 3, '事');
@@ -209,7 +209,7 @@ const MV2 = { id: 'n2', subject: '理', from: { date: '2026-11-09', period: 3 },
 const MV3 = { id: 'n3', subject: '國', from: { date: '2026-12-07', period: 1 }, to: { date: '2026-12-08', period: 2 } };
 
 /** 比對用：每位學生每科的節數、曠課累計 */
-const snapshot = (r) => r.students.map((s) => [s.student.id, s.absentTotal, ...s.subjects.map((x) => `${x.subject}:${['narrow', 'broad', 'loose'].map((m) => `${x.modes[m].noExclusion.numerator}/${x.modes[m].noExclusion.total}/${x.modes[m].majorExcluded.numerator}`).join(',')}`)]);
+const snapshot = (r) => r.students.map((s) => [s.student.id, s.absentTotal, ...s.subjects.map((x) => `${x.subject}:${['broad', 'loose'].map((m) => `${x.modes[m].noExclusion.numerator}/${x.modes[m].noExclusion.total}/${x.modes[m].majorExcluded.numerator}`).join(',')}`)]);
 
 test('再匯入缺曠與調課單後，補登、重大變故、調課確認與取消、行事曆編輯都保留', () => {
   const d = clean();

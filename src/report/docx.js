@@ -193,7 +193,7 @@ export function renderDocx(model) {
     if (model.calendar.length) {
       body.push(sub('行事曆依據'));
       const pins = model.calendar.filter((c) => c.pinned).length;
-      if (pins) body.push(note(`其中 ${pins} 筆的「只算授課」上不上課由使用者指定，與類別的預設不同。`));
+      if (pins) body.push(note(`其中 ${pins} 筆上不上課由使用者指定，與類別的預設不同。`));
       const crows = [[th('日期'), th('類別'), th('名稱'), th('範圍'), th('資料來源'), th(name)]];
       for (const c of model.calendar) crows.push([td(c.dateText), tc(c.type), td(c.label), tc(c.scope), td(`${c.source}${c.confidence && c.confidence !== 'high' ? `（信心度：${confidenceText(c.confidence)}）` : ''}`), td(c.effect ?? '')]);
       body.push(table(crows, [2600, 1000, 1700, 1100, 1800, 1666], { headerRows: 1 }));

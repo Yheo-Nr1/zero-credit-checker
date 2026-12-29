@@ -1,10 +1,12 @@
 // 固定行事表（清單第 20 項，設計稿 固定行事表-設計稿.html，使用者 2026-12-28 核准）
 // 放在學期卡和扣除清單中間：依「學期、國定假日、定期考、模擬考、自訂、使用者自填」分組；
 // 每列：固定項目、適用、扣節、日期、來源、操作。改日期與新增項目用對話框。
-import { html, raw, esc, fmtDate } from '../ui.js';
+import { html, raw, esc, fmtDate, officialOf } from '../ui.js';
 import { pickAll } from '../pickall.js';
 import { GROUPS, BUILTIN_ITEMS, fixedCounts, dateRuns, termName, itemsFor } from '../../src/fixed-events.js';
-import { fixedRows, termOf, isRange, NOTE_MAX } from '../fixed.js';
+import { fixedRows, termOf, isRange, markTypeOfItem, NOTE_MAX } from '../fixed.js';
+import { modeRulesOf } from '../model.js';
+import { MODE_LABELS } from '../../src/constants.js';
 import { fileButton } from './shell.js';
 
 const ICS = '.ics,text/calendar';
@@ -21,14 +23,22 @@ function run(ps) {
   const contiguous = ps.at(-1) - ps[0] === ps.length - 1;
   return contiguous ? `${ps[0]}～${ps.at(-1)}` : ps.join('、');
 }
-/** 扣節欄 */
-export function deductText(r, sem) {
+/** 扣節欄：依目前的正式算法寫實際扣不扣（使用者 2026-12-29） */
+export function deductText(r, data) {
   const it = r.item;
+  const sem = data.semester;
   if (it.deduct === 'none' || it.id === 'start') return html`<span class="muted">不扣</span>`;
-  if (it.deduct === 'plus') return html`<b class="t-ok">加 1 天</b>`;
   if (it.deduct === 'end') return html`<span class="muted">節數算到這天</span>`;
   // 整段都在學期外（例：春節在寒假）：只列不扣
   if (r.dates.length && sem.startDate && sem.endDate && r.dates.every((d) => d < sem.startDate || d > sem.endDate) && !it.user) return html`<span class="muted" title="不在開學日到休業式之間">學期外，不扣</span>`;
+  // 休業式下午學期已結束，哪一種算法都不列入
+  if (it.id === 'end') return run(r.periods);
+  const official = officialOf(data);
+  const rules = modeRulesOf(data)[official];
+  if (it.deduct === 'plus') {
+    return rules.length ? html`<b class="t-ok">加 1 天</b>` : html`<span class="muted" title="「${MODE_LABELS[official]}」本來就不扣任何日子，補行上課不另外加">不加</span>`;
+  }
+  if (!rules.includes(markTypeOfItem(it))) return html`<span class="muted" title="「${MODE_LABELS[official]}」這一類照常上課">不扣</span>`;
   if (it.deduct === 'pm') return run(r.periods);
   if (it.deduct === 'periods' && it.periods?.length) return run(it.periods);
   return '1～7';
@@ -84,7 +94,7 @@ export function fixedTable(app) {
   return html`<section class="card sticky-list fx-card" id="fixed" aria-labelledby="fx-title">
     <div class="card-head"><h2 id="fx-title">固定行事表・${termName(term)}</h2>
       <span class="actions no-print"><button class="btn sm" data-action="fx-new">＋ 新增固定項目</button><button class="btn sm" data-action="fx-restore">還原預設項目</button></span></div>
-    <p class="small muted">每學期一定會有的行事。匯入行事曆時依名稱自動對上日期；對不上的標「缺日期」。手動填的日期優先，重新匯入不會蓋掉。</p>
+    <p class="small muted">每學期一定會有的行事。匯入行事曆時依名稱自動對上日期；對不上的標「缺日期」。手動填的日期優先，重新匯入不會蓋掉。扣節欄照目前的正式算法（${MODE_LABELS[officialOf(data)]}）顯示。</p>
     ${statusLine(app, rows, c)}
     <div class="seg fx-filter no-print" role="group" aria-label="篩選固定項目">${FILTERS.map(([v, label, k]) => html`<button type="button" data-action="fx-filter" data-v="${v}" aria-pressed="${f === v}">${label} ${n[k]}</button>`)}</div>
     ${shown.length ? html`<div class="scroll"><table class="t stack fx-table">
@@ -93,7 +103,7 @@ export function fixedTable(app) {
         ${list.map((r) => html`<tr class="${r.source === 'miss' || app.ui.fxDel === r.item.id ? 'row-warn' : ''}" id="fx-${esc(r.item.id)}">
           <td class="td-head l">${r.item.name}</td>
           <td class="nw" data-label="適用">${gradesText(r.item)}</td>
-          <td class="nw" data-label="扣節">${deductText(r, data.semester)}</td>
+          <td class="nw" data-label="扣節">${deductText(r, data)}</td>
           <td class="l" data-label="日期">${datesText(r)}</td>
           <td class="nw" data-label="來源">${badge(r)}</td>
           <td class="td-full no-print">${rowOps(app, r)}</td></tr>`)}`)}</tbody></table></div>`
