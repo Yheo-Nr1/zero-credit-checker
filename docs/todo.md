@@ -13,6 +13,8 @@
 
 ## 全校總表書面報表（v1.31.0 已做完、等併入發布）
 
+交接（設計稿、裁示、實作規劃、接手方式）：[全校總表-交接](dispatch/全校總表-交接.md)。
+
 規則見 [DESIGN.md §27](design/DESIGN.md)，模擬頁 [`全校總表報表.html`](design/mockups/全校總表報表.html)。
 
 - [x] Word（`src/report/school-summary*.js`）與 PDF（瀏覽器列印另存）；檢核結果頁下載區加「全校總表　一律全校」。
