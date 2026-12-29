@@ -7,7 +7,8 @@
 清單與裁示見 [設定頁可自訂盤點](設定頁可自訂盤點.md)，介面規則見 DESIGN.md §30。
 
 - [x] 每個分頁「本頁還原預設值」、四個開放項目、測試與文件。
-- [ ] 併 `main` 發布（要使用者同意）。
+- [x] 併 `main` 發布（使用者 2026-12-30：「完成後直接commit and push github main」）。
+- [ ] 後續（未做、未認領）：PR 229 的導覽列與資料位置模擬頁沒列進 DESIGN.md〈頁面清單〉，稿件核對（`check-manuscript.py`）因此不通過；補列清單即可。
 - [ ] 後續（未做、未認領）：匯入行事曆時沒有帶入課表裡讀到的各節上下課時間（`app/main.js`、`app/folderimport.js`、`app/school.js` 呼叫 `importCalendar` 未傳 `periodTimes`）。
 
 ## UI 問題清單 25 條（v1.33.0，分支 `claude/ui-23-fixes`）
