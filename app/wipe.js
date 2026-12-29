@@ -135,49 +135,18 @@ export function wipeRoster(data, classIds) {
   }
 }
 
-// 第 5 步「刪除所有缺曠」（使用者 2026-12-29）：範圍內各班的請假與缺曠紀錄全部刪掉——缺曠檔、貼上、手動登記、週課表補登。
-// 名單、課表、調課單、行事曆不動。範圍跟著頁首「目前查看」；缺曠檔是全校一份，只拿掉範圍內學生的列。
-
-const importedRecords = (data) => ((data.attendance?.imports ?? []).length ? mergedAttendance(data).merged.records : new Map());
-const coversAll = (data, ids) => (data.classes ?? []).every((c) => ids.has(c.id));
+// 第 5 步「刪除所有缺曠」（使用者 2026-12-29）：全校的缺曠檔、貼上、手動登記、週課表補登全部刪掉，
+// 做法就是 wipe(data, 'attendance', { includeManual: true })。這裡只算確認窗要分開寫的四種筆數。
+export function attendanceWipeCounts(data) {
+  const imported = (data.attendance?.imports ?? []).length ? mergedAttendance(data).merged.records.size : 0;
+  const entries = (data.classes ?? []).flatMap((c) => c.absences ?? []);
+  const pasted = entries.filter((a) => a.source === '批次貼上').length;
+  const manual = entries.length - pasted;
+  const roll = sum(data.classes ?? [], (c) => overlayOf(c).size);
+  const files = (data.attendance?.imports ?? []).length;
+  return { imported, pasted, manual, roll, total: imported + pasted + manual + roll, files };
+}
 
 /** 有沒有東西可刪（畫面要不要放按鈕） */
-export function hasAttendanceToWipe(data, classIds) {
-  const ids = new Set(classIds);
-  const classes = studentsIn(data, ids);
-  if (classes.some((c) => (c.absences ?? []).length || (c.rollEdits ?? []).length)) return true;
-  if (!(data.attendance?.imports ?? []).length) return false;
-  if (coversAll(data, ids)) return true;
-  const sids = new Set(classes.flatMap((c) => c.students.map((s) => s.id)));
-  return [...importedRecords(data).values()].some((r) => sids.has(r.sid));
-}
-
-/** 確認窗分開寫的四種筆數。匯入檔的筆數＝刪掉前後相差的節數（和實際刪除同一套） */
-export function attendanceWipeCounts(data, classIds) {
-  const ids = new Set(classIds);
-  const classes = studentsIn(data, ids);
-  const entries = classes.flatMap((c) => c.absences ?? []);
-  const pasted = entries.filter((a) => a.source === '批次貼上').length;
-  let imported = importedRecords(data).size;
-  if (imported && !coversAll(data, ids)) {
-    const rest = structuredClone(data);
-    dropAttendance(rest, ids);
-    imported -= importedRecords(rest).size;
-  }
-  const manual = entries.length - pasted;
-  const roll = sum(classes, (c) => overlayOf(c).size);
-  return { imported, pasted, manual, roll, total: imported + pasted + manual + roll };
-}
-
-/** 刪除這些班的請假與缺曠紀錄。直接修改 data */
-export function wipeClassAttendance(data, classIds) {
-  const ids = new Set(classIds);
-  dropAttendance(data, ids);
-  for (const c of studentsIn(data, ids)) {
-    c.absences = [];
-    c.rollEdits = [];
-    c.majorEventMarks = [];
-  }
-  if (data.pendingDone) data.pendingDone = data.pendingDone.filter((x) => !(x.kind === 'absence' && ids.has(x.classId)));
-  if (coversAll(data, ids) && data.school?.sources) data.school.sources = data.school.sources.filter((s) => s.kind !== 'attendance');
-}
+export const hasAttendanceToWipe = (data) => (data.attendance?.imports ?? []).length > 0
+  || (data.classes ?? []).some((c) => (c.absences ?? []).length || (c.rollEdits ?? []).length);

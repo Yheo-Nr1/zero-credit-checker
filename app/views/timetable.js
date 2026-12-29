@@ -2,6 +2,7 @@
 // 調課紀錄在第 4 步（moves.js），行事曆標記清單在第 3 步（calendar.js）。
 import { daySlots } from '../../src/index.js';
 import { html, fmtDate, periodLabel, wdName, icon, todayIso, editBadge } from '../ui.js';
+import { wipeButton, wipeUndoNote } from './wipe.js';
 import { allMarkTypes, addDays, mondayOf, schoolClassOf } from '../model.js';
 import { scopeTag, scopeLabel, classPicker } from './scope.js';
 import { moveNote } from './movenote.js';
@@ -32,19 +33,19 @@ export function timetableView(app, cls, result, scoped = {}) {
   if (scoped.cross && anySchool) {
     const all = app.data.classes.filter((c) => schoolClassOf(app.data, c)).sort((a, b) => compareClassName(a.name, b.name));
     const on = all.filter((c) => c.scope !== 'none');
-    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, `全校已匯入 ${schoolN} 班。點一班看實際課表與版本。`, fileButton('tt', '新增班級課表…', '.docx'))}
+    return html`<div class="page">${stepHead('timetable', html`課表 ${scopeTag(scopeLabel(app, cls, scoped))}`, `全校已匯入 ${schoolN} 班。點一班看實際課表與版本。`, html`${fileButton('tt', '新增班級課表…', '.docx')}${wipeButton(app, 'timetable')}`)}${wipeUndoNote(app, 'timetable')}
       ${versionsCard(app)}
       ${ttCards(app, all)}
     </div>`;
   }
   // 課表已匯入但還沒選任何班：不能再顯示「匯入」空白頁，看起來像沒匯進去
   if (!cls && anySchool) {
-    return html`<div class="page">${stepHead('timetable', '課表', `全校課表已匯入 ${schoolN} 班。`, fileButton('tt', '新增班級課表…', '.docx'))}
+    return html`<div class="page">${stepHead('timetable', '課表', `全校課表已匯入 ${schoolN} 班。`, html`${fileButton('tt', '新增班級課表…', '.docx')}${wipeButton(app, 'timetable')}`)}${wipeUndoNote(app, 'timetable')}
       <div class="card empty-state">要看某一班的課表，從上方「目前班級」選單挑；要檢核哪些班，到第 1 步勾選。<div class="actions"><a class="btn primary" href="#/classes">到第 1 步挑要檢核的班</a></div></div>
     </div>`;
   }
   if (!cls || (!cls.timetableVersions.length && !anySchool)) {
-    return html`<div class="page">${stepHead('timetable', '建立課表', '匯入全校課表，系統才知道每科哪天上哪一節。')}
+    return html`<div class="page">${stepHead('timetable', '建立課表', '匯入全校課表，系統才知道每科哪天上哪一節。', wipeButton(app, 'timetable'))}${wipeUndoNote(app, 'timetable')}
       ${choiceCards(
         { title: '匯入全校課表', desc: '課表的 Word 檔（.docx）、文字型 PDF 或壓縮檔（.zip），一班一張表。整份讀入，建立全校每天的正式課表，再勾選要檢核的班級。', action: fileButton('tt', '匯入課表檔…', '.docx', true) },
         { title: '手動建立空白課表', desc: cls ? `為「${cls.name}」建立一份空白課表，再逐格填科目與教師。` : '先到第 1 步新增班級，再回來手動建立課表。', action: cls ? html`<button class="btn" data-action="ver-add">建立空白課表</button>` : html`<a class="btn" href="#/classes">到第 1 步新增班級</a>` },
@@ -57,7 +58,7 @@ export function timetableView(app, cls, result, scoped = {}) {
   const back = (app.ui.trail ?? []).at(-1) ?? null;
   return html`<div class="page">
     ${anySchool ? locBar(back, [back ? '第 2 步，共 6 步' : '', { href: '#/timetable', label: '課表', action: 'tt-home' }, cls.name], '第 2 步，共 6 步') : ''}
-    ${stepHead('timetable', html`課表 ${scopeTag(cls.name)}`, html`${cls.name}${cls.scope === 'none' ? '（不檢核，只看課表）' : ''}・${desc}`, fileButton('tt', anySchool ? '新增班級課表…' : '匯入課表檔…', '.docx'))}
+    ${stepHead('timetable', html`課表 ${scopeTag(cls.name)}`, html`${cls.name}${cls.scope === 'none' ? '（不檢核，只看課表）' : ''}・${desc}`, html`${fileButton('tt', anySchool ? '新增班級課表…' : '匯入課表檔…', '.docx')}${wipeButton(app, 'timetable')}`)}${wipeUndoNote(app, 'timetable')}
     ${cls.timetableVersions.length ? '' : html`<div class="note warn">! 全校課表裡沒有「${cls.name}」。檢查班級名稱是否和課表檔一致，或在「課表版本」手動建立。</div>`}
     ${moveNote(app, cls)}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="ttTab" data-value="${k}">${l}</button>`)}</div>

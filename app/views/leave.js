@@ -7,7 +7,7 @@ import { trackedStudents, attendanceOf, compute } from '../model.js';
 import { stepHead } from './shell.js';
 import { classLacks } from '../lack.js';
 import { hasAttendanceToWipe } from '../wipe.js';
-import { rosterWipeScope } from './wipe.js';
+import { wipeUndoNote } from './wipe.js';
 import { leavePreviewView } from './importview.js';
 import { attendanceEmpty, attFileButton } from './attendance.js';
 import { scopeTag, scopeLabel } from './scope.js';
@@ -23,12 +23,12 @@ export function leaveView(app, cls, result, scoped = {}) {
   const emptyShown = !imports.length && !pasteOpen && !hasManual;
   // 第 12、13 項：匯入缺曠、週課表補登、從 Excel 貼上都是看得到的按鈕，不收在下拉裡
   const rollHref = scoped.cross ? '#/roll' : `#/roll?class=${encodeURIComponent(cls?.id ?? '')}`;
-  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>${hasAttendanceToWipe(app.data, rosterWipeScope(app).ids) ? html`<button type="button" class="btn row-del" data-action="att-wipe-open">${icon('trash', 16)}刪除所有缺曠</button>` : ''}`;
+  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>${hasAttendanceToWipe(app.data) ? html`<button type="button" class="btn row-del" data-action="att-wipe-open">${icon('trash', 16)}刪除所有缺曠</button>` : ''}`;
   const undo = app.ui.attUndo;
   const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠檔，看每位學生計入 1/3 的節數。', classes.length ? acts : '');
   if (!classes.length) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步匯入名冊。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   return html`<div class="page">${head}
-    ${undo && undo.rev === app.rev ? html`<div class="note info no-print" role="status">● 已刪除${undo.name}的缺曠紀錄。<button type="button" class="btn sm" data-action="att-wipe-undo">復原</button></div>` : ''}
+    ${undo && undo.rev === app.rev ? html`<div class="note info no-print" role="status">● 已刪除全部缺曠紀錄。<button type="button" class="btn sm" data-action="att-wipe-undo">復原</button></div>` : ''}${wipeUndoNote(app, 'attendance')}
     ${scoped.cross ? '' : classLacks(app.data, cls, result).map((x) => html`<div class="note warn no-print">! ${x.banner}${x.href === '#/leave' ? '' : html` <a class="fix-link" href="${x.href}">${x.go} ›</a>`}</div>`)}
     ${emptyShown ? attendanceEmpty() : ''}
     ${pasteOpen ? pasteCard(app, cls, result, scoped) : ''}

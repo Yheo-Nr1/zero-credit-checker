@@ -39,7 +39,7 @@ export function periodLabel(p) {
   return `第 ${p} 節`;
 }
 export const modeLabel = (m) => MODE_LABELS[m];
-/** 差幾節達 1/3 門檻（使用者 2026-12-28）；差 1 節寫「不能再缺課」。用詞在 src/wording.js */
+/** 還差幾節達 0 學分（使用者 2026-12-29）。用詞在 src/wording.js */
 export { gapSentence as remainingText, gapCell, GAP_HEAD } from '../src/wording.js';
 
 /** 缺課合計＝曠課＋事假＋缺；顯示合計時一定分列，事假不可混稱曠課。只寫有數字的假別 */

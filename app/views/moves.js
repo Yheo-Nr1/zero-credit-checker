@@ -1,5 +1,6 @@
 // 第 4 步 調課單：匯入調課單（預覽對話框）、調課紀錄、待確認的調課、手動新增、「本學期沒有調課」
 import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates, withMonthRows } from '../ui.js';
+import { wipeButton, wipeUndoNote } from './wipe.js';
 import { moveNote } from './movenote.js';
 import { movesStatus, movesConfirmedText } from './movesconfirm.js';
 import { issuesFor } from '../issues.js';
@@ -21,12 +22,12 @@ const isAt = (app, m) => (app.ui.moveAt === 'pending' ? !!m.pending : !!app.ui.m
 const AT_PILL = html`<span class="pill info no-print">● 前往的這一筆</span> `;
 
 export function movesView(app, cls, result, scoped = {}) {
-  const head = () => stepHead('moves', html`調課單 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入每週的調課單，系統依日期節次核對全校課表。', fileButton('mv', '匯入調課單…', '.docx', true), cls ? [manualButton] : []);
-  if (!cls && !scoped.cross) return html`<div class="page">${head()}<div class="card empty-state">請先到第 1 步建立班級，或到第 2 步匯入課表。</div></div>`;
+  const head = () => stepHead('moves', html`調課單 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入每週的調課單，系統依日期節次核對全校課表。', html`${fileButton('mv', '匯入調課單…', '.docx', true)}${wipeButton(app, 'moves')}`, cls ? [manualButton] : []);
+  if (!cls && !scoped.cross) return html`<div class="page">${head()}${wipeUndoNote(app, 'moves')}<div class="card empty-state">請先到第 1 步建立班級，或到第 2 步匯入課表。</div></div>`;
   const noMoves = app.data.settings.noMoves;
   const schoolRows = moveRows(app, null, scoped, result);
   if (!schoolRows.length) {
-    return html`<div class="page">${stepHead('moves', noMoves ? '調課單' : '還沒有調課單', '選學校的 Word 調課單，有問題的會列出來讓你確認。')}
+    return html`<div class="page">${stepHead('moves', noMoves ? '調課單' : '還沒有調課單', '選學校的 Word 調課單，有問題的會列出來讓你確認。', wipeButton(app, 'moves'))}${wipeUndoNote(app, 'moves')}
       ${noMoves ? html`<div class="note ok">✓ 已標記「本學期沒有調課」，這一步算完成。之後有調課單隨時可以匯入。</div>` : ''}
       ${choiceCards(
         { title: '匯入調課單', desc: '調課單的 Word 檔（.docx）、文字型 PDF，或整包壓縮檔（.zip）。可以一次選多個檔，系統會整份讀入全校調課。', action: fileButton('mv', '匯入調課單…', '.docx', true) },
@@ -51,7 +52,7 @@ export function movesView(app, cls, result, scoped = {}) {
   // 算得出待處理時寫件數；還算不出（沒有學期等）時照待確認筆數寫
   const count = issues ? list.length : extra.length;
   const confirmed = movesConfirmed(app.data);
-  return html`<div class="page">${head()}
+  return html`<div class="page">${head()}${wipeUndoNote(app, 'moves')}
     ${problemHint(app.data, count, !!issues)}
     ${noteStack(scoped.cross ? '' : moveNote(app))}
     ${count && confirmed ? '' : movesStatus(app.data)}
