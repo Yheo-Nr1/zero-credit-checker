@@ -422,12 +422,14 @@ export function computeClass(rawInput) {
             + (makeupCount ? `，加週末補課 ${makeupCount} 節＝${checkBase + makeupCount}` : '');
           basisNote = explainBasis({ subject: s.subject, credits: cr.credits, weekPlan, weekAllotment, baseCount, versions: input.timetableVersions ?? [], countedPeriods, schedule, formula: checkBase + makeupCount, makeupCount, actual: slotTotals.loose, what });
           // 調課、單雙週、換課表版本能解釋的只寫在科目明細；解釋不了的差額才列待確認
-          if (basisNote.unexplained.length) {
+          // 沒有課表的週一定會少節數：那是缺資料（畫面另外寫），不列待核對；其他週的問題照列
+          const odd = basisNote.unexplained.filter((u) => u.why !== NO_TIMETABLE_WEEK);
+          if (odd.length) {
             const gap = Math.abs(checkBase + makeupCount - slotTotals.loose);
-            if (gap * 10 > slotTotals.loose) totalDoubt = `照學分算 ${checkBase + makeupCount} 節、課表逐節 ${slotTotals.loose} 節，差超過一成`;
+            if (odd.length === basisNote.unexplained.length && gap * 10 > slotTotals.loose) totalDoubt = `照學分算 ${checkBase + makeupCount} 節、課表逐節 ${slotTotals.loose} 節，差超過一成`;
             anomalies.push({
               code: 'total_basis_mismatch', severity: 'warning', subject: s.subject,
-              message: `${s.subject}：${what} 節，但實際課表逐節計數為 ${slotTotals.loose} 節；${basisNote.unexplained.map((u) => `第${u.week}週${u.why}`).join('、')}，請核對學分、週數或課表`,
+              message: `${s.subject}：${what} 節，但實際課表逐節計數為 ${slotTotals.loose} 節；${odd.map((u) => `第${u.week}週${u.why}`).join('、')}，請核對學分、週數或課表`,
             });
           }
         }
@@ -829,6 +831,8 @@ function weeklyCounts(version, subject, countedPeriods) {
   return { odd, even };
 }
 
+const NO_TIMETABLE_WEEK = '有上課日沒有課表';
+
 /**
  * 學分公式和逐節計數為什麼不同：逐週分成「課表本身」（單雙週、換版本＝可解釋；每週節數與學分不合、缺課表＝解釋不了）
  * 和「調課」（移入移出的淨增減）。
@@ -850,7 +854,7 @@ function explainBasis({ subject, credits, weekPlan, weekAllotment, baseCount, ve
     const days = w.days.filter((d) => weekdayOf(d) <= 5);
     const used = [...new Set(days.map((d) => versions.filter((v) => v.startDate <= d && d <= v.endDate).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null))];
     const counts = used.filter(Boolean).map((v) => weeklyCounts(v, subject, countedPeriods));
-    if (used.includes(null)) unexplained.push({ week: w.week, why: '有上課日沒有課表' });
+    if (used.includes(null)) unexplained.push({ week: w.week, why: NO_TIMETABLE_WEEK });
     else if (counts.every((c) => c.odd + c.even === credits * 2)) {
       if (counts.some((c) => c.odd !== c.even)) { parityWeeks.push(`第${w.week}週 ${has} 節`); parityNet += has - expected; }
       else if (used.length > 1) switchWeeks.push(`第${w.week}週 ${has} 節`);

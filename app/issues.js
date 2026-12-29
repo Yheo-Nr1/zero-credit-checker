@@ -165,10 +165,10 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
 
   // ---------- 資料還沒齊、缺曠、修課名單 ----------
   for (const c of result.readiness ?? []) {
-    if (c.ok || ['moves', 'errors', 'crosscheck', 'attendance'].includes(c.code)) continue;
+    // 缺課表、缺曠紀錄、調課單還沒確認匯入完：資料不足不算待處理（2026-12-29 第五批第 3 項，見 app/lack.js）
+    if (c.ok || ['moves', 'errors', 'crosscheck', 'attendance', 'timetable', 'leave', 'moves_imported'].includes(c.code)) continue;
     const item = make('ready', `ready|${c.code}`, { title: c.label, detail: c.message, check: c });
-    if (c.code === 'moves_imported') item.actions.push({ label: '確認都匯入了', action: 'moves-confirm', data: {}, primary: true });
-    if (c.blocking || c.code === 'moves_imported') for (const st of students) for (const sr of st.subjects) if (!c.subjects?.length || c.subjects.includes(sr.subject)) touch(item, st, sr.subject);
+    if (c.blocking) for (const st of students) for (const sr of st.subjects) if (!c.subjects?.length || c.subjects.includes(sr.subject)) touch(item, st, sr.subject);
   }
   const pend = students.filter((s) => s.pendingVerify);
   if (pend.length) {
@@ -224,20 +224,27 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
 }
 
 /** 一項的狀態字樣 */
-export const issueState = (item) => (item.status === 'done' ? '已處理' : item.check?.code === 'moves_imported' ? '還沒確認，全班暫不能下載證據報告' : item.students.size ? `${item.students.size} 位學生、${item.subjects.size} 科暫停判定` : item.affected?.size ? `影響 ${item.affected.size} 個學生科目，結論不變` : '待核對');
+export const issueState = (item) => (item.status === 'done' ? '已處理' : item.students.size ? `${item.students.size} 位學生、${item.subjects.size} 科暫停判定` : item.affected?.size ? `影響 ${item.affected.size} 個學生科目，結論不變` : '待核對');
 
 /**
- * 能不能定案（結論卡與步驟列同一套）：以「學生×科目」判斷；
- * 全班一起停用只有「調課單都已匯入」還沒確認（漏匯可能影響所有人）或整班暫停判定。
+ * 能不能定案（結論卡與步驟列同一套）：以「學生×科目」判斷；全班一起停用只有整班暫停判定。
+ * 資料不足不是待處理：調課單還沒確認匯入完不影響結論（下載時的確認框照舊）；
+ * 整個範圍的課表都不完整時寫「暫定」或「無法計算」（2026-12-29 第五批第 3 項）。
  */
 export function finalStatus(result, issues) {
   const open = issues.open.length;
   const checks = result.classes ? result.classes.flatMap(({ result: r }) => r.readiness ?? []) : result.readiness ?? [];
-  const blockedAll = checks.some((c) => !c.ok && (c.code === 'moves_imported' || (c.blocking && !c.subjects?.length)));
+  const blockedAll = checks.some((c) => !c.ok && c.blocking && !c.subjects?.length);
   const students = result.students ?? [];
   const held = students.filter((s) => s.pendingVerify || s.subjects.some((x) => x.hold?.length));
   const ready = students.length - held.length;
   if (blockedAll || (held.length && !ready)) return { key: 'no', ok: false, label: `還不能定案（${open} 件待處理）`, ready: 0, held: held.length, blockedAll };
   if (held.length) return { key: 'part', ok: false, label: `部分可定案（${ready} 人可出報告、${held.length} 人待處理）`, ready, held: held.length, blockedAll };
+  const parts = result.classes?.map((x) => x.result) ?? [result];
+  if (parts.length && parts.every((r) => r.blocked)) {
+    const none = parts.every((r) => r.blocked === '還沒匯入課表');
+    const label = none ? '無法計算：還沒匯入課表' : parts.length === 1 ? `暫定：${parts[0].blocked}` : '暫定：課表不完整';
+    return { key: none ? 'none' : 'temp', ok: false, label, ready: 0, held: 0, blockedAll };
+  }
   return { key: 'yes', ok: true, label: '可定案', ready, held: 0, blockedAll };
 }

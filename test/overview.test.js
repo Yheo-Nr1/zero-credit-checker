@@ -36,9 +36,9 @@ test('名單卡：座號姓名、各科缺課與應上節數；「調課單都�
   assert.doesNotMatch(unconfirmed, /data-scope="student-flagged"[^>]*disabled/);
   // 設計稿第二份第 33 項：只在頁首與原因清單講一次，不在每個人、卡底重複
   assert.doesNotMatch(unconfirmed, /下載前要先確認調課單|還差一步：還沒確認調課單/);
-  assert.match(unconfirmed, /調課單要先確認都匯入了/);
-  assert.match(unconfirmed, /還沒確認調課單都已匯入[\s\S]*data-action="moves-confirm"/);
-  assert.match(unconfirmed, /還不能定案（\d+ 件待處理）/);
+  // 還沒確認不算待處理（2026-12-29 第五批第 3 項）：不因此「還不能定案」，只留一行灰字
+  assert.match(unconfirmed, /調課單是否都匯入了，下載報告時會再問一次[\s\S]*data-action="moves-confirm"/);
+  assert.doesNotMatch(unconfirmed, /還不能定案（/);
 });
 
 test('全班表格預設展開、列全班；有缺課的格子寫合計與曠事分列，點了開明細（使用者 2026-12-27）', () => {

@@ -109,7 +109,7 @@ test('確認框列出依據；沒確認前不再有「再按一次」；下載�
   assert.match(box, /role="alertdialog"/);
   assert.match(box, new RegExp(`${f.sheets} 張調課單`));
   assert.match(box, /data-action="moves-ask-yes">確認都匯入了，並下載/);
-  assert.match(String(movesStatus(d)), /還沒確認/);
+  assert.match(String(movesStatus(d)), /下載報告時會再問一次[\s\S]*data-action="moves-confirm"/);
   d.settings.movesConfirmed = { sig: movesSignature(d), at: '2026-12-27 09:05' };
   assert.match(String(movesStatus(d)), /12\/27（日） 09:05 確認[\s\S]*data-action="moves-revoke"/);
   const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');

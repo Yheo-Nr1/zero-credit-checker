@@ -108,12 +108,15 @@ export function planDownload(roster, selected, prefs, ctx) {
   const units = [];
   const people = [];
   const held = [];
+  const blocked = new Set();
   let skipped = 0;
   let skipExample = null;
   const chosen = prefs.subjectMode === 'pick' ? prefs.subjects : null;
   for (const g of roster) {
     for (const s of g.students) {
       if (!sel.has(s.key)) continue;
+      // 課表不完整的班：結果是暫定的，任何報表都不放
+      if (s.st.blocked) { blocked.add(`${g.cls.name}（${s.st.blocked}）`); continue; }
       for (const sr of s.st.subjects) if (sr.hold?.length && (!chosen || chosen.includes(sr.subject))) held.push(`${s.st.student.name ?? ''} ${sr.subject}`);
       const per = {};
       for (const kind of prefs.reports) per[kind] = subjectsFor(s, kind, prefs, mode);
@@ -155,7 +158,7 @@ export function planDownload(roster, selected, prefs, ctx) {
     }
   }
   const byKind = Object.fromEntries(prefs.reports.map((k) => [k, units.filter((u) => u.kind === k).length]));
-  return { units, files, people: people.filter((p) => p.any), selectedCount: sel.size, byKind, skipped, skipExample, chosen, held };
+  return { units, files, people: people.filter((p) => p.any), selectedCount: sel.size, byKind, skipped, skipExample, chosen, held, blocked: [...blocked] };
 }
 
 /** 視窗下方的一句話：會產生幾份 */
@@ -170,7 +173,8 @@ export function planSummary(plan, prefs) {
   const fmt = prefs.formats.map((f) => FORMAT_NAME[f]).join('＋');
   const line = `${n} 位學生・${subj}・${kinds}（${fmt}）`;
   const notes = [];
-  if (!plan.files.length) notes.push('勾選的學生和科目沒有超標或缺課紀錄，不會產生檔案。');
+  if (plan.blocked?.length) notes.push(`${joinShort(plan.blocked, 3).replace(/ 科$/, ' 班')}的結果是暫定的，不會放進檔案，補齊課表後再下載。`);
+  if (!plan.files.length) { if (!plan.blocked?.length) notes.push('勾選的學生和科目沒有超標或缺課紀錄，不會產生檔案。'); }
   else {
     if (plan.chosen && plan.people.length >= 2 && plan.people.length <= 6) notes.push(plan.people.map((p) => `${p.entry.st.student.name ?? ''}：${[...new Set(Object.values(p.per).flat())].join('、')}`).join('　') + '。');
     if (plan.skipped > 0) notes.push(`勾了但沒有超標的組合不會產生空白檔${plan.skipExample ? `，例如${plan.skipExample.name}的${plan.skipExample.subject}` : ''}。`);

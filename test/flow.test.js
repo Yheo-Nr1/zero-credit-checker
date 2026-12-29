@@ -57,7 +57,7 @@ test('流程：「本學期沒有調課」算完成；舊存檔沒有這個設�
   assert.equal(m.summary, '本學期沒有調課');
 });
 
-test('流程：有 0 學分檢核對象但沒有課表的班 → 課表待確認；不檢核的班不算', () => {
+test('流程：有 0 學分檢核對象但沒有課表的班 → 課表寫缺幾班（缺資料不算待處理）；不檢核的班不算', () => {
   const d = emptyData();
   const a = newClass('高一甲班'); a.students = [{ id: 's1', name: '甲' }];
   const b = newClass('高一乙班', 'none');
@@ -65,7 +65,7 @@ test('流程：有 0 學分檢核對象但沒有課表的班 → 課表待確認
   d.school.classes['其他'] = { className: '高二丙班', timetableVersions: [{ id: 'v', cells: {} }], moves: [] };
   const s = by(flowStatus(d));
   assert.equal(s.classes.state, 'done');
-  assert.equal(s.timetable.state, 'attn');
+  assert.equal(s.timetable.state, 'info');
   assert.equal(s.timetable.summary, '1 班沒有課表');
 });
 

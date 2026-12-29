@@ -2,6 +2,8 @@
 import { html, raw, fmtDate, periodLabel, icon, todayIso, readableDates, withMonthRows } from '../ui.js';
 import { moveNote } from './movenote.js';
 import { movesStatus, movesConfirmedText } from './movesconfirm.js';
+import { issuesFor } from '../issues.js';
+import { describe, moveIssues, moveIssueCard, uncountedRows } from './movelist.js';
 import { movesConfirmed, autoSupersededOf } from '../model.js';
 import { manualCheck, sideNote, goBlock } from './movecheck.js';
 import { stepHead, choiceCards, fileButton, noteStack } from './shell.js';
@@ -40,13 +42,24 @@ export function movesView(app, cls, result, scoped = {}) {
   const keys = [...new Set(rows.map((r) => r.k))];
   const only = scoped.cross ? '' : onlyNote(cls.name, rows.length, moveRows(app, null, { cross: true }, null).length);
   const auto = rows.filter((r) => r.auto).length;
+  // 和步驟列同一份待處理（跨班時逐班算再合併），件數才會一致
+  const view = scoped.cross ? scoped.pseudo : cls;
+  const computed = scoped.cross ? scoped.all : result;
+  const issues = computed && !computed.error ? issuesFor(app, view, computed) : null;
+  const list = moveIssues(issues).map((item) => describe(app, item, schoolRows));
+  const extra = uncountedRows(app, list, rows, pendingOf);
+  // 算得出待處理時寫件數；還算不出（沒有學期等）時照待確認筆數寫
+  const count = issues ? list.length : extra.length;
+  const confirmed = movesConfirmed(app.data);
   return html`<div class="page">${head()}
-    ${pendingStatus(app.data, rows)}
-    ${noteStack(pendingOf(rows).length && movesConfirmed(app.data) ? '' : movesStatus(app.data), scoped.cross ? '' : moveNote(app))}
+    ${problemHint(app.data, count, !!issues)}
+    ${noteStack(scoped.cross ? '' : moveNote(app))}
+    ${count && confirmed ? '' : movesStatus(app.data)}
     ${only}
     ${auto ? html`<div class="note info auto-sum" role="status">● 本次自動取代 ${auto} 筆：後發的調課單和先前的不一致，以後發的為準；被取代的那筆標「已由…取代」，按「恢復」可改回。</div>` : ''}
     ${leftoverNotes(app, keys)}
-    ${pendingCard(app, rows)}
+    ${moveIssueCard(app, list, (r) => pendRow(app, r, rows))}
+    ${uncountedCard(app, extra, rows, !!issues)}
     ${movesBody(app, cls, result, rows, scoped)}
     ${cls ? manualDialog(app, cls) : ''}
   </div>`;
@@ -283,54 +296,42 @@ function moveTable(app, list, { multi, cls, result }) {
 
 const pendingOf = (rows) => rows.filter((r) => r.m.pending || r.state === 'conflict');
 
-/** 設計稿 P06：有待確認時，狀態列直接寫「! N 筆待確認　確認前照原課表計算」，已確認匯入完整的事放在同一列尾端 */
-function pendingStatus(data, rows) {
-  const n = pendingOf(rows).length;
+/** 黃色提示（第五批第 1 項）：寫件數，右側按鈕跳到本頁清單；已確認匯入完整的事放在同一列尾端 */
+function problemHint(data, n, counted) {
   if (!n) return '';
-  return html`<div class="status-bar warn page-status" role="status"><b>! ${n} 筆待確認</b><span>確認前照原課表計算</span>${movesConfirmed(data) ? html`<span class="small status-tail">${movesConfirmedText(data)}<button type="button" class="btn sm ghost no-print" data-action="moves-revoke">撤銷確認</button></span>` : ''}</div>`;
+  return html`<div class="status-bar warn page-status" role="status"><b>! ${n} ${counted ? '件調課單問題要處理' : '筆待確認'}</b><span>待確認的先照原課表計算</span>
+    <button type="button" class="btn sm primary no-print" data-action="goto-reasons" data-v="${counted ? 'mv-issues' : 'mv-uncounted'}">前往處理 ↓</button>${movesConfirmed(data) ? html`<span class="small status-tail">${movesConfirmedText(data)}<button type="button" class="btn sm ghost no-print" data-action="moves-revoke">撤銷確認</button></span>` : ''}</div>`;
 }
 
-/** 待確認固定置頂（第 7 項）：依調課單分組，真正有問題的在前；「單據寫／課表是」對照；四種處理 */
-function pendingCard(app, rows) {
-  const list = pendingOf(rows);
+/** 不列入件數的待確認（不檢核的班，或還算不出結果的班） */
+function uncountedCard(app, list, rows, counted) {
   if (!list.length) return '';
-  const sheets = new Map();
-  for (const r of list) { const key = `${r.k}|${r.m.sheetId}|${r.m.source ?? ''}`; if (!sheets.has(key)) sheets.set(key, []); sheets.get(key).push(r); }
-  const multi = new Set(list.map((r) => r.k)).size > 1 || rows.some((r) => r.k !== list[0].k);
+  return html`<details class="card pending-card" id="mv-uncounted" ${counted && !list.some((r) => isAt(app, r.m)) ? '' : raw('open')}>
+    <summary>${counted ? `另有 ${list.length} 筆待確認不列入件數（不檢核的班，不影響結果）` : `待確認 ${list.length} 筆`}</summary>
+    <ul class="pend-items">${list.map((r) => pendRow(app, r, rows))}</ul></details>`;
+}
+
+const kindOf = (r) => (r.m.pending ? pendingKind(r.m) : 'conflict');
+const kindName = (k) => (k === 'conflict' ? '同節多課' : k === 'linked' ? '同張單其他筆有問題' : KIND_NAMES[k]);
+
+/** 一筆待確認（或同節多課）的處理列：問題一句話、套用或取消、當天課表（第 7 項） */
+function pendRow(app, r, rows) {
   const fix = app.ui.mvFix;
-  // 問題類型標籤可以篩選（第 7 項）
-  const kindOf = (r) => (r.m.pending ? pendingKind(r.m) : 'conflict');
-  const kinds = [...new Set(list.map(kindOf))];
-  const pick = kinds.includes(app.ui.mvKind) ? app.ui.mvKind : '';
-  const kindName = (k) => (k === 'conflict' ? '同節多課' : k === 'linked' ? '同張單其他筆有問題' : KIND_NAMES[k]);
-  return html`<section class="card pending-card" aria-label="待確認的調課">
-    <div class="card-head"><h2 class="title-bar">待確認 ${list.length} 筆</h2></div>
-    ${kinds.length > 1 ? html`<div class="actions kind-filter no-print" role="group" aria-label="依問題類型篩選"><button type="button" class="chip" data-action="mv-kind" data-value="" aria-pressed="${!pick}">全部 ${list.length}</button>${kinds.map((k) => html`<button type="button" class="chip" data-action="mv-kind" data-value="${k}" aria-pressed="${pick === k}">${kindName(k)} ${list.filter((r) => kindOf(r) === k).length}</button>`)}</div>` : ''}
-    ${[...sheets.values()].filter((g) => !pick || g.some((r) => kindOf(r) === pick)).map((g) => {
-      const order = [...g].sort((a, b) => (pendingKind(a.m) === 'linked') - (pendingKind(b.m) === 'linked'));
-      const pend = g.filter((r) => r.m.pending);
-      return html`<div class="pend-sheet">
-        <div class="pend-sheet-head"><b>${multi ? `${g[0].name}・` : ''}${sheetLabel(g[0].m) || '調課單'}</b><span class="small muted">${g.length} 筆</span>
-          ${pend.length > 1 ? html`<span class="actions no-print"><button class="btn sm" data-action="move-sheet" data-do="confirm" data-ck="${g[0].k}" data-id="${pend[0].m.id}">整張套用（${pend.length} 筆）</button><button class="btn sm" data-action="move-sheet" data-do="cancel" data-ck="${g[0].k}" data-id="${pend[0].m.id}">整張取消</button></span>` : ''}</div>
-        <ul class="pend-items">${order.map((r) => {
-            const p = pendingPair(r.m);
-            const linked = r.m.pending && pendingKind(r.m) === 'linked';
-            const editing = fix?.ck === r.k && fix?.id === r.m.id;
-            const dayOpen = app.ui.mvDay === `${r.k}|${r.m.id}`;
-            const verOpen = app.ui.mvVer === `${r.k}|${r.m.id}`;
-            const differ = p.slip && p.table && p.slip !== p.table;
-            // 設計稿 P06：問題寫成一句話；當天課表是看得到的按鈕，不藏在下拉箭頭
-            const why = differ ? `調課單寫「${p.slip}」，但課表這節是「${p.table}」。` : kindOf(r) === 'conflict' ? '這一節同時排了兩門課。' : linked ? '同一張調課單的其他筆有問題，整張一起確認。' : `${kindName(kindOf(r))}。`;
-            const days = [...new Set([r.m.from?.date, r.m.to?.date].filter(Boolean))].map((d) => fmtDate(d, false)).join('、');
-            return html`<li class="pend-item${isAt(app, r.m) ? ' row-focus' : ''}${linked ? ' pend-linked' : ''}${pick && kindOf(r) !== pick ? ' kind-dim' : ''}" ${isAt(app, r.m) ? raw('tabindex="-1"') : ''}>
-              <div class="pend-line"><span class="pend-span">${moveSpan(r.m)}</span><span class="pill ${linked ? 'info' : 'danger'}">${kindName(kindOf(r))}</span></div>
-              <p class="pend-why">${why}</p>
-              <div class="actions no-print">${r.m.pending ? html`<button class="btn sm primary" data-action="move-fix" data-ck="${r.k}" data-id="${r.m.id}">${differ ? `改成${p.table}後套用…` : '修正後套用…'}</button><button class="btn sm" data-action="move-confirm-one" data-ck="${r.k}" data-id="${r.m.id}">照單套用這一筆</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${r.k}" data-id="${r.m.id}">取消這筆調課</button>
-                <span class="spacer"></span>${r.m.pending && (r.sc.timetableVersions ?? []).length > 1 ? html`<button class="btn sm" data-action="mv-ver" data-value="${r.k}|${r.m.id}" aria-expanded="${verOpen}">換一版課表比對</button>` : ''}<button class="btn sm" data-action="mv-day" data-value="${r.k}|${r.m.id}" aria-expanded="${dayOpen}">${dayOpen ? '收起' : '看'} ${days} 課表</button></div>
-              ${editing ? fixForm(fix) : ''}${verOpen ? html`<div class="pend-sub">${versionCompare(r)}</div>` : ''}${dayOpen ? html`<div class="pend-sub">${dayTables(app, r, rows)}</div>` : ''}</li>`;
-          })}</ul></div>`;
-    })}
-  </section>`;
+  const p = pendingPair(r.m);
+  const linked = r.m.pending && pendingKind(r.m) === 'linked';
+  const editing = fix?.ck === r.k && fix?.id === r.m.id;
+  const dayOpen = app.ui.mvDay === `${r.k}|${r.m.id}`;
+  const verOpen = app.ui.mvVer === `${r.k}|${r.m.id}`;
+  const differ = p.slip && p.table && p.slip !== p.table;
+  // 設計稿 P06：問題寫成一句話；當天課表是看得到的按鈕，不藏在下拉箭頭
+  const why = differ ? `調課單寫「${p.slip}」，但課表這節是「${p.table}」。` : kindOf(r) === 'conflict' ? '這一節同時排了兩門課。' : linked ? '同一張調課單的其他筆有問題，整張一起確認。' : `${kindName(kindOf(r))}。`;
+  const days = [...new Set([r.m.from?.date, r.m.to?.date].filter(Boolean))].map((d) => fmtDate(d, false)).join('、');
+  return html`<li class="pend-item${isAt(app, r.m) ? ' row-focus' : ''}${linked ? ' pend-linked' : ''}" ${isAt(app, r.m) ? raw('tabindex="-1"') : ''}>
+    <div class="pend-line"><span class="pend-span">${moveSpan(r.m)}</span><span class="pill ${linked ? 'info' : 'danger'}">${kindName(kindOf(r))}</span></div>
+    <p class="pend-why">${why}</p>
+    <div class="actions no-print">${r.m.pending ? html`<button class="btn sm primary" data-action="move-fix" data-ck="${r.k}" data-id="${r.m.id}">${differ ? `改成${p.table}後套用…` : '修正後套用…'}</button><button class="btn sm" data-action="move-confirm-one" data-ck="${r.k}" data-id="${r.m.id}">照單套用這一筆</button>` : ''}<button class="btn sm" data-action="move-cancel" data-ck="${r.k}" data-id="${r.m.id}">取消這筆調課</button>
+      <span class="spacer"></span>${r.m.pending && (r.sc.timetableVersions ?? []).length > 1 ? html`<button class="btn sm" data-action="mv-ver" data-value="${r.k}|${r.m.id}" aria-expanded="${verOpen}">換一版課表比對</button>` : ''}<button class="btn sm" data-action="mv-day" data-value="${r.k}|${r.m.id}" aria-expanded="${dayOpen}">${dayOpen ? '收起' : '看'} ${days} 課表</button></div>
+    ${editing ? fixForm(fix) : ''}${verOpen ? html`<div class="pend-sub">${versionCompare(r)}</div>` : ''}${dayOpen ? html`<div class="pend-sub">${dayTables(app, r, rows)}</div>` : ''}</li>`;
 }
 
 /** 換一版課表比對（第 7 項）：列出各版課表在原訂、改訂兩節是什麼科目，和單據對得上的那一版可以直接照它套用 */

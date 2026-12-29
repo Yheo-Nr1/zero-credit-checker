@@ -56,7 +56,7 @@ test('清單：錯誤只有修改／刪除，提醒多「確認」；點開看�
   const view = classView(data, cls);
   const result = compute(data, cls, 1);
   result.anomalies = [
-    { code: 'no_timetable_version', severity: 'error', date: '2026-11-24', message: '示範錯誤' },
+    { code: 'mark_invalid', severity: 'error', date: '2026-11-24', message: '示範錯誤' },
     { code: 'ceremony_not_school_day', severity: 'warning', date: '2026-11-28', message: '示範提醒' },
   ];
   result.students = result.students.map((s) => ({ ...s, anomalies: [] }));

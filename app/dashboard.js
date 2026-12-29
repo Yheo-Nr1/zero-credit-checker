@@ -170,7 +170,7 @@ function classData(data, c, rev, coverage, { mode, variant, generatedAt }) {
 
   return {
     cls: c, id: c.id, name: c.name, grade: gradeOfClass(data, c), students,
-    error: result?.error?.message ?? '', hasData, imported, manualCount: manual.length,
+    error: result?.error?.message ?? '', blocked: result?.blocked ?? '', hasData, imported, manualCount: manual.length,
     ranges: cov?.ranges ?? [], lastImport: cov?.lastImport ?? '',
     through: [through, lastCovered].reduce((m, d) => (d > m ? d : m), ''),
   };

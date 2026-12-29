@@ -26,7 +26,7 @@ function noAbsences() {
 test('F1：還沒有缺曠資料時，步驟 6 不是完成，摘要格顯示「—」', () => {
   const d = noAbsences();
   const s = by(flowStatus(d, { students: 0 })).overview;
-  assert.equal(s.state, 'attn');
+  assert.equal(s.state, 'info');   // 缺缺曠不算待處理（2026-12-29 第五批第 3 項）
   assert.equal(s.summary, '尚未匯入缺曠');
   const cls = d.classes[0];
   const html = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, cls), compute(d, cls, 1)));
@@ -145,7 +145,8 @@ test('F7：第 1～5 步頁底一直有下一步列；第 6 步只在第一次�
   assert.match(String(prevNextBar(after, 'calendar')), /下一步：第 4 步 調課單/);
   assert.equal(String(prevNextBar(after, 'overview')), '');
   const stuck = { ...after, steps: after.steps.map((s) => (s.key === 'moves' ? { ...s, state: 'attn', summary: '1 件待處理' } : s)) };
-  assert.match(String(prevNextBar(stuck, 'moves')), /href="#\/todo"[^>]*>還差：1 件調課待處理/);
+  // 調課單的問題清單就在調課單頁（第五批第 2 項）
+  assert.match(String(prevNextBar(stuck, 'moves')), /href="#\/moves"[^>]*>還差：1 件調課待處理/);
 });
 
 test('F15：手機補登頁有收起的操作說明，工具列分成兩列', () => {

@@ -4,6 +4,7 @@ import { attachOtherRecords, attendanceFor, attendanceSignature, importStamps, r
 import { inRange } from '../src/attendance/merge.js';
 import { normalizeLeaveType, DEFAULT_COUNTED_PERIODS, ABSENT_ALERT_THRESHOLD, absentAlertOf } from '../src/constants.js';
 import { issuedDateOf, autoSupersede } from '../src/schedule.js';
+import { monthDay } from '../src/date.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
 import { applyMoveNotices, moveNotices, isMoveProblem } from '../src/move-notices.js';
@@ -727,7 +728,8 @@ export function readinessChecks(data, cls, result) {
 
   const versions = timetableOf(data, cls);
   const gaps = errors('no_timetable_version');
-  item('timetable', '課表涵蓋整學期', versions.length > 0 && gaps.length === 0, true,
+  // 課表缺漏不暫停判定（2026-12-29 第五批第 3 項）：照算、標「暫定」、不出正式文件（見 docBlock）
+  item('timetable', '課表涵蓋整學期', versions.length > 0 && gaps.length === 0, false,
     versions.length ? `${gaps.length} 個上課日沒有課表（例如 ${gaps[0]?.date}）` : '這班還沒有課表', versions.length ? '課表還沒涵蓋整學期' : '還沒匯入課表');
 
   const marks = marksOf(data, cls);
@@ -758,9 +760,32 @@ export function readinessChecks(data, cls, result) {
   item('crosscheck', '第二套算法驗算一致', !!cc && cc.ok, false,
     cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算', cc ? '第二套算法驗算不一致' : '第二套算法還沒驗算');
 
-  const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error' && !isMoveProblem(a)).length;
+  const errs = [...(result.anomalies ?? []), ...(result.students ?? []).flatMap((st) => st.anomalies)].filter((a) => a.severity === 'error' && !isMoveProblem(a) && a.code !== 'no_timetable_version').length;
   item('errors', errs ? '有待處理的錯誤' : '沒有待處理的錯誤', errs === 0, false, `${errs} 筆錯誤，相關科目暫停判定，處理後才會顯示結果`);
   return out;
+}
+
+/** 課表沒涵蓋的上課日併成日期區間：['8/31～9/25'] */
+export function timetableGaps(result) {
+  const runs = new Map();
+  for (const a of result?.anomalies ?? []) {
+    if (a.code !== 'no_timetable_version' || !a.date) continue;
+    const key = a.run ?? a.date;
+    const r = runs.get(key) ?? runs.set(key, { from: a.date, to: a.date }).get(key);
+    if (a.date < r.from) r.from = a.date;
+    if (a.date > r.to) r.to = a.date;
+  }
+  return [...runs.values()].sort((a, b) => a.from.localeCompare(b.from)).map((r) => (r.from === r.to ? monthDay(r.from) : `${monthDay(r.from)}～${monthDay(r.to)}`));
+}
+
+/**
+ * 資料不足而不能出正式文件（證據報告、預警單、總表）的原因；可以出回傳空字串。
+ * 畫面照算，數字標「暫定」（2026-12-29 第五批第 3 項）。
+ */
+function docBlock(data, cls, result) {
+  if (!timetableOf(data, cls).length) return '還沒匯入課表';
+  const gaps = timetableGaps(result);
+  return gaps.length ? `課表缺 ${gaps.join('、')}` : '';
 }
 
 /**
@@ -828,6 +853,8 @@ export function compute(data, cls, rev) {
     applyHolds(result, { crosscheck: result.crosscheck, classIssues: result.readiness.filter((c) => c.blocking && !c.ok) });
     // 調課問題：不擋判定，只在受影響的科目附提示
     applyMoveNotices(result, { classId: cls.id, pending: pendingMovesOf(data, data.classes.find((c) => c.id === cls.id) ?? cls), dismissed: dismissedNotices(data) });
+    const blocked = docBlock(data, real, result);
+    if (blocked) { result.blocked = blocked; for (const st of result.students ?? []) st.blocked = blocked; }
     readableResult(result, data.semester);
   } catch (e) { result = { error: e }; }
   cache.set(cls.id, { rev, sig, result });
