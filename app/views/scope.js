@@ -22,11 +22,11 @@ export const onlyNote = (name, n, total, unit = '筆') => html`<div class="note 
  * 只能一班一班看的頁（課表、週課表補登、班級設定）在全校範圍時：列出各班，點一班就把頁首切到那一班
  * @param {object[]} classes 班級（data.classes 的元素）
  */
-export function classPicker(classes, { title, hint = '', note = (c) => `${trackedStudents(c).length} 人` } = {}) {
+export function classPicker(classes, { title, hint = '', note = (c) => `${trackedStudents(c).length} 人`, action = 'pick-class' } = {}) {
   if (!classes.length) return '';
   return html`<section class="card class-pick-card">
     <div class="card-head"><h2>${title}</h2><span class="small muted">共 ${classes.length} 班</span></div>
     ${hint ? html`<p class="small muted">${hint}</p>` : ''}
-    <div class="class-grid">${classes.map((c) => html`<button type="button" class="btn class-cell" data-action="pick-class" data-id="${c.id}"><b>${c.name}</b><small>${note(c)}</small></button>`)}</div>
+    <div class="class-grid">${classes.map((c) => html`<button type="button" class="btn class-cell" data-action="${action}" data-id="${c.id}"><b>${c.name}</b><small>${note(c)}</small></button>`)}</div>
   </section>`;
 }

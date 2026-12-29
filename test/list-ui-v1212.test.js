@@ -46,10 +46,10 @@ test('需要上下捲動多頁的清單都標 sticky-list：學生頁兩張、�
   const has = (file, re) => assert.match(src(file), re, file);
   has('views/student.js', /class="card stu-judge sticky-list"/);
   has('views/student.js', /class="card main sticky-list">\s*<div class="card-head"><h2>請假紀錄/);
-  has('views/student.js', /<tr class="month-row"><td colspan="6"/);
+  has('views/student.js', /<tr class="month-row"><td colspan="\$\{cols\}"/);
   has('views/leave.js', /class="card flush leave-card sticky-list"/);
   has('views/attendance.js', /<section class="card sticky-list">\s*<div class="card-head"><span class="small muted">0 學分檢核對象/);
-  has('views/attendance.js', /withMonthRows\(details/);
+  has('views/attendance.js', /dayGrid\(\{\s*days: groupByDay\(details\)/);
   has('views/moves.js', /<section class="card sticky-list">\s*<div class="card-head"><h2 class="title-bar">調課紀錄/);
   has('views/moves.js', /withMonthRows\(list, \(\[, g\]\) => issuedDateOf/);
   has('views/overview.js', /class="card ov-matrix sticky-list"/);
@@ -72,7 +72,7 @@ test('長清單樣式：位移用頁首高度變數，矮畫面只黏欄名；�
   assert.equal(scrollState({ scrollLeft: 0, scrollWidth: 800, clientWidth: 800 }).over, false);
   // 一般頁面的內容區不用固定高度的內層捲動框（對話框、底部選單、側欄抽屜、彈出選單是疊在上面的，不算）
   const inner = [...css.matchAll(/^([^{@\n]+)\{[^}]*max-height:[^;}]*;[^}]*overflow(-y)?: ?(auto|scroll)/gm)].map((m) => m[1].trim())
-    .filter((sel) => !/scope-pop|section\.pick|\.sheet|\.drawer|\.dialog|zip-note/.test(sel));
+    .filter((sel) => !/scope-pop|trace-pop|section\.pick|\.sheet|\.drawer|\.dialog|zip-note/.test(sel));
   assert.deepEqual(inner, []);
   assert.doesNotMatch(src('main.js') + src('stickylist.js'), /--nav-h['"]?, ?['"]?\d/, '頁首高度是量的，不寫死');
 });

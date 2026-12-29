@@ -146,7 +146,8 @@ export function buildWarningSlip(result, opts) {
       detail.push({ subject: s.subject, credits: creditsOf.get(s.subject) ?? null, type, count: rs.length, items: dateItems(rs) });
     }
   }
-  const other = new Map();
+  // 固定列出的不計入假別（病公理喪身遲），沒有紀錄也寫 0 節
+  const other = new Map(['sick', 'official', 'menstrual', 'bereavement', 'wellbeing', 'late'].map((t) => [LEAVE_TYPES[t] ?? t, 0]));
   for (const a of [...st.absences, ...(st.otherRecords ?? [])]) {
     if (isCounted(a) || a.status === 'duplicate' || (pick && a.subject && !pick.has(a.subject))) continue;
     const type = a.typeLabel ?? LEAVE_TYPES[a.type] ?? a.type;

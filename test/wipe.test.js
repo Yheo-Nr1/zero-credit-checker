@@ -62,7 +62,8 @@ test('整批刪除集中在設定的資料與備份；各步驟頁留一行看�
     assert.match(z, /href="#\/settings\?tab=data#bulk"/);
     assert.doesNotMatch(z, /<details/);
   }
-  assert.match(String(wipeCards(app)), /id="bulk"[\s\S]*data-action="wipe-open" data-kind="calendar"[\s\S]*data-kind="moves"[\s\S]*data-kind="timetable"/);
+  // 列序：學生名冊、課表、行事曆、調課單、缺曠（使用者 2026-12-29）
+  assert.match(String(wipeCards(app)), /id="bulk"[\s\S]*data-action="roster-wipe-open" data-all="1"[\s\S]*data-kind="timetable"[\s\S]*data-kind="calendar"[\s\S]*data-kind="moves"[\s\S]*data-kind="attendance"/);
   assert.equal(String(wipeZone(app, 'overview')), '');
   app.ui.wipe = { kind: 'calendar', manual: false };
   assert.match(String(wipeDialog(app)), /全校所有班級[\s\S]*下載備份[\s\S]*data-action="wipe-confirm"/);

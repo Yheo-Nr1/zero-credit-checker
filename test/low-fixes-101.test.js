@@ -75,7 +75,8 @@ test('調課單與請假紀錄標出指到的那一筆', () => {
   const app = { data, ui: { ...freshUi(), moveAt: ['m1'] } };
   const moves = String(movesView(app, cls, null));
   assert.equal(moves.split('class="row-focus"').length - 1, 1);
-  assert.ok(moves.includes('前往的這一筆'));
+  assert.ok(moves.includes('你剛才點選要看的調課'));
+  assert.ok(moves.includes('data-action="move-unmark"'));
   const result = compute(data, data.classes[0], 0);
   const st = result.students.find((s) => s.absences.length);
   const a = st.absences[0];

@@ -11,6 +11,9 @@ export const typeLabel = (key) => (String(key).startsWith('?') ? `未知「${Str
 
 export const sortTypes = (keys) => [...new Set(keys)].sort((a, b) => rank(a) - rank(b));
 
+/** 一律列出（0 也列）的九種假別：曠事缺病公理喪身遲（使用者 2026-12-29）；其他有資料才列 */
+export const FIXED_TYPES = ['absent', 'personal', 'missing', 'sick', 'official', 'menstrual', 'bereavement', 'wellbeing', 'late'];
+
 /**
  * 一位學生各假別的節數。
  * @param {{ row, student, cls, manual? }} arg row＝缺曠檔裡這位學生；
@@ -29,5 +32,5 @@ export function leaveCounts({ row, student, cls, manual = [] }) {
   return out;
 }
 
-/** 「曠課 3・事假 29・病假 151」；沒有回傳「無」 */
-export const countsText = (counts) => sortTypes(counts.keys()).map((k) => `${typeLabel(k)} ${counts.get(k)}`).join('・') || '無';
+/** 「曠課 3・事假 29・缺 0…」：固定九種 0 也寫 */
+export const countsText = (counts) => sortTypes([...FIXED_TYPES, ...counts.keys()]).map((k) => `${typeLabel(k)} ${counts.get(k) ?? 0}`).join('・');

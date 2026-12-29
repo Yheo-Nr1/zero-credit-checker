@@ -93,13 +93,13 @@ export function moreMenu(items, label = '其他方式') {
  * 步驟頁頁首：actions 放這一步最該做的事（主要按鈕）；more 是其他做法。
  * 第 13 項（通案）：會做事的功能一律是看得到的按鈕，不收進下拉選單；次要做法用 ghost 樣式排在主要按鈕後面。
  */
-export function stepHead(key, title, desc, actions = '', more = []) {
+export function stepHead(key, title, desc, actions = '', more = [], danger = '') {
   const extra = [...more, FOLDER_STEPS.has(key) ? folderButton() : ''].filter(Boolean);
   const menu = extra.length ? html`<span class="head-more">${extra}</span>` : '';
   // 說明文字三層（使用者 2026-12-28 定案的設計稿）：標題下一句話；完成條件變成狀態列（main 畫在 page-head 後面）；細節規則在「這頁怎麼用」
   return html`<div class="page-head" ${key ? raw(`data-step="${key}"`) : ''}>
     <div class="ph-main"><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}</div>
-    <div class="actions no-print">${actions}${menu}${helpButton(key ?? 'settings')}</div>
+    <div class="actions no-print">${actions}${menu}${helpButton(key ?? 'settings')}${danger}</div>
   </div>`;
 }
 
@@ -125,7 +125,8 @@ export function statusBar(flow, key, pageWarn = '') {
   if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
   const href = fixRoute(s);
   const here = href === s.route;
-  return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${s.summary}</span>${here ? '' : html`<a class="btn sm" href="${href}" data-nav="root">去處理 ${icon('right', 16)}</a>`}</div>`;
+  // 要處理的地方就是本頁：按「查看清單」捲到本頁那份清單（沒有就打開待處理清單）
+  return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${s.summary}</span>${here ? html`<button type="button" class="btn sm no-print" data-action="status-go">查看清單 ↓</button>` : html`<a class="btn sm" href="${href}" data-nav="root">去處理 ${icon('right', 16)}</a>`}</div>`;
 }
 
 /**
@@ -133,7 +134,7 @@ export function statusBar(flow, key, pageWarn = '') {
  * done＝這一步要做到；items＝[標題, 一兩句說明]。
  */
 export const HELP = {
-  classes: { items: [['名冊', '匯入全校學生名冊後，每班預設整班檢核。名單可從 Excel 或 Word 複製貼上。'], ['檢核範圍', '要只檢核部分學生，在班級列按「改檢核範圍」挑人；不檢核的班仍可看課表。'], ['範圍由頁首決定', '要看哪一班或全校，一律在頁首「目前查看」切換。']] },
+  classes: { items: [['名冊', '匯入全校學生名冊後，有名單的班全部檢核。名單可從 Excel 或 Word 複製貼上。'], ['範圍由頁首決定', '要看哪一班或全校，一律在頁首「目前查看」切換。']] },
   timetable: { items: [['全校課表', '匯入學校的 Word 或文字型 PDF 課表，一次就有全校各班。'], ['課表版本', '學期中換課表時再匯入新的一份，系統依起用日期分成不同版本。'], ['學分合計', '各科每週節數和學分要相符；不符的在「設定」的科目學分修正。']] },
   calendar: { items: [['學期日期', '開學日與休業式決定應出席節數的範圍。'], ['不上課的節次', '假日、考試、停課等不上課的節次，不算進應出席節數；各類別上不上課，在「設定」調整。'], ['考試那天', '自動套用：整天考整天不上課；只考上午、考完就放學，下午也不上課。只有只考上午、考完照常上課，才在那一筆按「考完照常上課」改成只有考試節次不上課。'], ['休業式', '上午照常上課，只有下午第 5～7 節不列入。'], ['待確認', '從行事曆檔匯入但看不出那天上不上課的項目，按「採用」前都算照常上課。']] },
   moves: { items: [['匯入調課單', '每週把學校的 Word 調課單匯入，系統依日期節次核對全校課表；後發的單自動取代先前的單。電腦上也可以把檔案直接拖進視窗。'], ['待確認', '調課單和課表對不上的會列出來，確認前照原課表計算。'], ['問題清單', '調課單的問題逐條列在本頁上方，按「前往修正」就地處理。'], ['都匯入了', '本學期調課單都匯入後按「現在確認…」，下載正式報告時才不會再問。']] },
@@ -292,13 +293,12 @@ export function scopeText(data) {
 }
 
 /**
- * 頂部第一列的目前班級選單（DESIGN.md §3）：全校與各年級（檢核結果、待處理有）、檢核中的班、不檢核的班、全校課表裡其他班（只看課表）
+ * 頂部第一列的目前班級選單（DESIGN.md §3）：全校與各年級（檢核結果、待處理有）、各年級的班
  * @param {{ label?: string, allowCross?: boolean, cross?: boolean }} opts
  */
 /**
  * 頁首「目前查看」選單（2026-12-28 第 1 項定案）：預設檢核全校，選單只決定「看哪裡」。
  * 第一項固定「全校」，接著依年級分組：每組先「整個年級」，再列課表裡有的每一班。
- * 不再分「檢核中／不檢核／只看課表」；設為不檢核的班照樣可選，只在名稱後註明，設定在進階設定改。
  */
 export function classSelect(data, { label = '班級', allowCross = false, cross = false, range = null, id = 'class-switch' } = {}) {
   const others = Object.entries(data.school?.classes ?? {}).filter(([k]) => !data.classes.some((c) => c.classKey === k));
@@ -310,8 +310,7 @@ export function classSelect(data, { label = '班級', allowCross = false, cross 
     ...others.map(([k, sc]) => ({ g: normGrade(sc.grade) ?? gradeOfName(data, sc.className) ?? 0, name: sc.className, value: `school:${k}`, cls: null })),
   ].sort((a, b) => compareClassName(a.name, b.name));
   const grades = [1, 2, 3, 0].map((g) => ({ g, list: rows.filter((r) => r.g === g) })).filter((x) => x.list.length);
-  const tag = (c) => (!c ? '' : c.scope === 'none' ? '・不檢核' : c.scope === 'students' ? `・只挑 ${trackedStudents(c).length} 位` : '');
-  const opt = (r) => html`<option value="${r.value}" ${!isCross && r.cls && r.cls.id === data.currentClassId ? 'selected' : ''}>${r.name}${tag(r.cls)}</option>`;
+  const opt = (r) => html`<option value="${r.value}" ${!isCross && r.cls && r.cls.id === data.currentClassId ? 'selected' : ''}>${r.name}</option>`;
   const all = trackedClasses(data);
   const inGrade = (g) => all.filter((c) => gradeOfClass(data, c) === g);
   return html`<select id="${id}" class="class-pick" data-action="class-switch" aria-label="${label}" title="${label}">

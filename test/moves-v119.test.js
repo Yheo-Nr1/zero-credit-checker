@@ -5,11 +5,11 @@ import { movesView } from '../app/views/moves.js';
 import { demoData } from '../app/demo.js';
 import { compute } from '../app/model.js';
 
-function setup(ui = {}) {
+function setup(ui = {}, issuedDate = '2026-12-01') {
   const data = demoData();
   const cls = data.classes[0];
   const sc = data.school.classes[cls.classKey];
-  sc.moves.push({ id: 'pz', sheetId: '99', subject: '體育', issuedDate: '2026-10-01', from: { date: '2026-10-20', period: 1 }, to: { date: '2026-10-21', period: 3 }, pending: true, pendingReason: 'subject' });
+  sc.moves.push({ id: 'pz', sheetId: '99', subject: '體育', issuedDate, from: { date: '2026-10-20', period: 1 }, to: { date: '2026-10-21', period: 3 }, pending: true, pendingReason: 'subject' });
   sc.timetableVersions.push({ ...structuredClone(sc.timetableVersions[0]), id: 'v-old', label: '舊版', startDate: '2026-08-01', endDate: '2026-08-30' });
   const app = { data, rev: 1, ui: { variant: 'noExclusion', ...ui } };
   return { app, cls, out: () => String(movesView(app, cls, compute(data, cls, 1))), key: `${cls.classKey}|pz` };
@@ -20,9 +20,19 @@ test('待確認的每一列可以點開看當天小課表，標出移走、移�
   assert.match(s.out(), new RegExp(`data-action="mv-day" data-value="${s.key}" aria-expanded="false"`));
   s.app.ui.mvDay = s.key;
   const out = s.out();
-  assert.match(out, /<th>套用前<\/th><th>套用後<\/th>/);
-  assert.match(out, /class="slot-out"[\s\S]*（移走）/);
-  assert.match(out, /class="slot-in"[\s\S]*（移入）/);
+  // 一天一張橫向表：列是套用前／套用後，欄是節次；有變的格子標色，上面逐節寫「誰 → 誰」
+  assert.match(out, /<th scope="row">套用前<\/th>[\s\S]*<th scope="row">套用後<\/th>/);
+  assert.match(out, /class="day-diff"/);
+  assert.match(out, /<ul class="day-changes">[\s\S]* → <b>/);
+  assert.doesNotMatch(out, /（移走）|（移入）/);
+});
+
+test('被較新的調課單蓋掉的那一筆：寫明原因，不假裝有移走、移入', () => {
+  const s = setup({}, '2026-10-01');
+  s.app.ui.mvDay = s.key;
+  const out = s.out();
+  assert.match(out, /套用不了，課表不會改變：/);
+  assert.doesNotMatch(out, /套用後<\/th>|（移走）|（移入）/);
 });
 
 test('有兩版以上課表時可以「換一版課表比對」，列出各版那一節的科目', () => {

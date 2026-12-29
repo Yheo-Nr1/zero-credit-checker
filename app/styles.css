@@ -405,7 +405,32 @@ body:has(.dialog-back) .toast { top: 12px; bottom: auto; }
 }
 
 /* 證據報告「選擇項目」面板（DESIGN.md §4） */
-.pick-layer { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: flex-end; align-items: flex-start; padding: 76px var(--sp-xl) var(--sp-xl); pointer-events: none; }
+.pick-layer { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: center; padding: var(--sp-xl); pointer-events: none; }
+.pick-h { margin: 0; font-size: var(--fs-base); }
+.pick-subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: 0 var(--sp-sm); }
+/* 單科明細的缺席追溯卡：固定在畫面右下，捲到哪都看得到、不擠掉表格 */
+.trace-pop { position: fixed; right: var(--sp-xl); bottom: var(--sp-xl); width: min(360px, calc(100vw - 2 * var(--sp-xl))); max-height: min(70vh, 520px); overflow: auto; z-index: 25; }
+.mode-formula { display: block; font-weight: 700; }
+.bulk-t .btn { width: 100%; min-width: 12em; justify-content: center; }
+.roster-rows { display: flex; flex-direction: column; }
+.roster-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-md); border-bottom: 1px solid var(--line); }
+.roster-row > details { margin-left: auto; }
+.roster-row > details[open] { flex: 1 0 100%; }
+.same-col .pick-all-wrap { display: flex; justify-content: center; }
+.ov-matrix td.tally { min-width: 3.5em; }
+.ack-rows { list-style: none; margin: 0; padding: 0; }
+.ack-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2xs) var(--sp-md); padding: var(--sp-sm) 0; border-bottom: 1px solid var(--line); }
+.ack-rows li > div { flex: 1 1 16em; }
+.day-changes { margin: 0; padding-left: 1.2em; flex: 1 0 100%; }
+.day-pair > .note, .day-pair > .scroll { flex: 1 0 100%; }
+table.day-t td.day-diff { background: var(--warn-soft); color: var(--warn-text); font-weight: 700; }
+/* 一天一行的缺席紀錄 */
+table.day-grid :is(th, td) { padding-left: var(--sp-xs); padding-right: var(--sp-xs); }
+table.day-grid td.num { min-width: 2em; text-align: center; }
+table.day-grid td.nc, .dr-slot.nc { background: var(--surface-sunk); color: var(--muted); }
+table.day-grid tr.day-detail > td { background: var(--surface-sunk); }
+@media screen { table.day-grid tr.collapsed-row, table.day-grid tr.day-closed { display: none; } }
+.dr-slot { display: inline-block; margin: 0 var(--sp-2xs) var(--sp-2xs) 0; padding: 0 var(--sp-xs); border: 1px solid var(--line); border-radius: var(--radius-sm); white-space: nowrap; }
 .pick-dim { position: absolute; inset: 0; background: transparent; pointer-events: auto; }
 section.pick { position: relative; pointer-events: auto; width: min(520px, 100%); max-height: calc(100vh - 100px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--sp-lg); display: flex; flex-direction: column; gap: var(--sp-md); }
 .pick-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-sm); }
@@ -1226,8 +1251,12 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .ov-dl h2 { font-size: var(--fs-md); margin: 0; }
 .ov-dl > .btn.primary { width: 100%; justify-content: center; }
 .ov-dl-row { display: flex; flex-wrap: wrap; gap: var(--sp-xs); }
-.ov-dl-school { display: flex; flex-direction: column; gap: var(--sp-xs); padding-top: var(--sp-sm); border-top: 1px solid var(--line-strong); }
-.ov-dl-school p { margin: 0; }
+.ov-dl-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ov-dl-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-xs) 0; border-bottom: 1px solid var(--line); }
+.ov-dl-name { display: flex; flex-direction: column; min-width: 0; }
+.ov-dl-btns { display: flex; gap: var(--sp-xs); flex: none; }
+.ov-dl-btns .btn { width: 4.75em; justify-content: center; }
+.ov-dl-btns .btn:only-child { width: calc(9.5em + var(--sp-xs)); }
 @media screen and (max-width: 899px) {
   .ov-verdict { grid-template-columns: 1fr; }
   .ov-dl { padding-left: 0; padding-top: var(--sp-md); border-left: 0; border-top: 1px solid var(--line); }

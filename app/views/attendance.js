@@ -3,12 +3,13 @@
 // - 學生缺曠清單（#/leave 主畫面）：全部缺曠、計入 1/3、驗算；欄頭可排序；不一致的學生列 danger、計入欄「✕ 不一致」。
 // - 學生頁「缺曠檢核」分頁：假別 × 節次檢核表、點格看明細、驗算結果、計入的缺席交給各科。
 import { pickAll, pickToggle } from '../pickall.js';
-import { html, fmtDate, verdictView, readableDates, officialResult, withMonthRows } from '../ui.js';
+import { html, fmtDate, verdictView, readableDates, officialResult } from '../ui.js';
+import { dayGrid, groupByDay, DAY_GRID_HINT } from './daygrid.js';
 import { ATTENDANCE_TYPE_LABELS, attendanceDetails, isStatPeriod, statRecords, statTotal } from '../../src/attendance/index.js';
 import { subjectOrder } from '../model.js';
 import { fileButton } from './shell.js';
 import { effectiveAttendance } from '../roll.js';
-import { leaveCounts, sortTypes, typeLabel } from '../leavecounts.js';
+import { leaveCounts, sortTypes, typeLabel, FIXED_TYPES } from '../leavecounts.js';
 import { localDate } from '../dashboard.js';
 import { fixedName, nameKey } from '../attendance.js';
 
@@ -88,8 +89,7 @@ function nameDiffTable(app, diffs) {
   const typed = app.ui.impAttDiffNames ?? {};
   const keys = diffs.map((x) => x.fixKey).filter(Boolean);
   return html`<div class="note warn att-diff">! ${diffs.length} 人學號或座號對到了，但姓名不同。勾「同一人」再匯入就記住、以後不再提醒；姓名有錯字可直接改，名單會一併更正。
-    <div class="toolbar">${pickToggle('att-name-keep', keys.filter((k) => same.has(k)).length, keys.length, { unit: '人', what: '同一人（以名單姓名為準）', lead: '同一人（以名單姓名為準）', data: { keys: keys.join(' ') } })}</div>
-    <div class="scroll"><table class="t"><thead><tr><th scope="col">座號</th><th scope="col">缺曠檔姓名</th><th scope="col">名單姓名</th><th scope="col">正確姓名</th><th scope="col">同一人</th></tr></thead>
+    <div class="scroll"><table class="t"><thead><tr><th scope="col">座號</th><th scope="col">缺曠檔姓名</th><th scope="col">名單姓名</th><th scope="col">正確姓名</th><th scope="col" class="same-col">同一人<div class="small muted">以名單姓名為準</div>${pickToggle('att-name-keep', keys.filter((k) => same.has(k)).length, keys.length, { unit: '人', what: '同一人（以名單姓名為準）', data: { keys: keys.join(' ') } })}</th></tr></thead>
       <tbody>${diffs.map((x) => html`<tr><td>${x.seat ?? '—'}</td><td>${x.file}</td><td>${x.roster}</td>
         <td><input class="w8em" type="text" data-action="att-diff-name" data-key="${x.fixKey}" value="${typed[x.fixKey] ?? x.roster}" aria-label="${x.seat ?? ''} 號正確姓名"></td>
         <td><input type="checkbox" data-action="att-same" data-key="${x.fixKey}" ${same.has(x.fixKey) ? 'checked' : ''} aria-label="${x.seat ?? ''} 號是同一人"></td></tr>`)}</tbody></table></div></div>`;
@@ -102,8 +102,8 @@ function rosterAsk(app, roster) {
   const who = (g) => `${g.students.slice(0, 8).map((s) => `${s.seat ?? ''} ${s.name || s.studentNo}`.trim()).join('、')}${g.students.length > 8 ? '⋯' : ''}`;
   const label = (g) => {
     const n = g.students.length;
-    if (!g.classId) return `${g.name}：新增班級（整班檢核）並加入 ${n} 人`;
-    return g.scope === 'students' ? `${g.name}：加入 ${n} 人並列入檢核` : g.scope === 'none' ? `${g.name}：加入 ${n} 人（這班目前不檢核）` : `${g.name}：加入 ${n} 人`;
+    if (!g.classId) return `${g.name}：新增班級並加入 ${n} 人`;
+    return `${g.name}：加入 ${n} 人`;
   };
   return html`<div class="note info att-roster"><span class="strong">名單上沒有的學生，可以直接用缺曠檔建名單</span>
     ${roster.groups.length ? html`<div class="toolbar">${pickAll('att-roster', { what: '要建名單的班級', unit: '班', only: '[data-action="att-roster"]' })}</div><ul class="att-list" data-pick="att-roster">${roster.groups.map((g) => html`<li><label class="check"><input type="checkbox" data-action="att-roster" data-key="${g.key}" ${on.has(g.key) ? 'checked' : ''}> ${label(g)}</label><div class="small muted">${who(g)}</div>${on.has(g.key) ? nameEditor(app, g) : ''}</li>`)}</ul>
@@ -236,7 +236,7 @@ export function attendanceList(app, cls, att, tracked) {
   const okN = list.length - bad.length;
   // 各假別分欄，不加總（第四批第 6 項）；週課表補登已併入
   const counts = new Map(list.map((r) => [r.student.id, leaveCounts({ row: { att: r.att }, student: r.student, cls: null })]));   // r.att 已併入補登
-  const types = sortTypes([...counts.values()].flatMap((m) => [...m.keys()]));
+  const types = sortTypes([...FIXED_TYPES, ...[...counts.values()].flatMap((m) => [...m.keys()])]);
   const num = (r, t) => counts.get(r.student.id).get(t) ?? 0;
   const sort = app.ui.attSort ?? 'seat';
   const dir = app.ui.attDir ?? 1;
@@ -346,11 +346,13 @@ export function attendanceTab(app, cls, st, att) {
         <span class="actions"><span class="small muted">共 ${details.length} 筆・依日期排序</span>
           ${sel.period != null ? html`<button class="btn ghost sm" data-action="att-sel" data-type="${selType.key}" data-period="">看${ATTENDANCE_TYPE_LABELS[selType.type] ?? selType.code}全部 ${selType.total} 筆</button>` : ''}
           <button class="btn ghost sm" data-action="att-sel" data-type="" aria-label="關閉明細">✕</button></span></div>
-      <div class="scroll"><table class="t stack">
-        <thead><tr><th>日期</th><th>星期</th><th>週別</th><th>節次</th><th>假別</th><th>是否計入</th><th>原因</th></tr></thead>
-        <tbody>${withMonthRows(details, (r) => r.date, 7, (r) => html`<tr><td class="td-head">${md(r.date)}</td><td data-label="星期">${r.weekday ?? weekdayOf(r.date)}</td><td>${r.week ? `第 ${r.week} 週` : ''}</td><td>第 ${r.period} 節</td><td>${r.code}${r.roll ? html` <span class="tag ed-tag">補登</span>` : ''}</td>
-          <td class="${r.counted ? 'strong' : 'muted'}">${pend && r.counted ? '待驗算' : r.counted ? '計入' : '不計入'}</td><td class="small muted td-full">${r.reasonText ?? ''}${r.roll && r.rollReason ? `・補登原因：${r.rollReason}` : ''}</td></tr>`)}</tbody>
-      </table></div>
+      <p class="small muted">${DAY_GRID_HINT}</p>
+      ${dayGrid({
+        days: groupByDay(details),
+        cell: (r) => ({ text: r.code, counted: r.counted, title: `第 ${r.period} 節 ${r.code} ${pend && r.counted ? '待驗算' : r.counted ? '計入' : '不計入'}` }),
+        week: (day) => day.list[0].week ?? '',
+        notes: (day) => [...new Set(day.list.flatMap((r) => [r.counted ? (pend ? '待驗算' : '') : r.reasonText ? `第 ${r.period} 節：${r.reasonText}` : '', r.roll ? `補登|第 ${r.period} 節${r.rollReason ? `：${r.rollReason}` : ''}` : '']))].map((n) => (n.startsWith('補登|') ? html`<span class="tag ed-tag">補登</span> ${n.slice(3)}` : n)),
+      })}
     </section>` : ''}
     ${pend ? '' : html`<section class="card">
       <h2>計入的缺席交給各科判定</h2>

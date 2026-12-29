@@ -214,7 +214,7 @@ test('補登頁：兩種模式都能畫出，格子與鍵盤標籤齊全；沒�
   assert.equal((b.match(/data-action="roll-seat"/g) ?? []).length, 12);
   const none = String(rollView(app, null, null));
   assert.match(none, /請先到第 1 步/);
-  const empty = { ...view, scope: 'none' };
+  const empty = { ...view, students: [] };
   assert.match(String(rollView(app, empty, r)), /沒有 0 學分檢核對象/);
   assert.equal(weekModel(app, view, r).days.length, 5);
 });

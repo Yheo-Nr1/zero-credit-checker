@@ -14,6 +14,18 @@ const WD = '日一二三四五六';
 const dayText = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d ?? '') ? `${Number(d.slice(5, 7))}/${Number(d.slice(8))}（${WD[weekdayOf(d) % 7]}）` : d || '日期不明');
 const slotText = (x) => `${dayText(x?.date)} 第 ${x?.period ?? '?'} 節`;
 
+/** 「國文」→「國文科」（本來就以「科」結尾的不重複加）；沒有科目就空字串 */
+export const subjectWord = (s) => (!s ? '' : String(s).endsWith('科') ? String(s) : `${s}科`);
+
+/** 這筆調課調的是哪一科：套用後找到的 → 單據寫的 → 原訂那節課表上的 */
+export function moveSubject(result, m) {
+  if (m.resolvedSubject || m.subject) return m.resolvedSubject || m.subject;
+  try { return result.schedule?.baseDay?.(m.from?.date)?.get(String(m.from?.period ?? '').trim())?.subject ?? ''; } catch { return ''; }
+}
+
+/** 「哪天哪節 ○○科 → 哪天哪節」（使用者 2026-12-29） */
+const spanText = (result, m) => { const s = subjectWord(moveSubject(result, m)); return `${slotText(m.from)}${s ? ` ${s}` : ''} → ${slotText(m.to)}`; };
+
 /** 套不上去的調課狀態：不歸到任何科目、不進時間軸（第三批回饋規則 17） */
 export const UNAPPLIED_MOVES = new Set(['from_empty', 'invalid', 'outside_semester']);
 
@@ -46,7 +58,7 @@ export function moveNotices(result, { classId = '', pending = [] } = {}) {
     if (!isMoveProblem(a)) continue;
     const moves = (a.moveIds ?? [a.moveId]).map((id) => log.get(id)).filter(Boolean);
     const date = a.date ?? moves[0]?.from?.date ?? '';
-    const where = a.date && a.period != null ? slotText(a) : moves.length ? `${slotText(moves[0].from)} → ${slotText(moves[0].to)}` : dayText(date);
+    const where = moves.length ? moves.map((m) => spanText(result, m)).join('、') : a.date && a.period != null ? slotText(a) : dayText(date);
     out.push({
       key: noticeKey({ ...a, classId }), classId, date, title: `請再確認 ${where} 的調課`, detail: a.message,
       subjects: a.subjects?.length ? [...a.subjects] : subjectsOf(result, moves),   // 套不上的調課這裡會是空的
@@ -56,7 +68,7 @@ export function moveNotices(result, { classId = '', pending = [] } = {}) {
   for (const m of pending) {
     out.push({
       key: noticeKey({ classId, code: 'move_pending', moveId: m.id, date: m.from?.date, period: m.from?.period }), classId, date: m.from?.date ?? '',
-      title: `請再確認 ${slotText(m.from)} → ${slotText(m.to)} 的調課`,
+      title: `請再確認 ${spanText(result, m)} 的調課`,
       detail: `這筆調課待確認，目前沒有套用（照原課表計算）${m.pendingReason ? `：${m.pendingReason}` : ''}`,
       subjects: subjectsOf(result, [m]),
       code: 'move_pending', moveIds: [m.id],

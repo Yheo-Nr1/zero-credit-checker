@@ -29,18 +29,25 @@ export function wipeUndoNote(app, kind) {
   return html`<div class="note info no-print" role="status">● 已刪除全部${WIPE_KINDS[kind].name}。<button type="button" class="btn sm" data-action="wipe-undo">復原</button></div>`;
 }
 
-/** 第 15 項：設定 → 資料與備份：各類資料的整批刪除與重新匯入 */
+/** 第 15 項：設定 → 資料與備份：各類資料的整批刪除與重新匯入。匯入、刪除各一欄，按鈕同高同寬、刪除在最右 */
 export function wipeCards(app, importButtons = {}) {
   const undo = app.ui.wipeUndo;
+  const undoBtn = (action) => html` <button type="button" class="btn sm" data-action="${action}">復原刪除</button>`;
+  const row = (name, now, importBtn, delBtn) => html`<tr><td class="td-head">${name}</td><td data-label="目前">${now}</td><td class="bulk-imp">${importBtn}</td><td class="bulk-del">${delBtn}</td></tr>`;
+  const none = html`<span class="muted">沒有資料</span>`;
+  const del = (label, attrs, off) => html`<button type="button" class="btn row-del" ${attrs} ${off ? raw('disabled') : ''}>${icon('trash', 16)}${label}</button>`;
+  const students = rosterWipeCounts(app.data, app.data.classes.map((c) => c.id)).students;
+  const rosterUndo = app.ui.rosterUndo && app.ui.rosterUndo.rev === app.rev;
   return html`<section class="card" id="bulk" tabindex="-1">
     <h2>整批刪除與重新匯入</h2>
     <p class="small muted">匯入的資料有錯、要整批重來時使用。範圍是全校所有班級；刪除前會先出現確認視窗，刪除後可以復原。</p>
-    <div class="scroll"><table class="t stack bulk-t"><thead><tr><th>資料</th><th>目前</th><th>處理</th></tr></thead><tbody>
+    <div class="scroll"><table class="t stack bulk-t"><thead><tr><th>資料</th><th>目前</th><th>匯入</th><th>刪除</th></tr></thead><tbody>
+      ${row('學生名冊', html`${students ? `${students} 人` : none}${rosterUndo ? undoBtn('roster-wipe-undo') : ''}`, importButtons.roster ?? '', del('刪除全部學生名冊', raw('data-action="roster-wipe-open" data-all="1"'), !students))}
       ${Object.entries(WIPE_KINDS).map(([kind, { name }]) => {
         const n = wipeCounts(app.data, kind);
         const canUndo = undo?.kind === kind && undo.rev === app.rev;
-        return html`<tr><td class="td-head">${name}</td><td data-label="目前">${n.imported || n.manual ? `匯入 ${n.imported} 筆${n.manual ? `、手動 ${n.manual} 筆` : ''}` : html`<span class="muted">沒有資料</span>`}</td>
-          <td class="td-full"><div class="actions">${importButtons[kind] ?? ''}${canUndo ? html`<button type="button" class="btn sm" data-action="wipe-undo">復原刪除</button>` : ''}${n.imported || n.manual ? html`<button type="button" class="btn sm row-del" data-action="wipe-open" data-kind="${kind}">${icon('trash', 16)}刪除全部${name}</button>` : ''}</div></td></tr>`;
+        return row(name, html`${n.imported || n.manual ? `匯入 ${n.imported} 筆${n.manual ? `、手動 ${n.manual} 筆` : ''}` : none}${canUndo ? undoBtn('wipe-undo') : ''}`, importButtons[kind] ?? '',
+          del(kind === 'attendance' ? '刪除所有缺曠' : `刪除全部${name}`, html`data-action="wipe-open" data-kind="${kind}"`, !n.imported && !n.manual));
       })}
     </tbody></table></div>
   </section>`;
@@ -70,6 +77,8 @@ export function wipeDialog(app) {
 /** 第 1 步「刪除目前名單」的範圍：跟著頁首「目前查看」（全校含不檢核的班；年級；單一班） */
 export function rosterWipeScope(app) {
   const d = app.data;
+  // 從「整批刪除」表按的：固定全校
+  if (app.ui.rosterWipe === 'all') return { ids: d.classes.map((c) => c.id), name: '全校', all: true };
   const cls = d.classes.find((c) => c.id === d.currentClassId);
   const range = app.ui.cross ? app.ui.range : null;
   const list = !app.ui.cross ? [cls].filter(Boolean)
@@ -79,13 +88,13 @@ export function rosterWipeScope(app) {
 
 export function rosterWipeDialog(app) {
   if (!app.ui.rosterWipe) return '';
-  const { ids, name } = rosterWipeScope(app);
+  const { ids, name, all } = rosterWipeScope(app);
   const n = rosterWipeCounts(app.data, ids);
-  const one = !app.ui.cross;
+  const one = !all && !app.ui.cross;
   return html`<div class="dialog-back no-print"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="rw-title">
     <header><h2 id="rw-title">刪除${name}的學生名單？</h2></header>
     <div class="body">
-      <p>範圍：<b>${one ? name : `${name} ${n.classes} 班`}，共 ${n.students} 人</b>（跟著上方「目前查看」）。</p>
+      <p>範圍：<b>${one ? name : `${name} ${n.classes} 班`}，共 ${n.students} 人</b>（${all ? '全校所有班級' : '跟著上方「目前查看」'}）。</p>
       <p>一起刪除：這些學生的請假與缺曠紀錄 <b>${n.records} 筆</b>。</p>
       <p class="small muted">課表、行事曆、調課單不受影響。刪除後可以復原。</p>
       <p class="small">建議先下載備份：<button type="button" class="btn sm" data-action="export-backup">下載備份</button></p>
