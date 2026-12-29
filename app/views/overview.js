@@ -145,6 +145,11 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   // 整批下載（設計稿第 14 項）：個人檔案在學生頁的匯出卡，這裡只放整批
   // 下載（設計稿 P02）：按鈕全部攤開，不收在下拉選單；主要按鈕只有一顆（證據報告）
   const dl = (attrs, label, primary = false) => html`<button type="button" class="btn${primary ? ' primary' : ' sm'}" ${raw(attrs)}>${primary ? icon('download', 18) : ''}${label}</button>`;
+  // 全校總表（DESIGN.md §27）：固定出全校，看年級或單一班時寫明，放在下載區最下面自己一列
+  const viewing = cross ? rangeName(app.data, ui) : cls.name;
+  const schoolRow = html`<div class="ov-dl-school"><p><b>全校總表</b>　一律全校${viewing === '全校' ? '' : `，不是只有${viewing}`}</p>
+    <div class="ov-dl-row">${dl('data-action="school-summary" data-kind="docx"', 'Word')}${dl('data-action="school-summary" data-kind="pdf"', 'PDF')}</div>
+    <span class="small muted">PDF 會開啟列印視窗，選「另存為 PDF」。</span></div>`;
   // 下載（設計稿 P02）：放在結論卡右側，按鈕全部攤開，不收在下拉選單；主要按鈕只有一顆（證據報告）
   const downloads = html`<section class="ov-dl no-print" aria-labelledby="ov-dl-h"><h2 id="ov-dl-h">${cross ? `下載${rangeName(app.data, ui)}報表` : '下載報表'}</h2>
     ${cross ? html`${dl(`data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾'}"`, '證據報告（每班一個資料夾）', true)}
@@ -158,6 +163,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       ${dl(`data-action="report-summary" data-scope="class" data-kind="docx" ${sumOff ? 'disabled' : ''} title="${sumOff}"`, '班級總表 Word')}
       ${dl(`data-action="report-summary" data-scope="class" data-kind="xlsx" ${sumOff ? 'disabled' : ''} title="${sumOff}"`, '班級總表 Excel')}</div>
       <div class="ov-dl-row">${dl(`data-action="dl-open-dialog" data-scope="class" data-cls="${cls.id}" title="挑學生、科目、報表與格式再下載"`, '自訂下載…')}${dl(`data-action="pick-open" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'}`, '挑選證據報告項目…')}${dl('data-action="print"', '列印這頁')}</div>`}
+    ${schoolRow}
   </section>`;
   const open = (st, subject) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${subject ?? ''}"`;
   const nameBtn = (st, subject) => html`<button type="button" class="ov-name" ${open(st, subject)}>${cross ? `${st.className} ` : ''}${seatName(st.student)}</button>`;

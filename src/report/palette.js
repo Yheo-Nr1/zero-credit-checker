@@ -20,3 +20,13 @@ export const STATUS = {
 
 /** 匯出字級（半點；Word 的 w:sz）：標題 16pt、資訊列 9pt */
 export const SZ = { title: 32, meta: 18 };
+
+/** 全校總表（DESIGN.md §27）：黑白列印要分得出來，比網頁的 --danger、--warn 深 */
+export const SCHOOL = {
+  reached: '8E2A22',   // 已達 1/3：實心底白字
+  nearBg: 'F6E3B8',    // 預警：淺底
+  nearLine: '8A5C10',  // 預警框、提醒虛線框
+  barNear: 'C08A2E',   // 長條第二段
+  barRemind: 'EBCF93', // 長條第三段
+  tileLine: '878E99',
+};
