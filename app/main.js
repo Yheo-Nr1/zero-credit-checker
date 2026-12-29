@@ -6,7 +6,7 @@ import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolde
 import { dataTermKey, termKey, parseTermKey, longName, carryOver, termPrompt, suggestTerm, isReadOnly, readOnlySafe, snoozeUntil } from './terms.js';
 import { termMenu, termSheetRows, termPromptBar, readOnlyBar, termWizard } from './views/termview.js';
 import { dataSummary, readFolder, applyFolderChoice } from './folder.js';
-import { folderPopover, folderDialog } from './views/folderview.js';
+import { folderDialog } from './views/folderview.js';
 import { setupView } from './views/setup.js';
 import { useSchoolClassOrder } from './dashboard.js';
 import { emptyData, normalizeData, migrationNoteOf, newClass, applyLeaveRecords, attendanceOf, compute, computeAll, canCompute, uid, addDays, allMarkTypes, classView, classKeyOf, ensureSchoolClass, marksOf, trackedStudents, trackedClasses, toggleImportedMajor , emptySchool, movesConfirmed, movesSignature, countedPeriodsOf, syncCalendar, modeRulesOf, subjectOrder, timetableOf, numberSetting } from './model.js';
@@ -52,7 +52,7 @@ import { nextTrail, locBar } from './trail.js';
 import { FALLBACK, backTo } from './backto.js';
 import { enhanceWideTables, watchWideTables } from './widetable.js';
 import { measureSticky, watchSticky } from './stickylist.js';
-import { flowNav, flowMobileButton, stepMenu, prevNextBar, todoButton, todoSide, openAskDialog, stepHead, scopeText, classSelect, themeSwitch, statusBar, helpSide } from './views/shell.js';
+import { flowNav, flowMobile, stepMenu, todoButton, todoSide, openAskDialog, stepHead, scopeText, classSelect, themeSwitch, helpSide } from './views/shell.js';
 import { rangeClasses, rangeName } from './views/rangecard.js';
 import { flowStatus, stepOfRoute, STEPS } from './flow.js';
 import { parseLeavePaste, toAbsences, makeResolver, rowEffect } from './leavepaste.js';
@@ -466,12 +466,8 @@ function saveStatus() {
   if (s.state === 'needs-permission') return html`<button id="save-status" class="pill warn" data-action="regrant">! <span>${wide('需要')}重新允許${wide('存取資料夾（按這裡）')}</span></button>`;
   if (s.state === 'error') return html`<button id="save-status" class="pill danger" data-action="manual-download" title="${s.error?.message ?? ''}">✕ <span>未儲存${wide('：資料夾無法寫入')}，按這裡下載${wide('存檔')}</span></button>`;
   const t = s.savedAt ? new Date(s.savedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-  return html`<button id="save-status" class="pill ok save-btn" data-action="folder-pop" aria-haspopup="dialog" aria-expanded="${!!app.ui.folderPop}" title="資料位置：更換資料夾、載入備份">${icon('check', 14)} <span>${t ? html`${wide('已自動')}儲存 ${t}` : '已開啟'}${wide(`・資料夾「${name}」`)}</span> ▾</button>`;
-}
-/** 浮層「上次儲存」：這次開頁後存過就用那個時間，剛載入就用資料檔裡記的時間 */
-function lastSavedAt() {
-  if (app.save.savedAt) return new Date(app.save.savedAt).toISOString();
-  try { return app.store?.lastText ? JSON.parse(app.store.lastText).savedAt ?? '' : ''; } catch { return ''; }
+  // 只報狀態、不能點（2026-12-30：和「更換資料夾」分開，換資料夾在設定頁）
+  return html`<span id="save-status" class="actions"><span class="save-text">${icon('check', 14)} ${t ? html`${wide('已自動')}儲存 ${t}` : '已開啟'}</span><a class="btn sm" href="#/settings?backup=1" data-nav="root" title="資料位置：資料夾「${name}」">${icon('folder', 16)} 資料位置</a></span>`;
 }
 
 // ---------- 配色（只記在這台裝置的外觀偏好，不含任何資料） ----------
@@ -500,13 +496,13 @@ function nav(route, flow, issues) {
       ${focusedClass(route)}
       ${scopeText(app.data)}
       <span class="spacer"></span>
-      <span class="save-wrap ${saveQuiet() ? 'quiet' : ''}">${saveStatus()}${app.ui.folderPop && app.mode === 'folder' ? folderPopover(app, lastSavedAt()) : ''}</span>
+      <span class="save-wrap ${saveQuiet() ? 'quiet' : ''}">${saveStatus()}</span>
       ${todoButton(issues, app.ui.todoSide)}
       <a href="#/settings" data-nav="root" class="btn sm top-settings ${route === 'settings' ? 'on' : ''}" aria-current="${route === 'settings' ? 'page' : 'false'}">${icon('gear', 16)} 設定</a>
-      <span class="top-menu">${flowMobileButton(flow, cur, app.ui.stepMenu)}</span>
       ${themeSwitch(app.theme)}
     </div>
-    ${flowNav(flow, cur, stepDates())}
+    ${flowNav(flow, cur, stepDates(), pageWarn(cur))}
+    ${flowMobile(flow, cur, app.ui.stepMenu, pageWarn(cur))}
   </header>
   ${readOnlyBar({ cur: curTerm(), newest: termKeys()[0], readOnly: readOnlyNow(), unlocked: app.unlocked.has(curTerm()) && !readOnlyNow() && termKeys()[0] !== curTerm() })}
   ${['overview', 'todo'].includes(route) && !readOnlyNow() ? termPromptBar(termPrompt(curTerm(), termKeys(), todayIso(), app.data.settings.termSnooze), curTerm()) : ''}
@@ -794,20 +790,15 @@ function renderPage() {
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
   root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(rosterWipeDialog(app)) + String(attendanceWipeDialog(app)) + String(versionDialog(app)) + String(appFoot())
-    + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app, pickChoices())) + String(dlView()) + String(movesAskDialog(app)) + String(openAskDialog(app))
     + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '')
     + (app.ui.helpSide ? String(helpSide(app.ui.helpSide)) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
-    + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, app.mode === 'folder', raw(String(termSheetRows({ cur: curTerm(), keys: termKeys() })) + String(menuExtra(r.name) ?? '')))) : '')
+    + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, raw(String(termSheetRows({ cur: curTerm(), keys: termKeys() })) + String(menuExtra(r.name) ?? '')))) : '')
     + String(termWizard(app.ui.termWiz, app.ui.termWiz ? termWizCtx() : null)));
   root.classList.toggle('read-only', app.termInfo.readOnly);
   if (app.termInfo.readOnly) lockForReadOnly();
   // 位置列在最上面（學生頁、科目頁、待處理頁自己畫）；待辦改由頁首「待處理 N」按鈕（第 10 項），頁內不再加一行
   // 復原列放在位置列下面、只畫一次（設計稿第二份第 20 項）
-  // 狀態列（說明文字第二層）畫在步驟頁頁首下面：要等 flow 算完才知道
-  const ph = root.querySelector('.page-head[data-step]');
-  // 頁面自己畫了狀態列（.page-status，例如調課單有待確認）就不再加一條
-  if (ph && !root.querySelector('.page-status')) ph.insertAdjacentHTML('afterend', String(statusBar(flow, ph.dataset.step, pageWarn(ph.dataset.step))));
   const pageEl = root.querySelector('.page');
   const undo = String(undoBar(app));
   if (pageEl) {
@@ -944,7 +935,6 @@ window.addEventListener('scroll', () => {
 window.addEventListener('hashchange', () => {
   const r = parseRoute();
   const key = `${r.name}/${r.args.join('/')}`;
-  app.ui.folderPop = false;
   if (app.ui.problem) app.ui.problem = Date.now() - app.ui.problem.time < 800 ? { ...app.ui.problem, route: location.hash, at: null } : null;
   // 位置列的足跡（設計稿第 7 項）：回到剛才那頁時，捲動位置也還原
   const moved = nextTrail(app.ui.trail ?? [], { from: app.ui.here ? { ...app.ui.here, y: window.scrollY } : null, to: location.hash, kind: navKind });
@@ -1494,9 +1484,9 @@ root.addEventListener('click', async (e) => {
       case 'tw-next': app.ui.termWiz.step = 2; render(); document.getElementById('tw-title')?.focus(); break;
       case 'tw-back': app.ui.termWiz.step = 1; render(); break;
       case 'tw-create': await createTerm(); break;
-      case 'folder-pop': app.ui.folderPop = !app.ui.folderPop; render(); if (app.ui.folderPop) document.getElementById('folder-pop-title')?.focus(); break;
+
       case 'folder-change': {
-        app.ui.folderPop = false; app.ui.stepMenu = false;
+        app.ui.stepMenu = false;
         let dir; try { dir = await pickFolder(); } catch (err) { if (err.name !== 'AbortError') problem(`無法開啟資料夾：${err.message}`); render(); return; }
         render(); await askFolderSwitch(dir); break;
       }
@@ -2191,11 +2181,7 @@ document.addEventListener('click', (e) => {
     document.querySelector('.term-pop')?.remove();
     document.querySelector('.term-btn')?.setAttribute('aria-expanded', 'false');
   }
-  if (app.ui.folderPop && !e.target.closest('.save-wrap')) {
-    app.ui.folderPop = false;
-    document.querySelector('.folder-pop')?.remove();
-    document.getElementById('save-status')?.setAttribute('aria-expanded', 'false');
-  }
+
 });
 
 // 對話框打開時，Tab／Shift+Tab 只在對話框裡循環
@@ -2226,7 +2212,6 @@ document.addEventListener('keydown', (e) => {
   else if (app.ui.folderAsk) closeFolderAsk();
   else if (app.ui.termWiz) { app.ui.termWiz = null; app.ui.termWizBase = null; render(); }
   else if (app.ui.termMenu) { app.ui.termMenu = false; render(); document.querySelector('.term-btn')?.focus(); }
-  else if (app.ui.folderPop) { app.ui.folderPop = false; render(); document.getElementById('save-status')?.focus(); }
   else if (Object.values(app.ui.imp ?? {}).some(Boolean)) closeImport();
   else if (app.ui.calForm) { app.ui.calForm = null; render(); }
   else if (app.ui.fxDate) { app.ui.fxDate = null; render(); }
@@ -2743,7 +2728,7 @@ async function applyChange(t) {
         try { app.data = loadData(await readDataFile(f)); app.ui = resetUi(app.ui); app.mode = 'manual'; app.termKey = null; app.manualDirty = 0; app.manualDownloaded = false; app.rev++; location.hash = '#/overview'; render(); showMigration(app.data); }
         catch (err) { problem(err.message); } break;
       }
-      case 'import-file': { const files = [...(t.files ?? [])]; t.value = ''; app.ui.folderPop = false; await readImport(d.kind, files); break; }
+      case 'import-file': { const files = [...(t.files ?? [])]; t.value = ''; await readImport(d.kind, files); break; }
       case 'ics-accept': {
         const s = new Set(app.ui.impIcsAccept ?? []); if (t.checked) s.add(d.src); else s.delete(d.src); app.ui.impIcsAccept = [...s];
         // 重畫會更新移除筆數；先記住對話框裡改過的學期起訖

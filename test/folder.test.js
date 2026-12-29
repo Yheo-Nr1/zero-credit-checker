@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FolderStore, serialize, DATA_FILE, BACKUP_DIR } from '../app/storage.js';
 import { dataSummary, readFolder, applyFolderChoice } from '../app/folder.js';
-import { folderDialog, folderPopover, savedText } from '../app/views/folderview.js';
+import { folderDialog, dataPlaceCard, savedText } from '../app/views/folderview.js';
 import { setupView } from '../app/views/setup.js';
 import { emptyData, normalizeData } from '../app/model.js';
 import { demoData } from './helpers/demo-fixture.js';
@@ -105,12 +105,11 @@ test('對話框：有資料時比較兩邊、標出較新者、三個按鈕；�
   assert.equal(String(folderDialog(null)), '');
 });
 
-test('資料位置浮層：資料夾名稱、上次儲存、三個動作', () => {
-  const out = String(folderPopover({ data: demoData(), store: { name: '0學分資料' } }, ''));
+test('資料位置卡（設定頁）：資料夾名稱、上次儲存、更換資料夾；只有存資料夾時才顯示', () => {
+  const out = String(dataPlaceCard({ mode: 'folder', data: demoData(), store: { name: '0學分資料' }, save: {} }));
   assert.match(out, /資料夾「0學分資料」/);
   assert.match(out, /data-action="folder-change"/);
-  assert.match(out, /data-kind="backup"/);
-  assert.match(out, /data-action="export-backup"/);
+  assert.equal(String(dataPlaceCard({ mode: 'demo', data: demoData(), save: {} })), '');
   assert.equal(savedText(''), '—');
   assert.match(savedText(new Date(2026, 2, 13, 9, 5).toISOString(), '2026-03-13'), /^今天 09:05$/);
   assert.match(savedText(new Date(2026, 2, 13, 9, 5).toISOString(), '2026-03-14'), /3\/13.* 09:05/);

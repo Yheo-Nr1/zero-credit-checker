@@ -77,10 +77,10 @@ test('長清單樣式：位移用頁首高度變數，矮畫面只黏欄名；�
   assert.doesNotMatch(src('main.js') + src('stickylist.js'), /--nav-h['"]?, ?['"]?\d/, '頁首高度是量的，不寫死');
 });
 
-test('頁首六張步驟卡：同高、狀態最多兩行、完整文字在 title；兩組之間一條淡分隔線，換列時藏起來', () => {
+test('頁首六張步驟卡：同高、狀態最多兩行、完整文字在 title；兩組之間一條淡分隔線，太窄時藏起來', () => {
   const out = String(flowNav(flowStatus(demoData()), 'leave', { leave: '缺曠檔匯入到 12/2' }));
-  assert.match(out, /<\/div><\/div><span class="flow-div" aria-hidden="true"><\/span><div class="flow-group" role="group" aria-label="每週例行">/);
-  assert.match(out, /<span class="lbl">一次準備（第 1～3 步）<\/span>[\s\S]*<span class="lbl">每週例行（第 4～6 步）<\/span>/, '兩組組名照舊，各自對齊自己那組');
+  assert.match(out, /<\/div><span class="flow-div" aria-hidden="true"><\/span><div class="flow-group" role="group" aria-label="每週例行">/);
+  assert.match(out, /aria-label="一次準備"[\s\S]*aria-label="每週例行"/);
   const cards = [...out.matchAll(/<a [^>]*class="st[^"]*"[^>]*title="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
   assert.equal(cards.length, 6);
   for (const [, title, body] of cards) {
@@ -90,8 +90,8 @@ test('頁首六張步驟卡：同高、狀態最多兩行、完整文字在 titl
   assert.match(css, /\.st \{ flex: 1 1 0; min-width: 0; box-sizing: border-box; height: var\(--st-h\); display: grid;/);
   assert.match(css, /:root \{ --st-h: calc\(var\(--lh-base\) \+ 2 \* var\(--lh-xs\) \+ 2 \* var\(--sp-sm\)\); \}/);
   assert.match(css, /\.st small\.st-sum \{[^}]*-webkit-line-clamp: 2;/);
-  assert.match(css, /\.flow-div \{ flex: none; width: 1px; align-self: flex-end; height: var\(--st-h\); background: var\(--line\); \}/);
-  assert.match(css, /@container flow \(max-width: 900px\) \{ \.flow-div \{ display: none; \} \.flow-group \{ flex-basis: 100%; \} \}/);
+  assert.match(css, /\.flow-div \{ flex: none; width: 1px; background: var\(--line\); \}/);
+  assert.match(css, /@container flow \(max-width: 820px\) \{[\s\S]*?\.flow-div \{ display: none; \}/);
 });
 
 test('用詞：行事曆只用「不上課／照常上課」，分母一律「應出席節數」；學生缺課那側的「計入」不動', () => {

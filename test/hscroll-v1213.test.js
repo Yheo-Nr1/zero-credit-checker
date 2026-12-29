@@ -9,9 +9,9 @@ const sticky = read('../app/stickylist.js');
 
 test('v1.21.3 寬表格：拿掉左右切換按鈕，改用一條水平捲軸，黏在視窗底部', () => {
   assert.doesNotMatch(css + wide, /scroll-hint/, '‹ › 按鈕整個拿掉');
-  assert.match(css, /\.hbar \{[^}]*position: sticky; bottom: var\(--foot-h, 0px\);[^}]*overflow-x: auto;/);
+  assert.match(css, /\.hbar \{[^}]*position: sticky; bottom: 0;[^}]*overflow-x: auto;/);
   assert.match(wide, /className = 'hbar no-print'/);
-  assert.match(sticky, /--foot-h/, '有「上一步／下一步」列的頁面，捲軸黏在它上面，不被蓋住');
+  assert.doesNotMatch(css + sticky, /stepbar|--foot-h/, '頁底列已併進導覽列（2026-12-30）');
 });
 
 test('v1.21.3 寬表格：表格包裝不當捲動容器，欄名才固定得住；每張表的欄名都固定', () => {

@@ -13,9 +13,6 @@ const px = (el) => (el ? el.getBoundingClientRect().height : 0);
 export function measureSticky(root, doc = globalThis.document) {
   if (!doc || !root) return;
   doc.documentElement.style.setProperty('--nav-h', `${px(doc.querySelector('.nav'))}px`);
-  // 底部的「上一步／下一步」列是 sticky：水平捲軸黏在它上面，不被蓋住
-  const foot = doc.querySelector('#app > .stepbar');
-  doc.documentElement.style.setProperty('--foot-h', `${foot && getComputedStyle(foot).position === 'sticky' ? px(foot) : 0}px`);
   for (const list of root.querySelectorAll('.sticky-list')) list.style.setProperty('--sl-title-h', `${px(list.querySelector(':scope > .card-head'))}px`);
   // 每張表：多列欄名依序往下疊（--th-y），月份列接在整個欄名下方（--sl-thead-h）
   for (const t of root.querySelectorAll('.scroll > table')) {
@@ -40,7 +37,7 @@ export function watchSticky(getRoot) {
     const ro = new ResizeObserver(again);
     const hook = () => {
       const root = getRoot();
-      const els = [document.querySelector('.nav'), document.querySelector('#app > .stepbar'), ...(root ? root.querySelectorAll('.sticky-list > .card-head, .scroll > table > thead') : [])];
+      const els = [document.querySelector('.nav'), ...(root ? root.querySelectorAll('.sticky-list > .card-head, .scroll > table > thead') : [])];
       for (const el of els) if (el && !el.dataset.ro) { el.dataset.ro = '1'; ro.observe(el); }
     };
     hook();
