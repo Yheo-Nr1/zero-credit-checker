@@ -20,9 +20,11 @@ test('待確認的每一列可以點開看當天小課表，標出移走、移�
   assert.match(s.out(), new RegExp(`data-action="mv-day" data-value="${s.key}" aria-expanded="false"`));
   s.app.ui.mvDay = s.key;
   const out = s.out();
-  assert.match(out, /<th>套用前<\/th><th>套用後<\/th>/);
-  assert.match(out, /class="slot-out"[\s\S]*（移走）/);
-  assert.match(out, /class="slot-in"[\s\S]*（移入）/);
+  // 一天一張橫向表：列是套用前／套用後，欄是節次；有變的格子標色，上面逐節寫「誰 → 誰」
+  assert.match(out, /<th scope="row">套用前<\/th>[\s\S]*<th scope="row">套用後<\/th>/);
+  assert.match(out, /class="day-diff"/);
+  assert.match(out, /<ul class="day-changes">[\s\S]* → <b>/);
+  assert.doesNotMatch(out, /（移走）|（移入）/);
 });
 
 test('有兩版以上課表時可以「換一版課表比對」，列出各版那一節的科目', () => {

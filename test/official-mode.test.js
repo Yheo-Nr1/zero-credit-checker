@@ -100,13 +100,10 @@ test('改扣除勾選，各頁說明跟著變', () => {
   assert.ok(subject.includes('到校都算（不上課：假日）'), subject.match(/到校都算（[^）]*）/)?.[0]);
   assert.ok(!subject.includes('扣考試'));
   s.app.ui.setTab = 'rules';
-  // 設計稿 P09：兩種算法並排卡片，照目前勾選列 ✓／—
+  // 兩種算法並排卡片，寫出公式，扣除項目照目前勾選逐項列（使用者 2026-12-29）
   const set = String(settingsView(s.app, s.cls, s.result));
   const card = set.slice(set.indexOf('<b>到校都算</b>'), set.indexOf('</label>', set.indexOf('<b>到校都算</b>')));
-  assert.match(card, /✓ 假日/);
-  assert.match(card, /— 考試/);
-  assert.match(card, /— 休業式/);   // 休業式上午照常上課
-  assert.match(card, /<span class="sr-only">不上課：假日<\/span>/);
+  assert.match(card, /應出席節數 ＝ 學分 × 週數 − 假日<\/span>/);   // 休業式上午照常上課，不列
 });
 
 test('預警單：預設用正式算法；用別的算法標「參考試算」', () => {

@@ -1,7 +1,7 @@
 // 待處理事項的唯一資料來源（2026-12-27 通案規則 8、9 與開修裁示）：
 // 依根因分組（同一張調課單／同一條換課鏈、同一處驗算不一致、同一個活動、同一科），檢核結果頁只放一行摘要，
 // 待處理頁是唯一的處理畫面。兩頁都從這裡讀，不各自判斷。
-import { noticeKey, isMoveProblem } from '../src/move-notices.js';
+import { noticeKey, isMoveProblem, subjectWord } from '../src/move-notices.js';
 import { sheetLabel } from '../src/schedule.js';
 import { LEAVE_TYPES } from '../src/index.js';
 import { MARK_TYPES, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
@@ -23,11 +23,12 @@ const short = (date, period) => `${fmtDate(date)} ${periodLabel(period)}`;
  * 一張單有 n 處要核對（規則 35）：第二行列出各處的日期節次（超過 3 處寫「等 n 處」），
  * 展開的每一行拿掉標題已有的單號，不重複寫。
  */
-function slipDetail(list, sheetNames) {
+function slipDetail(list, sheetNames, subjectOf = () => '') {
   const strip = (t) => sheetNames.reduce((x, name) => x.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(調課單)?：`), ''), t);
   const lines = [...new Set(list.map((f) => strip(f.text)))];
   const at = (f) => (f.anomaly?.date ? [f.anomaly.date, f.anomaly.period] : f.pending?.from?.date ? [f.pending.from.date, f.pending.from.period] : null);
-  const places = [...new Set(list.map(at).filter(Boolean).sort((a, b) => `${a[0]}#${a[1]}`.localeCompare(`${b[0]}#${b[1]}`)).map(([d, p]) => short(d, p)))];
+  const named = (f) => { const [d, p] = at(f); const s = subjectWord(subjectOf(f)); return [d, p, `${short(d, p)}${s ? ` ${s}` : ''}`]; };
+  const places = [...new Set(list.filter(at).map(named).sort((a, b) => `${a[0]}#${a[1]}`.localeCompare(`${b[0]}#${b[1]}`)).map((x) => x[2]))];
   const detail = places.length > 1 ? `${places.slice(0, 3).join('、')}${places.length > 3 ? ` 等 ${places.length} 處` : ''}` : lines[0];
   return { detail, lines };
 }
@@ -106,7 +107,8 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
   const sheetsOf = (ids) => [...new Set(ids.map((i) => byId.get(i)).filter(Boolean).map(sheetOf))];
   const push = (ids, fact) => { const sheets = sheetsOf(ids); if (!sheets.length) return false; union(sheets); facts.push({ sheets, moveIds: ids.filter((i) => byId.has(i)), ...fact }); return true; };
 
-  for (const m of moves.filter((x) => x.pending)) push([m.id], { text: m.pendingReason ? readableDates(m.pendingReason) : `${short(m.from?.date, m.from?.period)} → ${short(m.to?.date, m.to?.period)} 待確認`, pending: m, noticeKey: noticeKey({ classId: cls.id, code: 'move_pending', moveId: m.id, date: m.from?.date, period: m.from?.period }) });
+  const withSubject = (s) => (s ? ` ${subjectWord(s)}` : '');
+  for (const m of moves.filter((x) => x.pending)) push([m.id], { text: m.pendingReason ? readableDates(m.pendingReason) : `${short(m.from?.date, m.from?.period)}${withSubject(m.subject)} → ${short(m.to?.date, m.to?.period)} 待確認`, pending: m, noticeKey: noticeKey({ classId: cls.id, code: 'move_pending', moveId: m.id, date: m.from?.date, period: m.from?.period }) });
   const touched = new Set();   // 調課動到的節次 → 缺曠登記對不上時併到那張單
   const slotMoves = new Map();
   for (const m of result.moveLog ?? []) for (const x of [m.from, m.to]) if (x?.date && byId.has(m.id)) { const k = slotKey(x.date, x.period); slotMoves.set(k, [...(slotMoves.get(k) ?? []), m.id]); }
@@ -130,12 +132,14 @@ function classIssues(app, cls, result, { prefix = '' } = {}) {
     const issued = first?.issuedDate ? `${fmtDate(first.issuedDate)} 發的` : '';
     const item = make('slip', root, {
       title: `${issued}調課單${sheetNames.length ? ` ${sheetNames.join('、')}` : ''}：${pending.length ? `整張待確認（${pending.length} 筆還沒套用）` : `有 ${list.length} 處要核對`}`,
-      ...slipDetail(list, sheetNames), moveIds: ids, noticeKeys: keys,
+      ...slipDetail(list, sheetNames, (f) => { const m = byId.get(f.moveIds[0]); return (result.moveLog ?? []).find((x) => x.id === m?.id)?.resolvedSubject || m?.subject || ''; }), moveIds: ids, noticeKeys: keys,
       href: `#/moves?move=${ids.map(encodeURIComponent).join(',')}`,
     });
-    item.acks = list.filter((f) => f.anomaly && !(f.anomaly.severity === 'error' && !isMoveProblem(f.anomaly))).map((f) => f.anomaly);
+    // 可解除的每一件：記下牽到哪幾筆調課，讓畫面逐筆解除
+    item.ackFacts = list.filter((f) => f.anomaly && !(f.anomaly.severity === 'error' && !isMoveProblem(f.anomaly))).map((f) => ({ anomaly: f.anomaly, moveIds: f.moveIds, text: f.text }));
+    item.acks = item.ackFacts.map((f) => f.anomaly);
     if (pending.length) item.actions.push({ label: '整張確認套用', action: 'move-confirm', data: { ck: real.classKey, id: pending[0].pending.id }, primary: true }, { label: '整張不套用', action: 'issue-move-cancel', data: { ck: real.classKey, ids: pending.map((f) => f.pending.id).join(',') } });
-    else if (item.acks.length) item.actions.push({ label: '核對過了，解除提示', action: 'issue-ack', data: { id: item.id }, primary: true });
+    else if (item.acks.length) item.actions.push({ label: '全部解除提示', action: 'issue-ack', data: { id: item.id }, primary: true });
     // 影響到誰：區間判定、受影響科目的提示
     const mine = new Set(keys);
     for (const st of students) for (const sr of st.subjects) {

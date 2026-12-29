@@ -46,10 +46,10 @@ test('需要上下捲動多頁的清單都標 sticky-list：學生頁兩張、�
   const has = (file, re) => assert.match(src(file), re, file);
   has('views/student.js', /class="card stu-judge sticky-list"/);
   has('views/student.js', /class="card main sticky-list">\s*<div class="card-head"><h2>請假紀錄/);
-  has('views/student.js', /<tr class="month-row"><td colspan="6"/);
+  has('views/student.js', /<tr class="month-row"><td colspan="\$\{cols\}"/);
   has('views/leave.js', /class="card flush leave-card sticky-list"/);
   has('views/attendance.js', /<section class="card sticky-list">\s*<div class="card-head"><span class="small muted">0 學分檢核對象/);
-  has('views/attendance.js', /withMonthRows\(details/);
+  has('views/attendance.js', /dayGrid\(\{\s*days: groupByDay\(details\)/);
   has('views/moves.js', /<section class="card sticky-list">\s*<div class="card-head"><h2 class="title-bar">調課紀錄/);
   has('views/moves.js', /withMonthRows\(list, \(\[, g\]\) => issuedDateOf/);
   has('views/overview.js', /class="card ov-matrix sticky-list"/);

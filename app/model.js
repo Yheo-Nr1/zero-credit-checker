@@ -262,7 +262,7 @@ export function normalizeData(d) {
   out.classes = v3.classes.map((c) => {
     const x = { ...newClass(c.name), ...c };
     if (!x.classKey) x.classKey = classKeyOf(x.name);
-    if (!SCOPES[x.scope]) x.scope = 'class';
+    x.scope = 'class';   // 2026-12-30：不再挑檢核班級，有名單的班全部檢核
     return x;
   });
   const note = {};
@@ -432,14 +432,8 @@ export function marksOf(data, cls) {
   };
 }
 
-/** 被檢核的學生：整班＝名單上全部（含之後新增的）；挑學生＝trackedStudentIds；不檢核＝無 */
+/** 被檢核的學生：名單上全部（使用者 2026-12-30：有多少資料就檢核多少，不再挑班、挑學生） */
 export function trackedStudents(cls) {
-  const scope = cls?.scope ?? 'class';
-  if (scope === 'none') return [];
-  if (scope === 'students') {
-    const ids = new Set(cls.trackedStudentIds ?? []);
-    return (cls.students ?? []).filter((s) => ids.has(s.id));
-  }
   return cls?.students ?? [];
 }
 

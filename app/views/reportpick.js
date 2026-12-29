@@ -21,9 +21,14 @@ export function pickedSections(app) {
 
 const SCOPE_TITLE = { subject: '本科證據報告', student: '本生各科證據報告', flagged: '已達 1/3 科目的證據報告' };
 
-export function reportPickView(app) {
+/** 目前勾選的科目（p.off＝取消勾選的科目） */
+export const pickedSubjects = (pick, subjects) => subjects.filter((s) => !(pick?.off ?? []).includes(s));
+
+/** @param subjects 這次可以挑的科目（單一科目的匯出不用挑，給空陣列） */
+export function reportPickView(app, subjects = []) {
   const p = app.ui.pick;
   if (!p) return '';
+  const chosen = pickedSubjects(p, subjects);
   const custom = app.ui.pickMode === 'custom';
   const on = new Set(customSections(app.data));
   const full = !custom || on.size === REPORT_SECTIONS.length;
@@ -38,6 +43,10 @@ export function reportPickView(app) {
           <button data-action="pick-mode" data-value="custom" aria-pressed="${custom}">自選</button>
         </div></div>
       <p class="small muted">依「${modeLabel(officialOf(app.data))}」（正式）。要改算法，到「設定」。</p>
+      ${subjects.length ? html`<h4 class="pick-h">科目</h4>
+        <div class="pick-row">${pickToggle('pick-subj-all', chosen.length, subjects.length, { unit: '科', what: '要匯出的科目' })}</div>
+        <div class="pick-subjects">${subjects.map((s) => html`<label class="pick-item"><input type="checkbox" data-action="pick-subj" data-key="${s}" ${chosen.includes(s) ? 'checked' : ''}>${s}</label>`)}</div>
+        <h4 class="pick-h">報告項目</h4>` : ''}
       ${custom ? html`<div class="pick-list">
           <label class="pick-item fixed"><input type="checkbox" checked disabled>基本資料<span class="pill info pick-tag">一定包含</span></label>
           ${REPORT_SECTIONS.map((x) => html`<label class="pick-item"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${on.has(x.key) ? 'checked' : ''}>${x.label}</label>`)}
@@ -49,7 +58,7 @@ export function reportPickView(app) {
         <label class="check"><input type="checkbox" data-action="pick-format" data-key="pickWord" ${word ? 'checked' : ''}>Word</label>
         <label class="check"><input type="checkbox" data-action="pick-format" data-key="pickExcel" ${excel ? 'checked' : ''}>Excel</label></span></div>
       <div class="pick-row"><button class="btn" data-action="pick-close">取消</button>
-        <button class="btn primary" data-action="pick-download" ${word || excel ? '' : 'disabled'}>下載${full ? '完整版' : '選擇版'}</button></div>
+        <button class="btn primary" data-action="pick-download" ${(word || excel) && (!subjects.length || chosen.length) ? '' : 'disabled'}>下載${full ? '完整版' : '選擇版'}${subjects.length && chosen.length < subjects.length ? `（${chosen.length} 科）` : ''}</button></div>
     </section>
   </div>`;
 }

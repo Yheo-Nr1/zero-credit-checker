@@ -4,6 +4,9 @@
 import { html, raw } from '../ui.js';
 import { issueStep } from '../issues.js';
 import { sheetEvidence } from './sheetview.js';
+import { pickToggle } from '../pickall.js';
+import { fmtDate, periodLabel } from '../ui.js';
+import { subjectWord } from '../../src/move-notices.js';
 
 export const PAGE_SIZE = 5;
 const KINDS = [['pending', '待確認', 'danger'], ['conflict', '同節多課', 'danger'], ['check', '要核對', 'warn']];
@@ -43,12 +46,33 @@ function body(app, d, renderRow) {
   const { item, kind } = d;
   const fix = d.rows.filter((r) => r.m.pending || r.state === 'conflict');
   const lines = [...new Set(item.lines ?? [])];
-  const why = kind === 'check' ? (lines.length ? lines : [item.detail].filter(Boolean)) : [];
-  return html`${why.map((l) => html`<p class="small">${l}</p>`)}
+  const perMove = kind === 'check' ? ackRows(app, d) : '';
+  const why = kind === 'check' && !perMove ? (lines.length ? lines : [item.detail].filter(Boolean)) : [];
+  return html`${why.map((l) => html`<p class="small">${l}</p>`)}${perMove}
     ${fix.length ? html`<ul class="pend-items">${fix.map(renderRow)}</ul>` : ''}
     ${item.moveIds?.length ? sheetEvidence(app, item, false) : ''}
     <div class="actions no-print">${item.actions.map(action)}
       ${item.moveIds?.length ? html`<a class="btn sm" href="#/moves?move=${item.moveIds.map(encodeURIComponent).join(',')}">在調課紀錄看這${item.moveIds.length > 1 ? '幾' : '一'}筆</a>` : item.href && !item.href.startsWith('#/moves') ? html`<a class="btn sm" href="${item.href}">前往處理</a>` : ''}</div>`;
+}
+
+/** 要核對的逐筆列：單筆解除、勾幾筆解除，下面那顆是全部解除 */
+function ackRows(app, d) {
+  const { item } = d;
+  const facts = item.ackFacts ?? [];
+  const rows = d.rows.filter((r) => facts.some((f) => f.moveIds.includes(r.m.id)));
+  if (!rows.length) return '';
+  const picked = new Set(app.ui.ackPick ?? []);
+  const keyOf = (r) => `${item.id}|${r.m.id}`;
+  const n = rows.filter((r) => picked.has(keyOf(r))).length;
+  return html`<div class="toolbar no-print">${pickToggle('ack-pick-all', n, rows.length, { unit: '筆', what: '要解除提示的調課', data: { keys: rows.map(keyOf).join('\n') } })}</div>
+    <ul class="ack-rows">${rows.map((r) => {
+      const subject = subjectWord(r.log?.resolvedSubject || r.m.subject);
+      return html`<li>
+        <label class="check"><input type="checkbox" data-action="ack-pick" data-key="${keyOf(r)}" ${picked.has(keyOf(r)) ? 'checked' : ''}><b>${fmtDate(r.m.from?.date)} ${periodLabel(r.m.from?.period)}${subject ? ` ${subject}` : ''} → ${fmtDate(r.m.to?.date)} ${periodLabel(r.m.to?.period)}</b></label>
+        <div class="small">${facts.filter((f) => f.moveIds.includes(r.m.id)).map((f) => html`<div>${f.text}</div>`)}</div>
+        <button type="button" class="btn sm no-print" data-action="issue-ack" data-id="${item.id}" data-moves="${r.m.id}">解除這筆</button></li>`;
+    })}</ul>
+    <div class="actions no-print"><button type="button" class="btn sm" data-action="issue-ack" data-id="${item.id}" data-moves="${rows.filter((r) => picked.has(keyOf(r))).map((r) => r.m.id).join(',')}" ${n ? '' : raw('disabled')}>解除勾選的 ${n} 筆</button></div>`;
 }
 
 const cap = (key, value, label, n, pressed) => html`<button type="button" class="cap" aria-pressed="${pressed}" data-action="ui" data-key="${key}" data-value="${value}">${label} ${n}</button>`;

@@ -6,10 +6,11 @@ import { analysisOf, matchStudents, classesOfFile, mergedAttendance } from './at
 import { overlayOf } from './roll.js';
 
 export const WIPE_KINDS = Object.freeze({
+  // 列序照步驟：班級與學生（名冊另列）、課表、行事曆、調課單、缺曠（使用者 2026-12-29）
+  timetable: { name: '課表', manual: '' },
   calendar: { name: '行事曆', manual: '手動新增的行事曆項目' },
   moves: { name: '調課單', manual: '手動登記的調課' },
-  timetable: { name: '課表', manual: '' },
-  attendance: { name: '缺曠記錄', manual: '登記的請假與週課表補登' },
+  attendance: { name: '缺曠紀錄', manual: '登記的請假與週課表補登' },
 });
 
 const isManualMove = (m) => m.sheetId === '人工' || m.source === '人工登記';

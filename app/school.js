@@ -10,9 +10,7 @@ import { semesterSrcAfterImport, syncFixed } from './fixed.js';
 
 /** 課表匯入預覽的「檢核」欄預設：已在檢核的班級勾；尚無任何班級時全不勾（2026-12-11 調度員決定） */
 export function defaultTimetableChoice(data, tt) {
-  // 第 1 項：預設全校；只有使用者在進階設定設為「不檢核」的班不勾
-  const off = new Set(data.classes.filter((c) => c.scope === 'none' && !trackedStudents(c).length).map((c) => c.classKey));
-  return tt.classes.map((c) => c.classKey).filter((k) => !off.has(k));
+  return tt.classes.map((c) => c.classKey);   // 課表裡的班全部建立班級資料
 }
 
 const sameCells = (a, b) => JSON.stringify(a.cells ?? {}) === JSON.stringify(b.cells ?? {});

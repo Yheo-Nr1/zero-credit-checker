@@ -93,13 +93,13 @@ export function moreMenu(items, label = '其他方式') {
  * 步驟頁頁首：actions 放這一步最該做的事（主要按鈕）；more 是其他做法。
  * 第 13 項（通案）：會做事的功能一律是看得到的按鈕，不收進下拉選單；次要做法用 ghost 樣式排在主要按鈕後面。
  */
-export function stepHead(key, title, desc, actions = '', more = []) {
+export function stepHead(key, title, desc, actions = '', more = [], danger = '') {
   const extra = [...more, FOLDER_STEPS.has(key) ? folderButton() : ''].filter(Boolean);
   const menu = extra.length ? html`<span class="head-more">${extra}</span>` : '';
   // 說明文字三層（使用者 2026-12-28 定案的設計稿）：標題下一句話；完成條件變成狀態列（main 畫在 page-head 後面）；細節規則在「這頁怎麼用」
   return html`<div class="page-head" ${key ? raw(`data-step="${key}"`) : ''}>
     <div class="ph-main"><h1>${title}</h1>${desc ? html`<p class="sub">${desc}</p>` : ''}</div>
-    <div class="actions no-print">${actions}${menu}${helpButton(key ?? 'settings')}</div>
+    <div class="actions no-print">${actions}${menu}${helpButton(key ?? 'settings')}${danger}</div>
   </div>`;
 }
 
@@ -125,7 +125,8 @@ export function statusBar(flow, key, pageWarn = '') {
   if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
   const href = fixRoute(s);
   const here = href === s.route;
-  return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${s.summary}</span>${here ? '' : html`<a class="btn sm" href="${href}" data-nav="root">去處理 ${icon('right', 16)}</a>`}</div>`;
+  // 要處理的地方就是本頁：按「查看清單」捲到本頁那份清單（沒有就打開待處理清單）
+  return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${s.summary}</span>${here ? html`<button type="button" class="btn sm no-print" data-action="status-go">查看清單 ↓</button>` : html`<a class="btn sm" href="${href}" data-nav="root">去處理 ${icon('right', 16)}</a>`}</div>`;
 }
 
 /**

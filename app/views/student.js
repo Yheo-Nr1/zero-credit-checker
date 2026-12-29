@@ -4,6 +4,8 @@ import { pickAll } from '../pickall.js';
 import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { leaveCounts, countsText } from '../leavecounts.js';
+import { dayGrid, groupByDay, shortType, DAY_GRID_HINT } from './daygrid.js';
+import { weekIndex } from '../../src/date.js';
 import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, ELECTIVE_REACHED, LEAVE_TYPES, MODES, MODE_SHORT } from '../../src/index.js';
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
@@ -174,7 +176,7 @@ export function studentView(app, cls, result, studentId) {
     <section class="card stu-summary" aria-label="摘要">
       <dl>
         <div><dt>學號</dt><dd>${st.student.studentNo || '—'}</dd></div>
-        <div><dt>事曠累計</dt><dd>${st.leaveAbsentTotal} 節（其中曠課 ${st.absentTotal} 節）${st.absentAlert ? html` <span class="pill danger">曠課已達 ${result.meta.absentAlert} 節</span>` : ''}</dd></div>
+        <div><dt>事假・曠課</dt><dd>事假 ${st.leaveAbsentTotal - st.absentTotal} 節・曠課 ${st.absentTotal} 節・合計 ${st.leaveAbsentTotal} 節${st.absentAlert ? html` <span class="pill danger">曠課已達 ${result.meta.absentAlert} 節</span>` : ''}</dd></div>
         ${arow ? html`<div class="wide"><dt>各假別節數</dt><dd>${countsText(leaveCounts({ row: att.students.find((r) => r.student.id === studentId), student: st.student, cls }))}</dd></div>
         <div class="wide"><dt>第 1～7 節曠事缺</dt><dd>${pend ? html`<b class="st-danger">✕ 無法確定</b>` : html`${arow.counted} 節${arow.counted ? html`<span class="small">（${splitText(countTypes((arow.records ?? []).filter((x) => x.counted)), true)}）</span>` : ''}${row ? html` <span class="pill ok">✓ 驗算通過</span>` : ''}`}</dd></div>
         ${pend ? '' : html`<div class="sub-row"><dt>列入各科</dt><dd>${listed} 節</dd></div>
@@ -206,7 +208,7 @@ export function studentView(app, cls, result, studentId) {
       <div class="card main sticky-list">
         <div class="card-head"><h2>請假紀錄（${absences.length}）</h2><a class="btn primary no-print" href="#/roll?class=${encodeURIComponent(cls.id)}&student=${encodeURIComponent(studentId)}">新增請假</a></div>
         <p class="small muted">計入 1/3 的假別：曠課、事假、缺。「新增請假」會打開週課表補登，已選好${seatName(st.student)}、停在最近一週。</p>
-        ${absences.length ? leaveList(app, studentId, absences) : html`<div class="empty-state">還沒有請假紀錄。</div>`}
+        ${absences.length ? leaveList(app, studentId, absences, result) : html`<div class="empty-state">還沒有請假紀錄。</div>`}
       </div>
     </section>` : ''}
   </div>`;
@@ -214,8 +216,8 @@ export function studentView(app, cls, result, studentId) {
 
 const typeOf = (a) => a.typeLabel ?? a.type;
 
-/** 請假紀錄：按月分段可收合，可依科目、假別篩選。收合的月份只在畫面上藏起來，列印時全部印出 */
-function leaveList(app, studentId, absences) {
+/** 請假紀錄：一天一行、按月分段可收合，可依科目、假別篩選。收合的部分只在畫面上藏起來，列印時全部印出 */
+function leaveList(app, studentId, absences, result) {
   const uniq = (f) => [...new Set(absences.map(f))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const subjects = uniq((a) => a.subject ?? '—');
   const types = uniq(typeOf);
@@ -229,11 +231,36 @@ function leaveList(app, studentId, absences) {
       ${select('absSubject', '科目', subjects, subject)}${select('absKind', '假別', types, type)}
       <span class="small muted">顯示 ${rows.length}／${absences.length} 筆</span>
     </div>
-    ${rows.length ? html`<div class="scroll"><table class="t stack abs-list">
-          <thead><tr><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>計入 1/3</th><th class="no-print"></th></tr></thead>
-          ${months.map((m, i) => { const list = rows.filter((a) => a.date.startsWith(m)); const open = isOpen(m, i); return html`<tbody class="abs-month"><tr class="month-row"><td colspan="6" class="td-full"><button class="month-toggle" data-action="abs-month" data-key="${studentId}|${m}" data-value="${open ? '' : '1'}" aria-expanded="${open}"><span class="no-print">${open ? '▾' : '▸'} </span>${Number(m.slice(5))} 月・${list.length} 筆</button></td></tr></tbody>
-          <tbody class="${open ? '' : 'collapsed'}">${list.map((a) => leaveRow(app, studentId, a))}</tbody>`; })}
-        </table></div>` : html`<div class="empty-state">沒有符合篩選的紀錄。</div>`}`;
+    ${rows.length ? leaveGrid(app, studentId, rows, { months, isOpen, result }) : html`<div class="empty-state">沒有符合篩選的紀錄。</div>`}`;
+}
+
+/** 「前往這一筆」指到的紀錄：日期（＋節次）相同 */
+const isFocus = (app, date, list) => {
+  const [d, period] = String(app.ui.stuAt ?? '').split('_');
+  return date === d && (period === undefined || list.some((a) => String(a.period) === period));
+};
+
+function leaveGrid(app, studentId, rows, { months, isOpen, result }) {
+  const sch = result?.schedule;
+  const open = new Set(months.filter((m, i) => isOpen(m, i)));
+  const dayKey = (day) => `${studentId}|${day.date}`;
+  const expanded = (day) => app.ui.absDayOpen === dayKey(day);
+  const counted = (a) => a.status === 'counted' && !!a.counted?.[officialOf(app.data)];
+  const days = groupByDay(rows);
+  return html`<p class="small muted">${DAY_GRID_HINT} 按「明細」看科目、改重大變故或刪除。</p>${dayGrid({
+    days,
+    cell: (a) => ({ text: shortType(a.type, typeOf(a)), counted: counted(a), title: `第 ${a.period} 節 ${a.subject ?? ''} ${typeOf(a)}`.trim() }),
+    week: (day) => (sch ? sch.info.get(day.date)?.week ?? weekIndex(day.date, sch.weekOneMonday) : ''),
+    notes: (day) => [...new Set(day.list.flatMap((a) => [a.majorEvent ? '重大變故' : '', a.status === 'counted' && missingNote(a) ? missingNote(a) : '', eventNote(a),
+      counted(a) ? '' : `第 ${a.period} 節不計入`]))],
+    head: (day) => html` <button type="button" class="btn ghost sm no-print" data-action="abs-day" data-key="${dayKey(day)}" aria-expanded="${expanded(day)}">明細 ${expanded(day) ? '▾' : '▸'}</button>${isFocus(app, day.date, day.list) ? html` <span class="pill info no-print">● 你剛才點選要看的紀錄</span>` : ''}`,
+    rowAttrs: (day) => {
+      const cls = [isFocus(app, day.date, day.list) ? 'row-focus' : '', open.has(day.date.slice(0, 7)) ? '' : 'collapsed-row'].filter(Boolean).join(' ');
+      return raw(`class="${cls}"${isFocus(app, day.date, day.list) ? ' tabindex="-1"' : ''}`);
+    },
+    monthRow: (m, cols) => { const n = rows.filter((a) => a.date.startsWith(m)).length; const on = open.has(m); return html`<tr class="month-row"><td colspan="${cols}" class="l"><button class="month-toggle" data-action="abs-month" data-key="${studentId}|${m}" data-value="${on ? '' : '1'}" aria-expanded="${on}"><span class="no-print">${on ? '▾' : '▸'} </span>${Number(m.slice(5))} 月・${n} 筆</button></td></tr>`; },
+    after: (day, cols) => html`<tr class="day-detail ${expanded(day) && open.has(day.date.slice(0, 7)) ? '' : 'day-closed'}"><td colspan="${cols}" class="l"><table class="t stack day-sub"><thead><tr><th>節次</th><th>科目</th><th>假別</th><th>計入 1/3</th><th class="no-print"></th></tr></thead><tbody>${day.list.map((a) => leaveRow(app, studentId, a))}</tbody></table></td></tr>`,
+  })}`;
 }
 
 /** 第 5 項：這一節在行事曆上是活動、考試或假日，只註記，算不算照節次規則（狀態欄已寫） */
@@ -250,11 +277,8 @@ function countedCell(app, a) {
 }
 
 function leaveRow(app, studentId, a) {
-  // 「前往這一筆」指到的紀錄：日期（＋節次）相同
-  const [date, period] = String(app.ui.stuAt ?? '').split('_');
-  const at = a.date === date && (period === undefined || String(a.period) === period);
-  return html`<tr ${at ? raw('class="row-focus" tabindex="-1"') : ''}>
-            <td class="td-head">${fmtDate(a.date)}${at ? html` <span class="pill info no-print">● 前往的這一筆</span>` : ''}</td><td>${periodLabel(a.period)}</td><td>${a.subject ?? '—'}</td>
+  return html`<tr>
+            <td class="td-head">${periodLabel(a.period)}</td><td>${a.subject ?? '—'}</td>
             <td>${a.typeLabel ?? a.type}${a.majorEvent ? html` <span class="badge v-safe">重大變故</span>` : ''}${a.status === 'counted' && missingNote(a) ? html`<div class="small muted">${missingNote(a)}</div>` : ''}${eventNote(a) ? html`<div class="small muted">${eventNote(a)}</div>` : ''}</td>
             <td class="small td-end" data-label="計入">${countedCell(app, a)}</td>
             <td class="no-print td-full">${a.source === '缺曠匯入' || a.source === '週課表補登' ? html`<div class="actions">${a.source === '週課表補登' ? html`<a class="small" href="#/roll?class=${encodeURIComponent(app.data.currentClassId ?? '')}&student=${encodeURIComponent(studentId)}">在週課表修改 ›</a>` : html`<span class="small muted">來自缺曠檔</span>`}

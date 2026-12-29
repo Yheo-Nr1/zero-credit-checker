@@ -184,7 +184,7 @@ test('缺曠儀表板、清單的節數和補登一致，不重複計', () => {
   assert.doesNotMatch(list, /全部缺曠/);
   const tr = list.slice(list.indexOf('林一帆</a>')).split('</tr>')[0];
   const nums = [...tr.matchAll(/<td class="num[^"]*"[^>]*>(\d+)<\/td>/g)].map((m) => Number(m[1]));
-  assert.deepEqual(nums, [1, 1, 2], '曠課、事假、計入 1/3');
+  assert.deepEqual(nums, [1, 1, 0, 0, 0, 0, 0, 0, 0, 2], '固定九種假別（0 也列）、計入 1/3');
 });
 
 test('只有補登的班：儀表板算有資料，判定前檢查不再說沒有缺曠資料', () => {

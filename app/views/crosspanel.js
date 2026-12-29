@@ -49,8 +49,8 @@ function classes(list, off = []) {
       <span class="dash-stu-head"><b>${c.name}</b><span class="small muted">${x.n} 人</span></span>
       ${c.hasData ? html`<span class="dash-pills"><span class="pill ${x.reached ? 'danger' : 'ok'}">✕ 已達 ${x.reached}</span><span class="pill warn">! 預警 ${x.near}</span>${x.remind ? html`<span class="pill info">提醒 ${x.remind}</span>` : ''}</span>` : html`<span class="small muted">沒有缺曠資料</span>`}${c.blocked ? html`<span class="small st-warn">! ${c.blocked === '還沒匯入課表' ? c.blocked : '暫定：課表不完整'}</span>` : ''}</a>`;
   })}${off.map((c) => html`<div class="dash-pick dash-off">
-      <span class="dash-stu-head"><b>${c.name}</b><span class="small muted">${c.scope === 'none' ? '不檢核' : '名單是空的'}</span></span>
-      ${c.scope === 'none' ? html`<a class="small" href="#/settings?tab=rules#scope">到進階設定改回整班</a>` : html`<a class="small" href="#/classes">到第 1 步匯入名單</a>`}</div>`)}</div>`;
+      <span class="dash-stu-head"><b>${c.name}</b><span class="small muted">名單是空的</span></span>
+      <a class="small" href="#/classes">到第 1 步匯入名單</a></div>`)}</div>`;
 }
 
 function hits(app, list) {

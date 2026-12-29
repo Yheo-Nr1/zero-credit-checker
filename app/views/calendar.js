@@ -58,7 +58,7 @@ export function calendarView(app, cls, scoped = {}) {
   const ok = !!(sem.startDate && sem.endDate && sem.startDate <= sem.endDate);
   const desc = '設定開學日到休業式，標出放假、考試等不上課的節次。';
   if (!ok && !listEntries(app.data).length && !app.ui.calForm) {
-    return html`<div class="page">${stepHead('calendar', '設定學期與行事曆', desc, wipeButton(app, 'calendar'))}${wipeUndoNote(app, 'calendar')}
+    return html`<div class="page">${stepHead('calendar', '設定學期與行事曆', desc, '', [], wipeButton(app, 'calendar'))}${wipeUndoNote(app, 'calendar')}
       ${choiceCards(
         { title: '匯入學校行事曆', desc: 'Google 日曆匯出的 .ics 檔。開學日、休業式、假日、考試會自動判讀，不確定的標黃讓你確認。', action: fileButton('ics', '匯入行事曆檔…', ICS, true) },
         { title: '手動填寫', desc: '假日與考試之後在「課表」上點格子標示。',

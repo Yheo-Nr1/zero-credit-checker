@@ -11,7 +11,7 @@ import { wipeUndoNote } from './wipe.js';
 import { leavePreviewView } from './importview.js';
 import { attendanceEmpty, attFileButton } from './attendance.js';
 import { scopeTag, scopeLabel } from './scope.js';
-import { leaveCounts, sortTypes, typeLabel } from '../leavecounts.js';
+import { leaveCounts, sortTypes, typeLabel, FIXED_TYPES } from '../leavecounts.js';
 import { compareClassName, dashboardData } from '../dashboard.js';
 
 export function leaveView(app, cls, result, scoped = {}) {
@@ -23,9 +23,10 @@ export function leaveView(app, cls, result, scoped = {}) {
   const emptyShown = !imports.length && !pasteOpen && !hasManual;
   // 第 12、13 項：匯入缺曠、週課表補登、從 Excel 貼上都是看得到的按鈕，不收在下拉裡
   const rollHref = scoped.cross ? '#/roll' : `#/roll?class=${encodeURIComponent(cls?.id ?? '')}`;
-  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>${hasAttendanceToWipe(app.data) ? html`<button type="button" class="btn row-del" data-action="att-wipe-open">${icon('trash', 16)}刪除所有缺曠</button>` : ''}`;
+  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>`;
+  const wipeAll = hasAttendanceToWipe(app.data) ? html`<button type="button" class="btn row-del" data-action="att-wipe-open">${icon('trash', 16)}刪除所有缺曠</button>` : '';
   const undo = app.ui.attUndo;
-  const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠檔，看每位學生計入 1/3 的節數。', classes.length ? acts : '');
+  const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠檔，看每位學生計入 1/3 的節數。', classes.length ? acts : '', [], classes.length ? wipeAll : '');
   if (!classes.length) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步匯入名冊。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   return html`<div class="page">${head}
     ${undo && undo.rev === app.rev ? html`<div class="note info no-print" role="status">● 已刪除全部缺曠紀錄。<button type="button" class="btn sm" data-action="att-wipe-undo">復原</button></div>` : ''}${wipeUndoNote(app, 'attendance')}
@@ -133,7 +134,7 @@ function countedCell(r, v) {
 function leaveTable(app, classes, multi) {
   const rows = leaveRows(app, classes);
   if (!rows.length) return html`<section class="card empty-state">${classes.length > 1 ? '這個範圍' : '這班'}還沒有 0 學分檢核對象。<div class="actions"><a class="btn" href="#/classes">到第 1 步匯入名冊</a></div></section>`;
-  const types = sortTypes(['absent', 'personal', ...rows.flatMap((r) => [...r.counts.keys()])]);
+  const types = sortTypes([...FIXED_TYPES, ...rows.flatMap((r) => [...r.counts.keys()])]);
   const sort = SORTS[app.ui.attSort] || String(app.ui.attSort ?? '').startsWith('t:') ? app.ui.attSort : app.data.settings.defaultSort ?? 'near';
   const dir = app.ui.attDir ?? (sort === 'seat' ? 1 : -1);
   const num = (r, t) => r.counts.get(t) ?? 0;

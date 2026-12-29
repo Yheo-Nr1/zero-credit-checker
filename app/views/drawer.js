@@ -4,6 +4,7 @@ import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { gapSentence } from '../../src/wording.js';
 import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes } from '../ui.js';
+import { groupByDay, shortType } from './daygrid.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
 import { DEFAULT_NEAR, absentAlertOf } from '../../src/constants.js';
 
@@ -32,8 +33,11 @@ const lines = (result, st, subject, mode, variant, doubt) => {
     ${weeks.length ? html`<ul class="dr-weeks">${weeks.map((w) => { const c = crossed(w, third) ? 'third' : crossed(w, warnAt) ? 'quarter' : ''; return html`<li class="${c}">
       <span>第 ${w.week} 週</span><span class="dr-bar"><i style="width:${(w.counted / max * 100).toFixed(0)}%"></i></span><span>${w.counted} 節${w.counted ? `（${splitText(countTypes(w.absences.filter((a) => a.countsTowardThird)))}）` : ''}${c === 'third' ? '　✕ 這週達 1/3' : c === 'quarter' ? `　! 這週達 ${frac(near)}` : ''}</span></li>`; })}</ul>` : html`<p class="small muted">沒有缺課。</p>`}
     <h3>每次缺席</h3>
-    ${absences.length ? html`<div class="scroll"><table class="t"><thead><tr><th scope="col">日期</th><th scope="col">節次</th><th scope="col">假別</th><th scope="col">算不算</th></tr></thead>
-      <tbody>${absences.map((a) => html`<tr><td class="nw">${fmtDate(a.date)}</td><td class="nw">${periodLabel(a.period)}</td><td>${LEAVE_TYPES[a.type] ?? a.typeLabel ?? a.type}</td><td>${a.countsTowardThird ? '算' : '不算'}</td></tr>`)}</tbody></table></div>` : html`<p class="small muted">沒有缺席紀錄。</p>`}
+    ${absences.length ? html`<div class="scroll"><table class="t dr-days"><thead><tr><th scope="col">日期</th><th scope="col">節次・假別</th><th scope="col">算不算</th></tr></thead>
+      <tbody>${groupByDay(absences).map(({ date, list }) => {
+        const n = list.filter((a) => a.countsTowardThird).length;
+        return html`<tr><td class="nw">${fmtDate(date)}</td><td class="l">${list.map((a) => html`<span class="dr-slot ${a.countsTowardThird ? '' : 'nc'}" title="${periodLabel(a.period)} ${LEAVE_TYPES[a.type] ?? a.typeLabel ?? a.type}">${a.period}${shortType(a.type, a.typeLabel ?? a.type)}</span>`)}</td><td class="nw">${n === list.length ? '算' : n === 0 ? '不算' : `算 ${n}・不算 ${list.length - n}`}</td></tr>`;
+      })}</tbody></table></div><p class="small muted">數字是節次；灰底＝不算。</p>` : html`<p class="small muted">沒有缺席紀錄。</p>`}
     <details><summary>不算進應出席節數的節次（${off.length}）：依「${modeLabel(mode)}」</summary>
       <ul class="small">${off.map((x) => html`<li>${fmtDate(x.date)} ${periodLabel(x.period)}：${(x.deductions ?? []).map((d) => d.label || d.type).join('、') || '不列入'}</li>`)}</ul></details>`;
 };
@@ -51,22 +55,12 @@ const subjectChip = (sr, mode, variant) => {
   };
 };
 
-/** 科目列：‹ 目前科目 ▾ ›；中間鈕點開才列出全部（只寫科目名），選了就收合 */
-const subjectRow = (st, tabs, subject, open, mode, variant) => {
-  const find = (name) => st.subjects.find((x) => x.subject === name);
-  const at = tabs.indexOf(subject);
-  const step = (n) => tabs[(at + n + tabs.length) % tabs.length];
-  const pick = (name, focus) => html`data-action="drawer" data-student="${st.student.id}" data-subject="${name}" data-focus="${focus}"`;
-  const now = subjectChip(find(subject), mode, variant);
-  return html`<div role="group" aria-label="科目">
-      <div class="dr-sel">
-        <button type="button" id="dr-prev" class="cap" ${pick(step(-1), 'dr-prev')} aria-label="上一科">‹</button>
-        <button type="button" id="dr-cur" class="cap ${now.tone}" data-action="drawer-menu" aria-expanded="${!!open}" aria-label="選科目，目前 ${now.spoken}">${now.mark}${subject}　${now.count}　▾</button>
-        <button type="button" id="dr-next" class="cap" ${pick(step(1), 'dr-next')} aria-label="下一科">›</button>
-      </div>
-      ${open ? html`<div class="dr-menu">${tabs.map((name) => { const c = subjectChip(find(name), mode, variant); return html`<button type="button" class="cap ${c.tone}" aria-pressed="${name === subject}" aria-label="${c.spoken}" ${pick(name, 'dr-cur')}>${c.mark}${name}</button>`; })}</div>` : ''}
-    </div>`;
-};
+/** 科目列：該生全部科目直接列出，已達 ✕、預警 ! 上色（使用者 2026-12-29，不再左右切換） */
+const subjectRow = (st, subject, mode, variant) => html`<div class="dr-menu" role="group" aria-label="科目">${st.subjects.map((sr) => {
+  const c = subjectChip(sr, mode, variant);
+  const on = sr.subject === subject;
+  return html`<button type="button" ${on ? html`id="dr-cur"` : ''} class="cap ${c.tone}" aria-pressed="${on}" aria-label="${c.spoken}" data-action="drawer" data-student="${st.student.id}" data-subject="${sr.subject}" data-focus="dr-cur">${c.mark}${sr.subject} ${c.count}</button>`;
+})}</div>`;
 
 /** ui.drawer＝{ student, subject }；找不到就不畫 */
 export function drawerView(app, result, { variant, mode, seatName, actions }) {
@@ -77,13 +71,13 @@ export function drawerView(app, result, { variant, mode, seatName, actions }) {
   const warned = st.subjects.filter((sr) => !sr.hold?.length && ['reached', 'near'].includes(sr.modes[mode][variant].level));
   const subject = st.subjects.some((x) => x.subject === d.subject) ? d.subject : warned[0]?.subject;
   const sr = st.subjects.find((x) => x.subject === subject);
-  const tabs = [...new Set([...warned.map((x) => x.subject), ...(subject ? [subject] : [])])];
+
   const one = st.classId ? result.classes?.find((c) => c.cls.id === st.classId)?.result ?? result : result;
   return html`<div class="drawer-back no-print" data-action="drawer-close"></div>
   <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="dr-title">
     <div class="row"><h2 id="dr-title" tabindex="-1">${seatName(st.student)}</h2><button type="button" class="btn ghost sm" data-action="drawer-close" aria-label="關閉明細">✕</button></div>
-    <p class="small">事曠累計 <b>${st.leaveAbsentTotal} 節</b>（其中曠課 ${st.absentTotal} 節）${st.absentAlert ? html` <span class="pill danger">曠課已達 ${absentAlertOf(app.data.settings.absentAlert)} 節</span>` : ''}${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
-    ${tabs.length > 1 ? subjectRow(st, tabs, subject, d.menu, mode, variant) : subject ? html`<h3>${subject}</h3>` : ''}
+    <p class="small">事假 <b>${st.leaveAbsentTotal - st.absentTotal} 節</b>・曠課 <b>${st.absentTotal} 節</b>・合計 <b>${st.leaveAbsentTotal} 節</b>${st.absentAlert ? html` <span class="pill danger">曠課已達 ${absentAlertOf(app.data.settings.absentAlert)} 節</span>` : ''}${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
+    ${st.subjects.length > 1 ? subjectRow(st, subject, mode, variant) : subject ? html`<h3>${subject}</h3>` : ''}
     ${!sr ? html`<p>沒有科目缺課達 ${frac(nearOf(one))}。</p>` : sr.hold?.length ? html`<p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : lines(one, st, subject, mode, variant, totalDoubts(app.data, app.data.classes.find((c) => c.id === (st.classId ?? app.data.currentClassId)) ?? {}, one).get(subject))}
     <div class="actions">${actions(st, sr)}<a class="btn sm" href="#/student/${encodeURIComponent(st.student.id)}${st.classId ? `?class=${encodeURIComponent(st.classId)}` : ''}">到學生頁</a></div>
   </section>`;

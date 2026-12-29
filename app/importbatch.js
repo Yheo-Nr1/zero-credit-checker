@@ -183,12 +183,9 @@ export function rosterProblemsFor(roster, keys) {
   return { problems: mine.filter((p) => !p.vacant), vacant: mine.filter((p) => p.vacant) };
 }
 
-/** 名單預覽預設勾哪些班：已經在檢核的班；都沒有而且只有一班，就勾那一班 */
+/** 名單預覽預設勾哪些班：全部（有多少資料就檢核多少） */
 export function defaultRosterChoice(data, groups) {
-  const tracked = groups.filter((g) => data.classes.some((c) => (c.id === g.classId || c.classKey === g.key) && c.scope !== 'none')).map((g) => g.key);
-  // 還沒有任何班級（全新開始、先匯入名冊）：全校版預設每班整班檢核，名冊上的班全勾
-  if (!data.classes.length) return groups.map((g) => g.key);
-  return tracked.length ? tracked : groups.length === 1 ? [groups[0].key] : [];
+  return groups.map((g) => g.key);
 }
 
 /**
