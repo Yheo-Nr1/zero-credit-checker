@@ -9,6 +9,8 @@ export { renderDocx } from './docx.js';
 export { buildWarningSlip, renderWarningDocx, renderWarningXlsx } from './warning.js';
 export { renderXlsx } from './xlsx.js';
 export { buildSummary, renderSummaryDocx, renderSummaryXlsx } from './summary.js';
+export { buildSchoolSummary, SCHOOL_SIGNERS } from './school-summary.js';
+export { renderSchoolDocx, schoolHtmlDocument } from './school-summary-render.js';
 export { createZip, readZip, crc32 } from './zip.js';
 export { captureDocx, buildDocxSections } from './docx-writer.js';
 export { captureXlsx, mergeXlsx } from './xlsx-writer.js';

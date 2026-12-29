@@ -720,7 +720,7 @@ export function applyLeaveRecords(data, list, currentClassId) {
   return { added, skipped, ...(replaced ? { replaced } : {}) };
 }
 
-const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);
+export const pendingMovesOf = (data, cls) => movesOf(data, cls, { withPending: true }).filter((m) => m.pending && !m.cancelled);
 /** 使用者按過「確認」解除的調課提示 */
 export const dismissedNotices = (data) => new Set((data.pendingDone ?? []).filter((x) => x.action === 'ack' && x.key?.startsWith('movenote|')).map((x) => x.key));
 
@@ -804,7 +804,7 @@ function docBlock(data, cls, result) {
  */
 function inputSignature(data, cls) {
   // 只有報告會用、和計算無關的設定不放進來（#178）。用排除的寫法：以後新增設定忘了改這裡，頂多多算一次，不會用到舊結果
-  const { schoolName, signers, reportSections, ...settings } = data.settings;
+  const { schoolName, signers, schoolSummarySign, reportSections, ...settings } = data.settings;
   const real = data.classes.find((c) => c.id === cls.id) ?? cls;
   return `${JSON.stringify([data.semester, settings, data.school?.calendar, data.school?.fixedMarks, schoolClassOf(data, real), real, [...dismissedNotices(data)]])}\u0003${attendanceSignature(data)}`;
 }

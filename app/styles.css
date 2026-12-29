@@ -1226,6 +1226,8 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .ov-dl h2 { font-size: var(--fs-md); margin: 0; }
 .ov-dl > .btn.primary { width: 100%; justify-content: center; }
 .ov-dl-row { display: flex; flex-wrap: wrap; gap: var(--sp-xs); }
+.ov-dl-school { display: flex; flex-direction: column; gap: var(--sp-xs); padding-top: var(--sp-sm); border-top: 1px solid var(--line-strong); }
+.ov-dl-school p { margin: 0; }
 @media screen and (max-width: 899px) {
   .ov-verdict { grid-template-columns: 1fr; }
   .ov-dl { padding-left: 0; padding-top: var(--sp-md); border-left: 0; border-top: 1px solid var(--line); }
