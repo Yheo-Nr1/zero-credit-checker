@@ -58,7 +58,7 @@ import { undoBar } from './views/undo.js';
 import { movesAskDialog } from './views/movesconfirm.js';
 import { loadAttendanceFile, rememberName, rememberNameEdit, confirmSameName } from './attendance.js';
 import { MULTI_KINDS, KIND_NAME, prepareAttendance, applyAttendanceBatch, previewMoves, applyMovesBatch, kindsForDrop, readTimetable, readMoves, readRoster, planDrop, rosterCandidates, addRoster, applyVacantSeats, rosterFileCandidates, defaultRosterChoice, rosterProblemsFor, levelSnapshot, newlyFlagged, noChangeText } from './importbatch.js';
-import { subjectReport, bundleReports, bundleSchool, summaryReport, reportItems } from './report.js';
+import { subjectReport, bundleReports, bundleSchool, summaryReport, reportItems, schoolSummaryModel, schoolSummaryDocx, printSchoolSummary } from './report.js';
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
 import { formatShortDate } from '../src/report/model.js';
@@ -1237,6 +1237,16 @@ function downloadSchoolSummaries() {
   (failed.length ? problem : toast)(`已打包 ${files.length / 2} 班的班級總表，每班一個資料夾${failed.length ? `；${failed.join('、')} 無法產生` : ''}`);
 }
 
+/** 全校總表（一律全校）：Word 直接下載，PDF 開列印視窗 */
+function downloadSchoolSummary(kind) {
+  try {
+    const model = schoolSummaryModel(app.data, { rev: app.rev, variant: app.ui.variant });
+    if (kind === 'pdf') { printSchoolSummary(app.data, model); return; }
+    downloadFile(schoolSummaryDocx(app.data, model));
+    toast('已下載全校總表');
+  } catch (err) { problem(`無法產生全校總表：${err.message}`); }
+}
+
 // ---------- 自訂下載（清單第 22 項，設計稿「下載報表」） ----------
 const REPORT_ORDER = ['slip', 'evidence', 'summary'];
 const FORMAT_ORDER = ['docx', 'xlsx'];
@@ -2098,6 +2108,7 @@ root.addEventListener('click', async (e) => {
       case 'slip-all': downloadSlips(c, d.students.split(','), d.mode); break;
       case 'slip-school': downloadSchoolSlips(d.students.split(',').filter(Boolean), d.mode); break;
       case 'summary-school': if (confirmMoves(t) && confirmOpen(t)) downloadSchoolSummaries(); break;
+      case 'school-summary': if (confirmMoves(t) && confirmOpen(t)) downloadSchoolSummary(d.kind); break;
       case 'todo-export': downloadTodoList(); break;
       case 'mv-group': {
         const { mv } = app.ui.imp;

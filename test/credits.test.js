@@ -119,7 +119,7 @@ test('課表版本每週節數改變：無法推算學分 → 需人工設定；
   assert.deepEqual(codes(r2.anomalies), ['total_basis_mismatch']);
 });
 
-test('調課不影響學分×週數的應出席節數；調到假日的節次照樣扣除', () => {
+test('第 1～7 節之間調課不影響學分×週數的應出席節數；調到假日的節次照樣扣除', () => {
   const r = computeClass(creditInput({
     dayMarks: [{ date: '2026-09-28', type: 'holiday', label: '虛構紀念日' }],
     moves: [{ id: 'm9', subject: '數', from: { date: '2026-09-30', period: 3 }, to: { date: '2026-09-28', period: 5 } }],

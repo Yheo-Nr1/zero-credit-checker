@@ -14,7 +14,8 @@ export function run(r) {
     return `<w:r>${rPr(r)}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${rPr(r)}<w:instrText xml:space="preserve"> ${r.field} </w:instrText></w:r><w:r>${rPr(r)}<w:fldChar w:fldCharType="separate"/></w:r><w:r>${rPr(r)}<w:t>1</w:t></w:r><w:r>${rPr(r)}<w:fldChar w:fldCharType="end"/></w:r>`;
   }
   const lines = String(r.text ?? '').split('\n');
-  return `<w:r>${rPr(r)}${lines.map((l, i) => `${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${esc(l)}</w:t>`).join('')}</w:r>`;
+  const text = (l) => l.split('\t').map((t, k) => `${k ? '<w:tab/>' : ''}<w:t xml:space="preserve">${esc(t)}</w:t>`).join('');
+  return `<w:r>${rPr(r)}${lines.map((l, i) => `${i ? '<w:br/>' : ''}${text(l)}`).join('')}</w:r>`;
 }
 function rPr(r) {
   const p = [];
@@ -23,6 +24,7 @@ function rPr(r) {
   if (r.i) p.push('<w:i/>');
   if (r.color) p.push(`<w:color w:val="${r.color}"/>`);
   if (r.sz) p.push(`<w:sz w:val="${r.sz}"/><w:szCs w:val="${r.sz}"/>`);
+  if (r.bdr) p.push(`<w:bdr w:val="${r.bdr.val ?? 'single'}" w:sz="${r.bdr.sz ?? 4}" w:space="0" w:color="${r.bdr.color}"/>`);
   if (r.shade) p.push(`<w:shd w:val="clear" w:color="auto" w:fill="${r.shade}"/>`);
   return p.length ? `<w:rPr>${p.join('')}</w:rPr>` : '';
 }
@@ -41,7 +43,10 @@ export function para(content, o = {}) {
   if (o.keepLines) pp.push('<w:keepLines/>');
   if (o.pageBreakBefore) pp.push('<w:pageBreakBefore/>');
   if (o.border) pp.push(`<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="${o.border}"/></w:pBdr>`);
+  if (o.borderTop) pp.push(`<w:pBdr><w:top w:val="single" w:sz="4" w:space="3" w:color="${o.borderTop}"/></w:pBdr>`);
+  if (o.box) pp.push(`<w:pBdr>${['top', 'left', 'bottom', 'right'].map((x) => `<w:${x} w:val="single" w:sz="12" w:space="3" w:color="${o.box}"/>`).join('')}</w:pBdr>`);
   if (o.shade) pp.push(`<w:shd w:val="clear" w:color="auto" w:fill="${o.shade}"/>`);
+  if (o.tabRight) pp.push(`<w:tabs><w:tab w:val="right" w:pos="${o.tabRight}"/></w:tabs>`);
   if (o.before != null || o.after != null || o.line != null) {
     pp.push(`<w:spacing${o.before != null ? ` w:before="${o.before}"` : ''}${o.after != null ? ` w:after="${o.after}"` : ''}${o.line != null ? ` w:line="${o.line}" w:lineRule="auto"` : ''}/>`);
   }
@@ -62,7 +67,7 @@ export function table(rows, widths, o = {}) {
   const borders = o.noBorders
     ? '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'
     : `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="${bc}"/>`).join('')}</w:tblBorders>`;
-  const tblPr = `<w:tblPr><w:tblW w:w="${total}" w:type="dxa"/>${o.align ? `<w:jc w:val="${o.align}"/>` : ''}${borders}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${o.padV ?? 40}" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="${o.padV ?? 40}" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>`;
+  const tblPr = `<w:tblPr><w:tblW w:w="${total}" w:type="dxa"/>${o.align ? `<w:jc w:val="${o.align}"/>` : ''}${borders}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${o.padV ?? 40}" w:type="dxa"/><w:left w:w="${o.padH ?? 80}" w:type="dxa"/><w:bottom w:w="${o.padV ?? 40}" w:type="dxa"/><w:right w:w="${o.padH ?? 80}" w:type="dxa"/></w:tblCellMar></w:tblPr>`;
   const grid = `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
   const body = rows.map((cells, ri) => {
     const isHeader = ri < (o.headerRows ?? 0);
@@ -75,7 +80,9 @@ export function table(rows, widths, o = {}) {
       const tcPr = [`<w:tcW w:w="${w}" w:type="dxa"/>`];
       if (span > 1) tcPr.push(`<w:gridSpan w:val="${span}"/>`);
       if (cell.vMerge) tcPr.push(`<w:vMerge${cell.vMerge === 'restart' ? ' w:val="restart"' : ''}/>`);
-      if (cell.borderTop) tcPr.push(`<w:tcBorders><w:top w:val="single" w:sz="12" w:space="0" w:color="${cell.borderTop}"/></w:tcBorders>`);
+      // cell.borders＝{ top, left, bottom, right }，每邊 { val, sz, color }；val:'nil' 是沒有框
+      const sides = cell.borders ?? (cell.borderTop ? { top: { sz: 12, color: cell.borderTop } } : null);
+      if (sides) tcPr.push(`<w:tcBorders>${['top', 'left', 'bottom', 'right'].filter((x) => sides[x]).map((x) => `<w:${x} w:val="${sides[x].val ?? 'single'}" w:sz="${sides[x].sz ?? 4}" w:space="0" w:color="${sides[x].color ?? 'auto'}"/>`).join('')}</w:tcBorders>`);
       if (cell.fill) tcPr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${cell.fill}"/>`);
       tcPr.push(`<w:vAlign w:val="${cell.valign ?? 'center'}"/>`);
       const ps = Array.isArray(cell.paras) ? cell.paras
@@ -85,7 +92,7 @@ export function table(rows, widths, o = {}) {
     const trPr = [];
     if (isHeader) trPr.push('<w:tblHeader/>');
     if (o.cantSplit !== false) trPr.push('<w:cantSplit/>');
-    if (o.rowHeight) trPr.push(`<w:trHeight w:val="${o.rowHeight}"/>`);
+    if (o.rowHeight) trPr.push(`<w:trHeight w:val="${o.rowHeight}"${o.rowRule ? ` w:hRule="${o.rowRule}"` : ''}/>`);
     return `<w:tr>${trPr.length ? `<w:trPr>${trPr.join('')}</w:trPr>` : ''}${tcs}</w:tr>`;
   }).join('');
   return `<w:tbl>${tblPr}${grid}${body}</w:tbl>`;

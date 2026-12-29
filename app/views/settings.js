@@ -29,7 +29,7 @@ export const TAB_ALIAS = { credits: 'rules', report: 'school', backup: 'data' };
 export const SECTION_KEYS = {
   rules: ['officialMode', 'calRules', 'modeRules', 'weekRule', 'weekCount', 'amLast', 'countedPeriods'],
   remind: ['near', 'absentAlert', 'defaultScope', 'defaultPage', 'defaultSort', 'listSize'],
-  school: ['schoolName', 'signers', 'reportSections'],
+  school: ['schoolName', 'signers', 'schoolSummarySign', 'reportSections'],
   import: ['autoSeat', 'attendanceCodes'],
   data: [],
 };
@@ -241,6 +241,8 @@ function schoolTab(app) {
       <h2>證據報告</h2>
       <label class="field">學校名稱（印在報表標題）<input type="text" value="${s.schoolName ?? ''}" data-action="set" data-key="schoolName" placeholder="例如：○○高級中學"></label>
       <label class="field">簽核欄（以頓號分隔）<input type="text" value="${s.signers ?? ''}" data-action="set" data-key="signers" placeholder="製表人、導師、教務處、學務處"></label>
+      <label class="check"><input type="checkbox" data-action="set-check" data-key="schoolSummarySign" ${s.schoolSummarySign ? 'checked' : ''}>全校總表印簽核欄</label>
+      <p class="small muted">全校總表預設不印。勾了才在最後一頁印一排：簽核欄有填就照填的名稱，空白時印製表人、生輔組長、學務主任、教務主任、校長。</p>
       <p class="small muted">計算引擎 ${ENGINE_VERSION}（報表上也會寫）。</p>
     </section>
     <section class="card">

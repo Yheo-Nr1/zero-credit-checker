@@ -1,7 +1,12 @@
 // 證據報告下載：單科 Word／Excel，或多科打包成 zip。產生前報表模組會自我核對，不一致就停止輸出。
-import { exportSubjectReport, exportSummary, formatDate, createZip, taiwanDate, fileNamePart, uniqueFileNames, dataFingerprint, MIME } from '../src/report/index.js';
-import { engineInput } from './model.js';
+import { exportSubjectReport, exportSummary, formatDate, createZip, taiwanDate, fileNamePart, uniqueFileNames, dataFingerprint, MIME, buildSchoolSummary, renderSchoolDocx, schoolHtmlDocument } from '../src/report/index.js';
+import { formatShortDate } from '../src/report/model.js';
+import { officialModeOf } from '../src/constants.js';
+import { engineInput, compute, trackedClasses, trackedStudents, timetableOf, timetableGaps, schoolClassOf, pendingMovesOf, movesConfirmed } from './model.js';
 import { dataDates, dataDatesText } from './datadates.js';
+import { gradeOfClass, GRADE_NAMES } from './dashboard.js';
+import { hasAbsenceData } from './flow.js';
+import { coverageThrough, dataAsOf } from './views/movenote.js';
 
 /** 報表共用選項 */
 export function reportOptions(data, cls, studentId, subject, sections, input = engineInput(data, cls)) {
@@ -124,3 +129,84 @@ export function bundleSchool(data, parts, kinds = ['docx', 'xlsx'], label = '證
 }
 
 export { MIME };
+
+/** 「簽核欄」文字拆成一格一格 */
+const splitSigners = (text) => String(text ?? '').split(/[、,，\s]+/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * 全校總表（DESIGN.md §27）：固定是全部 0 學分檢核對象的班級，不跟頁首「目前查看」。
+ * 簽核欄只看「全校總表印簽核欄」的勾選；「簽核欄」空白時印定案稿的五格。
+ */
+export function schoolSummaryModel(data, { rev, variant = 'noExclusion', now = new Date() } = {}) {
+  const s = data.settings ?? {};
+  const classes = trackedClasses(data);
+  const results = classes.map((cls) => compute(data, cls, rev));
+  const parts = classes.map((cls, i) => {
+    const result = results[i];
+    const noTimetable = !timetableOf(data, cls).length;
+    return {
+      name: cls.name,
+      grade: GRADE_NAMES[gradeOfClass(data, cls)],
+      teacher: cls.homeroomTeacher || schoolClassOf(data, cls)?.homeroomTeacher || '',
+      tracked: trackedStudents(cls).length,
+      result,
+      noTimetable,
+      hasAbsence: hasAbsenceData(data, [cls]),
+      gaps: noTimetable || !result || result.error ? '' : timetableGaps(result).join('、'),
+      through: coverageThrough(data, [cls])[0]?.through ?? '',
+      pendingMoves: pendingMovesOf(data, cls).length,
+    };
+  });
+  const ok = results.find((r) => r && !r.error);
+  const meta = ok?.meta ?? {};
+  const inputs = classes.map((cls, i) => (results[i] ? engineInput(data, cls) : null)).filter(Boolean);
+  const official = officialModeOf(s.officialMode);
+  const stamps = results.map((r) => r?.attendance?.stamps).find(Boolean);
+  return buildSchoolSummary(parts, {
+    schoolName: s.schoolName ?? '',
+    termLabel: data.semester?.label ?? '',
+    allClassCount: Object.values(data.school?.classes ?? {}).filter((c) => c.timetableVersions?.length).length,
+    officialMode: official,
+    variant,
+    near: s.near,
+    modeRules: meta.modeRules,
+    markTypes: meta.markTypes,
+    countedPeriods: meta.countedPeriods,
+    lastDate: dataAsOf(data, classes).date,
+    dataDates: dataDatesText(dataDates(data), formatShortDate),
+    movesConfirmed: !!s.noMoves || movesConfirmed(data, stamps),
+    generatedAt: now.toISOString(),
+    fingerprint: inputs.length ? dataFingerprint({ classes: inputs, variant }) : '',
+    signers: s.schoolSummarySign ? splitSigners(s.signers) : null,
+  });
+}
+
+const schoolFileBase = (data, model) => `全校總表${model.trial ? '(參考試算)' : ''}_${fileNamePart(data.semester?.label)}_${taiwanDate(model.generatedAt).replace(/-/g, '')}`;
+
+export function schoolSummaryDocx(data, model) {
+  return { bytes: renderSchoolDocx(model), fileName: `${schoolFileBase(data, model)}.docx`, mime: MIME.docx };
+}
+
+/**
+ * PDF：列印版面放進看不見的框架後開列印視窗（另存為 PDF）。用框架是為了和網頁的樣式隔開。
+ * 列印視窗關掉就移除。
+ */
+export function printSchoolSummary(data, model, doc = document) {
+  doc.getElementById('school-print-frame')?.remove();
+  const frame = doc.createElement('iframe');
+  frame.id = 'school-print-frame';
+  frame.title = '全校總表列印版面';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+  const title = doc.title;
+  frame.onload = () => {
+    const win = frame.contentWindow;
+    const done = () => { frame.remove(); doc.title = title; };
+    win.addEventListener('afterprint', done, { once: true });
+    doc.title = schoolFileBase(data, model);   // 另存 PDF 的預設檔名
+    win.focus();
+    win.print();
+  };
+  frame.srcdoc = schoolHtmlDocument({ ...model, title: schoolFileBase(data, model) });
+  doc.body.append(frame);
+}
