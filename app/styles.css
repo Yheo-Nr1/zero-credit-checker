@@ -1028,11 +1028,11 @@ table.att-batch th, table.att-batch td.num, table.att-batch td:first-child { whi
   table.stack .actions { flex-wrap: wrap; }
 
   /* 學生頁各科判定 */
-  table.stu-subj > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--sp-1h) var(--sp-sm); }
-  table.stu-subj > tbody > tr > td.td-verdict { grid-column: 2; }
+  table.stu-subj > tbody > tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--sp-1h) var(--sp-sm); }
+  table.stu-subj > tbody > tr > td.td-verdict { grid-column: 2 / 4; }
   table.stu-subj > tbody > tr > td.td-num::before { display: block; }
-  table.stu-subj > tbody > tr > td.td-rest { grid-column: 1; align-self: center; }
-  table.stu-subj > tbody > tr > td.td-end { grid-column: 2; justify-self: end; }
+  table.stu-subj > tbody > tr > td.td-rest { grid-column: 1 / 3; align-self: center; }
+  table.stu-subj > tbody > tr > td.td-end { grid-column: 3; justify-self: end; }
 
   /* 學生缺曠清單：欄頭只留排序鈕 */
   table.att-students > thead { display: block; }
