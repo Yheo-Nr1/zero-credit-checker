@@ -32,16 +32,15 @@ test('流程：範例資料 → 一次準備完成、摘要帶數字與日期', 
   assert.match(s.leave.summary, /^缺曠檔未匯入，手動登記到 \d+\/\d+$/);
 });
 
-test('流程：挑學生但沒挑人 → 待確認；調課有待確認 → 待確認並計入待處理數', () => {
+test('流程：名單是空的班 → 待確認；調課有待確認 → 待確認並計入待處理數', () => {
   const d = demoData();
-  d.classes[0].scope = 'students';
-  d.classes[0].trackedStudentIds = [];
+  d.classes[0].students = [];
   const ck = d.classes[0].classKey;
   d.school.classes[ck].moves = [...d.school.classes[ck].moves, { id: 'mx', pending: true, from: { date: '2026-10-01', period: 1 }, to: { date: '2026-10-02', period: 1 } }];
   const f = flowStatus(d);
   const s = by(f);
   assert.equal(s.classes.state, 'attn');
-  assert.equal(s.classes.summary, '1 班還沒挑學生');
+  assert.equal(s.classes.summary, `${d.classes[0].name}名單是空的`);
   assert.equal(s.moves.state, 'attn');
   assert.match(s.moves.summary, /^\d+ 筆待確認$/);
   assert.equal(f.attention, 2);
@@ -57,11 +56,10 @@ test('流程：「本學期沒有調課」算完成；舊存檔沒有這個設�
   assert.equal(m.summary, '本學期沒有調課');
 });
 
-test('流程：有 0 學分檢核對象但沒有課表的班 → 課表寫缺幾班（缺資料不算待處理）；不檢核的班不算', () => {
+test('流程：有 0 學分檢核對象但沒有課表的班 → 課表寫缺幾班（缺資料不算待處理）', () => {
   const d = emptyData();
   const a = newClass('高一甲班'); a.students = [{ id: 's1', name: '甲' }];
-  const b = newClass('高一乙班', 'none');
-  d.classes = [a, b];
+  d.classes = [a];
   d.school.classes['其他'] = { className: '高二丙班', timetableVersions: [{ id: 'v', cells: {} }], moves: [] };
   const s = by(flowStatus(d));
   assert.equal(s.classes.state, 'done');

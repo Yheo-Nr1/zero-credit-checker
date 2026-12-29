@@ -703,16 +703,3 @@ export function ensureClassRecord(data, ck, scope = 'class') {
   return c;
 }
 
-/** 設定某班的 0 學分檢核對象。scope：class 整班／students 挑學生／none 不檢核 */
-export function setScope(data, ck, scope) {
-  const c = ensureClassRecord(data, ck);
-  c.scope = scope;
-  return c;
-}
-
-/** 挑學生模式下勾選／取消某位學生 */
-export function setTracked(cls, studentId, on) {
-  const s = new Set(cls.trackedStudentIds ?? []);
-  if (on) s.add(studentId); else s.delete(studentId);
-  cls.trackedStudentIds = (cls.students ?? []).map((x) => x.id).filter((id) => s.has(id));
-}

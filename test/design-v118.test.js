@@ -11,7 +11,6 @@ import { undoBar } from '../app/views/undo.js';
 import { startDaySummary } from '../app/school.js';
 import { mvWarnings } from '../app/views/importview.js';
 import { recordCount } from '../app/views/attendance.js';
-import { trackedFirst } from '../app/views/classes.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r/g, '');
 const main = read('app/main.js');
@@ -143,9 +142,8 @@ test('手動存檔還沒改過也沒下載過：寫「還沒有修改」，不�
   assert.match(main, /app\.manualDirty = 0; app\.manualDownloaded = true;/);
 });
 
-test('第 1 步：要檢核的班排前面；連結結尾的 › 不單獨換行（第 36 項）', () => {
-  const rows = ['甲', '乙', '丙', '丁'].map((k) => ({ k }));
-  assert.deepEqual(trackedFirst(rows, new Set(['丙', '乙'])).map((r) => r.k), ['乙', '丙', '甲', '丁']);
+
+test('連結結尾的 › 不單獨換行（第 36 項）', () => {
   assert.equal(joinArrows('<a href="#">到計算設定改學分 ›</a>'), '<a href="#">到計算設定改學分\u00a0›</a>');
   assert.equal(joinArrows('<button>看待處理 ›\n</button>'), '<button>看待處理\u00a0›\n</button>');
   assert.equal(joinArrows('<p>A › B</p>'), '<p>A › B</p>', '句子中間的 › 不動');

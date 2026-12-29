@@ -215,7 +215,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
 
   return html`
   <div class="page ov">
-    ${stepHead('overview', `檢核結果・${cross ? rangeName(app.data, ui) : cls.name}`, html`${!cross && cls.scope === 'students' ? '只檢核挑選的學生・' : ''}${sem.label || ''}・${fmtDate(sem.startDate, false)}～${fmtDate(sem.endDate, false)}・${students.length} 位學生${modeTag(app)}`)}
+    ${stepHead('overview', `檢核結果・${cross ? rangeName(app.data, ui) : cls.name}`, html`${sem.label || ''}・${fmtDate(sem.startDate, false)}～${fmtDate(sem.endDate, false)}・${students.length} 位學生${modeTag(app)}`)}
     <section class="card ov-verdict" aria-labelledby="ov-verdict-h">
       <div class="ov-verdict-main">
         <h2 id="ov-verdict-h" class="sr-only">${sentence}</h2>
@@ -292,8 +292,7 @@ export function variantSeg(ui, bare = false) {
   return bare ? seg : html`<div class="check" role="group" aria-label="重大變故事假"><span class="muted">重大變故事假</span>${seg}</div>`;
 }
 
-const emptyText = (app, cls) => (cls?.scope === 'none' ? html`這個班「不檢核」。到「班級與學生」設定 0 學分檢核對象（整班或挑學生）。<a class="btn" href="#/classes">設定 0 學分檢核對象</a>`
-  : cls?.scope === 'students' ? '這個班還沒有挑選要檢核的學生。到「班級與學生」勾選。' : '這個班還沒有學生。');
+const emptyText = () => '這個班還沒有學生。';
 
 /** 全班矩陣：列全班、全部科目；格子寫「缺課合計／應上」與曠、事、缺分列，點格子看明細（使用者 2026-12-27） */
 const headCount = (people, times) => (people === times ? `${people} 人` : `${people} 人・${times} 科次`);

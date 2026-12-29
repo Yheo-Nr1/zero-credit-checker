@@ -192,20 +192,6 @@ test('調課單頁：班級膠囊篩選；從別處指過來的那一筆自動�
   assert.match(open.slice(0, open.indexOf('前往修正') > 0 ? open.indexOf('前往修正') : undefined), /data-id="b1-3"/);
 });
 
-test('不檢核的班有待確認：另外收合列出，不算進件數', () => {
-  const d = manyMoveProblems();
-  const [a, b] = d.classes;
-  b.scope = 'none';
-  const members = trackedClasses(d);
-  const all = computeAll(d, 'v3', members);
-  const pseudo = { id: '__all__', name: '全校', members, timetableVersions: members.flatMap((x) => classView(d, x).timetableVersions) };
-  const app = appOf(d);
-  const n = moveIssues(issuesFor(app, pseudo, all)).length;
-  const page = String(movesView(app, classView(d, a), null, { cross: true, members, all, pseudo }));
-  assert.match(page, new RegExp(`! ${n} 件調課單問題要處理`));
-  assert.match(page, /另有 4 筆待確認不列入件數/);
-});
-
 test('課表不完整：學生頁、科目頁寫暫定並停用下載；請假與缺曠頁一行提醒', () => {
   const d = partialDemo();
   const c = d.classes[0];

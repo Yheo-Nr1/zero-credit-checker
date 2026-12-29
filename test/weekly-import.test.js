@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rosterCandidates, addRoster, prepareAttendance, applyAttendanceBatch, levelSnapshot, newlyFlagged, noChangeText, heldSummary, heldText, planDrop } from '../app/importbatch.js';
 import { readAttendanceFile, matchStudents } from '../app/attendance.js';
-import { emptyData, newClass } from '../app/model.js';
+import { emptyData, newClass , trackedStudents } from '../app/model.js';
 import { importDialog } from '../app/views/importview.js';
 import { freshUi } from '../app/ui.js';
 import { demoData } from './helpers/demo-fixture.js';
@@ -13,7 +13,7 @@ import { buildXls, ATTENDANCE_HEADER, attendanceRow } from './helpers/xls-builde
 const row = (clsName, seat, no, name, date) => attendanceRow({ cls: '101', clsName, seat, no, name, date, cells: { 1: '曠' } });
 const read = (rows, fileName = 'a.xls') => readAttendanceFile(buildXls([{ name: '缺曠', rows: [ATTENDANCE_HEADER, ...rows] }]), fileName);
 
-test('缺曠檔建名單：依班級分組，新班整班檢核，挑學生的班加完列入檢核', () => {
+test('缺曠檔建名單：依班級分組，加進名單的學生都檢核', () => {
   const d = emptyData();
   const a = newClass('高一甲班', 'students');
   a.students = [{ id: 's1', seat: 1, studentNo: '910001', name: '王小明' }];
@@ -31,7 +31,7 @@ test('缺曠檔建名單：依班級分組，新班整班檢核，挑學生的�
   assert.equal(addRoster(d, groups, []), 0, '沒勾就不加');
   assert.equal(addRoster(d, groups, groups.map((g) => g.key)), 2);
   assert.deepEqual(d.classes.map((c) => c.students.length), [2, 1]);
-  assert.equal(d.classes[0].trackedStudentIds.length, 2);
+  assert.equal(trackedStudents(d.classes[0]).length, 2);
   assert.equal(d.classes[1].scope, 'class');
   assert.equal(matchStudents(d, item.analysis).size, 3);
 });
@@ -58,7 +58,7 @@ test('缺曠檔建名單：預覽先假設名單已加好，不動到原本資�
   assert.equal(d.classes.length, 0);
   const app = { data: d, ui: { ...freshUi(), impAttRoster: keys, imp: { att: { items, failed: [], roster } } } };
   const html = String(importDialog(app));
-  assert.match(html, /高一甲班：新增班級（整班檢核）並加入 2 人/);
+  assert.match(html, /高一甲班：新增班級並加入 2 人/);
   assert.match(html, /全勤的學生不在檔案裡/);
   addRoster(d, roster.groups, keys);
   assert.equal(applyAttendanceBatch(d, items).files, 1);

@@ -242,7 +242,7 @@ const isFocus = (app, date, list) => {
 
 function leaveGrid(app, studentId, rows, { months, isOpen, result }) {
   const sch = result?.schedule;
-  const open = new Set(months.filter((m, i) => isOpen(m, i)));
+  const open = new Set(months.filter((m, i) => isOpen(m, i) || String(app.ui.stuAt ?? '').startsWith(m)));   // 指到的那一筆所在月份一定打開
   const dayKey = (day) => `${studentId}|${day.date}`;
   const expanded = (day) => app.ui.absDayOpen === dayKey(day);
   const counted = (a) => a.status === 'counted' && !!a.counted?.[officialOf(app.data)];

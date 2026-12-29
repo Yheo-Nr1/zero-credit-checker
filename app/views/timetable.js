@@ -58,7 +58,7 @@ export function timetableView(app, cls, result, scoped = {}) {
   const back = (app.ui.trail ?? []).at(-1) ?? null;
   return html`<div class="page">
     ${anySchool ? locBar(back, [back ? '第 2 步，共 6 步' : '', { href: '#/timetable', label: '課表', action: 'tt-home' }, cls.name], '第 2 步，共 6 步') : ''}
-    ${stepHead('timetable', html`課表 ${scopeTag(cls.name)}`, html`${cls.name}${cls.scope === 'none' ? '（不檢核，只看課表）' : ''}・${desc}`, fileButton('tt', anySchool ? '新增班級課表…' : '匯入課表檔…', '.docx'), [], wipeButton(app, 'timetable'))}${wipeUndoNote(app, 'timetable')}
+    ${stepHead('timetable', html`課表 ${scopeTag(cls.name)}`, html`${cls.name}・${desc}`, fileButton('tt', anySchool ? '新增班級課表…' : '匯入課表檔…', '.docx'), [], wipeButton(app, 'timetable'))}${wipeUndoNote(app, 'timetable')}
     ${cls.timetableVersions.length ? '' : html`<div class="note warn">! 全校課表裡沒有「${cls.name}」。檢查班級名稱是否和課表檔一致，或在「課表版本」手動建立。</div>`}
     ${moveNote(app, cls)}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="ttTab" data-value="${k}">${l}</button>`)}</div>
@@ -68,7 +68,7 @@ export function timetableView(app, cls, result, scoped = {}) {
   </div>`;
 }
 
-/** 設計稿 P04：每班一張卡，寫學分合計是否相符、有幾個版本；不檢核的班用虛線框，照樣可以點進去看課表 */
+/** 設計稿 P04：每班一張卡，寫學分合計是否相符、有幾個版本 */
 function ttCards(app, list) {
   const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
   return html`<div class="tt-cards">${list.map((c) => {

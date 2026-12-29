@@ -53,9 +53,8 @@ export function hasAbsenceData(data, classes) {
  */
 export function flowStatus(data, verdicts = null, issues = null, final = null) {
   const classes = data.classes ?? [];
-  const active = classes.filter((c) => (c.scope ?? 'class') !== 'none');
+  const active = classes;
   const trackedN = active.reduce((n, c) => n + trackedStudents(c).length, 0);
-  const emptyPick = active.filter((c) => c.scope === 'students' && !trackedStudents(c).length).length;
   const schoolN = Object.values(data.school?.classes ?? {}).filter((x) => x.timetableVersions?.length).length;
   const noTimetable = active.filter((c) => !schoolClassOf(data, c)?.timetableVersions?.length).length;
   const sem = data.semester ?? {};
@@ -70,11 +69,10 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
   const creditMismatch = active.some((c) => schoolClassOf(data, c)?.timetableVersions?.length && ['over', 'under', 'unfilled'].includes(creditCheck(creditStats(data, c)).state));
 
   const st = {};
-  const noRoster = active.filter((c) => (c.scope ?? 'class') === 'class' && !(c.students ?? []).length);
+  const noRoster = active.filter((c) => !(c.students ?? []).length);
   const noRosterText = noRoster.length === 1 ? `${noRoster[0].name}名單是空的` : `${noRoster.length} 班名單是空的`;
-  st.classes = emptyPick ? { state: 'attn', summary: `${emptyPick} 班還沒挑學生` }
-    : trackedN ? (noRoster.length ? { state: 'attn', summary: noRosterText } : { state: 'done', summary: `檢核 ${trackedN} 位學生` })
-    : { state: 'todo', summary: noRoster.length ? noRosterText : classes.length ? '還沒選要檢核的班' : '尚未開始' };
+  st.classes = trackedN ? (noRoster.length ? { state: 'attn', summary: noRosterText } : { state: 'done', summary: `檢核 ${trackedN} 位學生` })
+    : { state: 'todo', summary: noRoster.length ? noRosterText : classes.length ? noRosterText : '尚未開始' };
   st.timetable = !schoolN ? { state: 'todo', summary: '尚未開始' }
     : noTimetable ? { state: 'info', summary: `${noTimetable} 班沒有課表` }   // 缺資料不算待處理（2026-12-29）
     : creditMismatch ? { state: 'attn', summary: '學分合計不符' }   // ✓ 只代表完成而且沒有會擋判定的問題

@@ -35,7 +35,7 @@ export function demoData() {
   const d = emptyData();
   d.demo = true;
   d.semester = { startDate: '2026-08-31', endDate: '2027-01-20', label: '115 學年度第一學期（範例）' };
-  // 全校課表與調課（範例只放三班；高一丙班不檢核，只能看課表）
+  // 全校課表與調課（範例只放三班；高一丙班沒有名冊，只能看課表）
   const moves = [
     { id: 'm1', sheetId: '1', subject: '數', issuedDate: '2026-10-15', from: { date: '2026-10-20', period: 1 }, to: { date: '2026-10-22', period: 5 }, note: '範例' },
     { id: 'm2', sheetId: '1', subject: '生', issuedDate: '2026-10-15', from: { date: '2026-10-22', period: 5 }, to: { date: '2026-10-20', period: 1 } },
@@ -97,19 +97,14 @@ export function demoData() {
   const a = newClass('高一甲班', 'class');
   a.grade = 10; a.homeroomTeacher = '導師';
   a.students = NAMES.map((name, i) => ({ id: `s${i + 1}`, seat: i + 1, studentNo: `9150${String(i + 1).padStart(2, '0')}`, name }));
-  // 高一乙班：只挑兩位學生檢核（名單只放被挑的人也可以）
-  const b = newClass('高一乙班', 'students');
+  // 高一乙班：名單只放兩位（有名單的就檢核）
+  const b = newClass('高一乙班');
   b.grade = 10; b.homeroomTeacher = '乙班導師';
   b.students = [
     { id: 'b1', seat: 5, studentNo: '915205', name: '何小青' },
     { id: 'b2', seat: 18, studentNo: '915218', name: '呂大同' },
-    { id: 'b3', seat: 22, studentNo: '915222', name: '施明遠' },
   ];
-  b.trackedStudentIds = ['b1', 'b2'];
-  // 高一丙班：設為不檢核（示範進階設定裡排除某班；頁首選單照樣列出，標「不檢核」）
-  const c = newClass('高一丙班', 'none');
-  c.grade = 10; c.homeroomTeacher = '丙班導師';
-  d.classes = [a, b, c];
+  d.classes = [a, b];
   a.absences = demoAbsences(d, a);
   b.absences = demoAbsencesB(d, b);
   d.currentClassId = a.id;
@@ -159,7 +154,6 @@ function demoAbsencesB(d, cls) {
   };
   add('b1', '化學', 20, '曠課');
   add('b2', '英文', 12, '事假');
-  add('b3', '數學', 40, '曠課');
   return list;
 }
 

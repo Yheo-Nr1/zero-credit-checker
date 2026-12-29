@@ -43,11 +43,9 @@ test('處理靠 data-value 分全選／全不選的按鈕，畫面上每一顆�
   assert.deepEqual(bad, []);
 });
 
-test('行事曆待確認、班級挑學生名單都用全站的全選／全不選', () => {
+test('行事曆待確認用全站的全選／全不選', () => {
   const ded = read('app/views/deductions.js');
   assert.match(ded, /pickToggle\('cal-pick-all'/);
   assert.doesNotMatch(ded, /cal-pick-none|取消勾選/);
-  const cls = read('app/views/classes.js');
-  assert.match(cls, /pickAll\('roster-track'/);
-  assert.match(cls, /data-pick="roster-track"/);
+
 });

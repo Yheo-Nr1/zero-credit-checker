@@ -70,7 +70,7 @@ test('CSV、定位字元文字檔、Big5、Word 表格', async () => {
   await assert.rejects(() => parseRosterFile(Uint8Array.from([1, 0, 2, 0, 0, 0])), /看不懂這個檔案的格式/);
 });
 
-test('加入名單：已在名單的人不重複；沒寫班名的加到目前班級；預設只勾檢核中的班', async () => {
+test('加入名單：已在名單的人不重複；沒寫班名的加到目前班級；預設全部班級都勾', async () => {
   const data = emptyData();
   const a = newClass('高一甲班');
   a.students = [{ id: 's1', seat: 1, studentNo: '900001', name: '王小明' }];
@@ -80,8 +80,8 @@ test('加入名單：已在名單的人不重複；沒寫班名的加到目前�
   const { groups, skipped } = rosterFileCandidates(data, roster);
   assert.deepEqual(groups.map((g) => [g.name, g.students.length]), [['高一甲班', 2], ['高一乙', 1]]);
   assert.deepEqual(skipped.map((s) => s.reason), ['same_no']);
-  assert.deepEqual(defaultRosterChoice(data, groups), ['高一甲']);
-  // 還沒有任何班級（先匯入全校名冊）：名冊上的班全勾
+  // 有多少資料就檢核多少：名冊上的班全勾
+  assert.deepEqual(defaultRosterChoice(data, groups), groups.map((g) => g.key));
   assert.deepEqual(defaultRosterChoice(emptyData(), groups), groups.map((g) => g.key));
   assert.equal(addRoster(data, groups, ['高一甲']), 2);
   assert.equal(data.classes[0].students.length, 3);

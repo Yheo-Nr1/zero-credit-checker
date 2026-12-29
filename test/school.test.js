@@ -12,10 +12,9 @@ import {
 } from '../app/model.js';
 import {
   applyTimetableImport, applyMovesImport, applyCalendarImport, confirmPendingMove, defaultTimetableChoice,
-  versionsByClass, ensureClassRecord, setScope, setTracked, fillVersionDates,
+  versionsByClass, ensureClassRecord, fillVersionDates,
 } from '../app/school.js';
 import { demoData } from './helpers/demo-fixture.js';
-import { scopeSummary } from '../app/views/classes.js';
 
 const SEM = { startDate: '2026-08-31', endDate: '2027-01-20' };
 
@@ -121,57 +120,12 @@ test('遷移過的存檔再讀一次不變；第 1 版存檔也能一路遷移�
 
 // ───────────── 0 學分檢核對象 ─────────────
 
-test('挑學生：只算被挑的人；沒被挑的人請假不影響結果；名單可只有被挑的人', () => {
-  const d = demoData();
-  const b = d.classes[1];
-  assert.equal(b.scope, 'students');
-  const r = compute(d, b, 1);
-  assert.deepEqual(r.students.map((s) => s.student.id), ['b1', 'b2']);
-  const input = engineInput(d, b);
-  assert.ok(input.absences.every((a) => a.studentId !== 'b3'));
-  // 拿掉 b3 的請假紀錄，結果完全相同
-  const before = essence(r);
-  b.absences = b.absences.filter((a) => a.studentId !== 'b3');
-  assert.equal(essence(compute(d, b, 2)), before);
-  // 名單只有被挑的兩位也能算
-  const d3 = demoData();
-  d3.classes[1].students = d3.classes[1].students.filter((s) => s.id !== 'b3');
-  assert.equal(compute(d3, d3.classes[1], 3).students.length, 2);
-});
-
-test('整班：名單新增的學生自動被檢核；不檢核：沒有人被檢核但課表照常', () => {
-  const d = demoData();
-  const a = d.classes[0];
-  a.students = [...a.students, { id: 'new', seat: 13, studentNo: '', name: '新同學' }];
-  assert.ok(trackedStudents(a).some((s) => s.id === 'new'));
-  assert.ok(compute(d, a, 9).students.some((s) => s.student.id === 'new'));
-  setScope(d, a.classKey, 'none');
-  assert.equal(trackedStudents(a).length, 0);
-  const r = compute(d, a, 10);
-  assert.equal(r.students.length, 0);
-  assert.ok(r.schedule, '不檢核的班仍有實際課表');
-  assert.ok(a.absences.length > 0, '請假紀錄保留');
-});
-
-test('挑學生勾選與取消；摘要文字', () => {
-  const d = demoData();
-  const b = d.classes[1];
-  setTracked(b, 'b3', true);
-  assert.deepEqual(trackedStudents(b).map((s) => s.id), ['b1', 'b2', 'b3']);
-  setTracked(b, 'b1', false);
-  assert.deepEqual(b.trackedStudentIds, ['b2', 'b3']);
-  assert.equal(scopeSummary(demoData()), '高一甲班＋2 位學生（14 人）');
-  const e = emptyData();
-  assert.equal(scopeSummary(e), '尚未設定 0 學分檢核對象');
-});
-
 test('跨班總覽：合併兩班被檢核的學生，每位附班級', () => {
   const d = demoData();
   const all = computeAll(d, 1);
   assert.equal(all.students.length, 14);
   assert.deepEqual([...new Set(all.students.map((s) => s.className))], ['高一甲班', '高一乙班']);
   assert.ok(all.students.every((s) => s.classId));
-  assert.ok(!all.students.some((s) => s.student.id === 'b3'));
   // 科目為聯集（美術只有甲班 11/23 起的課表有）
   assert.ok(all.subjects.some((s) => s.subject === '美術'));
   assert.ok(!all.classes.find((c) => c.cls.name === '高一乙班').result.subjects.some((s) => s.subject === '美術'));
@@ -212,17 +166,12 @@ test('全校課表匯入：未勾選的班也存進全校；勾選的建立整�
   assert.equal(d.classes[0].scope, 'class');
   assert.equal(d.classes[0].grade, 10);
   assert.deepEqual(defaultTimetableChoice(d, tt).sort(), ['高一丙', '高一乙', '高一甲'].sort(), '仍是全勾');
-  setScope(d, '高一丙', 'none');
-  assert.deepEqual(defaultTimetableChoice(d, tt).sort(), ['高一乙', '高一甲'].sort(), '進階設定設為不檢核的班不勾');
   // 之後新增同名班級：自動帶入全校課表
   const c = newClass('高一乙班');
   d.classes.push(c);
   assert.equal(timetableOf(d, c).length, 1);
   assert.equal(timetableOf(d, c)[0].cells[1][1].subject, '化學');
-  // 重新匯入：已是「挑學生」的班不會被改成整班
-  setScope(d, '高一乙', 'students');
-  applyTimetableImport(d, tt, ['高一甲', '高一乙'], { semester: SEM });
-  assert.equal(d.classes.find((x) => x.classKey === '高一乙').scope, 'students');
+
 });
 
 test('先匯入課表、後設定學期（第 2 步在第 3 步前）：設定學期後補上課表起訖，才算得出來', async () => {
@@ -268,7 +217,6 @@ test('調課：用全校課表核對；不在檢核的班簡稱不符存成待�
   assert.equal(movesOf(d, bing, { withPending: true }).length, 2);
   assert.equal(engineInput(d, bing).moves.length, 0);
   // 改成檢核並確認後才套用；確認一筆，同一張的另一筆一起套用
-  setScope(d, '高一丙', 'class');
   const pendingId = movesOf(d, bing, { withPending: true }).find((m) => m.pending).id;
   assert.ok(confirmPendingMove(d, '高一丙', pendingId));
   assert.equal(engineInput(d, bing).moves.length, 2);
@@ -310,28 +258,24 @@ test('行事曆：全校一份，依年級、班級套到各班；之後新增�
 
 // ───────────── 轉班提醒（2026-12-14 調度員同意：不自動轉班，只提醒） ─────────────
 
-test('同一學號在兩班都被檢核 → 列提醒；舊班取消勾選後提醒消失；沒有學號的不比對', async () => {
+test('同一學號在兩班都被檢核 → 列提醒；舊班名單拿掉後提醒消失；沒有學號的不比對', async () => {
   const { duplicateTracked, duplicateMessages } = await import('../app/model.js');
   const d = demoData();
   assert.deepEqual(duplicateTracked(d), []);
   // 甲班的林一帆（學號 915001）轉到乙班：乙班加入並勾選，甲班還沒取消
   const b = d.classes[1];
   b.students = [...b.students, { id: 'b9', seat: 30, studentNo: '915001', name: '林一帆' }];
-  setTracked(b, 'b9', true);
   const dup = duplicateTracked(d);
   assert.equal(dup.length, 1);
   assert.equal(dup[0].studentNo, '915001');
   assert.deepEqual(dup[0].entries.map((e) => e.className), ['高一甲班', '高一乙班']);
   assert.match(duplicateMessages(d)[0], /學號 915001 在 高一甲班（林一帆）、高一乙班（林一帆） 都被檢核/);
-  // 甲班改成挑學生、不勾林一帆 → 提醒消失
+  // 甲班名單拿掉林一帆 → 提醒消失
   const a = d.classes[0];
-  a.scope = 'students';
-  a.trackedStudentIds = a.students.filter((s) => s.id !== 's1').map((s) => s.id);
+  a.students = a.students.filter((s) => s.id !== 's1');
   assert.deepEqual(duplicateTracked(d), []);
   // 沒有學號的學生不比對
   b.students = [...b.students, { id: 'b10', seat: 31, studentNo: '', name: '無學號' }];
   a.students = [...a.students, { id: 'a10', seat: 31, studentNo: ' ', name: '無學號' }];
-  setTracked(b, 'b10', true);
-  a.trackedStudentIds = [...a.trackedStudentIds, 'a10'];
   assert.deepEqual(duplicateTracked(d), []);
 });

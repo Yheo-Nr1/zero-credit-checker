@@ -3,7 +3,7 @@
 import { importers } from '../src/index.js';
 import { hasAttendanceSheet } from '../src/attendance/import.js';
 import { importSummary, applyAttendanceImport, matchStudents, fileRanges, staleOutside, classesOfFile, noOf, nameKey, fixedName, rememberName } from './attendance.js';
-import { applyMovesImport, versionsByClass, trackedKeys, previouslyDeleted, movesContext, missingMoves, setTracked } from './school.js';
+import { applyMovesImport, versionsByClass, trackedKeys, previouslyDeleted, movesContext, missingMoves } from './school.js';
 import { newClass, classKeyOf, uid, trackedClasses, canCompute, compute } from './model.js';
 import { verdictView, officialResult } from './ui.js';
 import { compareClassName } from './dashboard.js';
@@ -112,7 +112,6 @@ export function addRoster(data, groups, keys, names = {}) {
       return { id: uid('s'), seat: s.seat, studentNo: s.studentNo, name };
     });
     cls.students = [...(cls.students ?? []), ...rows];
-    if (cls.scope === 'students') for (const s of rows) setTracked(cls, s.id, true);
     added += rows.length;
   }
   return added;

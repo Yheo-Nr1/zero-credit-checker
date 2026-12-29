@@ -84,15 +84,13 @@ export function demoData() {
   a.grade = 10; a.homeroomTeacher = '導師';
   a.students = NAMES.map((name, i) => ({ id: `s${i + 1}`, seat: i + 1, studentNo: `9150${String(i + 1).padStart(2, '0')}`, name }));
   a.subjectSettings = { 地理: { credits: 2 }, 生物: { credits: 2 }, 美術: { credits: 1 } };
-  // 高一乙班：只挑兩位學生檢核（名單只放被挑的人也可以）
-  const b = newClass('高一乙班', 'students');
+  // 高一乙班：名單只放兩位（有名單的就檢核）
+  const b = newClass('高一乙班');
   b.grade = 10; b.homeroomTeacher = '乙班導師';
   b.students = [
     { id: 'b1', seat: 5, studentNo: '915205', name: '何小青' },
     { id: 'b2', seat: 18, studentNo: '915218', name: '呂大同' },
-    { id: 'b3', seat: 22, studentNo: '915222', name: '施明遠' },
   ];
-  b.trackedStudentIds = ['b1', 'b2'];
   b.subjectSettings = { 地理: { credits: 2 }, 生物: { credits: 2 } };
   d.classes = [a, b];
   a.absences = demoAbsences(d, a);
@@ -137,7 +135,6 @@ function demoAbsencesB(d, cls) {
   };
   add('b1', '化學', 20, '曠課');
   add('b2', '英文', 12, '事假');
-  add('b3', '數學', 40, '曠課');
   return list;
 }
 

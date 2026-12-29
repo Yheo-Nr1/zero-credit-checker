@@ -37,16 +37,6 @@ test('舊存檔：不檢核、只挑幾位改整班，只看課表的班建立�
   assert.ok(!JSON.stringify(d).includes('schoolWide'));
 });
 
-test('移轉只做一次：存成新版後，進階設定改的不檢核、只挑幾位不會被改回', () => {
-  const d = normalizeData(oldSave());
-  d.classes.find((c) => c.name === '高一乙').scope = 'none';
-  d.classes.find((c) => c.name === '高一丙').scope = 'students';
-  const again = normalizeData(JSON.parse(JSON.stringify(d)));
-  assert.equal(again.classes.find((c) => c.name === '高一乙').scope, 'none');
-  assert.equal(again.classes.find((c) => c.name === '高一丙').scope, 'students');
-  assert.equal(migrationNoteOf(again), null);
-});
-
 test('已經是全校整班的舊存檔：不顯示移轉訊息', () => {
   const s = oldSave();
   s.classes.forEach((c) => { c.scope = 'class'; });
@@ -64,7 +54,7 @@ test('打開時先備份移轉前的存檔、再存新版，並說一次「已�
   const body = main.slice(at, main.indexOf('\n}\n', at));
   assert.ok(body.indexOf('store.backupCurrent()') > 0 && body.indexOf('store.backupCurrent()') < body.indexOf('app.saver.schedule(app.data); }'), '先備份再存');
   assert.match(body, /showMigration\(data\)/);
-  assert.match(main, /已轉成全校檢核：\$\{m\.schoolWide\} 班改為整班/);
+  assert.match(main, /已轉成全校檢核：有名單的班全部檢核/);
 });
 
 test('頁首選單：第一項固定全校，依年級列出每一班，不再分檢核中／不檢核／只看課表', () => {
@@ -74,8 +64,7 @@ test('頁首選單：第一項固定全校，依年級列出每一班，不再�
   assert.match(first, /value="__all__"[^>]*>全校（/);
   for (const g of ['檢核中', '不檢核"', '其他班（只看課表）', '整批']) assert.ok(!html.includes(`label="${g.replace('"', '')}"`), g);
   assert.deepEqual([...html.matchAll(/<optgroup label="([^"]+)"/g)].map((m) => m[1]), ['高一', '高二', '高三']);
-  assert.match(html, /高一乙・不檢核/);
-  assert.match(html, /高一丙・只挑 1 位/);
+  assert.doesNotMatch(html, /不檢核|只挑/);
   assert.match(html, /value="school:高二丁"\s*>高二丁</);
   assert.match(html, /整個高一（/);
   // 只有一班也有「全校」

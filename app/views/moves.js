@@ -304,7 +304,7 @@ function moveTable(app, list, { multi, cls, result, flagged = new Map() }) {
     <thead><tr><th>序</th>${multi ? html`<th>班級</th>` : ''}<th>單號</th><th>科目・老師</th><th>原訂 → 改訂</th><th>狀態</th><th>操作</th></tr></thead>
     <tbody>${list.map((r, i) => {
       const messages = cls && !r.m.pending && r.k === cls.classKey && !flagged.has(r.m.id) ? problemNotes(app, cls, result, r.m) : [];
-      return html`<tr class="${[isAt(app, r.m) && 'row-focus', r.m.pending && 'row-warn', messages.length && 'has-msg'].filter(Boolean).join(' ')}" ${isAt(app, r.m) ? raw('tabindex="-1"') : ''}><td class="muted" data-label="序">${i + 1}</td>${multi ? html`<td class="td-head nw">${r.name}${r.t ? '' : html` <span class="small muted">（不檢核）</span>`}</td>` : ''}<td class="nw" data-label="單號">${sheetLabel(r.m)}</td><td class="nw" data-label="科目・老師">${r.m.subject ?? ''}${r.log?.resolvedSubject && r.log.resolvedSubject !== r.m.subject ? ` → ${r.log.resolvedSubject}` : ''}${r.teacher ? html`<span class="small muted">・${r.teacher}</span>` : ''}</td><td class="td-full" data-label="原訂 → 改訂">${moveSpan(r.m, rowSubject(r))}</td>
+      return html`<tr class="${[isAt(app, r.m) && 'row-focus', r.m.pending && 'row-warn', messages.length && 'has-msg'].filter(Boolean).join(' ')}" ${isAt(app, r.m) ? raw('tabindex="-1"') : ''}><td class="muted" data-label="序">${i + 1}</td>${multi ? html`<td class="td-head nw">${r.name}${r.t ? '' : html` <span class="small muted">（沒有名單）</span>`}</td>` : ''}<td class="nw" data-label="單號">${sheetLabel(r.m)}</td><td class="nw" data-label="科目・老師">${r.m.subject ?? ''}${r.log?.resolvedSubject && r.log.resolvedSubject !== r.m.subject ? ` → ${r.log.resolvedSubject}` : ''}${r.teacher ? html`<span class="small muted">・${r.teacher}</span>` : ''}</td><td class="td-full" data-label="原訂 → 改訂">${moveSpan(r.m, rowSubject(r))}</td>
         <td class="td-full mv-state">${stateCell(app, r)}</td><td class="td-full"><div class="actions">${rowActions(app, r, i)}</div></td></tr>${msgRow('danger', cols, messages)}${checkRow(r)}`;
     })}</tbody></table></div>`;
 }
@@ -332,7 +332,7 @@ function problemHint(data, n, counted) {
 function uncountedCard(app, list, rows, counted) {
   if (!list.length) return '';
   return html`<details class="card pending-card" id="mv-uncounted" ${counted && !list.some((r) => isAt(app, r.m)) ? '' : raw('open')}>
-    <summary>${counted ? `另有 ${list.length} 筆待確認不列入件數（不檢核的班，不影響結果）` : `待確認 ${list.length} 筆`}</summary>
+    <summary>${counted ? `另有 ${list.length} 筆待確認不列入件數（沒有名單的班，不影響結果）` : `待確認 ${list.length} 筆`}</summary>
     <ul class="pend-items">${list.map((r) => pendRow(app, r, rows))}</ul></details>`;
 }
 
@@ -393,8 +393,10 @@ function dayTables(app, r, rows) {
   const text = (sch, date, p) => { const x = daySlots(sch, date).find((s) => String(s.period) === String(p)); return x ? [...(x.displaced ?? []).map((o) => o.subject), x.subject].join('＋') : '空堂'; };
   const changes = [r.m.from, r.m.to].filter((s) => s?.date).map((s) => ({ s, was: text(before, s.date, s.period), now: text(after, s.date, s.period) }));
   const status = after.moveLog.find((m) => m.id === r.m.id)?.status;
-  const stuck = status && status !== 'applied';
-  const why = stuck ? after.anomalies.find((a) => a.moveId === r.m.id)?.message ?? '這筆已被取消或被別張單取代' : '';
+  // 這幾種狀態課表不會動：寫原因，不畫「套用後」（以前照節次硬標移走、移入，兩欄卻一樣）
+  const WHY = { superseded: '同一節已有發文日期較新的調課單，以較新那張為準', duplicate: '和另一張調課單重複', cancelled: '這筆已取消', outside_semester: '日期不在學期內', invalid: '日期或節次看不懂' };
+  const stuck = !!WHY[status];
+  const why = stuck ? after.anomalies.find((a) => a.moveId === r.m.id && a.severity === 'error')?.message ?? WHY[status] : '';
   const same = !stuck && changes.every((c) => c.was === c.now);
   const head = stuck ? html`<p class="note warn">! 套用不了，課表不會改變：${readableDates(why)}</p>`
     : same ? html`<p class="note info">● 調的兩節是同樣的課，套用前後科目相同。</p>`

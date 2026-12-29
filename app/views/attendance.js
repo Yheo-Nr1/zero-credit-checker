@@ -102,8 +102,8 @@ function rosterAsk(app, roster) {
   const who = (g) => `${g.students.slice(0, 8).map((s) => `${s.seat ?? ''} ${s.name || s.studentNo}`.trim()).join('、')}${g.students.length > 8 ? '⋯' : ''}`;
   const label = (g) => {
     const n = g.students.length;
-    if (!g.classId) return `${g.name}：新增班級（整班檢核）並加入 ${n} 人`;
-    return g.scope === 'students' ? `${g.name}：加入 ${n} 人並列入檢核` : g.scope === 'none' ? `${g.name}：加入 ${n} 人（這班目前不檢核）` : `${g.name}：加入 ${n} 人`;
+    if (!g.classId) return `${g.name}：新增班級並加入 ${n} 人`;
+    return `${g.name}：加入 ${n} 人`;
   };
   return html`<div class="note info att-roster"><span class="strong">名單上沒有的學生，可以直接用缺曠檔建名單</span>
     ${roster.groups.length ? html`<div class="toolbar">${pickAll('att-roster', { what: '要建名單的班級', unit: '班', only: '[data-action="att-roster"]' })}</div><ul class="att-list" data-pick="att-roster">${roster.groups.map((g) => html`<li><label class="check"><input type="checkbox" data-action="att-roster" data-key="${g.key}" ${on.has(g.key) ? 'checked' : ''}> ${label(g)}</label><div class="small muted">${who(g)}</div>${on.has(g.key) ? nameEditor(app, g) : ''}</li>`)}</ul>

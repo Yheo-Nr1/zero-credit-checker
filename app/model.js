@@ -262,7 +262,7 @@ export function normalizeData(d) {
   out.classes = v3.classes.map((c) => {
     const x = { ...newClass(c.name), ...c };
     if (!x.classKey) x.classKey = classKeyOf(x.name);
-    x.scope = 'class';   // 2026-12-30：不再挑檢核班級，有名單的班全部檢核
+    if (!SCOPES[x.scope]) x.scope = 'class';
     return x;
   });
   const note = {};
@@ -270,6 +270,7 @@ export function normalizeData(d) {
     const changed = migrateSchoolWide(out);
     if (changed) note.schoolWide = changed;
   }
+  for (const c of out.classes) c.scope = 'class';   // 2026-12-30：不再挑檢核班級，有名單的班全部檢核
   if (from < 10) {
     const ruled = migrateCalendarRules(out);
     if (ruled) note.calRules = ruled;

@@ -72,7 +72,7 @@ test('長清單樣式：位移用頁首高度變數，矮畫面只黏欄名；�
   assert.equal(scrollState({ scrollLeft: 0, scrollWidth: 800, clientWidth: 800 }).over, false);
   // 一般頁面的內容區不用固定高度的內層捲動框（對話框、底部選單、側欄抽屜、彈出選單是疊在上面的，不算）
   const inner = [...css.matchAll(/^([^{@\n]+)\{[^}]*max-height:[^;}]*;[^}]*overflow(-y)?: ?(auto|scroll)/gm)].map((m) => m[1].trim())
-    .filter((sel) => !/scope-pop|section\.pick|\.sheet|\.drawer|\.dialog|zip-note/.test(sel));
+    .filter((sel) => !/scope-pop|trace-pop|section\.pick|\.sheet|\.drawer|\.dialog|zip-note/.test(sel));
   assert.deepEqual(inner, []);
   assert.doesNotMatch(src('main.js') + src('stickylist.js'), /--nav-h['"]?, ?['"]?\d/, '頁首高度是量的，不寫死');
 });

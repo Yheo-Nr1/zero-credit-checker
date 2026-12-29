@@ -61,9 +61,9 @@ function hits(app, list) {
     : html`<p class="small muted">這個範圍裡沒有符合「${q}」的 0 學分檢核對象。</p>`;
 }
 
-/** 範圍裡沒有在檢核的班（設為不檢核、或名單是空的）：照樣列出，用虛線框，連到能改的地方 */
+/** 範圍裡沒有在檢核的班（名單是空的）：照樣列出，用虛線框，連到能改的地方 */
 function offClasses(data, grade, ids) {
-  return data.classes.filter((c) => !ids.has(c.id) && (grade == null || gradeOfClass(data, c) === grade) && (c.scope === 'none' || !trackedStudents(c).length))
+  return data.classes.filter((c) => !ids.has(c.id) && (grade == null || gradeOfClass(data, c) === grade) && !trackedStudents(c).length)
     .sort((a, b) => compareClassName(a.name, b.name));
 }
 

@@ -1930,7 +1930,6 @@ root.addEventListener('click', async (e) => {
           const seat = app.data.settings.autoSeat ? Math.max(0, ...k.students.map((s) => Number(s.seat) || 0)) + 1 : null;
           const id = uid('s');
           k.students = [...k.students, { id, seat, studentNo: '', name: '' }];
-          if (k.scope === 'students') setTracked(k, id, true);   // 挑學生模式下新增的人預設檢核
         });
         break;
       }
@@ -1945,7 +1944,6 @@ root.addEventListener('click', async (e) => {
         change(() => {
           const added = rows.map((r) => ({ id: uid('s'), seat: r.seat, studentNo: r.studentNo, name: r.name }));
           c.students = [...c.students, ...added];
-          if (c.scope === 'students') for (const s of added) setTracked(c, s.id, true);   // 挑學生模式：貼上的名單預設檢核
         }, { rerender: false });
         app.ui.pastePreview = null; app.ui.pasteText = ''; render(); toast(`已加入 ${rows.length} 位${skipped ? `，${skipped} 位學號已在名單上，略過` : ''}`); break;
       }
