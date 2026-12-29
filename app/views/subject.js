@@ -1,4 +1,4 @@
-// 單科證據明細：判定、三模式算式、逐週表（含小計與總計）、每筆缺席追溯、調課紀錄、依據與資料版本
+// 單科證據明細：判定、兩種算法算式、逐週表（含小計與總計）、每筆缺席追溯、調課紀錄、依據與資料版本
 import { backTo } from '../backto.js';
 import { modeTag } from './shell.js';
 import { locBar } from '../trail.js';
@@ -6,6 +6,7 @@ import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
 import { weeklyBreakdown, LEAVE_TYPES, MODES, dates, isDeducted, deductionText } from '../../src/index.js';
+import { typeCounts } from '../../src/constants.js';
 import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeOf, reportGate, blockedNote, provisionalText, icon } from '../ui.js';
 import { ELECTIVE_NAMES, ELECTIVE_NOTE, ELECTIVE_REACHED } from '../../src/constants.js';
 import { enrollmentText, isEnrolled } from '../../src/enrollment.js';
@@ -15,6 +16,9 @@ import { variantSeg, seatName } from './overview.js';
 import { coverageNote, moveAlerts } from './movenote.js';
 import { sheetLabel } from '../../src/schedule.js';
 import { subjectDeductions } from './deductions.js';
+import { movedText, movedNotes, MOVED_IN_NOTE } from '../../src/wording.js';
+
+const shortDay = (d) => fmtDate(d, false);
 
 /** 本生的缺曠紀錄來自哪裡（匯入的缺曠檔、週課表補登、手動登記與貼上分開寫） */
 function absenceCounts(st) {
@@ -41,8 +45,11 @@ export function splitByMonth(weeks, s, student, semester, shown) {
     };
     if (months.length === 1) return [build(months[0], {}, w.absences)];
     const inMonth = s.sessions.filter((x) => x.week === w.week && x.date.startsWith(months[0]) && isEnrolled(student, x.date));
+    // 調出算在原訂日那個月、調入算在改訂日那個月
+    const movedIn = (month) => movedNotes({ movedOut: s.movedOut?.filter((m) => m.date.startsWith(month)), movedIn: s.movedIn?.filter((m) => m.toDate.startsWith(month)) }, (m) => m.week === w.week, shortDay);
+    const movedAway = (s.movedOut ?? []).filter((m) => m.week === w.week && m.date.startsWith(months[0])).length;
     const head = Object.fromEntries(MODES.map((m) => [m, Math.min(w[m], inMonth.filter((x) => x.inMode[m]).length)]));
-    head.allotted = w.allotted == null ? null : Math.min(w.allotted, inMonth.length);
+    head.allotted = w.allotted == null ? null : Math.min(w.allotted, inMonth.length + movedAway);
     const tail = Object.fromEntries(MODES.map((m) => [m, w[m] - head[m]]));
     tail.allotted = w.allotted == null ? null : w.allotted - head.allotted;
     const dedOf = (month) => {
@@ -50,8 +57,8 @@ export function splitByMonth(weeks, s, student, semester, shown) {
       for (const x of s.sessions) if (x.week === w.week && x.date.startsWith(month)) for (const d of x.deductions) { const k = `${d.label || shown.names?.[d.type] || d.type}${isDeducted(d, shown.mode, shown.rules) ? '' : '（照常上課）'}`; n[k] = (n[k] ?? 0) + 1; }
       return Object.entries(n).map(([k, v]) => `${k} ${v}`).join('、');
     };
-    return [build(months[0], { ...head, ded: dedOf(months[0]) }, w.absences.filter((a) => a.date.startsWith(months[0]))),
-      build(months[1], { ...tail, ded: dedOf(months[1]) }, w.absences.filter((a) => a.date.startsWith(months[1])))];
+    return [build(months[0], { ...head, ded: dedOf(months[0]), moved: movedIn(months[0]) }, w.absences.filter((a) => a.date.startsWith(months[0]))),
+      build(months[1], { ...tail, ded: dedOf(months[1]), moved: movedIn(months[1]) }, w.absences.filter((a) => a.date.startsWith(months[1])))];
   });
 }
 
@@ -81,7 +88,7 @@ export function subjectView(app, cls, result, studentId, subject) {
   const cards = MODES.map((m) => {
     const r = sr.modes[m][variant];
     const ded = s.deductedByType?.[m] ?? {};
-    const dedText = Object.entries(ded).map(([k, n]) => `${markNames[k] ?? k} ${n}`).join('、');
+    const dedText = typeCounts(rules[m], ded).map(([k, n]) => `${markNames[k] ?? k} ${n}`).join('、');
     const base = s.creditFormula ? s.creditFormula.replace(/＝\d+$/, '') : `課表逐節計數`;
     const cross = r.crossing ? `${fmtDate(r.crossing.date)} ${periodLabel(r.crossing.period)}，累計第 ${r.crossing.cumulative} 節` : '尚未達標';
     return html`<div class="mode-card${m === official || m === shown ? '' : ' ref-mode'}">
@@ -89,7 +96,7 @@ export function subjectView(app, cls, result, studentId, subject) {
         ${held ? html`<span class="pill danger">✕ 暫停判定</span>` : html`<span class="badge ${r.reached ? 'v-all' : r.level === 'near' ? 'v-near' : r.level === 'remind' ? 'v-remind' : 'v-safe'}">${r.reached ? '✕ 已達' : r.level === 'near' ? '! 預警' : r.level === 'remind' ? '△ 提醒' : '未達'}</span>`}</div>
       <div class="big">${r.numerator} <span class="unit muted">／ ${r.total} 節</span></div>
       <div class="small">${r.formula}</div>
-      <div class="small">應出席節數：${base}${s.basis === 'credits' && dedText ? ` − 不上課 ${s.deducted[m]}（${dedText}）` : ''}${sr.removed?.[m] ? ` − 轉入前／休學期間 ${sr.removed[m]}` : ''} ＝ ${r.total}</div>
+      <div class="small">應出席節數：${base}${movedText(s.movedOut?.length)}${s.basis === 'credits' && dedText ? ` − 不上課 ${s.deducted[m]}（${dedText}）` : ''}${s.basis === 'credits' && s.added?.[m] ? ` ＋ 週末補課 ${s.added[m]}` : ''}${sr.removed?.[m] ? ` − 轉入前／休學期間 ${sr.removed[m]}` : ''} ＝ ${r.total}</div>
       ${held ? '' : html`<div class="small">${r.reached ? `達標時間點：${cross}` : remainingText(r.remaining)}</div>`}
       ${r.excludedMajor ? html`<div class="small muted">已排除重大變故事假 ${r.excludedMajor} 節</div>` : ''}
     </div>`;
@@ -110,6 +117,7 @@ export function subjectView(app, cls, result, studentId, subject) {
     const counted = w.absences.filter((a) => a.countsTowardThird);
     return {
       week: w.week, monday: w.monday, allotted: w.allotted, ...per,
+      moved: movedNotes(s, (x) => x.week === w.week, shortDay),
       a: counted.filter((a) => a.type === 'absent').length, p: counted.filter((a) => a.type === 'personal').length, m: counted.filter((a) => a.type === 'missing').length,
       cum: w.cumulativeCounted, ded: Object.entries(dedNotes).map(([k, n]) => `${k} ${n}`).join('、'), absences: w.absences,
     };
@@ -164,6 +172,7 @@ export function subjectView(app, cls, result, studentId, subject) {
       </div>
       <div class="mode-cards ${app.ui.allModes ? '' : 'ref-hidden'}">${cards}</div>
       <div class="actions no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="allModes" aria-pressed="${Boolean(app.ui.allModes)}">${app.ui.allModes ? '收起其他算法' : '看其他算法比較'}</button>${app.ui.allModes ? variantSeg(app.ui) : ''}</div>
+      ${s.movedOut?.length || s.movedIn?.length ? html`<ul class="list-tight small">${movedNotes(s, () => true, shortDay).map((t) => html`<li>${t}</li>`)}</ul>` : ''}
       ${s.basisNote ? html`<details class="small"${s.basisNote.unexplained.length ? ' open' : ''}><summary>${s.basisNote.unexplained.length ? '! 學分公式和逐節計數有解釋不了的差額' : '● 學分公式和逐節計數為什麼不同'}</summary>
         <ul class="list-tight">${s.basisNote.lines.map((l) => html`<li>${l}</li>`)}${s.basisNote.unexplained.map((u) => html`<li>第${u.week}週：${u.why}</li>`)}</ul></details>` : ''}
     </section>
@@ -180,7 +189,7 @@ export function subjectView(app, cls, result, studentId, subject) {
               ${groups.map((g) => html`${g.rows.map((w) => html`<tr class="${w.first > today ? 'future' : ''}">
                 <td>${w.week}${w.split ? html`<span class="small muted">（跨月）</span>` : ''}</td><td class="nowrap">${fmtDate(w.first, false)}～${fmtDate(w.last, false)}</td>
                 ${s.basis === 'credits' ? html`<td class="num">${w.allotted}</td>` : ''}
-                <td class="small">${w.ded || '—'}</td>
+                <td class="small">${[w.ded, ...w.moved].filter(Boolean).join('、') || '—'}</td>
                 ${MODES.map((m) => html`<td class="num">${w[m]}</td>`)}
                 <td class="num">${w.a || ''}</td><td class="num">${w.p || ''}</td><td class="num">${w.m || ''}</td>
                 <td class="num">${w.cum}</td>
@@ -188,12 +197,12 @@ export function subjectView(app, cls, result, studentId, subject) {
               </tr>`)}
               <tr class="sub"><td></td><td>${g.label}小計</td>${s.basis === 'credits' ? html`<td class="num">${sum(g.rows, 'allotted')}</td>` : ''}<td></td>
                 ${MODES.map((m) => html`<td class="num">${sum(g.rows, m)}</td>`)}<td class="num">${sum(g.rows, 'a')}</td><td class="num">${sum(g.rows, 'p')}</td><td class="num">${sum(g.rows, 'm')}</td><td class="num">${g.rows.at(-1).cum}</td><td></td></tr>`)}
-              <tr class="tot"><td></td><td>全學期總計</td>${s.basis === 'credits' ? html`<td class="num">${sum(weeks, 'allotted')}</td>` : ''}<td class="small">${MODES.map((m) => `${modeLabel(m)}不上課 ${s.deducted[m]}`).join('、')}</td>
+              <tr class="tot"><td></td><td>全學期總計</td>${s.basis === 'credits' ? html`<td class="num">${sum(weeks, 'allotted')}</td>` : ''}<td class="small">${MODES.map((m) => `${modeLabel(m)}不上課 ${s.deducted[m]}`).join('、')}${s.movedOut?.length ? html`<br>${movedText(s.movedOut.length).trim()}` : ''}</td>
                 ${MODES.map((m) => html`<td class="num">${sr.modes[m][variant].total}</td>`)}
                 <td class="num">${sum(weeks, 'a')}</td><td class="num">${sum(weeks, 'p')}</td><td class="num">${sum(weeks, 'm')}</td><td class="num">${weeks.at(-1)?.cum ?? 0}</td><td class="small">計入「${modeLabel(shown)}」的缺課</td></tr>
             </tbody>
           </table>
-          <p class="mt8 small muted">每週「${MODES.map(modeLabel).join('／')}」為該週計入該算法應出席節數的節數${s.basis === 'credits' ? '（該週原定節數減去該週不上課的節數）' : ''}。曠課、事假、缺、累計以${basis}的「${modeLabel(shown)}」計（累計＝曠課＋事假＋缺）；某節若只在部分算法被扣除，該節缺席只計入其餘算法。灰字週次尚未發生。月小計依每一堂的上課日期歸月，跨月的週拆成兩列。</p>
+          <p class="mt8 small muted">每週「${MODES.map(modeLabel).join('／')}」為該週計入該算法應出席節數的節數${s.basis === 'credits' ? '（該週原定節數減去該週不上課的節數；調到第 8 節等不計節次的課再減掉，週末補課加回；${MOVED_IN_NOTE}）' : ''}。曠課、事假、缺、累計以${basis}的「${modeLabel(shown)}」計（累計＝曠課＋事假＋缺）；某節若只在部分算法被扣除，該節缺席只計入其餘算法。灰字週次尚未發生。月小計依每一堂的上課日期歸月，跨月的週拆成兩列。</p>
         </div>
         ${sel ? html`<aside class="side pop" aria-label="缺席追溯">${trace(app, cls, result, s, sel, markNames)}</aside>` : ''}
       </div>

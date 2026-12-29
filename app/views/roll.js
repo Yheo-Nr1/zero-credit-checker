@@ -34,7 +34,9 @@ export function weekModel(app, cls, result) {
   };
   const usable = (d, p) => !!slotAt(d, p) && !markOf(d, p);
   const rows = PERIODS.filter((p) => counted(p) || days.some((d) => slotAt(d, p)));
-  return { days, monday, date, rows, slotAt, markOf, usable, info: (d) => sch.info.get(d) };
+  // 不計節次調入的課：格子照「不計入」的樣子畫
+  const uncounted = (d, p) => !!result.movedFromUncounted?.has(`${d}#${p}`);
+  return { days, monday, date, rows, slotAt, markOf, usable, uncounted, info: (d) => sch.info.get(d) };
 }
 
 /** 與底稿的差異清單（含科目、學生資料）；畫面與匯出共用 */
@@ -212,8 +214,9 @@ function studentGrid(wk, student, overlay, base, picked = new Set()) {
     const ok = !!slot && !mark;
     if (!slot && !code) return html`<div class="rc void" aria-hidden="true"></div>`;
     const label = `${fmtDate(d)} 第 ${p} 節 ${slot?.subject ?? '沒有課'}：${code ? codeLabel(code) : '出席'}${edited ? `（補登，底稿${was ? codeLabel(was) : '無記錄'}）` : was ? '（底稿）' : ''}`;
-    return html`<button class="rc ${code ? `c-${codeClass(code)}` : ''} ${edited ? 'ed' : ''} ${ok ? '' : 'off'} ${counted(p) ? '' : 'nc'} ${picked.has(`${d}#${p}`) ? 'picked' : ''}" ${ok ? '' : 'disabled'} data-action="roll-cell" data-sid="${student.id}" data-date="${d}" data-period="${p}" aria-label="${label}">
+    return html`<button class="rc ${code ? `c-${codeClass(code)}` : ''} ${edited ? 'ed' : ''} ${ok ? '' : 'off'} ${counted(p) && !wk.uncounted(d, p) ? '' : 'nc'} ${picked.has(`${d}#${p}`) ? 'picked' : ''}" ${ok ? '' : 'disabled'} data-action="roll-cell" data-sid="${student.id}" data-date="${d}" data-period="${p}" aria-label="${label}">
       <span class="s">${slot?.subject ?? '—'}</span>
+      ${wk.uncounted(d, p) ? html`<span class="small muted">不計節次調入，不計</span>` : ''}
       ${slot?.teacher ? html`<span class="tch">${slot.teacher}</span>` : ''}
       ${mark ? html`<span class="tag ${mark.type === 'holiday' || mark.type === 'typhoon' ? 'holiday' : mark.type === 'exam' || mark.type === 'mock' ? 'exam' : 'activity'}">${mark.label}</span>` : ''}
       ${code ? html`<span class="mk ${ov ? '' : 'base'}">${code}</span>` : ''}
@@ -232,8 +235,9 @@ function periodGrid(wk, students, overlay, base, slotSel) {
     const edits = students.filter((s) => { const o = overlay.get(cellKey(s.id, d, p)); return o && (base.get(cellKey(s.id, d, p))?.code ?? PRESENT) !== o.code; }).length;
     const k = `${d}#${p}`;
     const names = absent.map((s) => `${s.seat ?? ''}${s.name}`).join('、');
-    return html`<button class="rc ${absent.length ? 'c-absent' : ''} ${edits ? 'ed' : ''} ${ok ? '' : 'off'} ${counted(p) ? '' : 'nc'} ${slotSel === k ? 'picked' : ''}" ${ok ? '' : 'disabled'} data-action="roll-slot" data-key="${k}" aria-pressed="${slotSel === k}" aria-label="${fmtDate(d)} 第 ${p} 節 ${slot.subject}，缺席 ${absent.length} 人${names ? `：${names}` : ''}">
+    return html`<button class="rc ${absent.length ? 'c-absent' : ''} ${edits ? 'ed' : ''} ${ok ? '' : 'off'} ${counted(p) && !wk.uncounted(d, p) ? '' : 'nc'} ${slotSel === k ? 'picked' : ''}" ${ok ? '' : 'disabled'} data-action="roll-slot" data-key="${k}" aria-pressed="${slotSel === k}" aria-label="${fmtDate(d)} 第 ${p} 節 ${slot.subject}，缺席 ${absent.length} 人${names ? `：${names}` : ''}">
       <span class="s">${slot.subject}</span>
+      ${wk.uncounted(d, p) ? html`<span class="small muted">不計節次調入，不計</span>` : ''}
       ${slot.teacher ? html`<span class="tch">${slot.teacher}</span>` : ''}
       ${mark ? html`<span class="tag holiday">${mark.label}</span>` : ''}
       ${absent.length ? html`<span class="mk cnt">缺 ${absent.length}</span>` : ok ? html`<span class="small muted">全到</span>` : ''}

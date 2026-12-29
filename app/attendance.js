@@ -459,11 +459,13 @@ export function attachOtherRecords(att, result) {
     st.otherRecords = att.others.filter((r) => r.studentId === st.student.id && r.date >= startDate && r.date <= endDate).map((r) => {
       const period = periodKey(r.period);
       const slot = result.schedule.days.get(r.date)?.get(period);
-      const status = !countedPeriods.has(period) ? 'non_counted_period' : !slot ? 'no_class' : !credited.has(slot.subject) ? 'non_credit' : 'not_counted_type';
+      const from = result.movedFromUncounted?.get(`${r.date}#${period}`);
+      const status = !countedPeriods.has(period) ? 'non_counted_period' : from ? 'moved_non_counted' : !slot ? 'no_class' : !credited.has(slot.subject) ? 'non_credit' : 'not_counted_type';
       return {
         id: r.id, date: r.date, period, type: r.type, typeLabel: r.typeLabel, status,
         subject: slot?.subject ?? null, teacher: slot?.teacher ?? null, slotOrigin: slot?.origin ?? null, move: slot?.move ?? null,
-        majorEvent: false, note: '', source: '缺曠匯入', deductions: [], counted: { narrow: false, broad: false, loose: false },
+        majorEvent: false, note: '', source: '缺曠匯入', deductions: [], counted: { broad: false, loose: false },
+        ...(status === 'moved_non_counted' ? { movedFrom: { date: from.date, period: from.period } } : {}),
       };
     }).filter((r) => !taken.has(`${r.date}#${r.period}`));
   }

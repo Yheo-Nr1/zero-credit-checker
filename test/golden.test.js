@@ -127,7 +127,7 @@ test('標準案例 11：examples/demo-input.js 的王小明（虛構）數學（
 
 test('標準案例 12：週六補課加回應出席節數（2026-12-15 定案）。9/28（一）放假，9/26（六）補上週一的課', () => {
   // 表定＝3×8＝24（不扣不加）；應上、實際＝24−2（放假）＋2（週六補課）＝24
-  // 7 節曠課（其中 1 節在週六補課第 1 節）：7×3＝21 < 24 → 三種都未達
+  // 7 節曠課（其中 1 節在週六補課第 1 節）：7×3＝21 < 24 → 兩種都未達
   const dayMarks = [
     { date: '2026-09-28', type: 'holiday', label: '虛構假日' },
     { date: '2026-09-26', type: 'makeup', label: '補課', followWeekday: 1 },
@@ -139,7 +139,7 @@ test('標準案例 12：週六補課加回應出席節數（2026-12-15 定案）
   const math = r.subjects.find((s) => s.subject === '數學');
   assert.deepEqual([math.makeupCount, math.added], [2, { broad: 2, loose: 0 }]);
   assert.ok(!r.anomalies.some((a) => a.code === 'total_basis_mismatch' && a.subject === '數學'), '補課節數不該被當成學分與課表不符');
-  // 8 節：再缺 1 節 → 8×3＝24 ≥ 24 三種都達
+  // 8 節：再缺 1 節 → 8×3＝24 ≥ 24 兩種都達
   check(input({ dayMarks, absences: [...absences, { id: 'g9', studentId: 's1', date: MATH[6][0], period: MATH[6][1], type: '曠課' }] }), '數學',
     { broad: [8, 24, true], loose: [8, 24, true] });
 });

@@ -29,7 +29,7 @@ test('預設以學分×週數計：學分由課表推算（數學每週3節→3�
   assert.equal(subjectOf(r, '美術').totals.loose, 4);
 });
 
-test('三模式：全學期＝學分×週數，扣除假日／實際上課扣除該科落在假日、考試的節數', () => {
+test('兩種算法：全學期＝學分×週數，扣除假日／實際上課扣除該科落在假日、考試的節數', () => {
   const r = computeClass(creditInput({
     dayMarks: [
       { date: '2026-09-28', type: 'holiday', label: '虛構紀念日' },
@@ -119,7 +119,7 @@ test('課表版本每週節數改變：無法推算學分 → 需人工設定；
   assert.deepEqual(codes(r2.anomalies), ['total_basis_mismatch']);
 });
 
-test('調課不影響學分×週數的應出席節數；調到假日的節次照樣扣除', () => {
+test('第 1～7 節之間調課不影響學分×週數的應出席節數；調到假日的節次照樣扣除', () => {
   const r = computeClass(creditInput({
     dayMarks: [{ date: '2026-09-28', type: 'holiday', label: '虛構紀念日' }],
     moves: [{ id: 'm9', subject: '數', from: { date: '2026-09-30', period: 3 }, to: { date: '2026-09-28', period: 5 } }],

@@ -14,6 +14,8 @@ import { ALL_PERIODS, formEntry, quickPressed,
   deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey, takeKey, takenKeys,
 } from '../calendar-list.js';
 import { fixedMatchedKeys } from '../fixed.js';
+import { MOVED_OUT_LABEL, movedNotes } from '../../src/wording.js';
+import { typeCounts } from '../../src/constants.js';
 
 const WD = ['一', '二', '三', '四', '五'];
 const GRADE = { 1: '高一', 2: '高二', 3: '高三' };
@@ -220,9 +222,11 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
 
   const makeup = s.basis === 'credits' ? (s.added?.[mode] ?? 0) : 0;
   const removed = sr.removed?.[mode] ?? 0;   // 轉入前、休學期間
-  const base = r.total + s.deducted[mode] - makeup + removed;
+  const out = s.movedOut?.length ?? 0;   // 調到第 8 節等不計節次
+  const base = r.total + s.deducted[mode] - makeup + removed + out;
   const baseText = s.basis === 'credits' ? (!s.creditFormula || s.creditFormula.includes('完整週') ? `${base} 節` : s.creditFormula.replace(/＝\d+$/, '').replace('學分×', ' 學分 × ').replace(/週.*$/, ' 週')) : `課表逐節 ${base} 節`;
-  const byType = Object.entries(s.deductedByType?.[mode] ?? {}).map(([k, n]) => `${types[k] ?? k} ${n}`).join('＋') || '沒有不上課的節次';
+  // 勾選的類別都列出（0 節也列）
+  const byType = typeCounts(rules[mode], s.deductedByType?.[mode]).map(([k, n]) => `${types[k] ?? k} ${n}`).join('＋') || '沒有不上課的節次';
   const pct = r.total ? (Math.floor((r.numerator * 1000) / r.total) / 10).toFixed(1) : '0.0';
   const verdict = held ? html`<span class="pill danger">✕ 暫停判定</span>`
     : r.level === 'no_sessions' ? html`<span class="badge v-none">無法判定</span>`
@@ -231,8 +235,9 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
   const formula = html`<section class="card ded-formula" id="ded">
     <div class="card-head"><h2>「${modeLabel(mode)}」的應出席節數怎麼算</h2>${officialOf(data) === mode || held ? verdict : html`<span class="pill info">參考試算，非正式判定</span>`}</div>
     ${officialOf(data) === mode ? '' : html`<div class="note info">● 本校正式判定依「${modeLabel(officialOf(data))}」，每節都算上課；下面清單的「不上課／照常上課」不影響正式判定。</div>`}
-    <p class="ded-eq"><b>${baseText}</b> − <b>${s.deducted[mode]}</b> <span class="muted">不上課節數</span>${makeup ? html` ＋ <b>${makeup}</b> <span class="muted">週末補課</span>` : ''}${removed ? html` − <b>${removed}</b> <span class="muted">轉入前／休學期間</span>` : ''} ＝ <b>${r.total}</b> <span class="muted">${modeLabel(mode)}應出席節數</span></p>
-    <p class="small">${base} − ${s.deducted[mode]}${makeup ? ` ＋ ${makeup}` : ''}${removed ? ` − ${removed}` : ''} ＝ ${r.total}；不上課 ${s.deducted[mode]} 節 ＝ ${byType}</p>
+    <p class="ded-eq"><b>${baseText}</b>${out ? html` − <b>${out}</b> <span class="muted">${MOVED_OUT_LABEL}</span>` : ''} − <b>${s.deducted[mode]}</b> <span class="muted">不上課節數</span>${makeup ? html` ＋ <b>${makeup}</b> <span class="muted">週末補課</span>` : ''}${removed ? html` − <b>${removed}</b> <span class="muted">轉入前／休學期間</span>` : ''} ＝ <b>${r.total}</b> <span class="muted">${modeLabel(mode)}應出席節數</span></p>
+    <p class="small">${base}${out ? ` − ${out}` : ''} − ${s.deducted[mode]}${makeup ? ` ＋ ${makeup}` : ''}${removed ? ` − ${removed}` : ''} ＝ ${r.total}；不上課 ${s.deducted[mode]} 節 ＝ ${byType}</p>
+    ${out || s.movedIn?.length ? html`<p class="small">${movedNotes(s, () => true, (d) => fmtDate(d, false)).join('；')}</p>` : ''}
     <p class="ded-eq"><b>${r.numerator}</b> <span class="muted">缺課節數</span> ÷ <b>${r.total}</b> <span class="muted">應出席節數</span> ＝ ${pct}%（${r.numerator} × 3 ＝ ${r.numerator * 3} ${r.reached ? '≥' : '<'} ${r.total}）</p>
     ${held ? html`<p class="small">這一科暫停判定，上面的數字只供核對。</p>`
       : r.level === 'no_sessions' ? '' : html`<p class="small">${r.reached ? `已達門檻。門檻是 ${Math.ceil(r.total / 3)} 節，已缺 ${r.numerator} 節。` : `${remainingText(r.remaining)}。`}</p>`}

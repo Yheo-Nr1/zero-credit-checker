@@ -2,8 +2,8 @@
 // buildSchoolSummary 把各班的計算結果整理成一串版面區塊；Word 與列印（PDF）兩種輸出都吃同一份區塊，文字只寫一份。
 // 不做新的判定，節數與等級直接取自引擎結果。
 
-import { DEFAULT_NEAR, DEFAULT_OFFICIAL_MODE, MODE_LABELS, deductionText, remindFor } from '../constants.js';
-import { gapOf, GAP_HEAD } from '../wording.js';
+import { DEFAULT_NEAR, DEFAULT_OFFICIAL_MODE, MODE_LABELS, deductedLabels, remindFor } from '../constants.js';
+import { gapOf, GAP_HEAD, denominatorFormula, MOVED_IN_NOTE } from '../wording.js';
 import { taiwanDate } from './model.js';
 import { addDays } from '../date.js';
 
@@ -314,7 +314,6 @@ export function buildSchoolSummary(parts, opts = {}) {
   const periods = counted.length
     ? (counted.every((p, i) => i === 0 || Number(p) === Number(counted[i - 1]) + 1) && counted.length > 1 ? `第 ${counted[0]}～${counted.at(-1)} 節` : `第 ${counted.join('、')} 節`)
     : '第 1～7 節';
-  const deducted = deductionText(opts.modeRules, opts.markTypes ?? {}, mode);
   const factor = (f) => `缺課節數×${f.denominator} ≥ 應出席節數${f.numerator === 1 ? '' : `×${f.numerator}`}`;
   blocks.push({ k: 'h2', text: '計算依據' });
   blocks.push({
@@ -322,7 +321,7 @@ export function buildSchoolSummary(parts, opts = {}) {
     rows: [
       ['判定標準', `缺課節數×3 ≥ 應出席節數＝已達 1/3；${factor(near)}＝預警；${factor(remind)}＝提醒`],
       ['缺課算哪些', `曠課（含「缺」）與事假，${periods}；病假、公假等不計`],
-      ['應出席節數', `${MODE_LABELS[mode]}：學分×週數 − ${[deducted.startsWith('不上課：') ? deducted.slice(4) : '', '休業式下午'].filter(Boolean).join('、')}`],
+      ['應出席節數', `${MODE_LABELS[mode]}：${denominatorFormula(deductedLabels(opts.modeRules, opts.markTypes ?? {}, mode))}。${MOVED_IN_NOTE}`],
       ['重大變故事假', variant === 'majorExcluded' ? '本表已排除勾選「重大變故」的事假。是否排除須經學生事務相關會議通過（第 25 條第 1 項但書）' : '本表不排除。是否排除須經學生事務相關會議通過（第 25 條第 1 項但書）'],
       ['跨班選修、分組', '照該時段的課表名稱計算，學生實際修的課請自行對照'],
       ['法規', '高級中等學校學生學習評量辦法第 25 條'],
