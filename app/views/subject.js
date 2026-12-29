@@ -16,7 +16,7 @@ import { variantSeg, seatName } from './overview.js';
 import { coverageNote, moveAlerts } from './movenote.js';
 import { sheetLabel } from '../../src/schedule.js';
 import { subjectDeductions } from './deductions.js';
-import { movedText, movedNotes } from '../../src/wording.js';
+import { movedText, movedNotes, MOVED_IN_NOTE } from '../../src/wording.js';
 
 const shortDay = (d) => fmtDate(d, false);
 
@@ -202,7 +202,7 @@ export function subjectView(app, cls, result, studentId, subject) {
                 <td class="num">${sum(weeks, 'a')}</td><td class="num">${sum(weeks, 'p')}</td><td class="num">${sum(weeks, 'm')}</td><td class="num">${weeks.at(-1)?.cum ?? 0}</td><td class="small">計入「${modeLabel(shown)}」的缺課</td></tr>
             </tbody>
           </table>
-          <p class="mt8 small muted">每週「${MODES.map(modeLabel).join('／')}」為該週計入該算法應出席節數的節數${s.basis === 'credits' ? '（該週原定節數減去該週不上課的節數；調到第 8 節等不計節次的課再減掉、不計節次調進來的加上，週末補課加回）' : ''}。曠課、事假、缺、累計以${basis}的「${modeLabel(shown)}」計（累計＝曠課＋事假＋缺）；某節若只在部分算法被扣除，該節缺席只計入其餘算法。灰字週次尚未發生。月小計依每一堂的上課日期歸月，跨月的週拆成兩列。</p>
+          <p class="mt8 small muted">每週「${MODES.map(modeLabel).join('／')}」為該週計入該算法應出席節數的節數${s.basis === 'credits' ? '（該週原定節數減去該週不上課的節數；調到第 8 節等不計節次的課再減掉，週末補課加回；${MOVED_IN_NOTE}）' : ''}。曠課、事假、缺、累計以${basis}的「${modeLabel(shown)}」計（累計＝曠課＋事假＋缺）；某節若只在部分算法被扣除，該節缺席只計入其餘算法。灰字週次尚未發生。月小計依每一堂的上課日期歸月，跨月的週拆成兩列。</p>
         </div>
         ${sel ? html`<aside class="side pop" aria-label="缺席追溯">${trace(app, cls, result, s, sel, markNames)}</aside>` : ''}
       </div>

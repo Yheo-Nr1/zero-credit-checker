@@ -265,3 +265,10 @@ test('跨月的週拆成兩列：原定與各月附註落在發生的那個月�
   const rows = splitByMonth([{ ...w, loose: w.sessions, broad: w.sessions, allotted: w.allotted, absences: [] }], s, { id: 's1' }, input().semester, { mode: 'loose', rules: r.meta.modeRules });
   assert.deepEqual(rows.map((x) => [x.month, x.allotted, x.loose, x.moved.length]), [['2026-09', 3, 2, 1], ['2026-10', 0, 0, 0]]);
 });
+
+test('說明文字不得寫回已否決的「反方向加 1」', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const view = await readFile(new URL('../app/views/subject.js', import.meta.url), 'utf8');
+  assert.ok(!view.includes('調進來的加上'));
+  assert.ok(view.includes('${MOVED_IN_NOTE}'));
+});
