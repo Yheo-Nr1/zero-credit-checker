@@ -48,16 +48,16 @@ test('檢核結果與學生頁寫的「資料截至」是同一天', () => {
   assert.match(sv, new RegExp(`資料截至 ${mm}/${dd}`));
 });
 
-test('全校檢核結果：下載區照設計稿 P02 攤開預警單、全班總表、待處理清單，不再要求先選一班', () => {
+test('全校檢核結果：下載區照設計稿 P02 攤開預警單、班級總表、待處理清單，不再要求先選一班', () => {
   const d = demo();
   const { pseudo, all } = crossView(d);
   const out = String(overviewView({ data: d, rev: 1, ui: { ...freshUi(), cross: true } }, pseudo, all, { cross: true }));
   const dl = out.slice(out.indexOf('class="ov-dl'), out.indexOf('</section>', out.indexOf('class="ov-dl')));
   assert.match(dl, /證據報告（每班一個資料夾）/);
   assert.match(dl, /data-action="slip-school"[^>]*>預警單</);
-  assert.match(dl, /data-action="summary-school"[^>]*>全班總表</);
+  assert.match(dl, /data-action="summary-school"[^>]*>班級總表</);
   assert.match(dl, /data-action="todo-export"[^>]*>待處理清單</);
-  assert.match(dl, /預警單、全班總表以班為單位，會依班分開。/);
+  assert.match(dl, /預警單、班級總表以班為單位，會依班分開。/);
   assert.doesNotMatch(dl, /選一班再下載/);
   // 預警單帶「班:學生」，依班分資料夾時才知道放哪一班
   const keys = dl.match(/data-action="slip-school"[^>]*data-students="([^"]*)"/)[1].split(',').filter(Boolean);

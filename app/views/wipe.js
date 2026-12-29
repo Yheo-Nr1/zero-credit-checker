@@ -1,6 +1,6 @@
 // 「全部刪除」的入口（各步驟頁最下方，和匯入鈕分開）與確認視窗
 import { html, raw, icon } from '../ui.js';
-import { WIPE_KINDS, wipeCounts, rosterWipeCounts } from '../wipe.js';
+import { WIPE_KINDS, wipeCounts, rosterWipeCounts, attendanceWipeCounts } from '../wipe.js';
 import { rangeClasses, rangeName } from './rangecard.js';
 
 const ROUTE_KIND = { calendar: 'calendar', moves: 'moves', timetable: 'timetable', leave: 'attendance' };
@@ -83,5 +83,30 @@ export function rosterWipeDialog(app) {
     </div>
     <footer><button type="button" class="btn" data-action="roster-wipe-cancel">取消</button>
       <button type="button" class="btn row-del confirm" data-action="roster-wipe-confirm" ${n.students ? '' : raw('disabled')}>確定刪除 ${n.students} 人</button></footer>
+  </section></div>`;
+}
+
+/** 第 5 步「刪除所有缺曠」的確認窗；範圍和「刪除目前名單」同一套（跟著「目前查看」） */
+export function attendanceWipeDialog(app) {
+  if (!app.ui.attWipe) return '';
+  const { ids, name } = rosterWipeScope(app);
+  const n = attendanceWipeCounts(app.data, ids);
+  const one = !app.ui.cross;
+  return html`<div class="dialog-back no-print"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="aw-title">
+    <header><h2 id="aw-title">刪除${name}的所有缺曠紀錄？</h2></header>
+    <div class="body">
+      <p>範圍：<b>${one ? name : `${name} ${ids.length} 班`}</b>（跟著上方「目前查看」）。</p>
+      <ul>
+        <li>缺曠檔匯入 <b>${n.imported} 筆</b></li>
+        <li>從 Excel 貼上 <b>${n.pasted} 筆</b></li>
+        <li>手動登記 <b>${n.manual} 筆</b></li>
+        <li>週課表補登 <b>${n.roll} 筆</b></li>
+      </ul>
+      ${one && n.imported ? html`<p class="small">缺曠檔是全校一份：只拿掉${name}的部分，其他班保留。</p>` : ''}
+      <p class="small muted">名單、課表、調課單、行事曆不受影響。刪除後可以復原。</p>
+      <p class="small">建議先下載備份：<button type="button" class="btn sm" data-action="export-backup">下載備份</button></p>
+    </div>
+    <footer><button type="button" class="btn" data-action="att-wipe-cancel">取消</button>
+      <button type="button" class="btn row-del confirm" data-action="att-wipe-confirm" ${n.total ? '' : raw('disabled')}>確定刪除 ${n.total} 筆</button></footer>
   </section></div>`;
 }

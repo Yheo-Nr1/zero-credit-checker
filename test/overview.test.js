@@ -73,9 +73,25 @@ test('事假和曠課分開寫：合計旁列出各假別，不把事假算成�
 test('明細抽屜：點姓名打開，寫缺／應上、門檻與每次缺席', () => {
   const id = result.students[0].student.id;
   const s = render({ drawer: { student: id, subject: '數學' } });
-  assert.match(s, /role="dialog"[\s\S]*事曠累計 <b>[\s\S]*class="dr-caps"[\s\S]*缺 37 節<\/b><\/span>／應出席節數 93[\s\S]*門檻 31，超過 6 節[\s\S]*class="dr-bar d"[\s\S]*<b>每週<\/b>[\s\S]*class="dr-abs small"/);
-  // 膠囊換行列出有缺課的科目（已達排前面），超過 8 次缺席收起來
-  assert.match(s, /class="cap d" aria-pressed="true"[^>]*>✕ 數學 <b>37／93<\/b>/);
-  assert.match(s, /<summary class="btn sm">看其餘 \d+ 次缺席<\/summary>/);
-  assert.doesNotMatch(s, /seg-scroll/);
+  // 科目列以下照 v1.26.0 改版前
+  assert.match(s, /role="dialog"[\s\S]*事曠累計 <b>[\s\S]*缺 37 節<\/b>／應出席節數 93（門檻 31）[\s\S]*達 1\/3 是 31 節[\s\S]*<h3>每週缺課<\/h3>\s*<ul class="dr-weeks">[\s\S]*<h3>每次缺席<\/h3>[\s\S]*<th scope="col">算不算<\/th>[\s\S]*不算進應出席節數的節次[\s\S]*到學生頁下載個人檔案[\s\S]*>到學生頁<\/a>/);
+  assert.doesNotMatch(s, /dr-caps|dr-abs|看其餘/);
+});
+
+test('明細抽屜的科目列收成一列：只列已達、預警與目前這科；點中間才展開只寫科目名', () => {
+  const st = result.students[0];
+  const closed = render({ drawer: { student: st.student.id, subject: '數學' } });
+  assert.match(closed, /id="dr-prev"[^>]*aria-label="上一科">‹<\/button>\s*<button type="button" id="dr-cur" class="cap d" data-action="drawer-menu" aria-expanded="false" aria-label="選科目，目前 數學，已達 1\/3，缺 37 節，應出席 93 節">✕ 數學　37／93　▾<\/button>\s*<button type="button" id="dr-next"/);
+  assert.doesNotMatch(closed, /class="dr-menu"/);
+  const open = render({ drawer: { student: st.student.id, subject: '數學', menu: true } });
+  const menu = open.slice(open.indexOf('class="dr-menu"'), open.indexOf('class="dr-big"'));
+  const names = [...menu.matchAll(/data-subject="([^"]+)"/g)].map((m) => m[1]);
+  const warned = st.subjects.filter((x) => !x.hold?.length && ['reached', 'near'].includes(x.modes.broad.noExclusion.level)).map((x) => x.subject);
+  assert.deepEqual(names, warned, '有缺課但沒到預警的科目不列');
+  assert.match(menu, /aria-pressed="true"[^>]*>✕ 數學<\/button>/);
+  assert.doesNotMatch(menu, /／/, '展開的小膠囊只寫科目名');
+  // 從名單點到沒達預警的科目：那一科也列進來
+  const other = st.subjects.find((x) => !warned.includes(x.subject)).subject;
+  const added = render({ drawer: { student: st.student.id, subject: other, menu: true } });
+  assert.match(added, new RegExp(`aria-pressed="true"[^>]*>${other}</button>`));
 });

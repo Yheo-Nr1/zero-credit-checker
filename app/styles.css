@@ -1284,30 +1284,23 @@ a.ov-line::after { content: none; }
 .drawer .row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-sm); }
 .drawer h2, .drawer h3, .drawer p { margin: 0; }
 .dr-big { font-size: var(--fs-xl); line-height: var(--lh-xl); }
-.dr-gap { display: inline-block; }
-/* 明細抽屜（2026-12-29 改版 12d）：科目膠囊換行，下方是單科內容 */
-.dr-caps { display: flex; flex-wrap: wrap; gap: var(--sp-sm); }
-.dr-caps .cap { font: inherit; font-size: var(--fs-sm); line-height: var(--lh-sm); min-height: 44px; padding: var(--sp-xs) var(--sp-md); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; }
-.dr-caps .cap.d { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
-.dr-caps .cap.w { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); }
-.dr-caps .cap[aria-pressed="true"] { outline: 3px solid var(--select); outline-offset: 2px; }
-.dr-detail { display: flex; flex-direction: column; gap: var(--sp-sm); border-top: 1px solid var(--line); padding-top: var(--sp-sm); }
-.drawer .dr-detail .row { justify-content: flex-start; }
-.dr-bar { position: relative; height: 8px; margin: var(--sp-xs) 0; background: var(--surface-sunk); border: 1px solid var(--line); border-radius: var(--radius-pill); }
-.dr-bar i { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background: var(--select); }
-.dr-bar.w i { background: var(--warn); }
-.dr-bar.d i { background: var(--danger); }
-.dr-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
-.dr-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs) var(--sp-sm); }
-.dr-weeks .wk { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 var(--sp-1h); white-space: nowrap; }
-.dr-weeks .wk.quarter { border-color: var(--warn); }
-.dr-weeks .wk.third { border-color: var(--danger); }
-.dr-abs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-xs); }
-.dr-abs span { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-2xs) var(--sp-1h); }
-.dr-abs span.off { border-style: dashed; color: var(--muted); }
-.drawer summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
-.drawer .btn.sm { min-height: 44px; }
-.drawer details .dr-abs { margin-top: var(--sp-xs); }
+.dr-weeks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-xs); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.dr-weeks li { display: grid; grid-template-columns: 5em 1fr minmax(9em, max-content); gap: var(--sp-sm); align-items: center; }
+.dr-bar { height: 10px; background: var(--surface-sunk); border-radius: var(--radius-pill); overflow: hidden; }
+.dr-bar i { display: block; height: 100%; background: var(--select); }
+.dr-weeks li.quarter .dr-bar i { background: var(--warn); }
+.dr-weeks li.third .dr-bar i { background: var(--danger); }
+/* 抽屜科目列（定案甲）：一列，點中間展開 */
+.dr-sel { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: var(--sp-1h); }
+.dr-sel .cap, .dr-menu .cap { font: inherit; cursor: pointer; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); }
+.dr-sel .cap { min-height: 40px; font-size: var(--fs-base); line-height: var(--lh-base); }
+.dr-menu { display: flex; flex-wrap: wrap; gap: var(--sp-1h); margin-top: var(--sp-1h); }
+.dr-menu .cap { min-height: 30px; padding: 0 var(--sp-2h); font-size: var(--fs-sm); line-height: var(--lh-sm); white-space: nowrap; }
+.dr-sel .cap.d, .dr-menu .cap.d { background: var(--danger-soft); border-color: var(--danger); color: var(--danger-text); }
+.dr-sel .cap.w, .dr-menu .cap.w { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); }
+.dr-menu .cap[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--on-select); font-weight: 700; }
+@media screen and (max-width: 640px) { .dr-menu .cap { min-height: 36px; } }
+.drawer > .row .btn.sm { min-height: 44px; }
 @media screen and (max-width: 719px) { .page.ov .page-head .actions { width: 100%; } .ov-matrix .scroll { max-width: 100%; } }
 .drawer > * { flex-shrink: 0; }
 @media print { .drawer, .drawer-back { display: none !important; } }

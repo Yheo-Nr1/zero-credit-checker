@@ -20,8 +20,8 @@ import { overviewView, isClassHold, seatName } from './views/overview.js';
 import { todoView } from './views/todo.js';
 import { issuesFor, finalStatus, issueStep, issueHref, issueState, GROUPS } from './issues.js';
 import { askable, sheetKeys, suggestedKeys, sheetCauses, groupOf } from './views/mvreview.js';
-import { wipeZone, wipeDialog, rosterWipeDialog, rosterWipeScope } from './views/wipe.js';
-import { wipe, wipeRoster } from './wipe.js';
+import { wipeZone, wipeDialog, rosterWipeDialog, rosterWipeScope, attendanceWipeDialog } from './views/wipe.js';
+import { wipe, wipeRoster, wipeClassAttendance } from './wipe.js';
 import { subjectView } from './views/subject.js';
 import { studentView } from './views/student.js';
 import { timetableView } from './views/timetable.js';
@@ -790,7 +790,7 @@ function renderPage() {
   const focus = captureFocus();
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
-  root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(rosterWipeDialog(app)) + String(versionDialog(app)) + String(appFoot())
+  root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(rosterWipeDialog(app)) + String(attendanceWipeDialog(app)) + String(versionDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(dlView()) + String(movesAskDialog(app)) + String(openAskDialog(app))
     + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '')
@@ -945,7 +945,7 @@ window.addEventListener('hashchange', () => {
   // 第 14 項：進出明細頁（學生頁、單科明細）時保留名單頁的搜尋字
   const detail = (n) => ['student', 'subject'].includes(n);
   const keepQuery = detail(r.name) || detail(lastRoute.split('/')[0]);
-  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; app.ui.dl = null; app.ui.fxDate = null; app.ui.fxNew = null; app.ui.fxDel = ''; window.scrollTo(0, 0); }
+  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.attWipe = false; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; app.ui.dl = null; app.ui.fxDate = null; app.ui.fxNew = null; app.ui.fxDel = ''; window.scrollTo(0, 0); }
   // 算法比較與重大變故事假切換只在學生頁、科目頁；離開就回到正式判定，不影響其他頁（設計稿第 9 項）
   if (!['student', 'subject'].includes(r.name)) { app.ui.variant = 'noExclusion'; app.ui.allModes = false; }
   if (app.ui.calNext) { app.ui.calForm = app.ui.calNext; app.ui.calNext = null; }   // 從別頁「修改」行事曆項目：換頁後打開編輯
@@ -1213,7 +1213,7 @@ function downloadSchoolSlips(keys, mode) {
   toast(`已打包 ${folders.size} 班 ${files.length} 份預警單，每班一個資料夾`);
 }
 
-/** 全校的全班總表（設計稿 P02）：每班一份 Word＋Excel，依班分開 */
+/** 全校的班級總表（設計稿 P02）：每班一份 Word＋Excel，依班分開 */
 function downloadSchoolSummaries() {
   const mode = reportModeOf(app);
   const members = rangeClasses(app.data, app.ui.range).filter((x) => canCompute(app.data, x));
@@ -1227,9 +1227,9 @@ function downloadSchoolSummaries() {
       for (const kind of ['docx', 'xlsx']) files.push({ name: `${fileNamePart(k.name)}/${out[kind].fileName}`, data: out[kind].bytes });
     } catch (err) { failed.push(`${k.name}（${err.message}）`); }
   }
-  if (!files.length) { problem(`無法產生全班總表：${failed.join('、') || '這個範圍沒有可以計算的班級'}`); return; }
-  downloadFile({ bytes: createZip(files), mime: 'application/zip', fileName: `全班總表_${fileNamePart(rangeName(app.data, app.ui))}_${todayIso().replace(/-/g, '')}.zip` });
-  (failed.length ? problem : toast)(`已打包 ${files.length / 2} 班的全班總表，每班一個資料夾${failed.length ? `；${failed.join('、')} 無法產生` : ''}`);
+  if (!files.length) { problem(`無法產生班級總表：${failed.join('、') || '這個範圍沒有可以計算的班級'}`); return; }
+  downloadFile({ bytes: createZip(files), mime: 'application/zip', fileName: `班級總表_${fileNamePart(rangeName(app.data, app.ui))}_${todayIso().replace(/-/g, '')}.zip` });
+  (failed.length ? problem : toast)(`已打包 ${files.length / 2} 班的班級總表，每班一個資料夾${failed.length ? `；${failed.join('、')} 無法產生` : ''}`);
 }
 
 // ---------- 自訂下載（清單第 22 項，設計稿「下載報表」） ----------
@@ -1511,6 +1511,27 @@ root.addEventListener('click', async (e) => {
         const u = app.ui.wipeUndo;
         if (!u || u.rev !== app.rev) break;
         app.ui.wipeUndo = null;
+        change(() => { app.data = JSON.parse(u.before); });
+        toast('已復原');
+        break;
+      }
+      case 'att-wipe-open': app.ui.attWipe = true; render(); break;
+      case 'att-wipe-cancel': app.ui.attWipe = false; render(); break;
+      case 'att-wipe-confirm': {
+        if (!app.ui.attWipe) break;
+        const { ids, name } = rosterWipeScope(app);
+        const before = JSON.stringify(app.data);
+        app.ui.attWipe = false;
+        app.ui.leavePreview = null; app.ui.leaveReplace = [];
+        change((data) => wipeClassAttendance(data, ids), { rerender: false });
+        app.ui.attUndo = { name, before, rev: app.rev };   // 只有下一步之前可以復原
+        refreshLeavePreview(); render();
+        break;
+      }
+      case 'att-wipe-undo': {
+        const u = app.ui.attUndo;
+        if (!u || u.rev !== app.rev) break;
+        app.ui.attUndo = null;
         change(() => { app.data = JSON.parse(u.before); });
         toast('已復原');
         break;
@@ -2064,7 +2085,8 @@ root.addEventListener('click', async (e) => {
       case 'tt-apply': applyTimetable(); break;
       case 'tt-apply-many': applyTimetableList(); break;
       case 'mv-apply': applyMoves(); break;
-      case 'drawer': app.ui.drawer = { student: d.student, subject: d.subject }; render(); document.getElementById('dr-title')?.focus(); break;
+      case 'drawer': app.ui.drawer = { student: d.student, subject: d.subject }; render(); document.getElementById(d.focus || 'dr-title')?.focus(); break;
+      case 'drawer-menu': app.ui.drawer.menu = !app.ui.drawer.menu; render(); break;
       case 'drawer-close': app.ui.drawer = null; render(); break;
       case 'peek': app.ui.peek = d.what; app.ui.drawer = null; render(); document.getElementById('pk-title')?.focus(); break;
       case 'peek-close': app.ui.peek = null; render(); break;
@@ -2157,6 +2179,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (app.ui.rollMenu || app.ui.rollAnchor) { app.ui.rollMenu = null; app.ui.rollAnchor = null; render(); return; }
   if (app.ui.movesAsk) { app.ui.movesAsk = null; render(); }
+  else if (app.ui.attWipe) { app.ui.attWipe = false; render(); }
   else if (app.ui.rosterWipe) { app.ui.rosterWipe = false; render(); }
   else if (app.ui.verDlg) { app.ui.verDlg = null; render(); }
   else if (app.ui.openAsk) { app.ui.openAsk = null; render(); }
@@ -2173,6 +2196,7 @@ document.addEventListener('keydown', (e) => {
   else if (app.ui.dedDel) { app.ui.dedDel = ''; render(); }
   else if (app.ui.mvOpen) { app.ui.mvOpen = false; render(); }
   else if (app.ui.pick) { app.ui.pick = null; render(); }
+  else if (app.ui.drawer?.menu) { app.ui.drawer.menu = false; render(); document.getElementById('dr-cur')?.focus(); }
   else if (app.ui.drawer) { app.ui.drawer = null; render(); }
   else if (app.ui.peek) { app.ui.peek = null; render(); }
   else if (app.ui.stepMenu) { app.ui.stepMenu = false; render(); }
