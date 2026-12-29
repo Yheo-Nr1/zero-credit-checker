@@ -1,12 +1,15 @@
 // 全部刪除：匯入資料清掉、手動資料預設保留、刪除記憶一併清掉。虛構資料。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wipe, wipeCounts, wipeRoster, rosterWipeCounts, attendanceWipeCounts, hasAttendanceToWipe, wipeClassAttendance } from '../app/wipe.js';
-import { emptyData, newClass } from '../app/model.js';
+import { wipe, wipeCounts, wipeRoster, rosterWipeCounts, attendanceWipeCounts, hasAttendanceToWipe } from '../app/wipe.js';
+import { emptyData, newClass, classView } from '../app/model.js';
 import { classesView } from '../app/views/classes.js';
 import { demoData } from './helpers/demo-fixture.js';
-import { wipeDialog, wipeZone, wipeCards, rosterWipeDialog, attendanceWipeDialog } from '../app/views/wipe.js';
+import { wipeDialog, wipeZone, wipeCards, wipeButton, wipeUndoNote, rosterWipeDialog, attendanceWipeDialog } from '../app/views/wipe.js';
 import { leaveView } from '../app/views/leave.js';
+import { calendarView } from '../app/views/calendar.js';
+import { movesView } from '../app/views/moves.js';
+import { timetableView } from '../app/views/timetable.js';
 import { readFileSync } from 'node:fs';
 
 const data = () => ({
@@ -133,48 +136,52 @@ function attData() {
   return d;
 }
 
-test('刪除一班的所有缺曠：匯入、貼上、手動、補登分開算；別班、名單、課表、調課、行事曆不動', () => {
+test('刪除所有缺曠：全校的匯入、貼上、手動、補登分開算；名單、課表、調課、行事曆不動', () => {
   const d = attData();
   const school = structuredClone(d.school);
   const before = structuredClone(d);
-  assert.equal(hasAttendanceToWipe(d, ['a']), true);
-  assert.deepEqual(attendanceWipeCounts(d, ['a']), { imported: 2, pasted: 1, manual: 1, roll: 1, total: 5 });
+  assert.equal(hasAttendanceToWipe(d), true);
+  assert.deepEqual(attendanceWipeCounts(d), { imported: 3, pasted: 1, manual: 2, roll: 1, total: 7, files: 2 });
   assert.deepEqual(d, before, '只是數筆數不改資料');
-  wipeClassAttendance(d, ['a']);
-  const [a, b] = d.classes;
-  assert.deepEqual([a.absences, a.rollEdits, a.majorEventMarks], [[], [], []]);
-  assert.deepEqual([a.students.length, b.students.length, b.absences.length], [2, 1, 1]);
-  assert.deepEqual(d.attendance.imports.map((i) => [i.id, i.rows.length]), [['mixed', 2]]);
-  assert.equal(d.attendance.imports[0].rows[1][1], '高一乙班', '混合檔裡別班的列保留');
-  assert.deepEqual(d.school, school);
-  assert.deepEqual(d.pendingDone.map((x) => x.id), ['y', 'z']);
-  assert.equal(hasAttendanceToWipe(d, ['a']), false);
-  assert.equal(hasAttendanceToWipe(d, ['b']), true);
-});
-
-test('刪除全校的所有缺曠：缺曠檔整批清掉', () => {
-  const d = attData();
-  assert.deepEqual(attendanceWipeCounts(d, ['a', 'b']), { imported: 3, pasted: 1, manual: 2, roll: 1, total: 7 });
-  wipeClassAttendance(d, ['a', 'b']);
+  wipe(d, 'attendance', { includeManual: true });
   assert.deepEqual(d.attendance.imports, []);
   assert.ok(d.classes.every((c) => !c.absences.length && !c.rollEdits.length && c.students.length));
-  assert.equal(hasAttendanceToWipe(d, ['a', 'b']), false);
+  assert.deepEqual(d.school, school);
+  assert.deepEqual(d.pendingDone.map((x) => x.id), ['z']);
+  assert.equal(hasAttendanceToWipe(d), false);
 });
 
-test('請假與缺曠頁有「刪除所有缺曠」；確認窗分開寫筆數與下載備份，範圍跟著目前查看；刪後可復原', () => {
+test('請假與缺曠頁有「刪除所有缺曠」；確認窗分開寫筆數與下載備份，選單一班也是全校；刪後可復原', () => {
   const data = attData();
   data.currentClassId = 'a';
   const app = { data, rev: 1, ui: { cross: false, attWipe: true } };
   assert.match(String(leaveView(app, data.classes[0], null, {})), /class="btn row-del" data-action="att-wipe-open">[\s\S]*?刪除所有缺曠/);
   const one = String(attendanceWipeDialog(app));
-  assert.match(one, /role="alertdialog"[\s\S]*刪除高一甲班的所有缺曠紀錄？/);
-  assert.match(one, /缺曠檔匯入 <b>2 筆[\s\S]*從 Excel 貼上 <b>1 筆[\s\S]*手動登記 <b>1 筆[\s\S]*週課表補登 <b>1 筆/);
-  assert.match(one, /只拿掉高一甲班的部分，其他班保留/);
-  assert.match(one, /data-action="export-backup"[\s\S]*data-action="att-wipe-cancel"[\s\S]*確定刪除 5 筆/);
-  app.ui.cross = true;
-  assert.match(String(attendanceWipeDialog(app)), /刪除全校的所有缺曠紀錄？[\s\S]*全校 2 班[\s\S]*確定刪除 7 筆/);
-  app.ui.attUndo = { name: '高一甲班', rev: 1 };
-  assert.match(String(leaveView(app, data.classes[0], null, { cross: true, members: data.classes })), /已刪除高一甲班的缺曠紀錄。[\s\S]*data-action="att-wipe-undo"/);
+  assert.match(one, /role="alertdialog"[\s\S]*刪除全部缺曠紀錄？[\s\S]*全校所有班級/);
+  assert.match(one, /缺曠檔匯入 <b>3 筆[\s\S]*從 Excel 貼上 <b>1 筆[\s\S]*手動登記 <b>2 筆[\s\S]*週課表補登 <b>1 筆/);
+  assert.match(one, /data-action="export-backup"[\s\S]*data-action="att-wipe-cancel"[\s\S]*data-action="att-wipe-confirm"/);
+  app.ui.attUndo = { rev: 1 };
+  assert.match(String(leaveView(app, data.classes[0], null, {})), /已刪除全部缺曠紀錄。[\s\S]*data-action="att-wipe-undo"/);
   const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
-  assert.match(main, /case 'att-wipe-confirm'[\s\S]{0,400}JSON\.stringify\(app\.data\)[\s\S]{0,300}wipeClassAttendance\(data, ids\)/);
+  assert.match(main, /case 'att-wipe-confirm'[\s\S]{0,400}JSON\.stringify\(app\.data\)[\s\S]{0,300}wipe\(data, 'attendance', \{ includeManual: true \}\)/);
+});
+
+test('課表、調課單、行事曆頁首有「刪除全部」鈕（和設定同一個確認窗），刪後在該頁可復原', () => {
+  const data = demoData();
+  const cls = data.classes[0];
+  data.currentClassId = cls.id;
+  const app = { data, rev: 1, ui: { ttTab: 'actual' } };
+  const views = { timetable: ['課表', () => timetableView(app, classView(data, cls), null, {})], moves: ['調課單', () => movesView(app, classView(data, cls), null, {})], calendar: ['行事曆', () => calendarView(app, classView(data, cls))] };
+  for (const [kind, [name, view]] of Object.entries(views)) {
+    assert.match(String(view()), new RegExp(`class="btn row-del" data-action="wipe-open" data-kind="${kind}">[\\s\\S]*?刪除全部${name}`), name);
+    app.ui.wipeUndo = { kind, rev: 1 };
+    assert.match(String(view()), new RegExp(`已刪除全部${name}。[\\s\\S]*?data-action="wipe-undo"`), name);
+    delete app.ui.wipeUndo;
+    app.ui.wipe = { kind, manual: false };
+    assert.match(String(wipeDialog(app)), new RegExp(`刪除全部${name}？[\\s\\S]*全校所有班級`), name);
+    delete app.ui.wipe;
+  }
+  const empty = { data: emptyData(), rev: 1, ui: {} };
+  for (const kind of Object.keys(views)) assert.equal(String(wipeButton(empty, kind)), '');
+  assert.equal(wipeUndoNote(empty, 'moves'), '');
 });

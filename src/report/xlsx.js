@@ -6,7 +6,7 @@
 
 import { Sheet, buildXlsx, colName, quoteSheet } from './xlsx-writer.js';
 import { MODE_LABELS } from '../constants.js';
-import { NO_MORE } from '../wording.js';
+import { LAST_ONE } from '../wording.js';
 import { COUNTED_LEAVE_TEXT, OTHER_LEAVE_TEXT, confidenceText } from './model.js';
 
 const q = quoteSheet;
@@ -171,7 +171,7 @@ export function renderXlsx(model) {
       sum.merge(r, 1, r, NC, { v: block.label, s: 'section' });
       r++;
       const hr = r;
-      sum.row(r, ['算法', '總修習\n節數', '曠課', '事假', '缺', '曠課＋事\n假＋缺', '比例', '1/3 門檻\n（節）', '判定', '差幾節達\n1/3 門檻', '達標時間點'], 'th');
+      sum.row(r, ['算法', '總修習\n節數', '曠課', '事假', '缺', '曠課＋事\n假＋缺', '比例', '1/3 門檻\n（節）', '判定', '還差幾節\n達 0 學分', '達標時間點'], 'th');
       r++;
       const first = r;
       for (const row of block.rows) {
@@ -187,7 +187,7 @@ export function renderXlsx(model) {
           { v: row.threshold, f: `ROUNDUP(B${r}/3,0)`, s: 'tdn' },
           // 應出席節數為 0：引擎判定「無上課節數」（不算達標），公式也要先判斷，否則 0×3≥0 會變成已達
           { v: row.noSessions ? NO_SESSIONS : row.reached ? '已達 1/3' : '未達', f: `IF(B${r}<=0,"${NO_SESSIONS}",IF(F${r}*3>=B${r},"已達 1/3","未達"))`, s: row.noSessions ? 'dim' : row.reached ? 'bad' : 'ok' },
-          { v: row.noSessions ? '—' : row.reached ? '已達' : row.remaining === 0 ? NO_MORE : (row.remaining ?? 0) + 1, f: `IF(B${r}<=0,"—",IF(F${r}*3>=B${r},"已達",IF(INT((B${r}-1)/3)-F${r}=0,"${NO_MORE}",INT((B${r}-1)/3)-F${r}+1)))`, s: row.reached ? 'bad' : row.level === 'near' ? 'warn' : 'tdn' },
+          { v: row.noSessions ? '—' : row.reached ? '已達' : row.remaining === 0 ? LAST_ONE : (row.remaining ?? 0) + 1, f: `IF(B${r}<=0,"—",IF(F${r}*3>=B${r},"已達",IF(INT((B${r}-1)/3)-F${r}=0,"${LAST_ONE}",INT((B${r}-1)/3)-F${r}+1)))`, s: row.reached ? 'bad' : row.level === 'near' ? 'warn' : 'tdn' },
           { v: !SEC.crossing ? '（未選）' : row.crossing ? `${row.crossing.dateText} 第${row.crossing.period}節\n（累計第 ${row.crossing.cumulative} 節）` : '—', s: row.crossing ? 'badL' : 'tdc' },
         ]);
         r++;

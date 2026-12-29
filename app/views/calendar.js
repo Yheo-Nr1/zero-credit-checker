@@ -1,5 +1,6 @@
 // 第 3 步 學期與行事曆：開學日、休業式、學期週數；匯入行事曆（預覽對話框）；行事曆標記清單
 import { html, icon } from '../ui.js';
+import { wipeButton, wipeUndoNote } from './wipe.js';
 import { mondayOf, addDays } from '../model.js';
 import { listEntries } from '../calendar-list.js';
 import { schoolDeductions, deductionDialogs } from './deductions.js';
@@ -57,7 +58,7 @@ export function calendarView(app, cls, scoped = {}) {
   const ok = !!(sem.startDate && sem.endDate && sem.startDate <= sem.endDate);
   const desc = '設定開學日到休業式，標出放假、考試等不上課的節次。';
   if (!ok && !listEntries(app.data).length && !app.ui.calForm) {
-    return html`<div class="page">${stepHead('calendar', '設定學期與行事曆', desc)}
+    return html`<div class="page">${stepHead('calendar', '設定學期與行事曆', desc, wipeButton(app, 'calendar'))}${wipeUndoNote(app, 'calendar')}
       ${choiceCards(
         { title: '匯入學校行事曆', desc: 'Google 日曆匯出的 .ics 檔。開學日、休業式、假日、考試會自動判讀，不確定的標黃讓你確認。', action: fileButton('ics', '匯入行事曆檔…', ICS, true) },
         { title: '手動填寫', desc: '假日與考試之後在「課表」上點格子標示。',
@@ -76,8 +77,9 @@ export function calendarView(app, cls, scoped = {}) {
   // 主要按鈕依狀態：沒資料→匯入；有資料→檢查扣除清單
   return html`<div class="page">
     ${stepHead('calendar', '學期與行事曆', '設定學期日期，確認哪些節次不算進應出席節數。',
-      has ? fileButton('ics', '重新匯入行事曆…', ICS) : fileButton('ics', '匯入行事曆檔…', ICS, true),
+      html`${has ? fileButton('ics', '重新匯入行事曆…', ICS) : fileButton('ics', '匯入行事曆檔…', ICS, true)}${wipeButton(app, 'calendar')}`,
       [app.ui.gcal || app.data.school?.calendarUrl ? '' : html`<button type="button" class="btn ghost" data-action="gcal-open">${icon('link', 18)} 新增線上行事曆</button>`])}
+    ${wipeUndoNote(app, 'calendar')}
     ${onlineCalendar(app)}
     <section class="card sem-card" aria-label="學期日期">
       <div class="toolbar">

@@ -4,7 +4,7 @@
 //   最壞（分子最大、分母最小）也未達 → 未達，加註不影響結果
 //   最好（分子最小、分母最大）也已達 → 已達
 //   兩者之間                         → 暫停判定，列出確認哪幾筆即可定案
-// 畫面與下載檔的分子、分母仍是目前算法；預警（level）與「還能再缺」改用最壞的情況。
+// 畫面與下載檔的分子、分母仍是目前算法；預警（level）與「還差幾節」改用最壞的情況。
 import { computeClass, judge } from './engine.js';
 import { MODES } from './constants.js';
 import { moveNotices, noticeKey } from './move-notices.js';
@@ -117,7 +117,7 @@ export function applyRanges(result, input, items = []) {
         const worst = judge(r.numMax, r.totalMin, near, remind);
         r.state = stateOf(judge(r.numMin, r.totalMax, near, remind), worst);
         (sr.range[mode] ??= {})[v] = r;
-        // 預警與「還能再缺」寧可多提醒：用最壞的情況
+        // 預警與「還差幾節」寧可多提醒：用最壞的情況
         if (r.state === 'safe') { m.level = worst.level; m.remaining = worst.remaining; }
       }
       if (!a.items.length) continue;

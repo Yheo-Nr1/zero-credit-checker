@@ -31,7 +31,7 @@ export function isCredited(subject, subjectSettings = {}) {
 /**
  * 判定（純整數）。
  * reached：numerator*3 >= total（剛好 1/3 算達標）
- * remaining：還能再缺幾節仍不達標 = floor((total-1)/3) - numerator
+ * remaining：再缺幾節仍不達標 = floor((total-1)/3) - numerator
  * level：reached（×3 ≥ 應出席節數）＞ near「預警」（×4）＞ remind「提醒」（×5）＞ safe
  */
 export function judge(numerator, total, near = DEFAULT_NEAR, remind = remindFor(near)) {

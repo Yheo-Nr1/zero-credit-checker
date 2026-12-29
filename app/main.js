@@ -21,7 +21,7 @@ import { todoView } from './views/todo.js';
 import { issuesFor, finalStatus, issueStep, issueHref, issueState, GROUPS } from './issues.js';
 import { askable, sheetKeys, suggestedKeys, sheetCauses, groupOf } from './views/mvreview.js';
 import { wipeZone, wipeDialog, rosterWipeDialog, rosterWipeScope, attendanceWipeDialog } from './views/wipe.js';
-import { wipe, wipeRoster, wipeClassAttendance } from './wipe.js';
+import { wipe, wipeRoster } from './wipe.js';
 import { subjectView } from './views/subject.js';
 import { studentView } from './views/student.js';
 import { timetableView } from './views/timetable.js';
@@ -1519,12 +1519,11 @@ root.addEventListener('click', async (e) => {
       case 'att-wipe-cancel': app.ui.attWipe = false; render(); break;
       case 'att-wipe-confirm': {
         if (!app.ui.attWipe) break;
-        const { ids, name } = rosterWipeScope(app);
         const before = JSON.stringify(app.data);
         app.ui.attWipe = false;
         app.ui.leavePreview = null; app.ui.leaveReplace = [];
-        change((data) => wipeClassAttendance(data, ids), { rerender: false });
-        app.ui.attUndo = { name, before, rev: app.rev };   // 只有下一步之前可以復原
+        change((data) => wipe(data, 'attendance', { includeManual: true }), { rerender: false });
+        app.ui.attUndo = { before, rev: app.rev };   // 只有下一步之前可以復原
         refreshLeavePreview(); render();
         break;
       }
