@@ -144,8 +144,12 @@ export const ELECTIVE_REACHED = '該時段的課表名稱已達 1/3';
  */
 export const DELIVERY_MARKERS = Object.freeze(['雙語']);
 
-/** 曠課累計提示門檻 */
+/**
+ * 曠課累計提示門檻：預設是評量辦法第 26 條的 42 節（進修部是 36 節），設定頁可改。
+ * 沒填或不是正整數就用預設值。
+ */
 export const ABSENT_ALERT_THRESHOLD = 42;
+export const absentAlertOf = (value) => (Number.isInteger(value) && value > 0 ? value : ABSENT_ALERT_THRESHOLD);
 
 /** 休業式下午那一筆固定扣除的名稱與來源（畫面、報表用） */
 export const CLOSING_PM_LABEL = '休業式中午以後（學期結束）';

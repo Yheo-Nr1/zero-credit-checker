@@ -3,7 +3,7 @@ import { eachDay, isValidDate, weekIndex, addDays, weekdayOf } from './date.js';
 import { creditJudge } from './credit-rules.js';
 import {
   LEAVE_TYPES, COUNTED_LEAVE_TYPES, normalizeLeaveType, DEFAULT_COUNTED_PERIODS,
-  DEFAULT_NON_CREDIT_KEYWORDS, MODES, MODE_LABELS, DEFAULT_MODE_RULES, DEFAULT_NEAR, ABSENT_ALERT_THRESHOLD, MARK_TYPES as BUILTIN_MARK_TYPES,
+  DEFAULT_NON_CREDIT_KEYWORDS, MODES, MODE_LABELS, DEFAULT_MODE_RULES, DEFAULT_NEAR, absentAlertOf, MARK_TYPES as BUILTIN_MARK_TYPES,
   DEFAULT_OPENING_PERIODS, DEFAULT_OFFICIAL_MODE, remindFor, electiveKind,
   halfDayPeriods, CLOSING_PM_LABEL, CLOSING_PM_SOURCE,
 } from './constants.js';
@@ -16,7 +16,7 @@ import { canonicalInput } from './subject-names.js';
 
 export const ENGINE_VERSION = VERSION;
 
-/** 曠課累計（42 節提示）算哪些假別：曠課＋缺（使用者 2026-12-11：「缺就是曠」）。與計入 1/3 的假別無關 */
+/** 曠課累計（提示節數，預設 42）算哪些假別：曠課＋缺（使用者 2026-12-11：「缺就是曠」）。與計入 1/3 的假別無關 */
 export const ABSENT_TALLY_TYPES = Object.freeze(['absent', 'missing']);
 /** 曠課累計不算的節次：第 8、9 節輔導課（使用者 2026-12-15 定案；第 0 節仍算） */
 export const ABSENT_TALLY_EXCLUDED_PERIODS = Object.freeze(['0', '8', '9']);
@@ -245,6 +245,7 @@ export function computeClass(rawInput) {
   // 提醒一定要比預警低一級；傳進來的值不低於預警就改用預設的下一級
   const remind = input.remind && input.remind.numerator * near.denominator < near.numerator * input.remind.denominator ? input.remind : remindFor(near);
   const officialMode = input.officialMode ?? DEFAULT_OFFICIAL_MODE;
+  const absentAlert = absentAlertOf(input.absentAlert);
   if (!MODES.includes(officialMode)) throw new Error(`officialMode 只能是 ${MODES.join('、')}：${officialMode}`);
   const countedPeriods = new Set((input.countedPeriods ?? DEFAULT_COUNTED_PERIODS).map(periodKey));
   const subjectSettings = input.subjectSettings ?? {};
@@ -471,7 +472,7 @@ export function computeClass(rawInput) {
 
   const ctx = {
     wholeTerm: new Map(),   // 科目 → 全學期在校學生共用的分母（#177）
-    customCounted: !!input.countedPeriods, knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, credited, subjectIndex, subjectList, modeRules, near, remind, officialMode, otherEnrolled,
+    customCounted: !!input.countedPeriods, knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, credited, subjectIndex, subjectList, modeRules, near, remind, officialMode, absentAlert, otherEnrolled,
     weekOneMonday: schedule.weekOneMonday, otherLeaves: input.otherLeaves ?? [], coverage: input.attendanceCoverage ?? {},
   };
   const studentResults = students.map((st) => computeStudent(st, absencesByStudent.get(st.id), ctx));
@@ -481,7 +482,7 @@ export function computeClass(rawInput) {
       engineVersion: ENGINE_VERSION,
       semester: { ...semester, weekOneMonday: schedule.weekOneMonday },
       weeks, fullWeeks, firstWeek, lastWeek, weekRule, weekPlan: weekPlan.map(({ week, monday, full }) => ({ week, monday, full })), totalBasis: basis,
-      modeRules, officialMode, markTypes, near, remind, countedPeriods: [...countedPeriods], ceremonies: ceremonies.list,
+      modeRules, officialMode, markTypes, near, remind, absentAlert, countedPeriods: [...countedPeriods], ceremonies: ceremonies.list,
     },
     subjects: subjectList,
     nonCreditSubjects: [...nonCredit].sort(),
@@ -625,7 +626,7 @@ function computeStudent(student, rawAbsences, ctx) {
     && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled', 'activity_skipped'].includes(r.status)
     && !r.deductions.some((d) => d.noClass)).length;
   const absentTotal = tallied(ABSENT_TALLY_TYPES);
-  // 畫面與報表的「事曠累計」（使用者 2026-12-29）：事假＋曠課＋缺，範圍同上；42 節提示仍只看曠課（含缺）
+  // 畫面與報表的「事曠累計」（使用者 2026-12-29）：事假＋曠課＋缺，範圍同上；節數提示仍只看曠課（含缺）
   const leaveAbsentTotal = tallied(COUNTED_LEAVE_TYPES);
 
   // 「缺」：自返校日起超過一個月仍未請假才轉曠課，其餘標暫定／待補假（分子一樣照算）
@@ -685,7 +686,7 @@ function computeStudent(student, rawAbsences, ctx) {
     summary,
     absentTotal,
     leaveAbsentTotal,
-    absentAlert: absentTotal >= ABSENT_ALERT_THRESHOLD,
+    absentAlert: absentTotal >= ctx.absentAlert,
     absences: mapped.sort(compareSlotPos),
     subjects: subjectsOut,
     anomalies,

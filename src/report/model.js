@@ -4,7 +4,7 @@
 import { noticeSummary } from '../move-notices.js';
 import { rangeText } from '../uncertainty.js';
 import { weeklyBreakdown, ENGINE_VERSION } from '../engine.js';
-import { MODES, MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE, CLOSING_PM_LABEL, CLOSING_PM_SOURCE } from '../constants.js';
+import { MODES, MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE, CLOSING_PM_LABEL, CLOSING_PM_SOURCE, ABSENT_ALERT_THRESHOLD } from '../constants.js';
 import { enrollmentText } from '../enrollment.js';
 import { missingNote } from '../pending-leave.js';
 
@@ -466,6 +466,7 @@ export function buildSubjectReport(result, opts) {
     disputes: absences.filter((a) => a.dispute).map((a) => ({ ...a.dispute, raisedOnText: a.dispute.raisedOn ? fd(a.dispute.raisedOn, false) : '', decidedOnText: a.dispute.decidedOn ? fd(a.dispute.decidedOn, false) : '', absence: a })),
     anomalies,
     absentTotal: st.absentTotal, absentAlert: st.absentAlert, leaveAbsentTotal: st.leaveAbsentTotal,
+    absentAlertText: absentAlertText(st.absentAlert, meta.absentAlert),
     regulations: REGULATIONS,
     regulationNote: subj.basis === 'credits'
       ? '本報表依第5條第2項「每學期每週修習一節……為一學分」，以「學分 × 週數」推算基準節數，本報告依「' + MODE_LABELS[mode] + '」再減去依設定不上課的節數（不上課的類別見計算設定）。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。'
@@ -479,6 +480,15 @@ export function buildSubjectReport(result, opts) {
     modes: [{ mode, label: MODE_LABELS[mode] }],
     leaveTypes: LEAVE_TYPES,
   };
+}
+
+/**
+ * 曠課累計提示的那一句（Word、Excel 共用）。只有門檻是預設的 42 節時才寫「依規定」；
+ * 改成別的節數是學校自己的提示，另外附上法規的節數。
+ */
+function absentAlertText(alert, threshold) {
+  if (threshold === ABSENT_ALERT_THRESHOLD) return alert ? `已達 ${threshold} 節，依規定應進行適性輔導` : `未達 ${threshold} 節`;
+  return `${alert ? '已達' : '未達'}設定的提示節數 ${threshold} 節；法規要求適性輔導的節數是 ${ABSENT_ALERT_THRESHOLD} 節（進修部 36 節）`;
 }
 
 /** 台灣時間（固定 UTC+8，不看執行環境的時區，輸出才可重現）的 ISO 字串：2026-12-22T07:30:00.000 */

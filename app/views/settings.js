@@ -1,6 +1,6 @@
 // 設定（第 15 項，五區）：計算規則、提醒與顯示、學校與報表、匯入與對應、資料與備份
 import { unlockCard } from './termview.js';
-import { remindFor } from '../../src/constants.js';
+import { remindFor, absentAlertOf } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
 import { allMarkTypes, emptyData, countedPeriodsOf, modeRulesOf } from '../model.js';
@@ -210,8 +210,9 @@ function remindTab(app) {
       <label class="field">「預警」門檻<select class="short" data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
       ${changed(s, 'near')}
       <p class="small muted">缺課（曠課＋事假＋缺）達應出席節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級。</p>
-      <label class="field">曠課（含缺）達幾節提示<input class="w100" type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert"></label>
+      <label class="field">曠課（含缺）達幾節提示<input class="w100" type="number" min="1" value="${absentAlertOf(s.absentAlert)}" data-action="set-num" data-key="absentAlert"></label>
       ${changed(s, 'absentAlert')}
+      <p class="small muted">預設 42 節，是法規要求適性輔導的節數（進修部是 36 節）。改這裡會改名單、紅底與報告的提示，不影響 1/3 判定。</p>
     </section>
     <section class="card">
       <h2>打開時先看什麼</h2>
