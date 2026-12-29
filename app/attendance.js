@@ -1,4 +1,4 @@
-// 缺曠 .xls 接到網頁（DESIGN.md §5〈缺曠檢核〉、docs/IMPORT.md §6）。純函式，畫面與測試共用。
+// 缺曠檔（.xls、.xlsx、.xlsm）接到網頁（DESIGN.md §5〈缺曠檢核〉、docs/IMPORT.md §6）。純函式，畫面與測試共用。
 // - 存檔只放工作表原始格子（data.attendance.imports[].rows），每次都重新解析與驗算，路徑 B 才有原始資料可核對。
 // - 同一班再匯入一份：依日期範圍合併（使用者 2026-12-14 裁示）——新檔只取代該班在新檔最早日～最晚日（含端點）內的舊紀錄，
 //   範圍外保留；範圍內沒出現在新檔的學生，舊紀錄一樣移除。合併結果每次從各份原始格子推導（src/attendance/merge.js）。
@@ -6,19 +6,24 @@
 //   不把計入節數交給每科計算，也不出報告。
 // - 同一節手動登記和匯入檔都有：以匯入檔為準，手動那筆不送進計算（畫面會列出筆數）。
 import {
-  parseAttendanceXls, parseAttendanceRows, analyzeAttendance, buildAttendance, toEngineAbsences, reconcileWithEngine, normalizeRules, configureAttendance,
+  parseAttendanceXls, parseAttendanceFile, parseAttendanceRows, analyzeAttendance, buildAttendance, toEngineAbsences, reconcileWithEngine, normalizeRules, configureAttendance,
   mergeSources, coverRanges, inRange, rawCellKey, verifyMerged,
 } from '../src/attendance/index.js';
 import { eachDay } from '../src/date.js';
 import { periodKey } from '../src/schedule.js';
 import { uid } from './model.js';
 
-/** 讀 .xls → 預覽用的結果（還沒存） */
-export function readAttendanceFile(buffer, fileName = '') {
-  const parsed = parseAttendanceXls(buffer, { fileName });
+/** 解析結果 → 預覽用的結果（還沒存） */
+function previewOf(parsed, fileName) {
   const imp = { id: null, fileName, rows: parsed.rows, date1904: !!parsed.workbook?.date1904, sheetName: parsed.preview.sheetName ?? null };
   return { imp, analysis: analyzeAttendance(parsed) };
 }
+
+/** 讀 .xls（同步） */
+export const readAttendanceFile = (buffer, fileName = '') => previewOf(parseAttendanceXls(buffer, { fileName }), fileName);
+
+/** 讀缺曠檔：.xls、.xlsx、.xlsm 都可以（選檔、拖放、資料夾匯入走這裡） */
+export const loadAttendanceFile = async (buffer, fileName = '') => previewOf(await parseAttendanceFile(buffer, { fileName }), fileName);
 
 let memo = new WeakMap();
 /**

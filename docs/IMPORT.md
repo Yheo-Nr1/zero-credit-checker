@@ -15,7 +15,7 @@ const { input, moveChecks } = importers.buildClassInput({ timetables: [tt], move
 const result = computeClass({ ...input, students, absences });
 ```
 
-匯入前先看檔頭與大小（`src/import/filecheck.js`）：舊版 .doc、把 .xlsx 當缺曠檔、不是行事曆的文字檔、空檔、超過 50 MB 都會擋下並說明原因。
+匯入前先看檔頭與大小（`src/import/filecheck.js`）：舊版 .doc、不是 Excel 的缺曠檔、不是行事曆的文字檔、空檔、超過 50 MB 都會擋下並說明原因。
 
 ## 1. 課表 docx：`parseTimetableDocx(data, { semester?, pairMode?, fileName? })`
 
@@ -152,16 +152,16 @@ ICS 解析（`parseIcs`）：
 - 之後新增同名班級（`classKey` 相同）時，自動帶入全校課表、調課、行事曆標記。
 - 年級：課表與行事曆用 1～3，班級頁用 10～12（高一～高三），比對時統一換算（`normGrade`）。
 
-## 6. 缺曠記錄 .xls（學校系統匯出）：`src/attendance/`
+## 6. 缺曠記錄 Excel 檔（學校系統匯出）：`src/attendance/`
 
 > 2026-12-11 新增。獨立目錄，不經過 `src/import/index.js`；用 `import { ... } from './src/attendance/index.js'`。
 > 使用者裁決見 [dispatch/使用者裁決-2026-12-11-缺曠.md](dispatch/使用者裁決-2026-12-11-缺曠.md)。
 > 網頁串接在 `app/attendance.js`（對名單、存原始格子、多份匯入合併、與手動登記合併、計算後核對），畫面在 `app/views/attendance.js`。多份匯入的合併規則見 §6.7。
 
 ```js
-import { parseAttendanceXls, analyzeAttendance, attendanceDetails, toEngineAbsences, toEngineStudents, reconcileWithEngine } from './src/attendance/index.js';
+import { parseAttendanceFile, analyzeAttendance, attendanceDetails, toEngineAbsences, toEngineStudents, reconcileWithEngine } from './src/attendance/index.js';
 
-const a = analyzeAttendance(parseAttendanceXls(arrayBuffer));   // 解析 → 彙總（路徑 A）→ 逐格重算核對（路徑 B）
+const a = analyzeAttendance(await parseAttendanceFile(arrayBuffer));   // .xls／.xlsx／.xlsm 依內容分辨；解析 → 彙總（路徑 A）→ 逐格重算核對（路徑 B）
 if (!a.verification.ok) { /* 畫面與報表不得顯示計入數字 */ }
 const s = a.attendance.students[0];          // s.types：假別 × 第0～9節；s.total 全部；s.counted 計入 1/3
 attendanceDetails(a.attendance, s.student.key, 'absent');   // 點假別 → 明細（日期、星期、節次、計入原因）
@@ -170,6 +170,7 @@ attendanceDetails(a.attendance, s.student.key, 'absent');   // 點假別 → 明
 ### 6.1 檔案格式
 
 - .xls（OLE 複合文件）：BIFF5／BIFF7（Excel 95，文字依 CODEPAGE 解碼，學校檔為 950＝Big5）與 BIFF8（Excel 97～2003，共用字串表）都支援。讀取器 `cfb.js`＋`xls.js` 零相依，以內建 `TextDecoder` 解碼。
+- .xlsx／.xlsm（2026-12-29）：用名單匯入的 `src/import/xlsx.js`（`typed`：數字格給數字，日期序號、1904 日期系統與 .xls 相同），欄位規則與下面完全一樣。設了密碼的檔外層是 OLE 容器（`EncryptedPackage`），說明要先移除密碼；一張工作表超過 20 萬列就擋下，不默默少讀。姓名裡有私用區字元（Excel 存造字的方式）時一樣提醒核對。`parseAttendanceXls` 只讀 .xls，網頁一律走 `parseAttendanceFile`。
 - 一列＝某生某天。欄位：班級、班級名稱、座號、學號、姓名、導師姓名、日期（Excel 日期序號；也接受 115/8/31、1150831、2026-08-31。儲存格是**數字**時：7 位整數＝民國 yyymmdd（1150907）、8 位整數＝西元 yyyymmdd（20260908），其餘才當 Excel 序號，換算後年份要在 1912～2199，超出列為 `invalid_date`）、週別、星期、`o`（第 0 節）、`一`～`九`（第 1～9 節）、登錄日期。
 - 節次欄名也接受 `0`～`9`、`第3節`、`早自習`。每格放一個假別字，空字串＝沒請假。
 - 學生鍵：學號；沒有學號時用「班級#座號」。
@@ -185,10 +186,11 @@ attendanceDetails(a.attendance, s.student.key, 'absent');   // 點假別 → 明
 | 缺 | 缺 missing（使用者：缺就是曠） | ✔（2026-12-11 使用者裁決） |
 | 病／公／理 | 病假／公假／生理假 | — |
 | 喪、婚 | 喜喪假 | — |
+| 身 | 身心調適假（使用者 2026-12-29） | — |
 | 遲／早 | 遲到／早退（不折算） | — |
 | 自 | 自（使用者：沒有參加第 8、9 節；只記錄、不計入） | — |
 
-完整寫法（曠課、事假…）也認得，包括身心調適假（`wellbeing`）、產前假／娩假／流產假／陪產假／育嬰假（`maternity`），都不計入。這兩類學校用什麼單字代碼還沒查證，只認名稱。其他字一律列為 `unknown_code`（紅），**照原字完整記錄、呈現，不計入**，不會丟掉。
+完整寫法（曠課、事假…）也認得，包括身心調適假（`wellbeing`）、產前假／娩假／流產假／陪產假／育嬰假（`maternity`），都不計入。身心調適假的單字代碼是「身」；產假類學校用什麼單字代碼還沒查證，只認名稱。其他字一律列為 `unknown_code`（紅），**照原字完整記錄、呈現，不計入**，不會丟掉。
 
 ### 6.3 兩套數字
 
@@ -255,7 +257,7 @@ attendanceDetails(a.attendance, s.student.key, 'absent');   // 點假別 → 明
 
 > 種類判斷自 2026-12-26 起看內容：`classifyFile` 讀 Excel 分辨缺曠檔與名單，讀 Word／PDF 分辨課表、調課單、名單。
 
-- 調課單、缺曠 .xls 可以一次選或拖進多個檔（兩種也可以一起拖，先調課單、再缺曠檔，2026-12-25）；課表、行事曆、備份檔一次一個。結果必須和一個一個依序匯入相同（`test/importbatch.test.js`）。
+- 調課單、缺曠檔可以一次選或拖進多個檔（兩種也可以一起拖，先調課單、再缺曠檔，2026-12-25）；課表、行事曆、備份檔一次一個。結果必須和一個一個依序匯入相同（`test/importbatch.test.js`）。
 - 缺曠：依檔案最後日期由舊到新匯入；最後日期相同時，檔案修改時間早的先。日期範圍重疊的檔，修改時間晚的一定排後面（更正檔把最後一天銷掉時，最後日期反而較早），預覽會寫明。每一份的預覽都以「前面幾份已匯入」計算。名單對不到任何人的檔不匯入並寫明。
 - 調課單：每個檔都以「前面幾個檔已匯入」核對（`previewMoves`），再合併列出，每筆標來源檔。不同檔的單號可能相同，勾選用「第幾個檔＋單號」辨識。
 - 讀不了的檔列出原因，其他檔照常；預覽期間不改動資料。

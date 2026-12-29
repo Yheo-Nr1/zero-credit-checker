@@ -1,8 +1,7 @@
-// 一次匯入多個檔案（調課單、缺曠 .xls）與拖放匯入的判斷。純函式，畫面與測試共用。
+// 一次匯入多個檔案（調課單、缺曠檔）與拖放匯入的判斷。純函式，畫面與測試共用。
 // 結果必須和「一個一個依序匯入」完全相同：這裡只負責排順序、合併預覽，實際寫入仍用單檔的函式。
 import { importers } from '../src/index.js';
-import { readXls } from '../src/attendance/xls.js';
-import { findHeader } from '../src/attendance/import.js';
+import { hasAttendanceSheet } from '../src/attendance/import.js';
 import { importSummary, applyAttendanceImport, matchStudents, fileRanges, staleOutside, classesOfFile, noOf, nameKey, fixedName, rememberName } from './attendance.js';
 import { applyMovesImport, versionsByClass, trackedKeys, previouslyDeleted, movesContext, missingMoves, setTracked } from './school.js';
 import { newClass, classKeyOf, uid, trackedClasses, canCompute, compute } from './model.js';
@@ -409,9 +408,9 @@ async function isRoster(bytes) {
 function isRosterBlocks(blocks) {
   try { return importers.parseRosterBlocks(blocks).classes.length > 0; } catch { return false; }
 }
-/** .xls 是不是缺曠檔（有日期、節次欄的標題列） */
-function isAttendance(bytes) {
-  try { return readXls(bytes).sheets.some((s) => findHeader(s.rows)); } catch { return false; }
+/** Excel 檔是不是缺曠檔（有日期、節次欄的標題列）。讀不了時回傳原因文字 */
+async function isAttendance(bytes) {
+  try { return await hasAttendanceSheet(bytes); } catch (err) { return err.message; }
 }
 
 /**
@@ -421,12 +420,17 @@ function isAttendance(bytes) {
 export async function classifyFile(file) {
   const ext = extOf(file.name);
   if (BY_EXT[ext]) return { kind: BY_EXT[ext] };
-  if (!['xls', 'xlsx', 'docx', 'docm', 'pdf', 'csv', 'tsv', 'txt'].includes(ext)) return { kind: null, reason: '不支援的檔案類型' };
+  if (!['xls', 'xlsx', 'xlsm', 'docx', 'docm', 'pdf', 'csv', 'tsv', 'txt'].includes(ext)) return { kind: null, reason: '不支援的檔案類型' };
   let bytes;
   try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { return { kind: null, reason: '讀不到檔案' }; }
-  // 讀不出來的 Excel 檔當缺曠檔：讓檔案檢查說明只支援 .xls
-  if (ext === 'xls') return { kind: isAttendance(bytes) ? 'att' : await isRoster(bytes) ? 'roster' : 'att' };
-  if (ext === 'xlsx') return { kind: await isRoster(bytes) ? 'roster' : 'att' };
+  // 缺曠檔也有班級、座號、姓名欄，要先看是不是缺曠檔再看名單。
+  // 讀不出來的 .xls 當缺曠檔（讓預覽說明原因）；.xlsx 什麼檔都有，認不出來就不猜
+  if (ext === 'xls') return { kind: await isAttendance(bytes) === true ? 'att' : await isRoster(bytes) ? 'roster' : 'att' };
+  if (ext === 'xlsx' || ext === 'xlsm') {
+    const att = await isAttendance(bytes);
+    if (att === true) return { kind: 'att' };
+    return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: att || '看不出是缺曠檔還是名單' };
+  }
   if (ext === 'csv' || ext === 'tsv' || ext === 'txt') return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: '裡面沒有認得出的名單欄位' };
   let blocks;
   try { blocks = await importers.readDocx(bytes); } catch (err) { return { kind: null, reason: err.message }; }

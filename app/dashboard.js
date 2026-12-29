@@ -314,8 +314,8 @@ export function findGaps(data, classes, today = todayLocal()) {
       }
     }
 
-    if (!c.hasData) add('danger', `${c.name}：沒有任何缺曠資料`, 'att', '匯入缺曠 .xls…', c);
-    else if (!c.imported) add('warn', `${c.name}：沒有匯入缺曠 .xls，只有手動登記或貼上的 ${c.manualCount} 節`, 'att', '匯入缺曠 .xls…', c);
+    if (!c.hasData) add('danger', `${c.name}：沒有任何缺曠資料`, 'att', '匯入缺曠檔…', c);
+    else if (!c.imported) add('warn', `${c.name}：沒有匯入缺曠檔，只有手動登記或貼上的 ${c.manualCount} 節`, 'att', '匯入缺曠檔…', c);
     else if (c.ranges.length) {
       const first = c.ranges[0].from;
       const last = c.ranges.at(-1).to;
@@ -326,8 +326,8 @@ export function findGaps(data, classes, today = todayLocal()) {
         if (r.days >= ATT_BREAK_DAYS) add('danger', `${c.name}：缺曠 ${mdRange(r.from, r.to)} 中斷（${r.days} 個上課日）`, 'att', '補匯這段', c);
       }
       const stale = staleDays(data, c.cls, last, today);
-      if (stale) add('warn', `${c.name}：缺曠只到 ${md(last)}，之後 ${stale} 個上課日沒有匯入紀錄`, 'att', '匯入缺曠 .xls…', c);
-      else if (days.filter((d) => d > last && d <= latest).length >= ATT_EDGE_DAYS) add('warn', `${c.name}：缺曠只到 ${md(last)}，其他班到 ${md(latest)}`, 'att', '匯入缺曠 .xls…', c);
+      if (stale) add('warn', `${c.name}：缺曠只到 ${md(last)}，之後 ${stale} 個上課日沒有匯入紀錄`, 'att', '匯入缺曠檔…', c);
+      else if (days.filter((d) => d > last && d <= latest).length >= ATT_EDGE_DAYS) add('warn', `${c.name}：缺曠只到 ${md(last)}，其他班到 ${md(latest)}`, 'att', '匯入缺曠檔…', c);
     }
     const bad = c.students.filter((s) => s.pending).length;
     if (bad) add('danger', `${c.name}：${bad} 位學生缺曠驗算不一致`, 'leave', '到缺曠清單', c);

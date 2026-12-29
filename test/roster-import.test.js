@@ -108,11 +108,11 @@ test('預覽對話框：列出讀不準的列與重複的人，有全選', async
   assert.match(String(importDialog(app)), /讀不準、沒有匯入的列/);
 });
 
-test('檔案檢查與分類：名單收 Excel、文字檔；圖片說明不做 OCR；缺曠 .xlsx 照舊提示', async () => {
+test('檔案檢查與分類：名單收 Excel、文字檔；圖片說明不做 OCR；認不出的 .xlsx 不當成缺曠檔', async () => {
   assert.equal(checkImportFile('roster', { name: 'a.xlsx', size: 10, head: makeXlsx(blocks()).slice(0, 8) }), null);
   assert.match(checkImportFile('roster', { name: 'a.jpg', size: 10, head: new Uint8Array(8) }), /OCR/);
   const file = (name, bytes) => ({ name, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
   assert.equal(await kindOfFile(file('名冊.xlsx', makeXlsx(blocks()))), 'roster');
-  assert.equal(await kindOfFile(file('別的.xlsx', makeXlsx([{ name: 'A', rows: [['標題'], ['內容']] }]))), 'att');
+  assert.equal(await kindOfFile(file('別的.xlsx', makeXlsx([{ name: 'A', rows: [['標題'], ['內容']] }]))), null);
   assert.equal(await kindOfFile(file('名單.csv', new TextEncoder().encode('座號,姓名\n1,王小明\n'))), 'roster');
 });

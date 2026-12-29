@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>零學分改版稿</title>
+<meta name="claude:search" content="0 學分檢核小幫手第五批改版設計稿：調課單問題逐條列出、缺資料的班級不算待處理、檢核結果的原因按鈕位置。可在頁面上切換方案與深淺色並留言。全部是虛構資料。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#1E2430;--muted:#5A6372;--ground:#F4F5F7;--surface:#FFF;--sunk:#F8F9FA;--line:#E2E5E9;--line2:#C9CED5;--select:#2E3A4B;--select-soft:#E6E9EE;--on-select:#FFF;--ok-soft:#E5F1EA;--ok-text:#24583F;--warn:#B07A1F;--warn-soft:#FBF1DC;--warn-text:#6E4A0C;--danger:#A8382F;--danger-soft:#F9E5E2;--danger-text:#7D2A23;--info-soft:#EAEDF1;--info-text:#3A4556}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--select:#C9D3E2;--select-soft:#2A3340;--on-select:#13171D;--ok-soft:#173022;--ok-text:#93D3B1;--warn:#D9A543;--warn-soft:#362A12;--warn-text:#EDCB86;--danger:#E57A6E;--danger-soft:#3C1F1C;--danger-text:#F4ABA3;--info-soft:#242B36;--info-text:#C3CDDA}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--select:#C9D3E2;--select-soft:#2A3340;--on-select:#13171D;--ok-soft:#173022;--ok-text:#93D3B1;--warn:#D9A543;--warn-soft:#362A12;--warn-text:#EDCB86;--danger:#E57A6E;--danger-soft:#3C1F1C;--danger-text:#F4ABA3;--info-soft:#242B36;--info-text:#C3CDDA}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/24px "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:32px}
+h1{font-size:28px;line-height:36px;margin:0}h2{font-size:20px;line-height:28px;margin:0}h3{font-size:16px;margin:0}p,ul{margin:0}ul{padding-left:20px}
+.muted{color:var(--muted)}.small{font-size:13px;line-height:20px}
+section{display:flex;flex-direction:column;gap:16px;scroll-margin-top:110px}
+nav{position:sticky;top:0;z-index:5;background:var(--ground);padding:8px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn,nav a{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none}
+.btn.sm,nav a,nav button{min-height:44px;padding:0 12px;font-size:13px}
+.btn.primary{background:var(--select);border-color:var(--select);color:var(--on-select);font-weight:700}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn[aria-pressed="true"],.cap[aria-pressed="true"]{background:var(--select);border-color:var(--select);color:var(--on-select)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pill{display:inline-flex;gap:4px;font-size:13px;line-height:20px;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.d{background:var(--danger-soft);color:var(--danger-text)}.pill.w{background:var(--warn-soft);color:var(--warn-text)}.pill.ok{background:var(--ok-soft);color:var(--ok-text)}.pill.i{background:var(--info-soft);color:var(--info-text)}
+.pill.big{font-size:16px;line-height:24px;padding:8px 14px;font-weight:700;white-space:normal}
+.note{border-radius:8px;padding:10px 12px;background:var(--info-soft);color:var(--info-text)}
+.note.w{background:var(--warn-soft);color:var(--warn-text)}
+.note .btn{margin-left:auto}
+.tagn{background:var(--select);color:var(--on-select);border-radius:6px;padding:0 8px;font-size:13px;line-height:20px}
+.caps{display:flex;gap:8px;flex-wrap:wrap}
+.cap{font:inherit;font-size:13px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer}
+.item{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.item.open{border-color:var(--select)}
+.sub{background:var(--sunk);border-radius:8px;padding:10px 12px}
+.list{display:flex;flex-direction:column;gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column}
+.tile b{font-size:28px;line-height:36px}
+.tile.d{background:var(--danger-soft);color:var(--danger-text);border-color:var(--danger)}
+.tile.w{background:var(--warn-soft);color:var(--warn-text);border-color:var(--warn)}
+.tile.i{background:var(--info-soft);color:var(--info-text)}
+progress{width:220px;max-width:100%;accent-color:var(--select)}
+.reason{display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
+.reason span{min-width:0}
+.dot{color:var(--warn)}
+@media (max-width:640px){.tiles{grid-template-columns:1fr}.note .btn{margin-left:0;width:100%}.reason{flex-direction:column;align-items:stretch}.card{padding:14px}}
+</style>
+</head>
+<body>
+<nav aria-label="稿件目錄">
+  <a href="#moves">調課單頁</a><a href="#result">檢核結果</a><a href="#one">單一班級與缺曠頁</a><a href="#note">我的假設</a>
+  <span style="flex:1"></span>
+  <button type="button" class="btn" id="th">切換深淺色</button>
+</nav>
+<main>
+<header class="list">
+  <h1>第五批改版稿</h1>
+  <p class="muted">四項回饋的畫面。資料全部是虛構的。可直接在頁面上留言，或在對話裡告訴我。</p>
+</header>
+
+<section id="moves" aria-labelledby="h-moves">
+  <h2 id="h-moves">調課單頁：提示有按鈕，問題逐條列在本頁（第 1、2 項）</h2>
+  <div class="card">
+    <div class="row"><h3>調課單</h3><span class="pill i">範圍：全校</span></div>
+    <div class="note w row" role="status"><b>! 12 件調課單問題要處理</b><span>待確認的先照原課表計算</span><button type="button" class="btn primary" id="go">前往處理 ↓</button></div>
+    <div class="row small muted"><span>調課單是否都匯入了，下載報告時會再問一次。</span><button type="button" class="btn sm">現在確認…</button></div>
+  </div>
+
+  <div class="row" role="group" aria-label="清單版本"><span class="muted small">清單排法：</span>
+    <button type="button" class="btn sm" data-v="A" aria-pressed="true">2A 班級膠囊（建議）</button>
+    <button type="button" class="btn sm" data-v="B" aria-pressed="false">2B 一次處理一件</button></div>
+
+  <div class="card" id="list">
+    <div class="row between"><h3>待處理的調課單問題 <span id="count" class="muted"></span></h3></div>
+    <div id="vA" class="list">
+      <div class="caps" id="clsCaps" role="group" aria-label="依班級篩選"></div>
+      <div class="caps" id="kindCaps" role="group" aria-label="依問題類型篩選"></div>
+      <div class="list" id="items"></div>
+    </div>
+    <div id="vB" class="list" hidden>
+      <div class="row between"><button type="button" class="btn" id="prev">‹ 上一件</button><b id="pos" aria-live="polite"></b><button type="button" class="btn" id="next">下一件 ›</button></div>
+      <progress id="bar" max="12" value="1" style="width:100%" aria-label="目前第幾件"></progress>
+      <div id="one-item"></div>
+    </div>
+  </div>
+</section>
+
+<section id="result" aria-labelledby="h-result">
+  <h2 id="h-result">檢核結果（全校）：按鈕貼著提示；缺資料另外列（第 3、4 項）</h2>
+  <div class="card">
+    <div class="row"><span class="pill w big">! 還不能定案（21 件待處理）</span><button type="button" class="btn primary" data-jump="reasons">看原因清單 ↓</button></div>
+    <p class="small muted">資料截至 12/18・處理完下面的原因，才能下載受影響學生的證據報告。</p>
+    <div class="tiles"><div class="tile d"><span>✕ 已達 1/3</span><b>3 人</b></div><div class="tile w"><span>! 預警 1/4</span><b>5 人</b></div><div class="tile i"><span>提醒 1/5</span><b>2 人</b></div></div>
+    <p class="small muted">只算資料夠的班；資料不齊的班見下一張卡。</p>
+    <div class="row"><progress max="21" value="0" aria-label="處理進度"></progress><span class="small">已處理 0／共 21 件</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row between"><h3>各班資料還缺什麼</h3><span class="pill i">不算待處理</span></div>
+    <p class="small muted">有多少資料就檢核多少。點班級看缺什麼、影響哪些結果。</p>
+    <div class="caps" id="lackCaps" role="group" aria-label="資料不齊的班級"></div>
+    <div id="lack" class="item" aria-live="polite"></div>
+  </div>
+
+  <div class="card" id="reasons">
+    <h3>還不能定案的原因（21 件待處理）</h3>
+    <p class="small muted">缺調課單、課表、缺曠紀錄的項目已從這裡拿掉。</p>
+    <div>
+      <div class="reason"><span><span class="dot">●</span> <b>高一甲班：調課單第 12 張整張待確認</b><br><span class="small muted">2 筆還沒套用</span></span><button type="button" class="btn sm">去核對</button></div>
+      <div class="reason"><span><span class="dot">●</span> <b>高一乙班：缺曠登記的節次當天沒有課</b><br><span class="small muted">同類共 3 筆</span></span><button type="button" class="btn sm">去處理</button></div>
+      <div class="reason"><span><span class="dot">●</span> <b>行事曆 4 筆待確認</b><br><span class="small muted">目前算照常上課</span></span><button type="button" class="btn sm">去處理</button></div>
+      <p class="small muted">…其餘項目照現在的樣子。</p>
+    </div>
+  </div>
+</section>
+
+<section id="one" aria-labelledby="h-one">
+  <h2 id="h-one">選單一班級時，與處理缺曠時的提醒（第 3 項）</h2>
+  <div class="row" role="group" aria-label="缺哪一種資料">
+    <button type="button" class="btn sm" data-c="tt" aria-pressed="true">課表沒涵蓋整學期</button>
+    <button type="button" class="btn sm" data-c="ab" aria-pressed="false">沒有缺曠紀錄</button>
+    <button type="button" class="btn sm" data-c="no" aria-pressed="false">沒有課表</button>
+    <button type="button" class="btn sm" data-c="mv" aria-pressed="false">沒有調課紀錄</button>
+  </div>
+  <div class="card"><h3>檢核結果・高一丙班</h3><div id="oneResult" class="list" aria-live="polite"></div></div>
+  <div class="card"><h3>請假與缺曠・高一丙班</h3><div id="oneLeave" class="note w" role="status"></div><p class="small muted">下面照舊是匯入按鈕與缺曠清單。</p></div>
+</section>
+
+<section id="note" aria-labelledby="h-note">
+  <h2 id="h-note">我的假設（不同意請直接說）</h2>
+  <div class="card"><ul>
+    <li>步驟列「④ 調課單」的件數、調課單頁提示的件數、清單的件數是同一個數字；點步驟列直接到調課單頁，不再跳到「待處理」頁。</li>
+    <li>原本分開的「待確認」卡併進這張清單；下面的「調課紀錄」表不動。</li>
+    <li>「還沒確認調課單都匯入」改成一行灰字，不用黃色警示、不算件數；下載時照舊跳確認框。</li>
+    <li>課表沒涵蓋整學期：照算並標「暫定」，這班不能下載證據報告（你在問卡選的）。</li>
+    <li>沒有缺曠紀錄時，人數顯示「—」而不是「0 人」，避免看成沒有人缺課。</li>
+    <li>行事曆、班級年級沒設定不在你列的三種裡，維持現在的做法。</li>
+  </ul></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+$('#th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=d?'light':'dark'};
+const KIND={p:['待確認','d'],c:['同節多課','d'],k:['要核對','w']};
+const X=[
+ ['高一甲班','p','12/08 發的調課單 第 12 張','調課單寫「數學」，但課表這節是「英語文」。','12/10（四）第 3 節 → 12/12（五）第 5 節'],
+ ['高一甲班','p','12/08 發的調課單 第 12 張','同一張單的其他筆有問題，整張一起確認。','12/10（四）第 4 節 → 12/12（五）第 6 節'],
+ ['高一甲班','k','11/24 發的調課單 第 9 張','缺曠登記的科目和調課後的課表不一樣。','11/27（五）第 2 節'],
+ ['高一乙班','c','12/01 發的調課單 第 10 張','這一節同時排了兩門課。','12/04（五）第 7 節'],
+ ['高一乙班','p','12/15 發的調課單 第 14 張','課表版本對不上，要換一版比對。','12/17（四）第 1 節 → 12/19（六）第 1 節'],
+ ['高一乙班','k','12/15 發的調課單 第 14 張','改訂的那一天是假日。','12/25（五）第 2 節'],
+ ['高二甲班','p','12/08 發的調課單 第 12 張','調課單寫「物理」，但課表這節是「化學」。','12/11（五）第 2 節 → 12/14（一）第 3 節'],
+ ['高二甲班','p','12/08 發的調課單 第 12 張','同一張單的其他筆有問題，整張一起確認。','12/11（五）第 3 節 → 12/14（一）第 4 節'],
+ ['高二甲班','c','11/17 發的調課單 第 8 張','可能是重發的單沒有一併作廢舊調課。','11/20（五）第 5 節'],
+ ['高二乙班','k','11/10 發的調課單 第 7 張','原訂的那一節課表上沒有課。','11/13（五）第 8 節'],
+ ['高三甲班','p','12/15 發的調課單 第 14 張','調課單寫「國語文」，但課表這節是「歷史」。','12/18（五）第 6 節 → 12/22（二）第 2 節'],
+ ['高三甲班','k','12/01 發的調課單 第 10 張','缺曠登記在已經調走的節次。','12/02（三）第 4 節']];
+let cls='',kind='',open=0,pos=0;
+const acts=x=>x[1]==='k'?'<button type="button" class="btn sm primary">核對過了，解除提示</button><button type="button" class="btn sm">看那一筆</button>'
+ :x[1]==='c'?'<button type="button" class="btn sm primary">取消舊的那筆</button><button type="button" class="btn sm">兩筆都保留</button>'
+ :'<button type="button" class="btn sm primary">修正後套用…</button><button type="button" class="btn sm">照單套用</button><button type="button" class="btn sm">取消這筆</button>';
+const body=x=>`<p>${x[3]}</p><p class="small muted">${x[4]}</p><div class="sub small">當天課表：第 2 節 數學、<b>第 3 節 英語文</b>、第 4 節 體育</div><div class="row">${acts(x)}</div>`;
+const tags=x=>`<div class="row"><span class="tagn">${x[0]}</span><span class="pill ${KIND[x[1]][1]}">${KIND[x[1]][0]}</span><b>${x[2]}</b></div>`;
+function caps(el,opts,cur,set){el.innerHTML=opts.map(([v,l,n])=>`<button type="button" class="cap" data-v="${v}" aria-pressed="${v===cur}">${l} ${n}</button>`).join('');el.querySelectorAll('button').forEach(b=>b.onclick=()=>{set(b.dataset.v);open=0;draw()})}
+function draw(){
+ const names=[...new Set(X.map(x=>x[0]))];
+ caps($('#clsCaps'),[['','全部班級',X.length],...names.map(n=>[n,n,X.filter(x=>x[0]===n).length])],cls,v=>{cls=v;kind=''});
+ const inCls=X.filter(x=>!cls||x[0]===cls);
+ caps($('#kindCaps'),[['','全部類型',inCls.length],...Object.entries(KIND).map(([k,[l]])=>[k,l,inCls.filter(x=>x[1]===k).length]).filter(o=>o[2])],kind,v=>kind=v);
+ const list=inCls.filter(x=>!kind||x[1]===kind);
+ $('#count').textContent=`（${list.length===X.length?X.length+' 件':list.length+'／'+X.length+' 件'}）`;
+ const shown=list.slice(0,5);
+ $('#items').innerHTML=shown.map((x,i)=>`<div class="item ${i===open?'open':''}">${tags(x)}${i===open?body(x):`<div class="row between"><span class="small muted">${x[3]}</span><button type="button" class="btn sm" data-i="${i}">前往修正</button></div>`}</div>`).join('')+(list.length>5?`<div class="row"><button type="button" class="btn sm">再看 ${list.length-5} 件</button><span class="small muted">一次列 5 件，頁面不會拉很長。</span></div>`:'');
+ $$('#items [data-i]').forEach(b=>b.onclick=()=>{open=+b.dataset.i;draw()});
+ const x=X[pos];$('#pos').textContent=`第 ${pos+1}／${X.length} 件`;$('#bar').value=pos+1;
+ $('#one-item').innerHTML=`<div class="item open">${tags(x)}${body(x)}</div>`;
+}
+$('#prev').onclick=()=>{pos=(pos+X.length-1)%X.length;draw()};
+$('#next').onclick=()=>{pos=(pos+1)%X.length;draw()};
+$$('[data-v="A"],[data-v="B"]').forEach(b=>b.onclick=()=>{$$('#moves > .row [data-v]').forEach(o=>o.setAttribute('aria-pressed',o===b));$('#vA').hidden=b.dataset.v!=='A';$('#vB').hidden=b.dataset.v!=='B';$('#count').hidden=b.dataset.v!=='A'});
+$('#go').onclick=()=>$('#list').scrollIntoView({behavior:'smooth'});
+$$('[data-jump]').forEach(b=>b.onclick=()=>$('#'+b.dataset.jump).scrollIntoView({behavior:'smooth'}));
+draw();
+const L=[
+ ['高一丙班','暫定','課表只到 9/28 以後','缺 8/31～9/25 的課表。總節數偏少，結果標「暫定」，不能下載證據報告。','到課表匯入'],
+ ['高一丁班','缺缺曠','沒有請假或缺曠紀錄','應出席節數算得出來，缺課不知道，不代表沒有缺課。','到請假與缺曠'],
+ ['高二丙班','缺課表','還沒匯入課表','沒有節數可算，這班不列入上面的人數。','到課表匯入'],
+ ['高二丁班','缺調課單','沒有任何調課紀錄','照原課表計算。如果這班本來就沒有調課，不用理會。','到調課單']];
+let li=0;
+function lack(){$('#lackCaps').innerHTML=L.map((x,i)=>`<button type="button" class="cap" data-i="${i}" aria-pressed="${i===li}">${x[0]}・${x[1]}</button>`).join('');
+ const x=L[li];$('#lack').innerHTML=`<div class="row"><b>${x[0]}：${x[2]}</b></div><p class="small">${x[3]}</p><div class="row"><button type="button" class="btn sm">${x[4]} ›</button></div>`;
+ $$('#lackCaps button').forEach(b=>b.onclick=()=>{li=+b.dataset.i;lack()})}
+lack();
+const tiles=(a,b,c)=>`<div class="tiles"><div class="tile d"><span>✕ 已達 1/3</span><b>${a}</b></div><div class="tile w"><span>! 預警 1/4</span><b>${b}</b></div><div class="tile i"><span>提醒 1/5</span><b>${c}</b></div></div>`;
+const C={
+ tt:[`<div class="row"><span class="pill w big">暫定：課表缺 8/31～9/25</span><button type="button" class="btn sm">補匯課表 ›</button></div><p class="small muted">總節數偏少，可能把學生算成超過。補齊前只能看、不能當正式結果。</p>${tiles('2 人（暫定）','1 人（暫定）','0 人')}<div class="row"><button type="button" class="btn" disabled>證據報告（課表不完整）</button></div>`,'這一班的課表缺 8/31～9/25。那段期間的缺曠算不到科目。'],
+ ab:[`<div class="row"><span class="pill i big">還沒有請假或缺曠紀錄</span><button type="button" class="btn sm">到請假與缺曠 ›</button></div><p class="small muted">應出席節數已算好；缺課要匯入後才知道。</p>${tiles('—','—','—')}`,'這一班還沒有請假或缺曠紀錄，匯入後才會有檢核結果。'],
+ no:[`<div class="row"><span class="pill i big">無法計算：還沒匯入課表</span><button type="button" class="btn sm">到課表匯入 ›</button></div><p class="small muted">沒有課表就沒有節數，不列達標與否。</p>${tiles('—','—','—')}`,'這一班還沒有課表。缺曠可以先匯入，有課表後才會算到各科。'],
+ mv:[`<div class="note">這班沒有任何調課紀錄，照原課表計算。下載報告時會問調課單是否都匯入了。</div>${tiles('1 人','2 人','1 人')}<div class="row"><button type="button" class="btn primary">證據報告</button></div>`,'這一班沒有任何調課紀錄，缺曠照原課表對到科目。']};
+function one(k){$('#oneResult').innerHTML=C[k][0];$('#oneLeave').textContent='! '+C[k][1];$$('[data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===k))}
+$$('[data-c]').forEach(b=>b.onclick=()=>one(b.dataset.c));
+one('tt');
+</script>
+</body>
+</html>

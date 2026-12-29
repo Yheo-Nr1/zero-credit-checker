@@ -25,20 +25,20 @@ export const BRUSHES = Object.freeze([
 ]);
 export const PRESENT = '到';
 export const RESET = '';
-/** 這一格的假別和筆刷算同一種嗎：底稿的「缺」沒有自己的鈕，視同「曠」（按曠就能取消） */
-export const sameCode = (now, brush) => now === brush || (brush === '曠' && now === '缺');
+/** 這一格的假別和筆刷算同一種嗎：底稿的「缺」沒有自己的鈕，視同「曠」（按曠就能取消）；學校寫的「身」就是筆刷的「調」 */
+export const sameCode = (now, brush) => now === brush || (brush === '曠' && now === '缺') || (brush === '調' && now === '身');
 
 /** 底稿可能出現、但不在筆刷裡的代碼 */
 const CODE_TYPE = Object.freeze({
   曠: 'absent', 事: 'personal', 病: 'sick', 公: 'official', 遲: 'late', 早: 'early', 理: 'menstrual',
-  缺: 'missing', 喪: 'bereavement', 婚: 'bereavement', 自: 'self', 災: 'disaster', 調: 'wellbeing', 產: 'maternity', 他: 'other',
+  缺: 'missing', 喪: 'bereavement', 婚: 'bereavement', 自: 'self', 災: 'disaster', 調: 'wellbeing', 身: 'wellbeing', 產: 'maternity', 他: 'other',
 });
 const TYPE_CODE = Object.freeze({
   absent: '曠', personal: '事', sick: '病', official: '公', late: '遲', early: '早', menstrual: '理',
   missing: '缺', bereavement: '喪', self: '自', disaster: '災', wellbeing: '調', maternity: '產', other: '他',
 });
 const TYPE_LABEL = Object.freeze({
-  曠: '曠課', 事: '事假', 病: '病假', 公: '公假', 遲: '遲到', 早: '早退', 理: '生理假', 缺: '缺', 喪: '喜喪假', 自: '自', 災: '天災假', 調: '身心調適假', 產: '產假／育嬰假', 他: '其他', [PRESENT]: '出席',
+  曠: '曠課', 事: '事假', 病: '病假', 公: '公假', 遲: '遲到', 早: '早退', 理: '生理假', 缺: '缺', 喪: '喜喪假', 自: '自', 災: '天災假', 調: '身心調適假', 身: '身心調適假', 產: '產假／育嬰假', 他: '其他', [PRESENT]: '出席',
 });
 export const codeType = (code) => CODE_TYPE[code] ?? null;
 export const typeCode = (type) => TYPE_CODE[type] ?? '他';
