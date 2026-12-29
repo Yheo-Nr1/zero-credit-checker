@@ -20,11 +20,13 @@ import { overviewView, isClassHold, seatName } from './views/overview.js';
 import { todoView } from './views/todo.js';
 import { issuesFor, finalStatus, issueStep, issueHref, issueState, GROUPS } from './issues.js';
 import { askable, sheetKeys, suggestedKeys, sheetCauses, groupOf } from './views/mvreview.js';
-import { wipeZone, wipeDialog } from './views/wipe.js';
-import { wipe } from './wipe.js';
+import { wipeZone, wipeDialog, rosterWipeDialog, rosterWipeScope } from './views/wipe.js';
+import { wipe, wipeRoster } from './wipe.js';
 import { subjectView } from './views/subject.js';
 import { studentView } from './views/student.js';
 import { timetableView } from './views/timetable.js';
+import { versionDialog } from './views/tt-versions.js';
+import { schoolVersions, versionAt, startError, setVersionStart, removeSchoolVersion } from './tt-versions.js';
 import { ttSnapshot, ttEntry, ttRevert } from './tt-undo.js';
 import { calendarLinks } from './gcal.js';
 import { canStartInDownloads, pickFromDownloads } from './pickfile.js';
@@ -508,6 +510,7 @@ function nav(route, flow, issues) {
   ${app.data.settings.denomNotice ? html`<div class="banner note info no-print" role="status">● 應出席節數的算法已更新：「到校都算」只把假日、天災停課、考試節次算不上課（始業式、休業式上午改回照常上課），正式判定改依「到校都算」，應出席節數與判定會跟著變。可到<a href="#/settings">設定</a>查看或改選。<button class="u-ml8 btn sm" data-action="denom-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.weekNotice ? html`<div class="banner note info no-print" role="status">● 節數算法已更新：開學週、休業式週改按實際上課日算（不再算整週），休業式中午以後不列入。應出席節數通常變少、門檻跟著變嚴，判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="week-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.closingNotice ? html`<div class="banner note info no-print" role="status">● 休業式只上半天：休業式當天下午放學、沒有課，「到校都算」「只算授課」的應出席節數與缺課不再計入下午的節次，應出席節數與判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="closing-notice-ok">知道了</button></div>` : ''}
+  ${app.data.settings.morningNotice ? html`<div class="banner note info no-print" role="status">● 休業式上午改回照常上課：三種算法都只有下午第 5～7 節不列入，原本的「休業式整天不上課」規則已拿掉。應出席節數可能增加、判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="morning-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.mockNotice ? html`<div class="banner note info no-print" role="status">● 模擬考已改為預設「照常上課」（原本不上課），這份資料的應出席節數與判定會跟著變。要改回，到<a href="#/settings">設定</a>勾回「模擬考」。<button class="u-ml8 btn sm" data-action="mock-notice-ok">知道了</button></div>` : ''}
 `;
 }
@@ -786,7 +789,7 @@ function renderPage() {
   const focus = captureFocus();
   const dlgScroll = document.querySelector('.dialog > .body')?.scrollTop ?? 0;
   const rollScroll = document.querySelector('.roll-list')?.scrollTop ?? null;
-  root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(appFoot())
+  root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(rosterWipeDialog(app)) + String(versionDialog(app)) + String(appFoot())
     + (cur === r.name ? String(prevNextBar(flow, cur)) : '')
     + String(reportPickView(app)) + String(dlView()) + String(movesAskDialog(app)) + String(openAskDialog(app))
     + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '')
@@ -1414,6 +1417,7 @@ root.addEventListener('click', async (e) => {
       case 'credit-rules-reset': change((data) => { data.settings.creditRules = null; }); toast('「哪些課沒有學分」已還原預設'); break;
       case 'ui': app.ui[d.key] = d.value; if (d.key === 'ttTool') app.ui.ttSel = ''; if (d.key.startsWith('roll')) { app.ui.rollMenu = null; app.ui.rollAnchor = null; } render(); break;
       case 'ui-toggle': app.ui[d.key] = !app.ui[d.key]; render(); break;
+      case 'ov-class': e.preventDefault(); app.ui.ovClosed = (app.ui.ovClosed ?? []).includes(d.id) ? app.ui.ovClosed.filter((x) => x !== d.id) : [...(app.ui.ovClosed ?? []), d.id]; render(); break;
       case 'help-open': app.ui.helpSide = d.v; app.ui.todoSide = false; render(); document.getElementById('help-side-title')?.focus(); break;
       case 'help-close': app.ui.helpSide = ''; render(); break;
       case 'cal-view': app.ui.calView = d.value; render(); break;
@@ -1426,6 +1430,7 @@ root.addEventListener('click', async (e) => {
       case 'denom-notice-ok': change((data) => { delete data.settings.denomNotice; }); break;
       case 'week-notice-ok': change((data) => { delete data.settings.weekNotice; }); break;
       case 'closing-notice-ok': change((data) => { delete data.settings.closingNotice; }); break;
+      case 'morning-notice-ok': change((data) => { delete data.settings.morningNotice; }); break;
       case 'moves-confirm': askMoves(); break;
       case 'moves-ask-yes': answerMoves(e); break;
       case 'open-ask-yes': answerOpen(e); break;
@@ -1506,6 +1511,27 @@ root.addEventListener('click', async (e) => {
         const u = app.ui.wipeUndo;
         if (!u || u.rev !== app.rev) break;
         app.ui.wipeUndo = null;
+        change(() => { app.data = JSON.parse(u.before); });
+        toast('已復原');
+        break;
+      }
+      case 'roster-wipe-open': app.ui.rosterWipe = true; render(); break;
+      case 'roster-wipe-cancel': app.ui.rosterWipe = false; render(); break;
+      case 'roster-wipe-confirm': {
+        if (!app.ui.rosterWipe) break;
+        const { ids, name } = rosterWipeScope(app);
+        const before = JSON.stringify(app.data);
+        app.ui.rosterWipe = false;
+        app.ui.pastePreview = null; app.ui.pasteText = '';
+        change((data) => wipeRoster(data, ids), { rerender: false });
+        app.ui.rosterUndo = { name, before, rev: app.rev };   // 只有下一步之前可以復原
+        render();
+        break;
+      }
+      case 'roster-wipe-undo': {
+        const u = app.ui.rosterUndo;
+        if (!u || u.rev !== app.rev) break;
+        app.ui.rosterUndo = null;
         change(() => { app.data = JSON.parse(u.before); });
         toast('已復原');
         break;
@@ -1714,14 +1740,14 @@ root.addEventListener('click', async (e) => {
           : schoolEntries(app.data).find((x) => refKey(x.ref) === refKey(calRef(d)));
         if (!src) break;
         app.ui.dedDel = '';
-        app.ui.calForm = { ref: null, take: takeKey(src), error: '', values: { ...calValues({ ...src, periods: null }), actual: true, dismiss: false } };
+        app.ui.calForm = { ref: null, take: takeKey(src), classes: src.classes ?? [], error: '', values: { ...calValues({ ...src, periods: src.periods?.length ? src.periods : null, grades: src.grades ?? [], classes: src.classes ?? [] }), actual: true, dismiss: false } };
         render(); break;
       }
       case 'cal-untake': {
         let ok = false;
         app.ui.calForm = null;
         change((data) => { ok = untakeEntry(data, calRef(d)); });
-        if (ok) toast('已改回列入教學節數'); break;
+        if (ok) toast('已改回照常上課'); break;
       }
       case 'cal-half': {   // 整天／上午／下午：改勾節次後只重算試算
         const half = halfDayPeriods(app.data.settings.amLast);
@@ -1986,6 +2012,42 @@ root.addEventListener('click', async (e) => {
       // 第 1、8 項：頁內的班級清單點一班＝把頁首「目前查看」切到那一班；「改看全校」切回全校
       case 'pick-class': if (app.data.classes.some((x) => x.id === d.id)) { app.data.currentClassId = d.id; app.ui.cross = false; app.ui.range = null; app.ui.ttVersion = ''; app.ui.ttSel = ''; } render(); break;
       case 'view-school': app.ui.cross = true; app.ui.range = null; render(); break;
+      case 'tt-home': e.preventDefault(); app.ui.cross = true; app.ui.range = null; if (location.hash === '#/timetable') { render(); window.scrollTo(0, 0); } else location.hash = '#/timetable'; break;
+      case 'ver-school-open': app.ui.verDlg = { kind: d.kind, start: d.start, date: d.start, cls: '' }; render(); break;
+      case 'ver-school-diff': {
+        const picks = [...(app.ui.verPick ?? [])].sort();
+        if (picks.length !== 2) break;
+        app.ui.verDlg = { kind: 'diff', start: picks[0], other: picks[1], cls: '' }; render(); break;
+      }
+      case 'ver-school-close': app.ui.verDlg = null; render(); break;
+      case 'ver-school-edit': {
+        const dlg = app.ui.verDlg;
+        const rec = app.data.classes.find((x) => x.classKey === d.key);
+        if (!dlg) break;
+        if (!rec) { problem('這一班不在第 1 步的班級名單裡，先到第 1 步新增班級'); render(); break; }
+        app.data.currentClassId = rec.id; app.ui.cross = false; app.ui.range = null;
+        app.ui.ttTab = 'versions'; app.ui.ttVersion = versionAt(app.data, d.key, dlg.start)?.id ?? ''; app.ui.verDlg = null; render(); window.scrollTo(0, 0); break;
+      }
+      case 'ver-school-save': case 'ver-school-delete': {
+        const dlg = app.ui.verDlg;
+        if (!dlg) break;
+        const removing = a === 'ver-school-delete';
+        if (!removing && startError(app.data, dlg.start, dlg.date)) break;
+        const no = schoolVersions(app.data).find((x) => x.startDate === dlg.start)?.no;
+        const before = JSON.stringify(app.data);
+        app.ui.verDlg = null; app.ui.verPick = []; app.ui.ttVersion = '';
+        change((data) => { if (removing) removeSchoolVersion(data, dlg.start); else setVersionStart(data, dlg.start, dlg.date); }, { rerender: false });
+        app.ui.verUndo = { before, rev: app.rev, text: removing ? `已刪除第 ${no} 版。` : `第 ${no} 版的生效日期已改。` };   // 只有下一步之前可以復原
+        render(); break;
+      }
+      case 'ver-school-undo': {
+        const u = app.ui.verUndo;
+        if (!u || u.rev !== app.rev) break;
+        app.ui.verUndo = null;
+        change(() => { app.data = JSON.parse(u.before); });
+        toast('已復原');
+        break;
+      }
       case 'close-menu': app.ui.stepMenu = false; if (t.tagName !== 'A' || t.getAttribute('href') === location.hash) render(); break;
       case 'no-moves': change((data) => { data.settings.noMoves = d.value === '1'; }); toast(d.value === '1' ? '已標記本學期沒有調課' : '已取消標記'); break;
       case 'sem-save': {
@@ -2095,6 +2157,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (app.ui.rollMenu || app.ui.rollAnchor) { app.ui.rollMenu = null; app.ui.rollAnchor = null; render(); return; }
   if (app.ui.movesAsk) { app.ui.movesAsk = null; render(); }
+  else if (app.ui.rosterWipe) { app.ui.rosterWipe = false; render(); }
+  else if (app.ui.verDlg) { app.ui.verDlg = null; render(); }
   else if (app.ui.openAsk) { app.ui.openAsk = null; render(); }
   else if (app.ui.dl) closeDl();
   else if (app.ui.folderAsk) closeFolderAsk();
@@ -2532,6 +2596,13 @@ async function applyChange(t) {
       }
       case 'track-student': change(() => { setTracked(d.cls ? app.data.classes.find((x) => x.id === d.cls) ?? c : c, d.id, t.checked); }); break;
       case 'ver-field': ttChange('版本名稱或日期', () => { const s = sch(c); s.timetableVersions = s.timetableVersions.map((v) => (v.id === d.id ? { ...v, [d.key]: t.value, ...(d.key === 'endDate' ? { endsAtSemesterEnd: t.value >= app.data.semester.endDate } : {}) } : v)); }); break;
+      case 'ver-school-pick': {
+        const picks = (app.ui.verPick ?? []).filter((x) => x !== d.start);
+        app.ui.verPick = t.checked ? [...picks, d.start].slice(-2) : picks;   // 最多勾兩版：勾第三版時最早勾的取消
+        render(); break;
+      }
+      case 'ver-school-date': if (app.ui.verDlg) app.ui.verDlg.date = t.value; render(); break;
+      case 'ver-school-class': if (app.ui.verDlg) app.ui.verDlg.cls = t.value; render(); break;
       case 'ver-parity': {
         const s = sch(c);
         const v = s.timetableVersions.find((x) => x.id === app.ui.ttVersion) ?? versionsByDate(s.timetableVersions)[0];

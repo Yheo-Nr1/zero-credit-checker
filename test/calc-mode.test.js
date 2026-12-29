@@ -37,7 +37,7 @@ test('重大變故事假的切換只在「看其他算法比較」展開後出�
 test('學生頁摘要：標籤與數值兩欄條列，班級不重複，驗算結果獨立標示', () => {
   const s = stu();
   const summary = s.slice(s.indexOf('stu-summary'), s.indexOf('</dl>'));
-  assert.match(summary, /<dt>學號<\/dt>[\s\S]*<dt>曠課累計<\/dt>/);
+  assert.match(summary, /<dt>學號<\/dt>[\s\S]*<dt>事曠累計<\/dt>/);
   assert.ok(!summary.includes(cls.name));
   // 設計稿 P08（2026-12-28）：姓名下一行寫算法與資料截至日，不重複班名
   const lead = s.slice(s.indexOf('<p class="sub">'), s.indexOf('</p>', s.indexOf('<p class="sub">')));

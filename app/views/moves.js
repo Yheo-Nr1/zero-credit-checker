@@ -40,10 +40,9 @@ export function movesView(app, cls, result, scoped = {}) {
   const keys = [...new Set(rows.map((r) => r.k))];
   const only = scoped.cross ? '' : onlyNote(cls.name, rows.length, moveRows(app, null, { cross: true }, null).length);
   const auto = rows.filter((r) => r.auto).length;
-  const missing = missingSheets(rows);
   return html`<div class="page">${head()}
     ${pendingStatus(app.data, rows)}
-    ${noteStack(pendingOf(rows).length && movesConfirmed(app.data) ? '' : movesStatus(app.data), scoped.cross ? '' : moveNote(app), missing.length ? html`<div class="note warn">! 調課單張次不連續，可能漏匯：${missing.map((g) => `${g.day} 發缺第 ${g.nos.join('、')} 張`).join('；')}。</div>` : '')}
+    ${noteStack(pendingOf(rows).length && movesConfirmed(app.data) ? '' : movesStatus(app.data), scoped.cross ? '' : moveNote(app))}
     ${only}
     ${auto ? html`<div class="note info auto-sum" role="status">● 本次自動取代 ${auto} 筆：後發的調課單和先前的不一致，以後發的為準；被取代的那筆標「已由…取代」，按「恢復」可改回。</div>` : ''}
     ${leftoverNotes(app, keys)}
@@ -219,24 +218,6 @@ export function moveRows(app, _cls, scoped = {}, result = null) {
       return { k, name: sc.className ?? k, sc, m, a, by, auto: a.autoReplacedBy, wins: a.autoReplaces, state, t: tracked.has(k), log: log?.get(m.id), teacher: teacherAt(sc, m.from) };
     });
   });
-}
-
-/** 調課單張次不連續（第 6 項漏單提醒）：同一天發的單依張次排，缺的張次列出來 */
-export function missingSheets(rows) {
-  const byDay = new Map();
-  for (const { m } of rows) {
-    const id = String(m.sheetId ?? '').replace(/@.*$/, '');
-    const hit = /#(\d+)$/.exec(id);
-    const d = issuedDateOf(m);
-    if (!hit || !d) continue;
-    if (!byDay.has(d)) byDay.set(d, new Set());
-    byDay.get(d).add(Number(hit[1]));
-  }
-  return [...byDay].sort((a, b) => a[0].localeCompare(b[0])).map(([d, set]) => {
-    const max = Math.max(...set);
-    const nos = []; for (let i = 1; i < max; i++) if (!set.has(i)) nos.push(i);
-    return { day: fmtDate(d, false), nos };
-  }).filter((g) => g.nos.length);
 }
 
 /** 多條件交叉篩選（班級、科目或老師、日期區間、狀態、問題分類）；日期只要原訂或改訂其中一個在區間內 */

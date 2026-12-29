@@ -1,9 +1,11 @@
 // 全部刪除：匯入資料清掉、手動資料預設保留、刪除記憶一併清掉。虛構資料。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wipe, wipeCounts } from '../app/wipe.js';
+import { wipe, wipeCounts, wipeRoster, rosterWipeCounts } from '../app/wipe.js';
+import { emptyData, newClass } from '../app/model.js';
+import { classesView } from '../app/views/classes.js';
 import { demoData } from './helpers/demo-fixture.js';
-import { wipeDialog, wipeZone, wipeCards } from '../app/views/wipe.js';
+import { wipeDialog, wipeZone, wipeCards, rosterWipeDialog } from '../app/views/wipe.js';
 
 const data = () => ({
   settings: { movesConfirmed: { sig: 'x' } },
@@ -59,4 +61,62 @@ test('整批刪除集中在設定的資料與備份；各步驟頁留一行看�
   assert.equal(String(wipeZone(app, 'overview')), '');
   app.ui.wipe = { kind: 'calendar', manual: false };
   assert.match(String(wipeDialog(app)), /全校所有班級[\s\S]*下載備份[\s\S]*data-action="wipe-confirm"/);
+});
+
+// ---------------- 第 1 步「刪除目前名單」（使用者 2026-12-29）
+const HEADER = ['班級', '班級名稱', '座號', '學號', '姓名', '日期', 'o', '一', '二'];
+const row = (cls, seat, no, date) => ['101', cls, seat, no, `虛構${seat}`, date, '', '曠', ''];
+const stu = (id, seat, no) => ({ id, seat, studentNo: no, name: `虛構${seat}` });
+function rosterData() {
+  const d = emptyData();
+  d.classes = [
+    { ...newClass('高一甲班'), id: 'a', students: [stu('a1', 1, '900001'), stu('a2', 2, '900002')], absences: [{ id: 'm1', studentId: 'a1', date: '2026-09-07', period: 3, type: 'absent' }], rollEdits: [{}], vacantSeats: [3], majorEventMarks: [{ studentId: 'a1' }] },
+    { ...newClass('高一乙班'), id: 'b', students: [stu('b1', 1, '900101')], absences: [{ id: 'm2', studentId: 'b1', date: '2026-09-07', period: 3, type: 'absent' }] },
+  ];
+  const imp = (id, rows) => ({ id, fileName: `${id}.xls`, rows: [HEADER, ...rows], date1904: false, sheetName: null });
+  d.attendance = { imports: [
+    imp('only-a', [row('高一甲班', 1, '900001', '2026-09-08')]),
+    imp('mixed', [row('高一甲班', 2, '900002', '2026-09-09'), row('高一乙班', 1, '900101', '2026-09-09')]),
+  ] };
+  return d;
+}
+
+test('刪除一班名單：該班的學生、請假與缺曠紀錄一起刪，別班不動；班級、課表、行事曆、調課單保留', () => {
+  const d = rosterData();
+  const school = structuredClone(d.school);
+  assert.deepEqual(rosterWipeCounts(d, ['a']), { classes: 1, students: 2, records: 4 });   // 缺曠檔 2＋手動 1＋補登 1
+  wipeRoster(d, ['a']);
+  const [a, b] = d.classes;
+  assert.deepEqual([a.students, a.absences, a.rollEdits, a.majorEventMarks, a.trackedStudentIds, a.vacantSeats], [[], [], [], [], [], undefined]);
+  assert.equal(a.name, '高一甲班');
+  assert.deepEqual([b.students.length, b.absences.length], [1, 1]);
+  assert.deepEqual(d.attendance.imports.map((i) => [i.id, i.rows.length]), [['mixed', 2]]);   // 只有甲班的檔移除；混合檔只留標頭與乙班
+  assert.equal(d.attendance.imports[0].rows[1][1], '高一乙班');
+  assert.deepEqual(d.school, school);
+  assert.deepEqual(rosterWipeCounts(d, ['a']), { classes: 0, students: 0, records: 0 });
+});
+
+test('刪除全校名單：缺曠檔整批清掉', () => {
+  const d = rosterData();
+  assert.deepEqual(rosterWipeCounts(d, ['a', 'b']), { classes: 2, students: 3, records: 6 });
+  wipeRoster(d, ['a', 'b']);
+  assert.deepEqual(d.attendance.imports, []);
+  assert.ok(d.classes.every((c) => !c.students.length && !c.absences.length));
+});
+
+test('第 1 步有「刪除目前名單」，確認窗寫範圍、人數、紀錄筆數與下載備份；範圍跟著目前查看', () => {
+  const data = rosterData();
+  data.currentClassId = 'a';
+  const app = { data, rev: 1, ui: { cross: false, rosterWipe: true } };
+  assert.match(String(classesView(app, {})), /data-action="roster-wipe-open"[\s\S]*?刪除目前名單/);
+  const one = String(rosterWipeDialog(app));
+  assert.match(one, /刪除高一甲班的學生名單？/);
+  assert.match(one, /共 2 人/);
+  assert.match(one, /請假與缺曠紀錄 <b>4 筆/);
+  assert.match(one, /data-action="export-backup"/);
+  assert.match(one, /確定刪除 2 人/);
+  app.ui.cross = true;
+  assert.match(String(rosterWipeDialog(app)), /刪除全校的學生名單？[\s\S]*全校 2 班，共 3 人/);
+  app.ui.rosterUndo = { name: '高一甲班', rev: 1 };
+  assert.match(String(classesView(app, { cross: true })), /已刪除高一甲班的名單。[\s\S]*data-action="roster-wipe-undo"/);
 });

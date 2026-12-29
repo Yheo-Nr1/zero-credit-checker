@@ -70,13 +70,13 @@ test('範例：只算授課達標、另兩種未達 → 正式判定已達；排
   assert.equal(noEx.verdict.short, '達標');
   assert.equal(noEx.verdict.explain, '依「只算授課」已達 1/3');
   const all = ['narrow', 'broad', 'loose'].map((m) => demoOf(result, m).conclusion[0].rows[0]);
-  assert.deepEqual(all.map((r) => r.total), [69, 73, 82]);
+  assert.deepEqual(all.map((r) => r.total), [71, 73, 82]);
   assert.deepEqual(all.map((r) => r.numerator), [24, 24, 25]);
   assert.equal(ex.verdict.status, 'none');
   assert.equal(model.hasMajor, true);
   assert.equal(model.majorCount, 4);
-  // 達標時間點：實際上課節數 69，第 23 節缺課（12/10 第3節）跨過 1/3
-  assert.deepEqual(noEx.rows[0].crossing && { date: noEx.rows[0].crossing.date, period: noEx.rows[0].crossing.period, n: noEx.rows[0].crossing.cumulative }, { date: '2026-12-10', period: '3', n: 23 });
+  // 達標時間點：實際上課節數 71，第 24 節缺課（12/11 第1節）跨過 1/3
+  assert.deepEqual(noEx.rows[0].crossing && { date: noEx.rows[0].crossing.date, period: noEx.rows[0].crossing.period, n: noEx.rows[0].crossing.cumulative }, { date: '2026-12-11', period: '1', n: 24 });
   // 考試節的缺席：只算授課、到校都算都不計（考試節不在分母），只有照學分算計入
   const onExam = model.absences.find((a) => a.id === 'L27');
   assert.deepEqual(onExam.countsIn, { narrow: false });
@@ -136,9 +136,9 @@ test('Excel：工作表齊全、每個公式都有計算結果', () => {
     }
   }
   assert.ok(formulas > 100, String(formulas));
-  // 結論表只有「實際有上課」一列：應出席節數 69、曠課+事假 24、判定已達
+  // 結論表只有「實際有上課」一列：應出席節數 71、曠課+事假 24、判定已達
   const sum = dec.decode(files.get('xl/worksheets/sheet1.xml'));
-  assert.match(sum, /<c r="B14"[^>]*><f>'週次對照'!F\d+<\/f><v>69<\/v><\/c>/);
+  assert.match(sum, /<c r="B14"[^>]*><f>'週次對照'!F\d+<\/f><v>71<\/v><\/c>/);
   assert.match(sum, /<c r="E14"[^>]*><f>COUNTIFS\([^<]*(?:"|&quot;)缺(?:"|&quot;)[^<]*\)<\/f><v>0<\/v><\/c>/); // 缺 欄（2026-12-11 起計入）
   assert.match(sum, /<c r="F14"[^>]*><f>C14\+D14\+E14<\/f><v>24<\/v><\/c>/);
   assert.match(sum, /<c r="I14"[^>]*t="str"><f>[^<]*<\/f><v>已達 1\/3<\/v><\/c>/);
@@ -212,7 +212,7 @@ test('簽核欄預設不含家長簽收（匯出檔不給家長簽回）；第5�
   const { model } = demo();
   assert.deepEqual(model.signers, ['製表人', '導師', '教務處', '學務處']);
   assert.ok(!dec.decode(readZip(renderDocx(model)).get('word/document.xml')).includes('家長簽收'));
-  assert.ok(model.regulations[0].text.includes('或應出席節數達十八節'));
+  assert.ok(model.regulations[0].text.includes('或總修習節數達十八節'));
   const doc = dec.decode(readZip(renderDocx(model)).get('word/document.xml'));
   assert.ok(doc.includes('以「學分 × 週數」推算基準節數'));
 });
@@ -267,8 +267,8 @@ test('Excel 列印：每頁一頁寬、固定內容欄寬足夠、缺席明細�
 test('節數算法名稱與始業式／休業式：報表用新名稱，休業式扣除列入行事曆依據', () => {
   const { result, model } = demo();
   assert.deepEqual(model.conclusion[0].rows.map((r) => r.modeLabel ?? r.label ?? r.mode), ['只算授課']);
-  // 範例休業式 116/01/21（四）全日：數學第2、3節（第二版課表）
-  assert.deepEqual(result.subjects.find((s) => s.subject === '數學').deductedByType.narrow, { holiday: 2, typhoon: 2, exam: 5, activity: 2, closing: 2 });
+  // 範例休業式 116/01/21（四）：上午照常上課，數學第2、3節不扣
+  assert.deepEqual(result.subjects.find((s) => s.subject === '數學').deductedByType.narrow, { holiday: 2, typhoon: 2, exam: 5, activity: 2 });
   const row = model.calendar.find((c) => c.type === '休業式');
   assert.ok(row, '行事曆依據缺休業式');
   assert.equal(row.scope, '第1、2、3、4節');

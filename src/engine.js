@@ -621,9 +621,12 @@ function computeStudent(student, rawAbsences, ctx) {
   // 第 0、8、9 節不算（使用者 2026-12-27；第 0 節不排課）
   // 學校自訂計入節次（設定頁「計入節次範圍」）時，曠課累計也只算那幾節（數字節次以外的照舊算）
   const tallyOut = ctx.customCounted ? (p) => /^\d+$/.test(String(p)) && !countedPeriods.has(periodKey(p)) : (p) => ABSENT_TALLY_EXCLUDED_PERIODS.includes(String(p));
-  const absentTotal = mapped.filter((r) => ABSENT_TALLY_TYPES.includes(r.type) && !tallyOut(r.period)
+  const tallied = (types) => mapped.filter((r) => types.includes(r.type) && !tallyOut(r.period)
     && !['duplicate', 'invalid', 'outside_semester', 'superseded', 'not_enrolled', 'activity_skipped'].includes(r.status)
     && !r.deductions.some((d) => d.noClass)).length;
+  const absentTotal = tallied(ABSENT_TALLY_TYPES);
+  // 畫面與報表的「事曠累計」（使用者 2026-12-29）：事假＋曠課＋缺，範圍同上；42 節提示仍只看曠課（含缺）
+  const leaveAbsentTotal = tallied(COUNTED_LEAVE_TYPES);
 
   // 「缺」：自返校日起超過一個月仍未請假才轉曠課，其餘標暫定／待補假（分子一樣照算）
   resolveMissing(mapped, {
@@ -681,6 +684,7 @@ function computeStudent(student, rawAbsences, ctx) {
     student,
     summary,
     absentTotal,
+    leaveAbsentTotal,
     absentAlert: absentTotal >= ABSENT_ALERT_THRESHOLD,
     absences: mapped.sort(compareSlotPos),
     subjects: subjectsOut,

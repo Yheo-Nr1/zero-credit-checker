@@ -53,8 +53,8 @@ test('單筆改成不扣：標「單筆指定」、算式多一段前後對照�
   assert.ok(after > before, '考試那天有數學課，不扣之後應出席節數變多');
   const out = subjectPage(s);
   assert.match(out, /單筆指定<\/span>/);
-  // 模擬考預設就列為上課，所以這裡是 2 筆
-  assert.match(out, new RegExp(`有 2 筆行事照常上課。現在：應出席節數 ${after}、[\\s\\S]*會是應出席節數 ${before - 1}、`));
+  // 模擬考、休業式上午預設就照常上課，所以這裡是 3 筆
+  assert.match(out, new RegExp(`有 3 筆行事照常上課。現在：應出席節數 ${after}、[\\s\\S]*會是應出席節數 ${before - 2}、`));
   // 1.21.2：單筆指定照常上課的考試移到「照常上課的行事」收合區塊，可改回跟類別或改成不上課
   const cal = String(calendarView(s.app, s.cls));
   const normal = cal.slice(cal.indexOf('class="cal-normal'));
@@ -85,8 +85,8 @@ test('第 3 步全校清單：含自動的休業式（開學典禮依判讀規�
   let out = String(calendarView(s.app, s.cls));
   assert.match(out, /不上課的節次（不算進應出席節數）・全校/);
   assert.doesNotMatch(out, /自動：開學日/);
-  assert.match(out, /自動：休業式日期/);
-  assert.match(out, /data-store="ceremony" data-i="" data-which="closing"/);
+  // 休業式上午照常上課：列在「照常上課的行事」，可改列不上課
+  assert.match(out.slice(out.indexOf('class="cal-normal')), /休業式[\s\S]*?data-store="ceremony" data-i="" data-which="closing"/);
   // 關掉「活動一律不扣」才回到自動扣始業式
   s.data.settings.calRules = { activity: false };
   out = String(calendarView(s.app, s.cls));
@@ -150,7 +150,7 @@ test('報告與預警單：逐筆寫出實際上課扣不扣，使用者指定�
   const slip = () => buildWarningSlip(s.result, { studentId: s.st.student.id, className: s.cls.name, skipHeld: true });
   const plain = report();
   assert.ok(plain.calendar.length > 0);
-  assert.ok(plain.calendar.filter((c) => c.effect !== '不列入節數').every((c) => !c.pinned && (c.label.includes('模擬考') ? c.effect.startsWith('照常上課') : c.effect.startsWith('不上課'))), '沒有單筆指定時全部照類別：模擬考列為上課，其他扣除');
+  assert.ok(plain.calendar.filter((c) => c.effect !== '不列入節數').every((c) => !c.pinned && (/模擬考|休業式/.test(c.label) && c.label !== '休業式中午以後（學期結束）' ? c.effect.startsWith('照常上課') : c.effect.startsWith('不上課'))), '沒有單筆指定時全部照類別：模擬考列為上課，其他扣除');
   assert.doesNotMatch(slip().notes[0], /使用者指定/);
 
   setActual(s.data, find(s.data, '第一次期中考').ref, false, { now: new Date('2026-12-23T03:00:00Z') });
@@ -178,6 +178,7 @@ test('檢核結果矩陣：科目標頭連到單科的扣除清單', () => {
   }
   // 跨班：帶班級參數，單科頁才會切到該班
   const cross = { ...s.result, students: s.result.students.map((x) => ({ ...x, classId: s.cls.id, className: s.cls.name })), classes: [{ cls: s.cls, result: s.result }] };
-  assert.match(String(overviewView(s.app, s.cls, cross, { cross: true })), new RegExp(`class="mx-head" href="#/subject/[^"]+\\?class=${encodeURIComponent(s.cls.id)}&amp;at=ded"`));
+  const pseudo = { id: '__all__', name: '全校', members: [s.app.data.classes.find((c) => c.id === s.cls.id)], timetableVersions: s.cls.timetableVersions };
+  assert.match(String(overviewView(s.app, pseudo, cross, { cross: true })), new RegExp(`class="mx-head" href="#/subject/[^"]+\\?class=${encodeURIComponent(s.cls.id)}&amp;at=ded"`));
   assert.match(subjectPage(s), /<section class="card ded-formula" id="ded">/);
 });

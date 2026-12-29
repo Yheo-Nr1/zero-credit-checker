@@ -35,10 +35,8 @@ test('組成引擎輸入：設定的扣除規則與週數規則會帶入', () =>
   d.settings.modeRules.broad = [];
   const input = engineInput(d, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] });
   assert.equal(input.semester.weekCount, 20);
-  // 判讀規則「休業式整天扣」預設開：休業式上午照扣；關掉才完全照設定
-  assert.deepEqual(input.modeRules.broad, ['closing']);
-  d.settings.calRules = { closingWholeDay: false };
-  assert.deepEqual(engineInput(d, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] }).modeRules.broad, []);
+  // 休業式上午照常上課：沒有任何判讀規則再把休業式加進來
+  assert.deepEqual(input.modeRules.broad, []);
 });
 
 test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式與休業式；零星週按實際上課日；指定週數保留', () => {
@@ -55,7 +53,7 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
   };
   const d = normalizeData(old);
   assert.equal(d.dataVersion, DATA_VERSION);
-  assert.deepEqual(d.settings.modeRules.narrow, ['holiday', 'typhoon', 'exam', 'activity', 'fieldtrip', 'opening', 'closing']);   // 第 5 版：模擬考改列為上課
+  assert.deepEqual(d.settings.modeRules.narrow, ['holiday', 'typhoon', 'exam', 'activity', 'fieldtrip', 'opening']);   // 第 5 版：模擬考改列為上課；第 11 版：拿掉休業式
   assert.equal(d.settings.mockNotice, true);
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);   // 第 6 版：到校都算換成新預設
   assert.equal(d.settings.officialMode, 'broad');
@@ -77,14 +75,14 @@ test('舊存檔（第 1 版）遷移：保留使用者勾選、補上始業式�
   assert.equal(bare.settings.weekRule, 'partialActual');
 });
 
-test('新資料預設：零星週按實際上課日、只算授課扣休業式（開學典禮依判讀規則不扣）、到校都算留在分母', () => {
+test('新資料預設：零星週按實際上課日、休業式上午照常上課（開學典禮依判讀規則不扣）、到校都算留在分母', () => {
   const d = emptyData();
   assert.equal(d.dataVersion, DATA_VERSION);
   assert.equal(d.settings.weekRule, 'partialActual');
   const input = engineInput({ ...d, semester: { startDate: '2026-09-07', endDate: '2026-10-30' } }, { timetableVersions: [], moves: [], dayMarks: [], periodMarks: [], subjectSettings: {}, students: [], absences: [] });
   assert.equal(input.weekRule, 'partialActual');
-  assert.ok(!input.modeRules.narrow.includes('opening') && !input.modeRules.narrow.includes('activity') && input.modeRules.narrow.includes('closing'));   // 學校活動一律不扣：開學典禮、活動都照常上課
+  assert.ok(!input.modeRules.narrow.includes('opening') && !input.modeRules.narrow.includes('activity') && !input.modeRules.narrow.includes('closing'));   // 學校活動一律不扣：開學典禮、活動都照常上課
   assert.ok(d.settings.modeRules.narrow.includes('opening'));   // 存檔裡的勾選不動，關掉判讀規則就恢復
-  assert.deepEqual(input.modeRules.broad, ['holiday', 'typhoon', 'exam', 'closing']);   // 休業式依判讀規則整天扣
+  assert.deepEqual(input.modeRules.broad, ['holiday', 'typhoon', 'exam']);
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam']);         // 存檔裡的勾選不動
 });

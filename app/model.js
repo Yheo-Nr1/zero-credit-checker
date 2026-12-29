@@ -22,7 +22,8 @@ import { emptyFixedSettings, gradeEndDate, syncFixed } from './fixed.js';
 // 8：零星週改回按實際上課日算、休業式中午以後不列入（2026-12-27），提示一次
 // 9：預設檢核全校，舊存檔自動改整班（2026-12-28）
 // 10：行事曆判讀規則（2026-12-28 清單第 17 項）：活動不扣、考試整天扣等，舊存檔的全校行事曆照規則整理一次並提示
-export const DATA_VERSION = 10;
+// 11：休業式上午改回照常上課、拿掉「休業式整天不上課」判讀規則（2026-12-29），舊存檔的扣除勾選一併拿掉休業式並提示
+export const DATA_VERSION = 11;
 
 export const SCOPES = Object.freeze({ class: '整班', students: '只挑幾位', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
@@ -135,6 +136,18 @@ export function migrateSettings(settings, fromVersion) {
     if (s.weekRule !== 'count') { s.weekRule = 'partialActual'; s.weekNotice = true; }
     delete s.closingNotice;   // 併在同一則提示
     if (s.weekRule === 'count') s.closingNotice = true;
+  }
+  // 第 11 版：休業式三種算法上午都照常上課（使用者 2026-12-29）。舊存檔的扣除勾選拿掉休業式、規則開關拿掉；結果會變，提示一次
+  if (fromVersion < 11 && (s.modeRules || s.officialMode)) {
+    if (s.calRules?.closingWholeDay !== false || s.modeRules?.narrow?.includes('closing') || s.modeRules?.broad?.includes('closing')) s.morningNotice = true;
+    if (s.modeRules) {
+      const drop = (list) => (list ?? []).filter((t) => t !== 'closing');
+      s.modeRules = { ...s.modeRules, narrow: drop(s.modeRules.narrow), broad: drop(s.modeRules.broad) };
+    }
+  }
+  if (s.calRules && 'closingWholeDay' in s.calRules) {
+    const { closingWholeDay, ...rest } = s.calRules;
+    s.calRules = rest;
   }
   return s;
 }

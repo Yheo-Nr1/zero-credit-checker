@@ -2,6 +2,7 @@
 // 之前的刪除／停用記憶（deletedMoves、行事曆 removed、班級 calendarExcluded、已刪除清單）一併清掉，重新匯入才不會被擋。
 // 手動輸入的資料預設保留，勾選才刪。
 import { isImported } from './calendar-list.js';
+import { analysisOf, matchStudents, classesOfFile, mergedAttendance } from './attendance.js';
 
 export const WIPE_KINDS = Object.freeze({
   calendar: { name: '行事曆', manual: '手動新增的行事曆項目' },
@@ -67,5 +68,68 @@ export function wipe(data, kind, { includeManual = false } = {}) {
       for (const c of data.classes ?? []) { c.absences = []; c.rollEdits = []; c.majorEventMarks = []; }
       dropLog((x) => x.kind === 'absence');
     }
+  }
+}
+
+// 第 1 步「刪除目前名單」（使用者 2026-12-29）：範圍內各班的學生、請假與缺曠紀錄一起刪；
+// 班級本身、課表、行事曆、調課單不動。範圍跟著頁首「目前查看」。
+
+const studentsIn = (data, ids) => (data.classes ?? []).filter((c) => ids.has(c.id));
+
+/** 會刪掉幾班、幾人、幾筆請假與缺曠紀錄（缺曠檔裡重複涵蓋的同一節只算一筆） */
+export function rosterWipeCounts(data, classIds) {
+  const ids = new Set(classIds);
+  const classes = studentsIn(data, ids).filter((c) => c.students.length);
+  const sids = new Set(classes.flatMap((c) => c.students.map((s) => s.id)));
+  const imported = (data.attendance?.imports ?? []).length
+    ? [...mergedAttendance(data).merged.records.values()].filter((r) => sids.has(r.sid)).length : 0;
+  return {
+    classes: classes.length,
+    students: sids.size,
+    records: imported + sum(classes, (c) => (c.absences ?? []).length + (c.rollEdits ?? []).length),
+  };
+}
+
+/** 缺曠匯入裡屬於這些班的列拿掉；整份都是這些班的檔就移除。要在名單刪掉之前做（靠名單對人） */
+function dropAttendance(data, ids) {
+  const imports = data.attendance?.imports ?? [];
+  if (!imports.length) return;
+  if ((data.classes ?? []).every((c) => ids.has(c.id))) {
+    data.attendance = { ...data.attendance, imports: [] };
+    data.settings.movesConfirmed = null;
+    return;
+  }
+  let changed = false;
+  const next = imports.flatMap((imp) => {
+    const analysis = analysisOf(imp);
+    const matched = matchStudents(data, analysis);
+    const keys = new Set();
+    for (const { student: st } of analysis.attendance.students) {
+      const inFile = classesOfFile(data.classes, st);
+      const owner = matched.get(st.key)?.cls.id ?? (inFile.length === 1 ? inFile[0].id : null);
+      if (ids.has(owner)) keys.add(st.key);
+    }
+    if (!keys.size) return [imp];
+    changed = true;
+    if (analysis.attendance.students.every(({ student }) => keys.has(student.key))) return [];
+    const drop = new Set(analysis.preview.rowDates.filter((r) => keys.has(r.studentKey)).map((r) => r.row - 1));
+    return [{ ...imp, rows: imp.rows.filter((_, i) => !drop.has(i)) }];
+  });
+  if (!changed) return;
+  data.attendance = { ...data.attendance, imports: next };
+  data.settings.movesConfirmed = null;
+}
+
+/** 刪除這些班的名單與請假、缺曠紀錄。直接修改 data */
+export function wipeRoster(data, classIds) {
+  const ids = new Set(classIds);
+  dropAttendance(data, ids);
+  for (const c of studentsIn(data, ids)) {
+    c.students = [];
+    c.absences = [];
+    c.rollEdits = [];
+    c.majorEventMarks = [];
+    c.trackedStudentIds = [];
+    delete c.vacantSeats;
   }
 }

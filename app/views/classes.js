@@ -1,10 +1,11 @@
 // 第 1 步 班級與學生：0 學分檢核對象設定（全校每班三態、挑學生）、目前班級的名單編輯、整批貼上、座號自動編號
-import { html } from '../ui.js';
+import { html, icon } from '../ui.js';
 import { pickAll } from '../pickall.js';
 import { stepHead, choiceCards, fileButton } from './shell.js';
 import { SCOPES, trackedStudents, duplicateMessages } from '../model.js';
 import { scopeTag, scopeLabel, onlyNote } from './scope.js';
 import { compareClassName } from '../dashboard.js';
+import { rosterWipeScope } from './wipe.js';
 
 const ID_RE = /^[A-Za-z]?\d{3,}$/;
 const ROSTER_FILES = '.xlsx,.xls,.csv,.tsv,.txt,.docx,.pdf';
@@ -190,7 +191,8 @@ export function classesView(app, scoped = {}) {
   // 第 1 項：第 1 步只匯入名冊、檢查名單；檢核範圍（不檢核／只挑幾位）在設定頁
   return html`<div class="page">
     ${stepHead('classes', html`班級與學生 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學生名冊，確認每班都有人。',
-      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}${cls ? html`<button class="btn" data-action="roster-open" data-id="${cls.id}">貼上${cls.name}名單…</button>` : ''}`)}
+      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}${canWipeRoster(app) ? html`<button class="btn row-del" data-action="roster-wipe-open">${icon('trash', 16)}刪除目前名單</button>` : ''}${cls ? html`<button class="btn" data-action="roster-open" data-id="${cls.id}">貼上${cls.name}名單…</button>` : ''}`)}
+    ${app.ui.rosterUndo && app.ui.rosterUndo.rev === app.rev ? html`<div class="note info no-print" role="status">● 已刪除${app.ui.rosterUndo.name}的名單。<button type="button" class="btn sm" data-action="roster-wipe-undo">復原</button></div>` : ''}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
     ${cls ? onlyNote(cls.name, 1, rosterRows(app).length, '班') : ''}
     ${rosterCheck(app, cls)}
@@ -200,6 +202,11 @@ export function classesView(app, scoped = {}) {
     </section>
   </div>`;
 }
+
+const canWipeRoster = (app) => {
+  const ids = new Set(rosterWipeScope(app).ids);
+  return app.data.classes.some((c) => ids.has(c.id) && c.students.length);
+};
 
 /** 全校名冊檢查的每一列：課表與班級資料合併 */
 function rosterRows(app) { return rosterRowsOf(app.data); }

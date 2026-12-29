@@ -16,7 +16,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 |---|---|
 | 照學分算（loose） | 完整週×學分＋零星週按實際上課日的節數，不扣任何日子 |
 | 到校都算（broad，正式判定預設） | 基準節數 − 該科落在假期、颱風假、考試節次的節數 |
-| 只算授課（narrow） | 基準節數 − 假期、颱風假、考試、學校活動、始業式第 1～3 節、休業式上午第 1～4 節（模擬考預設不扣） |
+| 只算授課（narrow） | 基準節數 − 假期、颱風假、考試、學校活動、始業式第 1～3 節（模擬考預設不扣；休業式上午照常上課） |
 
 - 扣除依實際課表（含調課）逐節判斷；一節同時符合多個扣除類別只扣一次。
 - 週末補課（2026-12-15 使用者定案）：週六、週日上課的節次（行事曆補課日、或調課移到週末），只要該模式有扣除項目（只算授課、到校都算），就把這些節次**加回總節數**：總節數＝學分×週數 − 扣除 ＋ 週末補課。照學分算不扣也不加。調課連鎖時看最早的原訂日期：原本就在週末的課被調走再調回來，仍算週末補課。結果附 `added`（各模式加回節數）與 `makeupCount`。
@@ -30,7 +30,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 ### 始業式、休業式（`input.ceremonies`）
 
-- 預設由學期設定自動產生：始業式＝`semester.startDate` 第 1～3 節（`DEFAULT_OPENING_PERIODS`），休業式＝`semester.endDate` 上午第 1～`amLast` 節（預設 4）。類別代碼 `opening`、`closing`，預設只有「只算授課」扣除（2026-12-26 起「到校都算」不扣）。
+- 預設由學期設定自動產生：始業式＝`semester.startDate` 第 1～3 節（`DEFAULT_OPENING_PERIODS`），休業式＝`semester.endDate` 上午第 1～`amLast` 節（預設 4）。類別代碼 `opening`、`closing`，預設只有 `opening` 在「只算授課」扣除；`closing` 三種算法都不扣（2026-12-29：休業式上午照常上課，下午見下節）。
 - 行事曆（`dayMarks`／`periodMarks`）已有 `opening`／`closing` 類型的標記時，以行事曆為準，不再自動產生（行事曆匯入會把「始業式」事件判讀成 `opening`）。
 - `input.ceremonies = { opening?: false | { date?, periods?, actual?, actualAt? }, closing?: 同左 }`：`false` 關閉，或指定日期、節次、單筆指定。`periods` 沒寫＝預設（始業式第 1～3 節、休業式上午）；`null` 或 `[]`＝全日。
 - 該日不是週一～週五 → 不扣，列 `ceremony_not_school_day`；日期不在學期內 → `ceremony_invalid_date`。
@@ -41,7 +41,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 休業式當天第 `amLast`＋1～7 節（`input.amLast` 預設 4）不屬於上課時間：
 
 - 三種算法的基準節數、總節數、分子都不含，也不算「扣除」；第26條的修習總節數同樣不含。不看類別勾選，也不吃單筆指定。
-- 這幾節的缺席紀錄狀態為 `after_term`，不進曠課累計。
+- 這幾節的缺席紀錄狀態為 `after_term`，不進事曠累計與曠課累計。
 - 休業式是哪一天：行事曆或手動有適用的 `closing` 標記時用那些日期（學期內）；沒有時用 `ceremonies.closing.date`，再沒有用 `semester.endDate`。`ceremonies.closing: false` 只停用「扣上午」。
 - `meta.ceremonies` 仍列一筆 `source: 'fixed'`、`noClass: true`，只供說明；報告的行事曆依據寫「不列入節數」。
 - 第二套算法（`src/crosscheck.js`）獨立判斷同一件事。
@@ -91,7 +91,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 | 模式 | 預設扣除 |
 |---|---|
-| narrow 只算授課 | 假期 holiday、颱風假 typhoon、始業式 opening、休業式 closing、考試 exam、學校活動 activity（模擬考 mock 自 2026-12-26 起預設不扣；舊資料升級時一次移除並提示使用者） |
+| narrow 只算授課 | 假期 holiday、颱風假 typhoon、始業式 opening、考試 exam、學校活動 activity（模擬考 mock 自 2026-12-26 起預設不扣；舊資料升級時一次移除並提示使用者） |
 | broad 到校都算 | 假期、颱風假、考試（2026-12-26 定案；舊資料升級時換成這組，自訂類別保留） |
 | loose 照學分算 | 不扣 |
 
@@ -100,7 +100,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 - 一節缺席只有在該節屬於某模式的分母時，才計入該模式的分子。
 - 重大變故：只排除勾了 `majorEvent` 的「事假」；結果同時給 `noExclusion`（不排除）與 `majorExcluded`（排除）。
-- 曠課 42 節（`absentTotal`）：**曠課＋缺**（使用者 2026-12-11「缺就是曠」；假別集中在 `ABSENT_TALLY_TYPES`），第 1～7 節、全部科目（使用者 2026-12-27：第 0、8、9 節都不算，`ABSENT_TALLY_EXCLUDED_PERIODS`；取代 2026-12-15「第 0 節照算」），含沒有對到科目的節次（同節去重、學期內）。與計入 1/3 無關，1/3 的分子不受影響。畫面與報表沿用「曠課累計」字樣。
+- 曠課 42 節（`absentTotal`）：**曠課＋缺**（使用者 2026-12-11「缺就是曠」；假別集中在 `ABSENT_TALLY_TYPES`），第 1～7 節、全部科目（使用者 2026-12-27：第 0、8、9 節都不算，`ABSENT_TALLY_EXCLUDED_PERIODS`；取代 2026-12-15「第 0 節照算」），含沒有對到科目的節次（同節去重、學期內）。與計入 1/3 無關，1/3 的分子不受影響。另有 `leaveAbsentTotal`＝事假＋曠課＋缺（`COUNTED_LEAVE_TYPES`，同樣的節次與去重規則）：畫面與報表寫「事曠累計 N 節（曠 M）」，42 節提示只看 `absentTotal`（2026-12-29）。
 
 ## 實際課表還原順序
 

@@ -1281,12 +1281,30 @@ a.ov-line::after { content: none; }
 .drawer .row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-sm); }
 .drawer h2, .drawer h3, .drawer p { margin: 0; }
 .dr-big { font-size: var(--fs-xl); line-height: var(--lh-xl); }
-.dr-weeks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-xs); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.dr-weeks li { display: grid; grid-template-columns: 5em 1fr minmax(9em, max-content); gap: var(--sp-sm); align-items: center; }
-.dr-bar { height: 10px; background: var(--surface-sunk); border-radius: var(--radius-pill); overflow: hidden; }
-.dr-bar i { display: block; height: 100%; background: var(--select); }
-.dr-weeks li.quarter .dr-bar i { background: var(--warn); }
-.dr-weeks li.third .dr-bar i { background: var(--danger); }
+.dr-gap { display: inline-block; }
+/* 明細抽屜（2026-12-29 改版 12d）：科目膠囊換行，下方是單科內容 */
+.dr-caps { display: flex; flex-wrap: wrap; gap: var(--sp-sm); }
+.dr-caps .cap { font: inherit; font-size: var(--fs-sm); line-height: var(--lh-sm); min-height: 44px; padding: var(--sp-xs) var(--sp-md); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; }
+.dr-caps .cap.d { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.dr-caps .cap.w { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); }
+.dr-caps .cap[aria-pressed="true"] { outline: 3px solid var(--select); outline-offset: 2px; }
+.dr-detail { display: flex; flex-direction: column; gap: var(--sp-sm); border-top: 1px solid var(--line); padding-top: var(--sp-sm); }
+.drawer .dr-detail .row { justify-content: flex-start; }
+.dr-bar { position: relative; height: 8px; margin: var(--sp-xs) 0; background: var(--surface-sunk); border: 1px solid var(--line); border-radius: var(--radius-pill); }
+.dr-bar i { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background: var(--select); }
+.dr-bar.w i { background: var(--warn); }
+.dr-bar.d i { background: var(--danger); }
+.dr-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.dr-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs) var(--sp-sm); }
+.dr-weeks .wk { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 var(--sp-1h); white-space: nowrap; }
+.dr-weeks .wk.quarter { border-color: var(--warn); }
+.dr-weeks .wk.third { border-color: var(--danger); }
+.dr-abs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-xs); }
+.dr-abs span { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-2xs) var(--sp-1h); }
+.dr-abs span.off { border-style: dashed; color: var(--muted); }
+.drawer summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.drawer .btn.sm { min-height: 44px; }
+.drawer details .dr-abs { margin-top: var(--sp-xs); }
 @media screen and (max-width: 719px) { .page.ov .page-head .actions { width: 100%; } .ov-matrix .scroll { max-width: 100%; } }
 .drawer > * { flex-shrink: 0; }
 @media print { .drawer, .drawer-back { display: none !important; } }
@@ -1545,8 +1563,8 @@ table td.frz.absent-alert { background: var(--danger-soft); }
 /* 分段切換與頁籤（設計系統）：選中＝深底白字（暗色模式反過來）；狀態符號用自帶底色的徽章；名稱不逐字斷行，放不下整列左右捲動 */
 .seg { max-width: 100%; overflow-x: auto; }
 .seg button, .tabs button { white-space: nowrap; flex: none; }
-.seg button.tab-danger { font-weight: 700; }
-.seg button[aria-pressed="true"], .seg button[aria-pressed="true"].tab-danger, .tabs button[aria-selected="true"] { color: var(--on-select); }
+
+.seg button[aria-pressed="true"], .tabs button[aria-selected="true"] { color: var(--on-select); }
 .tabs button[aria-selected="true"] { color: var(--ink); }
 .mark { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; height: 1.4em; margin-right: var(--sp-xs); padding: 0 var(--sp-2xs); border-radius: var(--radius-pill); background: var(--surface); font-weight: 700; font-size: var(--fs-xs); line-height: 1; vertical-align: .05em; border: 1px solid currentColor; }
 .mark.danger { color: var(--danger-text); }
@@ -1779,3 +1797,13 @@ table.t.tw-table :is(th, td):nth-child(2) { text-align: center; white-space: now
 .fact-rows dt { color: var(--muted); font-size: var(--fs-sm); }
 .fact-rows dd { margin: 0; }
 .credit-rules > .sub-head { margin-top: var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line); }
+
+/* 第 2 步課表版本：比較表，有變的格子標黃 */
+.tt-diff th, .tt-diff td { text-align: center; }
+.tt-diff td.chg { background: var(--warn-soft); font-weight: 700; }
+
+/* 班級總表：看年級或全校時一班一張、可收合 */
+.ov-class { border-top: 1px solid var(--line); padding-top: var(--sp-sm); margin-top: var(--sp-sm); }
+.ov-class > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--sp-sm); flex-wrap: wrap; }
+.ov-class > summary::before { content: "▸"; color: var(--muted); }
+.ov-class[open] > summary::before { content: "▾"; }

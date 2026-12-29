@@ -345,8 +345,9 @@ test('始業式、休業式兩列：修改只存和預設不同的；行事曆�
   assert.deepEqual(d.settings.ceremonies, { opening: { periods: [1] } });
   assert.equal(totals(d).broad, 21);
   assert.match(saveEntry(d, open.ref, form(open, { date: '2027-03-01' })), /學期/);
-  setActual(d, close.ref, false);
-  assert.equal(ceremonyEntries(d)[1].actual, false);
+  // 休業式預設照常上課，指定「不上課」才會記下來
+  setActual(d, close.ref, true);
+  assert.equal(ceremonyEntries(d)[1].actual, true);
   setActual(d, close.ref, null);
   assert.ok(!('closing' in d.settings.ceremonies));
   // 改類別：自動列停用（可復原），新增一筆一般項目

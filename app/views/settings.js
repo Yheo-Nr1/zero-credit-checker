@@ -19,7 +19,7 @@ import { creditRulesOf } from '../../src/index.js';
 import { creditBadge, creditInput, creditedBox, sortedRows, alsoAs } from './creditstats.js';
 import { pickAll, pickToggle } from '../pickall.js';
 
-const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（下午放學沒有課，固定不計，不受勾選影響）' };
+const DESC = { holiday: '國定假日、補假、放假', typhoon: '颱風、地震等停課（可只停上午或下午）', exam: '期中考、期末考（可逐節標：考完照常上課的節次不勾）', mock: '學測模擬考等', activity: '校慶、運動會等學生活動（可逐節標）', opening: '開學日第1～3節（行事曆有「始業式」時依行事曆）', closing: '休業式當天上午（預設照常上課；下午固定不列入，不受勾選影響）' };
 export const SETTINGS_TABS = [['rules', '計算規則'], ['remind', '提醒與顯示'], ['school', '學校與報表'], ['import', '匯入與對應'], ['data', '資料與備份']];
 /** 設計稿 P09：左側分頁各附一句用途 */
 export const TAB_DESC = { rules: '算法、不上課的類別、節次', remind: '預警門檻、預設畫面', school: '校名、簽核欄、報表內容', import: '座號、缺曠代碼、科目名稱', data: '備份、整批刪除' };
@@ -49,7 +49,7 @@ function rulesTab(app) {
   const cal = calRulesOf(s);
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
-    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式下午放學沒有課，固定不計；上午在「${modeLabel('broad')}」「${modeLabel('narrow')}」照上面「行事曆判讀規則」的「休業式整天不上課」（預設開＝不上課）。</p>
+    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式上午照常上課，只有下午第 5～7 節固定不列入。</p>
     <div class="toolbar">${MODES.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
     <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
@@ -65,15 +65,13 @@ function rulesTab(app) {
   </section>`;
 }
 
-/** 行事曆判讀規則決定的類別：休業式整天扣（只算授課、到校都算固定扣）、開學典禮不扣（活動一律不扣） */
+/** 行事曆判讀規則決定的類別：開學典禮不扣（活動一律不扣） */
 function byRule(cal, k, m) {
-  if (k === 'closing' && cal.closingWholeDay && m !== 'loose') return { on: true, why: '依行事曆判讀規則「休業式整天不上課」' };
   if (k === 'opening' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律照常上課」，開學典禮照常上課' };
   if (k === 'activity' && cal.activity) return { on: false, why: '依行事曆判讀規則「學校活動一律照常上課」' };
   return null;
 }
-const ruleNote = (cal, k) => (k === 'closing' && cal.closingWholeDay ? html`<div class="small rule-note">依行事曆判讀規則：整天不上課</div>`
-  : k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課</div>`
+const ruleNote = (cal, k) => (k === 'opening' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：開學典禮照常上課</div>`
   : k === 'activity' && cal.activity ? html`<div class="small rule-note">依行事曆判讀規則：活動照常上課</div>` : '');
 
 /** 行事曆判讀規則（清單第 17 項，使用者 2026-12-28）：逐條開關，預設全開；關掉的回到逐筆待確認 */
@@ -97,7 +95,7 @@ const changed = (s, key) => (!isChanged(s, key) ? ''
 
 /** 正式判定算法：影響全部頁面，放在分頁上面最顯眼的地方（第三批回饋第 26 項） */
 function officialCard(app) {
-  const rules = modeRulesOf(app.data);   // 含判讀規則決定的（休業式整天扣）
+  const rules = modeRulesOf(app.data);   // 含判讀規則決定的（學校活動不扣）
   const official = officialOf(app.data);
   const types = allMarkTypes(app.data);
   const SPAN = ['應出席節數最少、最嚴格', '應出席節數居中', '應出席節數最多、最寬鬆'];
@@ -173,7 +171,7 @@ function creditsTab(app, cls, result, scoped = {}) {
     ${creditsPart(app, cls, result, scoped)}
     <section class="card">
       <h2>零星週與週數 ${changed(s, 'weekRule')}</h2>
-      ${[['partialActual', '零星週按實際上課日算（預設）', '開學週、休業式週不滿一週時，只算實際有上課那幾天的節數；休業式中午以後不算'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="items-start check"><input class="mt4" type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'partialActual') === k ? 'checked' : ''}><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
+      ${[['partialActual', '零星週按實際上課日算（預設）', '開學週、休業式週不滿一週時，只算實際有上課那幾天的節數；休業式下午不算'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="items-start check"><input class="mt4" type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'partialActual') === k ? 'checked' : ''}><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
       ${s.weekRule === 'count' ? html`<label class="check">週數<input class="w80" type="number" min="1" max="30" value="${s.weekCount ?? ''}" data-action="set-num" data-key="weekCount"></label>` : ''}
     </section>`;
 }
@@ -212,7 +210,7 @@ function remindTab(app) {
       <label class="field">「預警」門檻<select class="short" data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>
       ${changed(s, 'near')}
       <p class="small muted">缺課（曠課＋事假＋缺）達應出席節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級。</p>
-      <label class="field">曠課累計提示（節）<input class="w100" type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert"></label>
+      <label class="field">曠課（含缺）達幾節提示<input class="w100" type="number" min="1" value="${s.absentAlert}" data-action="set-num" data-key="absentAlert"></label>
       ${changed(s, 'absentAlert')}
     </section>
     <section class="card">
