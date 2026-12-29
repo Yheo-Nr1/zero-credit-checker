@@ -63,8 +63,8 @@ test('引擎：兩種寫法算成一科，學分與應出席節數相加，缺�
   const r = computeClass(input);
   assert.equal(subjectOf(r, '數學(雙語)'), undefined, '不再單獨成一科');
   const sr = studentSubject(r, '數學');
-  assert.equal(sr.modes.narrow.noExclusion.total, 32, '原本數學 24 節＋雙語 8 節');
-  assert.equal(sr.modes.narrow.noExclusion.numerator, 2, '雙語那節的曠課也算在數學');
+  assert.equal(sr.modes.broad.noExclusion.total, 32, '原本數學 24 節＋雙語 8 節');
+  assert.equal(sr.modes.broad.noExclusion.numerator, 2, '雙語那節的曠課也算在數學');
   const cc = crossCheck(input, r);
   assert.equal(cc.ok, true, JSON.stringify(cc.mismatches?.slice(0, 2)));
 });

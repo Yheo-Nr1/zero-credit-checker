@@ -285,7 +285,7 @@ export function renderXlsx(model) {
   const cal = new Sheet(S.cal);
   cal.merge(1, 1, 1, 7, { v: '行事曆依據（影響本科節數者）', s: 'title' });
   const pins = model.calendar.filter((c) => c.pinned).length;
-  if (pins) cal.merge(2, 1, 2, 7, { v: `其中 ${pins} 筆的「只算授課」上不上課由使用者指定，與類別的預設不同。`, s: 'note' });
+  if (pins) cal.merge(2, 1, 2, 7, { v: `其中 ${pins} 筆上不上課由使用者指定，與類別的預設不同。`, s: 'note' });
   cal.row(3, ['日期', '類別', '名稱', '範圍', '資料來源', '信心度', name], 'th');
   cal.printTitleRows = [3, 3];
   let cr = 4;

@@ -1,5 +1,5 @@
 // 扣除清單（使用者 2026-12-23）：每一筆標記可以單獨指定「這天算不算上課」（mark.actual：true＝扣）。
-// 有指定時「只算授課」「到校都算」都照指定（使用者 2026-12-26：跟著正式算法），沒有就照各自的類別勾選；「照學分算」不扣任何日子。
+// 有指定時「到校都算」照指定（使用者 2026-12-26：跟著正式算法），沒有就照類別勾選；「照學分算」不扣任何日子。
 // 第二套算法（crosscheck.js）刻意不引用本檔，自己另外寫一份同樣的規則。
 import { periodKey } from './schedule.js';
 
@@ -32,7 +32,7 @@ function sameEntry(entry, session, d) {
  * @returns {{ sessions: object[], deducted: object[], covered: object[], free: object[] }}
  *   sessions＝這筆碰得到的節次；deducted＝算在這一筆扣掉的；covered＝由另一筆扣掉的；free＝最後沒有扣（有上課）的
  */
-export function entryImpact(subject, entry, modeRules, mode = 'narrow') {
+export function entryImpact(subject, entry, modeRules, mode = 'broad') {
   const out = { sessions: [], deducted: [], covered: [], free: [] };
   for (const s of subject?.sessions ?? []) {
     const i = s.deductions.findIndex((d) => sameEntry(entry, s, d));

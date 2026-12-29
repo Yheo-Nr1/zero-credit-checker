@@ -84,16 +84,6 @@ function actions(e) {
   </div>`;
 }
 
-/** 這一筆在兩種扣日子的算法各扣什麼（第三批回饋第 10 項）；「照學分算」一律不扣 */
-export function modeEffect(data, e) {
-  if (!switchable(e)) return '';
-  const deducts = (m) => e.noClass || (typeof e.actual === 'boolean' ? e.actual : modeRulesOf(data)[m].includes(e.type));
-  const official = officialOf(data);
-  // 兩種算法結果一樣時，「節次」欄已經說了，不再多佔兩行（精簡列高，使用者 2026-12-28 審稿）
-  if (deducts('broad') === deducts('narrow')) return '';
-  return html`<div class="small muted mode-effect">${['broad', 'narrow'].map((m) => html`<span>${modeLabel(m)}${m === official ? '（正式）' : ''}：${deducts(m) ? `${entryPeriods(data, e)}不上課` : '照常上課'}</span>`)}</div>`;
-}
-
 /** 整天的考試：可以一次改成只扣考試節次（預設不改，按了才改） */
 /** 考試的三種扣法（使用者 2026-12-28）：說明與按鈕共用 */
 export const EXAM_CASES = Object.freeze([
@@ -265,7 +255,7 @@ export function subjectDeductions(app, cls, result, studentId, subject) {
           <td class="td-head nw">${dateText(e)}</td>
           <td class="td-full l">${e.label}${scopeText(e) !== '全校' ? html` <span class="tag">${scopeText(e)}</span>` : ''} <span class="small muted">${sourceText(e)}</span>${switchable(e) && isPinned(data, e) ? html` <span class="tag own">單筆指定</span>` : ''}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}</td>
-          <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
+          <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}</td>
           <td class="td-full l" data-label="本科不上課"><b>${p.deducted.length} 節</b> <span class="small muted">${p.sessions.length ? `${which}${p.sessions.length > 6 ? ` 等 ${p.sessions.length} 節` : ''}` : '本科沒課'}</span>
             ${on && p.covered.length ? html`<div class="small">${p.covered.length} 節另一筆已算不上課</div>` : ''}
             ${!on && p.covered.length ? html`<div class="small">另一筆仍有 ${p.covered.length} 節不上課</div>` : ''}
@@ -431,7 +421,7 @@ export function schoolDeductions(app, cls, scoped = {}) {
           <td class="td-head nw">${pickBox(e)}${dateText(e)}</td>
           <td class="td-full l"><button type="button" class="edit-cell editable" data-action="cal-edit" ${refAttrs(e.ref)} title="點一下修改哪些年級、哪些節不上課">${editBadge()}<b>${e.label || typeName(types, e.type)}</b>${fixedTag(e)} <span class="small muted">${sourceText(e)}</span></button>${e.took ? html` <span class="pill info">● 你改的</span>` : ''}${e.pending ? html`<div class="t-warn small">! 待確認：${e.reason}</div>` : ''}${pinnedNote(data, e)}${examHint(e)}</td>
           <td class="nw" data-label="類別">${typeName(types, e.type)}${e.type === 'makeup' && e.followWeekday ? `（上週${WD[e.followWeekday - 1]}的課）` : ''}</td>
-          <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}${modeEffect(data, e)}</td>
+          <td data-label="節次">${entryPeriods(data, e)}${e.dismiss ? '，考完放學' : ''}</td>
           <td class="col-scope" data-label="適用">${scopeTag(e)}${affects(e)}</td>
           <td class="nw" data-label="扣掉幾節">${classCell(e)}</td>
           <td data-label="上不上課">${switchButton(data, e)}</td>

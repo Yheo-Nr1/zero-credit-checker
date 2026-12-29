@@ -48,7 +48,7 @@ test('全班表格預設展開、列全班；有缺課的格子寫合計與曠�
   assert.equal(count(s), result.students.length);
   assert.match(s, /✕ 缺課 37／93<\/b><span>曠 \d+・事 \d+<\/span>/);
   // 沒達預警、但有缺課的格子也要有數字，而且點得開
-  const plain = result.students.flatMap((st) => st.subjects.map((sr) => ({ st, sr, r: sr.modes.narrow.noExclusion })))
+  const plain = result.students.flatMap((st) => st.subjects.map((sr) => ({ st, sr, r: sr.modes.broad.noExclusion })))
     .find((x) => x.r.numerator && !['reached', 'near'].includes(x.r.level));
   assert.ok(plain, '範例資料要有「有缺課但沒達預警」的格子');
   assert.match(s, new RegExp(`class="c plain" data-action="drawer" data-student="${plain.st.student.id}" data-subject="${plain.sr.subject}"`));

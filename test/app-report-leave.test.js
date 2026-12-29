@@ -32,7 +32,7 @@ test('單科證據報告：範例資料可產生 Word 與 Excel，且自我核�
 
 test('打包下載：全班已達 1/3 的科目都能輸出', () => {
   const { d, cls } = setup();
-  d.settings.officialMode = 'narrow';   // 示範資料在「只算授課」有兩科已達，才測得到打包多份
+  d.settings.modeRules.broad = ['holiday', 'typhoon', 'opening', 'exam', 'activity'];   // 多勾兩類，示範資料才有兩科已達，測得到打包多份
   const r = compute(d, cls, 'bundle');
   const items = [];
   for (const st of r.students) for (const sr of st.subjects) {

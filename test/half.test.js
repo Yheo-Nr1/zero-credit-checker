@@ -21,7 +21,7 @@ function setup() {
 
 test('應出席節數不分科，含無學分課', () => {
   const { result, need, slots } = setup();
-  const credit = result.subjects.reduce((n, s) => n + s.totals.narrow, 0);
+  const credit = result.subjects.reduce((n, s) => n + s.totals.broad, 0);
   assert.ok(result.enrolled.total >= credit);
   assert.ok(slots.length >= need, '實際節次數足夠測到二分之一');
 });

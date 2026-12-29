@@ -144,7 +144,7 @@ export function dataFingerprint(input) {
  * @param {{absenceId, raisedOn, claim, handling, result, decidedOn}[]} [opts.disputes] 家長異議
  * @param {string[]} [opts.signers] 簽核欄
  * @param {string[]} [opts.sections] 要包含的區塊（REPORT_SECTIONS 的 key）；省略＝完整版
- * @param {'narrow'|'broad'|'loose'} [opts.mode] 本報告用哪一種算法；省略＝學校正式判定的算法
+ * @param {'broad'|'loose'} [opts.mode] 本報告用哪一種算法；省略＝學校正式判定的算法
  */
 export function buildSubjectReport(result, opts) {
   const { studentId, subject } = opts;
@@ -355,7 +355,7 @@ export function buildSubjectReport(result, opts) {
   const modeRule = meta.modeRules[mode] ?? [];
   const effectOf = (type, m, from, to, periods) => {
     if (m.noClass) return { pinned: false, effect: '不列入節數' };   // 學期已結束
-    // 單筆指定影響「只算授課」「到校都算」
+    // 單筆指定只影響「到校都算」
     const pinned = mode !== 'loose' && typeof m.actual === 'boolean' && m.actual !== modeRule.includes(type);
     const on = isDeducted({ type, actual: m.actual }, mode, meta.modeRules);
     const wanted = periods?.length ? new Set(periods.map(String)) : null;

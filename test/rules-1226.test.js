@@ -13,7 +13,7 @@ import { demoData } from './helpers/demo-fixture.js';
 import { issuesFor } from '../app/issues.js';
 import { overviewView } from '../app/views/overview.js';
 import { freshUi } from '../app/ui.js';
-import { baseInput, subjectOf, studentSubject, codes, T } from './fixtures.js';
+import { ALL_TICKED, baseInput, subjectOf, studentSubject, codes, T } from './fixtures.js';
 
 /** 學分×週數、不自動扣始業式休業式、用預設扣除規則 */
 const input = (o = {}) => {
@@ -34,8 +34,8 @@ const math = (r) => studentSubject(r, '數學');
 const broad = (r) => math(r).modes.broad.noExclusion;
 
 // ───────── 第 1、2 條：名稱與正式判定預設 ─────────
-test('名稱與預設：只算授課／到校都算／照學分算，正式判定預設到校都算', () => {
-  assert.deepEqual(MODE_LABELS, { narrow: '只算授課', broad: '到校都算', loose: '照學分算' });
+test('名稱與預設：到校都算／照學分算，正式判定預設到校都算', () => {
+  assert.deepEqual(MODE_LABELS, { broad: '到校都算', loose: '照學分算' });
   assert.equal(DEFAULT_OFFICIAL_MODE, 'broad');
   assert.equal(emptyData().settings.officialMode, 'broad');
 });
@@ -58,7 +58,7 @@ test('到校都算：始業式、休業式、學校活動留在分母', () => {
   delete x.ceremonies;
   const t = subjectOf(agree(x), '數學').totals;
   assert.equal(t.broad, 24);
-  assert.equal(t.narrow, 21);   // 始業式 2、活動 1
+  assert.equal(subjectOf(agree({ ...x, modeRules: ALL_TICKED }), '數學').totals.broad, 21);   // 勾起來：始業式 2、活動 1
 });
 
 // ───────── 第 7 條：「缺」暫定與轉曠課 ─────────
@@ -266,12 +266,11 @@ const saved = (extra, dataVersion = 5) => ({ ...emptyData(), dataVersion, settin
 test('舊存檔：到校都算的扣除項目換新預設（自訂類別保留）、正式判定改到校都算，並記下要提示', () => {
   const d = normalizeData(saved({
     markTypes: { fieldtrip: '校外教學' },
-    modeRules: { narrow: ['holiday'], broad: ['holiday', 'typhoon', 'opening', 'closing', 'fieldtrip'], loose: [] },
+    modeRules: { broad: ['holiday', 'typhoon', 'opening', 'closing', 'fieldtrip'], loose: [] },
     officialMode: 'narrow',
   }));
   assert.equal(d.dataVersion, DATA_VERSION);
   assert.deepEqual(d.settings.modeRules.broad, ['holiday', 'typhoon', 'exam', 'fieldtrip']);
-  assert.deepEqual(d.settings.modeRules.narrow, ['holiday'], '只算授課不動');
   assert.equal(d.settings.officialMode, 'broad');
   assert.equal(d.settings.denomNotice, true);
 });
@@ -279,9 +278,9 @@ test('舊存檔：到校都算的扣除項目換新預設（自訂類別保留�
 test('原本選照學分算的保留；已是新版的存檔不再改', () => {
   const old = normalizeData(saved({ officialMode: 'loose' }));
   assert.equal(old.settings.officialMode, 'loose');
-  const now = normalizeData(saved({ modeRules: { narrow: [], broad: ['holiday'], loose: [] }, officialMode: 'narrow' }, DATA_VERSION));
+  const now = normalizeData(saved({ modeRules: { broad: ['holiday'], loose: [] }, officialMode: 'broad' }, DATA_VERSION));
   assert.deepEqual(now.settings.modeRules.broad, ['holiday']);
-  assert.equal(now.settings.officialMode, 'narrow');
+  assert.equal(now.settings.officialMode, 'broad');
   assert.equal(now.settings.denomNotice, undefined);
 });
 

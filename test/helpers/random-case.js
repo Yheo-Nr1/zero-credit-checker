@@ -81,7 +81,7 @@ export function randomCase(R, { students = 3, maxAbsences = 120 } = {}) {
   };
   if (R.next() < 0.3) input.semester.weekCount = R.int(15, 22);
   if (R.next() < 0.3) input.subjectSettings = { [R.pick(SUBJ)]: { credits: R.int(1, 5) }, 彈性學習: { credited: true } };
-  if (R.next() < 0.3) input.modeRules = { narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity', 'fieldtrip'], broad: ['holiday', 'typhoon', 'opening', 'closing', 'fieldtrip'], loose: [] };
+  if (R.next() < 0.3) input.modeRules = { broad: R.next() < 0.5 ? ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity', 'fieldtrip'] : ['holiday', 'typhoon', 'opening', 'closing', 'fieldtrip'], loose: [] };
   if (R.next() < 0.15) input.ceremonies = { opening: false };
   if (R.next() < 0.2) input.totalBasis = 'slots';
   input.students = Array.from({ length: students }, (_, i) => ({ id: `s${i}`, name: `虛構生${i}` }));

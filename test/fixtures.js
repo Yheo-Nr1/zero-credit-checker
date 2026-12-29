@@ -29,13 +29,17 @@ export function baseCells() {
 // 學分×週數（預設算法）另見 credits.test.js
 // 既有標準答案不含始業式、休業式的扣除（2026-12-11 新增的預設），因此在此關閉自動扣除，
 // 讓這些答案只驗證各自的規則；始業式、休業式與三種節數的定案算法另見 modes.test.js
-// 既有標準答案的模擬考照扣（2026-12-26 起預設改列為上課，新預設另見 mock-default.test.js）
+/** 「到校都算」把所有類別都勾起來（含開學典禮、模擬考、學校活動），給要驗這些類別扣節的測試用 */
+export const ALL_TICKED = Object.freeze({ broad: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity'] });
+
+/** 比預設多勾開學典禮、學校活動（demo 資料驗「勾得比較多」時用） */
+export const MORE_TICKED = Object.freeze(['holiday', 'typhoon', 'opening', 'exam', 'activity']);
+
 export function baseInput(overrides = {}) {
   return {
     totalBasis: 'slots',
     weekRule: 'whole',
     ceremonies: { opening: false, closing: false },
-    modeRules: { narrow: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity'] },
     semester: { startDate: '2026-09-07', endDate: '2026-10-30' },
     timetableVersions: [{ id: 'v1', label: '第一版', startDate: '2026-09-07', endDate: '2026-10-30', cells: baseCells() }],
     moves: [],

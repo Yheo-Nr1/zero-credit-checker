@@ -7,14 +7,14 @@ import { demoData } from './helpers/demo-fixture.js';
 
 test('resetUi：清掉預覽、表單、草稿、日期與選取，保留顯示偏好', () => {
   const ui = {
-    ...freshUi(), variant: 'withExclusion', mode: 'narrow', pickWord: false, attSort: 'name', attDir: -1,
+    ...freshUi(), variant: 'withExclusion', mode: 'loose', pickWord: false, attSort: 'name', attDir: -1,
     absDate: '2026-11-26', ttDate: '2026-11-23', calForm: { ref: null }, leavePreview: { rows: [] }, leaveText: 'x',
     pastePreview: [{ name: '測試甲' }], pasteText: '測試甲', pasteFor: 'c1', scopeDraft: {}, imp: { backup: {} }, cross: true,
     selAbs: 'a1', attSel: { sid: 's1' }, confirmDelClass: 'c1', ttVersion: 'v1', stuFor: 's1', pick: { scope: 'class' },
   };
   const out = resetUi(ui);
   assert.equal(out.variant, 'withExclusion');
-  assert.equal(out.mode, 'narrow');
+  assert.equal(out.mode, 'loose');
   assert.equal(out.pickWord, false);
   assert.equal(out.attSort, 'name');
   for (const k of ['absDate', 'ttDate', 'ttVersion', 'selAbs']) assert.equal(out[k], '', k);

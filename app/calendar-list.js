@@ -26,14 +26,14 @@ const calOf = (data) => {
 const typeOf = (m) => m.type ?? m.kind;
 const hasPin = (m) => typeof m?.actual === 'boolean';
 const pinOf = (m) => (hasPin(m) ? { actual: m.actual, ...(m.actualAt ? { actualAt: m.actualAt } : {}) } : {});
-/** 清單與開關看哪一種算法的勾選：正式判定算法；「照學分算」不扣任何日子，看「只算授課」 */
-export const ruleModeOf = (data) => { const m = officialModeOf(data.settings.officialMode); return m === 'loose' ? 'narrow' : m; };
+/** 清單與開關看哪一種算法的勾選：正式判定算法；「照學分算」不扣任何日子，看「到校都算」 */
+export const ruleModeOf = (data) => { const m = officialModeOf(data.settings.officialMode); return m === 'loose' ? 'broad' : m; };
 /** 這個類別在「計算設定」那一欄有沒有勾 */
 export const categoryDeducts = (data, type) => modeRulesOf(data)[ruleModeOf(data)].includes(type);
 /** 清單上的這一筆扣不扣 */
 export const deductsActual = (data, e) => (hasPin(e) ? e.actual : categoryDeducts(data, e.type));
-/** 會讓「只算授課」或「到校都算」和類別勾選不同的才標「單筆指定」 */
-export const isPinned = (data, e) => hasPin(e) && ['narrow', 'broad'].some((m) => e.actual !== modeRulesOf(data)[m].includes(e.type));
+/** 會讓「到校都算」和類別勾選不同的才標「單筆指定」 */
+export const isPinned = (data, e) => hasPin(e) && e.actual !== modeRulesOf(data).broad.includes(e.type);
 /** 切開關的結果：和類別一樣就回到跟類別（null、undefined 也是） */
 const switchTo = (data, type, value, now) => (typeof value !== 'boolean' || value === categoryDeducts(data, type) ? {} : { actual: value, actualAt: taiwanDate(now) });
 const withPin = (m, pin) => {

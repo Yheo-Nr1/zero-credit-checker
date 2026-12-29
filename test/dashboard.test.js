@@ -25,7 +25,7 @@ function importAtt(d, dates, id) {
 test('學生的缺課數字和預警單一致，三種算法、是否排除重大變故都是', () => {
   const d = demoData();
   const r = compute(d, d.classes[0], 1);
-  for (const mode of ['narrow', 'broad', 'loose']) {
+  for (const mode of ['broad', 'loose']) {
     for (const variant of ['noExclusion', 'majorExcluded']) {
       const c = dashboardData(d, 1, { mode, variant }).classes.find((x) => x.id === d.classes[0].id);
       for (const row of c.students) {

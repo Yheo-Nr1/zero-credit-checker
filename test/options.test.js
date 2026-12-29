@@ -20,11 +20,12 @@ const marks = {
   periodMarks: [{ date: '2026-10-26', periods: [2], kind: 'activity', label: '校慶預演' }], // 週一第2節：數學 1
 };
 
-test('預設：只算授課扣放假、天災停課、考試、學校活動的節數；到校都算扣放假、天災停課、考試', () => {
+test('預設：到校都算扣放假、天災停課、考試的節數；學校活動勾了才扣', () => {
   const r = computeClass(creditInput(marks));
   const m = subjectOf(r, '數學');
-  assert.deepEqual(m.totals, { narrow: 18, broad: 19, loose: 24 });
-  assert.deepEqual(m.deductedByType.narrow, { holiday: 2, typhoon: 2, exam: 1, activity: 1 });
+  assert.deepEqual(m.totals, { broad: 19, loose: 24 });
+  const ticked = computeClass(creditInput({ ...marks, modeRules: { broad: [...DEFAULT_MODE_RULES.broad, 'activity'] } }));
+  assert.deepEqual(subjectOf(ticked, '數學').deductedByType.broad, { holiday: 2, typhoon: 2, exam: 1, activity: 1 });
   assert.deepEqual(m.deductedByType.broad, { holiday: 2, typhoon: 2, exam: 1 });
   assert.deepEqual(m.deductedByType.loose, {});
   assert.deepEqual(r.meta.modeRules, DEFAULT_MODE_RULES);
@@ -33,24 +34,24 @@ test('預設：只算授課扣放假、天災停課、考試、學校活動的�
 test('使用者自訂扣除項目：實際上課不扣考試、扣除假日也扣活動', () => {
   const r = computeClass(creditInput({
     ...marks,
-    modeRules: { narrow: ['holiday', 'typhoon', 'activity'], broad: ['holiday', 'typhoon', 'activity'] },
+    modeRules: { broad: ['holiday', 'typhoon', 'activity'] },
   }));
-  assert.deepEqual(subjectOf(r, '數學').totals, { narrow: 19, broad: 19, loose: 24 });
+  assert.deepEqual(subjectOf(r, '數學').totals, { broad: 19, loose: 24 });
 });
 
 test('使用者新增自訂類別（校外教學），勾選後才扣除', () => {
   const extra = { markTypes: { fieldtrip: '校外教學' }, dayMarks: [{ date: '2026-10-12', type: 'fieldtrip', label: '高一校外教學' }] };
   const off = computeClass(creditInput(extra));
-  assert.deepEqual(subjectOf(off, '數學').totals, { narrow: 24, broad: 24, loose: 24 });
+  assert.deepEqual(subjectOf(off, '數學').totals, { broad: 24, loose: 24 });
   assert.equal(off.anomalies.length, 2); // 只有單雙週科目 credits_unknown，自訂類別本身不報錯
-  const on = computeClass(creditInput({ ...extra, modeRules: { narrow: [...DEFAULT_MODE_RULES.narrow, 'fieldtrip'] } }));
-  assert.deepEqual(subjectOf(on, '數學').totals, { narrow: 22, broad: 24, loose: 24 });
-  assert.deepEqual(subjectOf(on, '數學').deductedByType.narrow, { fieldtrip: 2 });
+  const on = computeClass(creditInput({ ...extra, modeRules: { broad: [...DEFAULT_MODE_RULES.broad, 'fieldtrip'] } }));
+  assert.deepEqual(subjectOf(on, '數學').totals, { broad: 22, loose: 24 });
+  assert.deepEqual(subjectOf(on, '數學').deductedByType.broad, { fieldtrip: 2 });
 });
 
 test('扣除項目寫了未定義的類別 → 錯誤', () => {
-  const r = computeClass(creditInput({ modeRules: { narrow: ['holiday', 'sports'] } }));
-  assert.ok(r.anomalies.some((a) => a.code === 'mode_rule_unknown_type' && a.mode === 'narrow'));
+  const r = computeClass(creditInput({ modeRules: { broad: ['holiday', 'sports'] } }));
+  assert.ok(r.anomalies.some((a) => a.code === 'mode_rule_unknown_type' && a.mode === 'broad'));
 });
 
 test('開學在週三、休業式在週二：預設兩端零星週都算整週', () => {

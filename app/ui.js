@@ -121,7 +121,7 @@ export const blockedNote = (blocked) => (blocked ? html`<div class="note warn">!
 /**
  * 正式判定（依學校選定的算法，預設「到校都算」）→ 樣式與文字。
  * cls 'near'＝預警（達 1/4）、'remind'＝提醒（達 1/5）。分子含暫定的「缺」時，文字附註。
- * cls 'all'＝已達 1/3（沿用原本「已達」的樣式名稱）；另外兩種算法只供參考，不影響判定。
+ * cls 'all'＝已達 1/3（沿用原本「已達」的樣式名稱）；另一種算法只供參考，不影響判定。
  */
 export function verdictView(sr, variant, mode) {
   // 暫停判定（src/gate.js）：有錯誤、驗算不一致或判定前檢查沒過，不顯示達標與否

@@ -46,22 +46,23 @@ function rulesTab(app) {
   const mark = (m) => (m === official ? '（正式）' : '');
   const weeksText = s.weekRule === 'count' ? '指定的週數' : '學期涵蓋週數（開學週、休業式週按實際上課日算）';
   const custom = Object.keys(types).some((k) => !(k in MARK_TYPES));   // 沒有自訂類別就不顯示「操作」欄
+  const cols = ['broad'];   // 只有「到校都算」要勾；「照學分算」固定不扣（使用者 2026-12-29）
   const cal = calRulesOf(s);
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
     <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式上午照常上課，只有下午第 5～7 節固定不列入。</p>
-    <div class="toolbar">${MODES.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
-    <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${MODES.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
+    <div class="toolbar">${cols.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
+    <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${cols.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
-        ${MODES.map((m) => {
+        ${cols.map((m) => {
           const fixed = byRule(cal, k, m);
           if (fixed) return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check" title="${fixed.why}"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}${fixed.on ? '不上課' : '照常上課'}（${fixed.why}）" ${fixed.on ? 'checked' : ''} disabled></label></td>`;
           return html`<td data-label="${modeLabel(m)}"><label class="btn-icon check"><input type="checkbox" aria-label="${l} 在${modeLabel(m)}不上課" data-action="rule" data-mode="${m}" data-type="${k}" ${s.modeRules[m].includes(k) ? 'checked' : ''}></label></td>`;
         })}
         ${custom ? html`<td class="td-end">${k in MARK_TYPES ? html`<span class="small muted">內建</span>` : html`<button class="btn sm row-del ${app.ui.armed === `marktype-del:${k}` ? 'confirm' : ''}" data-action="marktype-del" data-type="${k}">${app.ui.armed === `marktype-del:${k}` ? '確定刪除？' : '刪除'}</button>`}</td>` : ''}</tr>`)}</tbody></table></div>
-    ${pinnedCount(app.data) ? html`<p class="small"><a href="#/calendar">另有 ${pinnedCount(app.data)} 筆單筆指定 ›</a> <span class="muted">單筆指定的項目不跟著上面的勾選（「${modeLabel('broad')}」「${modeLabel('narrow')}」都照指定）。</span></p>` : ''}
+    ${pinnedCount(app.data) ? html`<p class="small"><a href="#/calendar">另有 ${pinnedCount(app.data)} 筆單筆指定 ›</a> <span class="muted">單筆指定的項目不跟著上面的勾選（「${modeLabel('broad')}」照指定）。</span></p>` : ''}
     <div class="actions"><input class="w220" type="text" id="new-marktype" placeholder="新類別名稱，例如：校外教學"><button class="btn" data-action="marktype-add">＋ 新增自訂類別</button></div>
-    <p class="small muted">新增的類別會出現在課表的標示工具裡。三種算法勾選的不上課類別應逐層包含，才能保證 ${MODES.map(modeLabel).join(' ≤ ')}。</p>
+    <p class="small muted">「${modeLabel('loose')}」固定不扣任何日子，不用勾。新增的類別會出現在課表的標示工具裡，預設照常上課；要扣就在上面勾選。</p>
   </section>`;
 }
 
@@ -98,8 +99,8 @@ function officialCard(app) {
   const rules = modeRulesOf(app.data);   // 含判讀規則決定的（學校活動不扣）
   const official = officialOf(app.data);
   const types = allMarkTypes(app.data);
-  const SPAN = ['應出席節數最少、最嚴格', '應出席節數居中', '應出席節數最多、最寬鬆'];
-  // 設計稿 P09：三種算法並排卡片，扣除項目用 ✓／— 對照（照目前勾選，改勾選跟著變）
+  const SPAN = ['應出席節數較少、較嚴格', '應出席節數較多、較寬鬆'];
+  // 設計稿 P09：兩種算法並排卡片，扣除項目用 ✓／— 對照（照目前勾選，改勾選跟著變）
   return html`<section class="card">
       <h2>正式判定用哪一種算法 ${changed(app.data.settings, 'officialMode')}</h2>
       <div class="mode-pick" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(rules, types).map((x, i) => html`<label class="mode-opt${x.key === official ? ' on' : ''}">

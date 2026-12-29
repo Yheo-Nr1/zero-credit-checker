@@ -13,10 +13,10 @@ import { buildWarningSlip } from '../src/report/warning.js';
 import { renderDocx } from '../src/report/docx.js';
 import { renderXlsx } from '../src/report/xlsx.js';
 
-// 本檔驗的是不上課清單（「不上課／照常上課」只影響「只算授課」），所以把它當正式判定算法
+// 本檔驗的是不上課清單（「不上課／照常上課」只影響「到校都算」），所以正式判定要是它
 const setup = () => {
   const data = demoData();
-  data.settings.officialMode = 'narrow';
+  data.settings.officialMode = 'broad';
   const cls = data.classes[0];
   const app = { data, rev: 1, ui: { variant: 'noExclusion', selAbs: null, calView: 'list' } };
   const result = compute(data, cls, app.rev);
@@ -25,31 +25,31 @@ const setup = () => {
 };
 const find = (data, label) => listEntries(data).find((e) => e.label === label);
 const recompute = (s) => { s.app.rev += 1; s.result = compute(s.data, s.cls, s.app.rev); return s.result; };
-const narrowOf = (result, st, subject) => result.students.find((x) => x.student.id === st.student.id).subjects.find((x) => x.subject === subject).modes.narrow.noExclusion;
+const broadOf = (result, st, subject) => result.students.find((x) => x.student.id === st.student.id).subjects.find((x) => x.subject === subject).modes.broad.noExclusion;
 const subjectPage = (s, subject = '數學') => String(subjectView(s.app, s.cls, s.result, s.st.student.id, subject));
 
 test('單科明細：算式、清單只顯示；應出席節數和引擎一致', () => {
   const s = setup();
   const out = subjectPage(s);
-  const r = narrowOf(s.result, s.st, '數學');
-  assert.match(out, /「只算授課」的應出席節數怎麼算/);
-  assert.match(out, new RegExp(`＝ <b>${r.total}</b> <span class="muted">只算授課應出席節數`));
+  const r = broadOf(s.result, s.st, '數學');
+  assert.match(out, /「到校都算」的應出席節數怎麼算/);
+  assert.match(out, new RegExp(`＝ <b>${r.total}</b> <span class="muted">到校都算應出席節數`));
   assert.match(out, new RegExp(`${r.numerator} × 3 ＝ ${r.numerator * 3}`));
   assert.match(out, /<h2>不上課的節次<\/h2>/);
   assert.doesNotMatch(out, /data-action="(ded-set|rule|cal-new|cal-edit|cal-del)"/, '這頁改不到全校設定');
   assert.match(out, /href="#\/calendar">到行事曆修改/);
-  assert.match(out, /本科不上課（只算授課）/);
+  assert.match(out, /本科不上課（到校都算）/);
   assert.match(String(calendarView(s.app, s.cls)), /data-action="ded-set" data-v="off" aria-pressed="true"/);
   assert.doesNotMatch(out, /單筆指定<\/span>/);
 });
 
 test('單筆改成不扣：標「單筆指定」、算式多一段前後對照、清單列出沒扣', () => {
   const s = setup();
-  const before = narrowOf(s.result, s.st, '數學').total;
+  const before = broadOf(s.result, s.st, '數學').total;
   const exam = find(s.data, '第一次期中考');
   assert.equal(setActual(s.data, exam.ref, false), true);
   recompute(s);
-  const after = narrowOf(s.result, s.st, '數學').total;
+  const after = broadOf(s.result, s.st, '數學').total;
   assert.ok(after > before, '考試那天有數學課，不扣之後應出席節數變多');
   const out = subjectPage(s);
   assert.match(out, /單筆指定<\/span>/);
@@ -89,6 +89,7 @@ test('第 3 步全校清單：含自動的休業式（開學典禮依判讀規�
   assert.match(out.slice(out.indexOf('class="cal-normal')), /休業式[\s\S]*?data-store="ceremony" data-i="" data-which="closing"/);
   // 關掉「活動一律不扣」才回到自動扣始業式
   s.data.settings.calRules = { activity: false };
+  s.data.settings.modeRules.broad.push('opening');   // 開學典禮要勾了才算不上課
   out = String(calendarView(s.app, s.cls));
   assert.match(out, /自動：開學日/);
   assert.match(out, /data-store="ceremony" data-i="" data-which="opening"/);
@@ -116,12 +117,12 @@ test('對話框試算：新增一天會寫出各科應出席節數的變化；�
   const values = { date: '2026-10-20', endDate: '', type: 'typhoon', followWeekday: null, label: '虛構颱風停課', periods: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], grades: [], classes: [], allSchool: true, actual: null };
   const snapshot = JSON.stringify(engineInput(s.data, s.cls));
   const out = String(formPreview(s.app, s.cls, values, null, s.st.student));
-  assert.match(out, /存檔後 高一甲班 各科「只算授課」應出席節數：.*\d+→\d+/);
+  assert.match(out, /存檔後 高一甲班 各科「到校都算」應出席節數：.*\d+→\d+/);
   assert.match(out, /「跟類別」目前是不上課/);
   assert.equal(JSON.stringify(engineInput(s.data, s.cls)), snapshot);
   assert.match(String(formPreview(s.app, s.cls, { ...values, actual: false }, null)), /應出席節數不變/);
   assert.equal(formPreview(s.app, s.cls, { ...values, date: '' }, null), '');
-  // 「學校活動一律不扣」開著：活動跟類別就是列為上課，三種算法都不扣
+  // 「學校活動一律不扣」開著：活動跟類別就是列為上課，兩種算法都不扣
   const act = String(formPreview(s.app, s.cls, { ...values, type: 'activity', label: '虛構校外教學' }, null));
   assert.match(act, /「跟類別」目前是照常上課/);
   assert.match(act, /應出席節數不變/);

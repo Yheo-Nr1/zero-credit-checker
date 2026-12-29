@@ -978,7 +978,7 @@ table.att-batch th, table.att-batch td.num, table.att-batch td:first-child { whi
 .sum-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-lg); }
 @media screen and (max-width: 999px) { .sum-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-sm); } }
 
-/* 三種並列的分子不拆行 */
+/* 並列的分子不拆行 */
 .mx a.c b { white-space: nowrap; }
 /* 長判定文字在窄卡片內換行，不超出卡片 */
 .toolbar > .badge { white-space: normal; max-width: 100%; box-sizing: border-box; }
@@ -1362,7 +1362,6 @@ table.mx td .c.none { color: var(--muted); }
 .manage-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm) var(--sp-md); padding-top: var(--sp-sm); }
 .marking-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm); position: sticky; top: 72px; z-index: 5; }
 .tt.marking button { cursor: crosshair; }
-.mode-effect { display: flex; flex-direction: column; white-space: nowrap; }
 .exam-banner { display: flex; flex-direction: column; gap: var(--sp-sm); }
 .exam-banner .actions { flex-wrap: wrap; align-items: center; }
 .enroll summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
@@ -1646,7 +1645,7 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .gap-bar.info i { background: var(--info); }
 .gap-bar .gap-third { position: absolute; left: 66.6%; top: -4px; height: 18px; border-left: 2px dashed var(--ink); }
 
-/* 設計稿 P09 設定：左側分頁附用途、三種算法並排卡片、計入節次一行 */
+/* 設計稿 P09 設定：左側分頁附用途、兩種算法並排卡片、計入節次一行 */
 .set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--sp-lg); align-items: start; }
 .set-nav { position: sticky; top: var(--sp-lg); display: flex; flex-direction: column; gap: var(--sp-xs); padding: var(--sp-sm); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .set-nav button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-sm) var(--sp-md); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -1656,7 +1655,7 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .set-nav button[aria-selected="true"] .small { color: var(--surface); opacity: .85; }
 .set-body { display: flex; flex-direction: column; gap: var(--sp-lg); min-width: 0; }
 .set-body > .card { margin: 0; }
-.mode-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-md); margin: var(--sp-sm) 0; }
+.mode-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-md); margin: var(--sp-sm) 0; }
 .mode-opt { display: flex; flex-direction: column; gap: var(--sp-xs); padding: var(--sp-md); border: 1px solid var(--line-strong); border-radius: var(--radius-md); cursor: pointer; }
 .mode-opt.on { border: 2px solid var(--ink); }
 .mode-opt-head { display: flex; align-items: center; gap: var(--sp-sm); font-size: var(--fs-md); }

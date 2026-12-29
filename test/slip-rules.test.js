@@ -153,7 +153,7 @@ test('公式和逐節計數的差：單雙週能解釋只寫明細；學分與�
   const m = crossCheck(inp, res).mismatches.find((x) => x.kind === 'total');
   assert.equal(m.step, '課表');
   assert.equal(m.where.length, 1);
-  assert.doesNotMatch(m.message, /broad|narrow|loose/);
+  assert.doesNotMatch(m.message, /broad|loose/);
 });
 
 test('兩套算法數字不同：結論一樣照常判定並加註，結論不一樣才只擋那位學生那一科', async () => {

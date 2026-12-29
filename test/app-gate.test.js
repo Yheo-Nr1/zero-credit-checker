@@ -98,5 +98,5 @@ test('暫停判定的科目：畫面判定顯示暫停，數字不變', async ()
   const r = compute(d, d.classes[0], 'g6');
   const sr = r.students[0].subjects[0];
   assert.equal(verdictView(sr, 'noExclusion').cls, 'held');
-  assert.ok(Number.isInteger(sr.modes.narrow.noExclusion.total));
+  assert.ok(Number.isInteger(sr.modes.broad.noExclusion.total));
 });

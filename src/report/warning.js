@@ -106,14 +106,14 @@ export function buildWarningSlip(result, opts) {
   const excludeMajor = variant === 'majorExcluded';
   const isCounted = (a) => a.status === 'counted' && a.counted?.[mode] && !(excludeMajor && a.majorEvent);
 
-  // 「只算授課」有沒有「使用者指定扣不扣」的事項（影響本生科目的才算）
+  // 「到校都算」有沒有「使用者指定扣不扣」的事項（影響本生科目的才算）
   const pins = new Set();
-  if (mode === 'narrow') {
+  if (mode === 'broad') {
     const mine = new Set(st.subjects.map((s) => s.subject));
     for (const s of result.subjects) {
       if (!mine.has(s.subject)) continue;
       for (const x of s.sessions) for (const d of x.deductions) {
-        if (typeof d.actual === 'boolean' && d.actual !== result.meta.modeRules.narrow.includes(d.type)) pins.add(`${d.source ?? ''}|${d.type}|${d.label}`);
+        if (typeof d.actual === 'boolean' && d.actual !== result.meta.modeRules.broad.includes(d.type)) pins.add(`${d.source ?? ''}|${d.type}|${d.label}`);
       }
     }
   }

@@ -24,7 +24,7 @@ import { emptyFixedSettings, gradeEndDate, syncFixed } from './fixed.js';
 // 9：預設檢核全校，舊存檔自動改整班（2026-12-28）
 // 10：行事曆判讀規則（2026-12-28 清單第 17 項）：活動不扣、考試整天扣等，舊存檔的全校行事曆照規則整理一次並提示
 // 11：休業式上午改回照常上課、拿掉「休業式整天不上課」判讀規則（2026-12-29），舊存檔的扣除勾選一併拿掉休業式並提示
-export const DATA_VERSION = 11;
+export const DATA_VERSION = 12;
 
 export const SCOPES = Object.freeze({ class: '整班', students: '只挑幾位', none: '不檢核' });
 export const classKeyOf = (name) => importers.classKey(String(name ?? ''));
@@ -41,7 +41,7 @@ export function emptyData() {
     dataVersion: DATA_VERSION,
     semester: { startDate: '', endDate: '', label: '' },
     settings: {
-      modeRules: { narrow: [...DEFAULT_MODE_RULES.narrow], broad: [...DEFAULT_MODE_RULES.broad], loose: [...DEFAULT_MODE_RULES.loose] },
+      modeRules: { broad: [...DEFAULT_MODE_RULES.broad], loose: [...DEFAULT_MODE_RULES.loose] },
       markTypes: {},               // 自訂扣除類別 { key: 名稱 }
       weekRule: 'partialActual',   // 'partialActual'（零星週按實際上課日，預設）| 'count'（指定週數）
       weekCount: null,
@@ -107,7 +107,7 @@ export function migrateSettings(settings, fromVersion) {
   if (fromVersion < 2) {
     if (s.modeRules) {
       const mr = { ...s.modeRules };
-      for (const m of ['narrow', 'broad']) {
+      for (const m of ['broad']) {
         const list = [...(mr[m] ?? [])];
         for (const t of ['opening', 'closing']) if (!list.includes(t)) list.push(t);
         mr[m] = list;
@@ -115,11 +115,6 @@ export function migrateSettings(settings, fromVersion) {
       s.modeRules = mr;
     }
     if (s.weekRule !== 'count') s.weekRule = 'partialActual';
-  }
-  // 第 5 版：模擬考預設「列為上課」，舊資料一起改（使用者 2026-12-26）；畫面提示一次，可在計算設定改回
-  if (fromVersion < 5 && s.modeRules?.narrow?.includes('mock')) {
-    s.modeRules = { ...s.modeRules, narrow: s.modeRules.narrow.filter((t) => t !== 'mock') };
-    s.mockNotice = true;
   }
   // 第 6 版：「到校都算」換成定案的扣除項目（自訂類別的勾選保留），正式判定改到校都算（原本照學分算的不動）。畫面提示一次
   if (fromVersion < 6 && (s.modeRules || s.officialMode)) {
@@ -138,13 +133,27 @@ export function migrateSettings(settings, fromVersion) {
     delete s.closingNotice;   // 併在同一則提示
     if (s.weekRule === 'count') s.closingNotice = true;
   }
-  // 第 11 版：休業式三種算法上午都照常上課（使用者 2026-12-29）。舊存檔的扣除勾選拿掉休業式、規則開關拿掉；結果會變，提示一次
+  // 第 11 版：休業式各算法上午都照常上課（使用者 2026-12-29）。舊存檔的扣除勾選拿掉休業式、規則開關拿掉；結果會變，提示一次
   if (fromVersion < 11 && (s.modeRules || s.officialMode)) {
-    if (s.calRules?.closingWholeDay !== false || s.modeRules?.narrow?.includes('closing') || s.modeRules?.broad?.includes('closing')) s.morningNotice = true;
+    if (s.calRules?.closingWholeDay !== false || s.modeRules?.broad?.includes('closing')) s.morningNotice = true;
     if (s.modeRules) {
       const drop = (list) => (list ?? []).filter((t) => t !== 'closing');
-      s.modeRules = { ...s.modeRules, narrow: drop(s.modeRules.narrow), broad: drop(s.modeRules.broad) };
+      s.modeRules = { ...s.modeRules, broad: drop(s.modeRules.broad) };
     }
+  }
+  // 第 12 版：拿掉「只算授課」（使用者 2026-12-29）。只剩「到校都算」「照學分算」，照學分算固定不扣；有影響到的提示一次
+  if (fromVersion < 12 && (s.modeRules || s.officialMode)) {
+    const notice = {};
+    if (s.officialMode === 'narrow') { s.officialMode = DEFAULT_OFFICIAL_MODE; notice.official = true; }
+    if (s.modeRules?.loose?.length) notice.loose = true;
+    const custom = Object.values(s.markTypes ?? {});
+    if (custom.length) notice.custom = custom;
+    if (Object.keys(notice).length) s.narrowNotice = notice;
+    if (s.modeRules) {
+      const { narrow, ...rest } = s.modeRules;
+      s.modeRules = { ...rest, loose: [] };
+    }
+    delete s.mockNotice;
   }
   if (s.calRules && 'closingWholeDay' in s.calRules) {
     const { closingWholeDay, ...rest } = s.calRules;
@@ -246,7 +255,7 @@ export function normalizeData(d) {
   const from = Number.isInteger(d.dataVersion) ? d.dataVersion : 1;
   const settings = migrateSettings(d.settings ?? {}, from);
   const out = { ...base, ...d, dataVersion: DATA_VERSION, settings: { ...base.settings, ...settings }, semester: { ...base.semester, ...(d.semester ?? {}) } };
-  out.settings.modeRules = { ...base.settings.modeRules, ...(settings.modeRules ?? {}) };
+  out.settings.modeRules = { ...base.settings.modeRules, ...(settings.modeRules ?? {}), loose: [] };   // 照學分算固定不扣
   out.settings.ceremonies = { ...(settings.ceremonies ?? {}) };
   const v3 = from < 3 ? migrateToV3(d) : { school: d.school, classes: d.classes ?? [] };
   out.school = normalizeSchool(v3.school);
@@ -869,7 +878,7 @@ export function readableDates(text, semester) {
   return String(text ?? '')
     // 程式內部代號不可以出現在畫面上（第三批回饋第 01 項）
     .replace(/\bnoExclusion\b/g, '不排除重大事假').replace(/\bmajorExcluded\b/g, '重大事假除外')
-    .replace(/\b(narrow|broad|loose)\b/g, (m) => MODE_LABELS[m])
+    .replace(/\b(broad|loose)\b/g, (m) => MODE_LABELS[m])
     // 原文日期後面已經寫了星期（「（週五）」「(五)」）就併掉，只輸出一次（規則 36）
     .replace(/(\d{4})-(\d{2})-(\d{2})(?:[（(]週?[一二三四五六日][）)])?( (?=第))?/g, (all, y, m, d) => {
       const iso = `${y}-${m}-${d}`;

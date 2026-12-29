@@ -38,12 +38,12 @@ test('三種情形：整天考、半天考後照常上課、半天考後放學',
   assert.equal(none.broad - stay.broad, 2, '照常上課：只扣上午考試的 2 節');
   assert.equal(none.broad - leave.broad, 4, '考完放學：下午 2 節當假日也不計入');
   assert.equal(auto.broad, leave.broad, '只考上午沒特別設定：照考完放學');
-  assert.equal(leave.narrow, whole.narrow);
+  assert.equal(leave.broad, whole.broad);
   assert.equal(leave.loose, none.loose, '照學分算本來就不扣日子');
 });
 
 test('考完放學的下午算假日：取消勾選「考試」也照樣扣下午', () => {
-  const rules = { narrow: ['holiday'], broad: ['holiday'] };
+  const rules = { broad: ['holiday'] };
   const none = run({ modeRules: rules });
   const leave = run({ modeRules: rules, periodMarks: [{ date: DAY, periods: [1, 2, 3, 4], kind: 'exam', label: '期末考', dismiss: true }] });
   assert.equal(none.broad - leave.broad, 2);

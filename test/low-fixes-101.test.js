@@ -93,7 +93,7 @@ test('單科 Excel：信心度寫中文、調課單縮寫、編號是流水號',
   const result = computeClass(input);
   const model = buildSubjectReport(result, { studentId: 'st01', subject: '數學', input, generatedAt: '2026-12-22T02:30:00Z', ...demoOptions });
   model.moves = [{ id: '高一甲#3@2026-10-08-1', sheetId: '高一甲#3@2026-10-08', sheetShort: '10/08 發第3張', subjectOnSheet: '數', role: '本科', from: 'a', to: 'b', status: 'applied', statusLabel: '已套用', note: '' }];
-  model.calendar = [{ dateText: 'd', type: '放假', label: '虛構', scope: '整天', source: '虛構', confidence: 'low', narrow: '扣除' }];
+  model.calendar = [{ dateText: 'd', type: '放假', label: '虛構', scope: '整天', source: '虛構', confidence: 'low', broad: '扣除' }];
   const files = readZip(renderXlsx(model));
   const xml = [...files].filter(([n]) => n.startsWith('xl/')).map(([, d]) => new TextDecoder().decode(d)).join('');
   assert.ok(xml.includes('10/08 發第3張') && !xml.includes('高一甲#3@'));
