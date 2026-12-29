@@ -16,3 +16,15 @@ export const gapCell = (remaining) => { const g = gapOf(remaining); return g == 
 
 /** 句子與清單短句：「還差 3 節達 0 學分」 */
 export const gapSentence = (remaining) => { const g = gapOf(remaining); return g == null ? '' : `還差 ${g} 節達 0 學分`; };
+
+// 調課跨過「計入節次」界線時的說法（使用者 2026-12-29）：第 8 節等不計節次的課不進分母，反方向加回。
+export const MOVED_OUT_LABEL = '調到不計節次';
+export const MOVED_IN_LABEL = '不計節次調入';
+/** 算式裡的兩項：「 − 調到不計節次 1 ＋ 不計節次調入 1」；都是 0 回傳空字串 */
+export const movedText = (out, inn) => `${out ? ` − ${MOVED_OUT_LABEL} ${out}` : ''}${inn ? ` ＋ ${MOVED_IN_LABEL} ${inn}` : ''}`;
+/**
+ * 一科的調出／調入逐筆說明（畫面與報表共用）：「調到不計節次：12/4 第3節→12/4 第8節」。
+ * s＝引擎的科目結果（movedOut／movedIn）；pick 篩要哪幾筆；fmt 把日期寫成顯示格式。
+ */
+export const movedNotes = (s, pick, fmt) => [[MOVED_OUT_LABEL, s.movedOut], [MOVED_IN_LABEL, s.movedIn]]
+  .flatMap(([label, list]) => (list ?? []).filter(pick).map((m) => `${label}：${fmt(m.date)} 第${m.period}節→${fmt(m.toDate)} 第${m.toPeriod}節`));

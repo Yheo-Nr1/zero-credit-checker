@@ -7,6 +7,7 @@ import { weeklyBreakdown, ENGINE_VERSION } from '../engine.js';
 import { MODES, MODE_LABELS, LEAVE_TYPES, COUNTED_LEAVE_TYPES, officialModeOf, ELECTIVE_NAMES, ELECTIVE_NOTE, CLOSING_PM_LABEL, CLOSING_PM_SOURCE, ABSENT_ALERT_THRESHOLD } from '../constants.js';
 import { enrollmentText } from '../enrollment.js';
 import { missingNote } from '../pending-leave.js';
+import { movedText, movedNotes } from '../wording.js';
 
 /** 計入 1/3 的假別名稱（依 COUNTED_LEAVE_TYPES，報表說明文字一律用這個，不寫死） */
 export const COUNTED_LEAVE_TEXT = COUNTED_LEAVE_TYPES.map((t) => LEAVE_TYPES[t]).join('、');
@@ -251,18 +252,21 @@ export function buildSubjectReport(result, opts) {
   // ---- 應出席節數明細 ----
   const totalsDetail = picked.map((mode) => {
     const add = subj.basis === 'credits' ? (subj.added?.[mode] ?? 0) : 0;
-    const base = subj.basis === 'credits' ? subj.creditTotals[mode] + subj.deducted[mode] - add : subj.slotTotals[mode] + subj.deducted[mode];
+    const movedOut = subj.movedOut?.length ?? 0;
+    const movedIn = subj.movedIn?.length ?? 0;
+    const base = subj.basis === 'credits' ? subj.creditTotals[mode] + subj.deducted[mode] - add + movedOut - movedIn : subj.slotTotals[mode] + subj.deducted[mode];
     const byType = Object.entries(subj.deductedByType?.[mode] ?? {}).map(([type, count]) => ({ type, label: typeLabel(type), count }));
     const ded = subj.deducted[mode];
     const removed = sr.removed?.[mode] ?? 0;   // 轉入前、休學期間的節次
     const total = sr.totals?.[mode] ?? subj.totals[mode];
+    const moved = movedText(movedOut, movedIn);
     const plus = `${add ? ` ＋ 週末補課 ${add}` : ''}${removed ? ` − 不在校期間 ${removed}` : ''}`;
     return {
       mode, modeLabel: MODE_LABELS[mode],
       rule: (meta.modeRules[mode] ?? []).map(typeLabel),
-      base, deducted: ded, added: add, removed, byType, total,
-      formula: ded ? `${base} − ${ded}（${byType.map((b) => `${b.label}${b.count}`).join('、')}）${plus} ＝ ${total}`
-        : `${base}（沒有不上課的節次）${plus} ＝ ${total}`,
+      base, movedOut, movedIn, deducted: ded, added: add, removed, byType, total,
+      formula: ded ? `${base}${moved} − ${ded}（${byType.map((b) => `${b.label}${b.count}`).join('、')}）${plus} ＝ ${total}`
+        : `${base}${moved}（沒有不上課的節次）${plus} ＝ ${total}`,
     };
   });
   const versionLabel = new Map((opts.input?.timetableVersions ?? []).map((v, i) => [v.id, v.label || `課表版本 ${i + 1}`]));
@@ -307,6 +311,10 @@ export function buildSubjectReport(result, opts) {
       slotSessions: rowOf('loose')?.slotSessions ?? 0,
       sessions: {}, deducted: {}, counted: {}, cumulativeSessions: {}, cumulativeCounted: {},
       notEnrolled: {},   // 轉入前、休學期間拿掉的節數
+      movedOut: rowOf('loose')?.movedOut ?? 0,
+      movedIn: rowOf('loose')?.movedIn ?? 0,
+      // 這一週調出／調入計入節次的各筆（附註用）
+      movedNotes: movedNotes(subj, (m) => m.week === w, formatShortDate),
     };
     for (const m of picked) {
       const r = rowOf(m);
@@ -326,6 +334,8 @@ export function buildSubjectReport(result, opts) {
     sessions: { [mode]: wb[mode].totalSessions },
     counted: { [mode]: wb[mode].totalCounted },
     deducted: { [mode]: weeks.reduce((a, w) => a + w.deducted[mode], 0) },
+    movedOut: weeks.reduce((a, w) => a + w.movedOut, 0),
+    movedIn: weeks.reduce((a, w) => a + w.movedIn, 0),
   };
 
   // ---- 調課紀錄與課表版本 ----
@@ -451,6 +461,7 @@ export function buildSubjectReport(result, opts) {
     basis: subj.basis,
     basisText: subj.basis === 'credits' ? '學分 × 週數（第5條第2項：每週修習一節為一學分）' : '實際課表逐節計數',
     creditFormula: subj.creditFormula,
+    movedNotes: movedNotes(subj, () => true, formatShortDate),
     slotTotals: subj.slotTotals,
     weekRule: meta.weekRule,
     weekRuleText: { partialActual: '完整週以學分計；開學週、休業式週等不滿一週的週按實際上課日的課表節數；休業式中午以後學期結束，不列入', whole: '學分 × 學期涵蓋週數，開學週、休業式週等零星週也算整週', fixed: `依行事曆週數 ${meta.weeks} 週` }[meta.weekRule] ?? meta.weekRule,
@@ -469,7 +480,7 @@ export function buildSubjectReport(result, opts) {
     absentAlertText: absentAlertText(st.absentAlert, meta.absentAlert),
     regulations: REGULATIONS,
     regulationNote: subj.basis === 'credits'
-      ? '本報表依第5條第2項「每學期每週修習一節……為一學分」，以「學分 × 週數」推算基準節數，本報告依「' + MODE_LABELS[mode] + '」再減去依設定不上課的節數（不上課的類別見計算設定）。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。'
+      ? '本報表依第5條第2項「每學期每週修習一節……為一學分」，以「學分 × 週數」推算基準節數，本報告依「' + MODE_LABELS[mode] + '」再減去依設定不上課的節數（不上課的類別見計算設定）。調到第 8 節等不計節次的課不列入，不計節次的課調進第 1～7 節則列入。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。'
       : '本科學分數無法由課表確定，本報表暫以實際課表逐節計數作為全學期應出席節數，請核對學分設定。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。',
     settings: {
       modeRules: { [mode]: (meta.modeRules[mode] ?? []).map(typeLabel) },

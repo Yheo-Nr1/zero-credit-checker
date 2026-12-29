@@ -6,7 +6,7 @@
 
 import { Sheet, buildXlsx, colName, quoteSheet } from './xlsx-writer.js';
 import { MODE_LABELS } from '../constants.js';
-import { LAST_ONE } from '../wording.js';
+import { LAST_ONE, MOVED_OUT_LABEL, MOVED_IN_LABEL } from '../wording.js';
 import { COUNTED_LEAVE_TEXT, OTHER_LEAVE_TEXT, confidenceText } from './model.js';
 
 const q = quoteSheet;
@@ -84,17 +84,20 @@ export function renderXlsx(model) {
   // ---------------- 週次對照 ----------------
   const wk = new Sheet(S.week);
   const byCredits = model.basis === 'credits';
-  const WN = 9;
+  // 有調到不計節次／不計節次調入時多一欄「調課增減」，公式才對得到應出席節數
+  const hasMoves = byCredits && !!(model.weekTotals.movedOut || model.weekTotals.movedIn);
+  const k = hasMoves ? 1 : 0;
+  const WN = 9 + k;
   wk.merge(1, 1, 1, WN, { v: `週次對照表：${h.student.name}／${h.subject}`, s: 'title' });
   wk.merge(2, 1, 2, WN, {
     v: byCredits
-      ? `每週上課節數＝該週表定節數（學分 ${h.credits} 節；${model.weekRule === 'partialActual' ? '零星週依原始課表' : '零星週也算整週'}）－該週不上課節數＋該週週末補課節數（只加在有扣除項目的算法）。最右欄「缺」＝缺席、「扣」＝被扣除的節次。扣除數由「每節明細」COUNTIFS 而來，計入缺課由「缺席明細」COUNTIFS 而來（不排除重大變故）。`
+      ? `每週上課節數＝該週表定節數（學分 ${h.credits} 節；${model.weekRule === 'partialActual' ? '零星週依原始課表' : '零星週也算整週'}）${hasMoves ? '＋該週調課增減（調到不計節次記負、不計節次調入記正）' : ''}－該週不上課節數＋該週週末補課節數（只加在有扣除項目的算法）。最右欄「缺」＝缺席、「扣」＝被扣除的節次。扣除數由「每節明細」COUNTIFS 而來，計入缺課由「缺席明細」COUNTIFS 而來（不排除重大變故）。`
       : '每週上課節數＝「每節明細」中該週計入的節數。計入缺課由「缺席明細」COUNTIFS 而來（不排除重大變故）。',
     s: 'note',
   });
   ['週次', '日期', '週別', '原定\n節數'].forEach((t, i) => wk.merge(4, i + 1, 5, i + 1, { v: t, s: 'th' }));
-  const WG = { deducted: 5, sessions: 6, counted: 7, cumulative: 8 };
-  for (const [label, c] of [['不上課節數', WG.deducted], ['上課節數', WG.sessions], ['計入缺課', WG.counted], ['累計缺課', WG.cumulative]]) wk.merge(4, c, 5, c, { v: label, s: 'th' });
+  const WG = { moved: 5, deducted: 5 + k, sessions: 6 + k, counted: 7 + k, cumulative: 8 + k };
+  for (const [label, c] of [...(hasMoves ? [['調課增減', WG.moved]] : []), ['不上課節數', WG.deducted], ['上課節數', WG.sessions], ['計入缺課', WG.counted], ['累計缺課', WG.cumulative]]) wk.merge(4, c, 5, c, { v: label, s: 'th' });
   wk.merge(4, WN, 5, WN, { v: '本週缺席與不上課', s: 'th' });
   wk.freeze = { row: 6, col: 2 };
   wk.printTitleRows = [4, 5];
@@ -109,10 +112,11 @@ export function renderXlsx(model) {
     const c = L(WG.cumulative);
     const cnt = L(WG.counted);
     const away = w.notEnrolled[mode] ? `-${w.notEnrolled[mode]}` : '';   // 轉入前、休學期間
+    if (hasMoves) cells.push({ v: w.movedIn - w.movedOut, s: w.movedIn || w.movedOut ? 'warn' : 'tdn' });
     cells.push(
       { v: w.deducted[mode], f: `COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.mode)},"不上課")`, s: w.deducted[mode] ? 'warn' : 'tdn' },
       byCredits
-        ? { v: w.sessions[mode], f: `$D${r}-${L(WG.deducted)}${r}${added ? `+COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.makeup)},"補課")` : ''}${away}`, s: 'tdn' }
+        ? { v: w.sessions[mode], f: `$D${r}${hasMoves ? `+${L(WG.moved)}${r}` : ''}-${L(WG.deducted)}${r}${added ? `+COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.makeup)},"補課")` : ''}${away}`, s: 'tdn' }
         : { v: w.sessions[mode], f: `COUNTIFS(${sessRange(sessCol.week)},$A${r},${sessRange(sessCol.mode)},"計入")${away}`, s: 'tdn' },
       { v: w.counted[mode], f: `COUNTIFS(${absRange(absCol.week)},$A${r},${absRange(absCol.noExclusion)},"計入")`, s: w.counted[mode] ? 'bad' : 'tdn' },
       { v: w.cumulativeCounted[mode], f: i === 0 ? `${cnt}${r}` : `${c}${r - 1}+${cnt}${r}`, s: 'tdn' },
@@ -121,6 +125,7 @@ export function renderXlsx(model) {
       v: [
         ...w.absences.map((a) => `缺 ${a.shortDate} 第${a.period}節 ${a.typeLabel}${a.countsIn[mode] ? '' : '（不計）'}`),
         ...w.deductions.map((d) => `不上課 ${d.shortDate} 第${d.period}節 ${d.reasons}`),
+        ...w.movedNotes,
         ...(w.notEnrolled[mode] ? [`轉入前／休學期間 ${w.notEnrolled[mode]} 節不算`] : []),
       ].join('\n'),
       s: 'detail',
@@ -133,6 +138,7 @@ export function renderXlsx(model) {
   wk.merge(WT, 1, WT, 3, { v: '總計', s: 'total' });
   wk.set(WT, 4, byCredits ? { v: tot.allotted, f: `SUM(D${WR0}:D${WR1})`, s: 'total' } : { v: '', s: 'total' });
   const sumOf = (c, v) => ({ v, f: `SUM(${L(c)}${WR0}:${L(c)}${WR1})`, s: 'total' });
+  if (hasMoves) wk.set(WT, WG.moved, sumOf(WG.moved, tot.movedIn - tot.movedOut));
   wk.set(WT, WG.deducted, sumOf(WG.deducted, tot.deducted[mode]));
   wk.set(WT, WG.sessions, sumOf(WG.sessions, tot.sessions[mode]));
   wk.set(WT, WG.counted, sumOf(WG.counted, tot.counted[mode]));
@@ -229,12 +235,13 @@ export function renderXlsx(model) {
         byCredits ? { v: t.base, f: `${q(S.week)}!D${WT}`, s: 'tdn' } : { v: t.base, f: `COUNTA(${sessRange('C')})`, s: 'tdn' },
         { v: t.deducted, f: wkTotal(WG.deducted), s: 'tdn' },
       ]);
-      sum.merge(r, 4, r, 5, { v: t.total, f: `B${r}-C${r}${t.added ? `+COUNTIF(${sessRange(sessCol.makeup)},"補課")` : ''}${t.removed ? `-${t.removed}` : ''}`, s: 'total' });
-      sum.merge(r, 6, r, 8, { v: (t.byType.map((b) => `${b.label} ${b.count} 節`).join('、') || '無') + (t.added ? `；加回週末補課 ${t.added} 節` : '') + (t.removed ? `；扣掉不在校期間 ${t.removed} 節` : ''), s: 'td' });
+      sum.merge(r, 4, r, 5, { v: t.total, f: `B${r}${hasMoves ? `+${wkTotal(WG.moved)}` : ''}-C${r}${t.added ? `+COUNTIF(${sessRange(sessCol.makeup)},"補課")` : ''}${t.removed ? `-${t.removed}` : ''}`, s: 'total' });
+      sum.merge(r, 6, r, 8, { v: (t.byType.map((b) => `${b.label} ${b.count} 節`).join('、') || '無') + (t.movedOut ? `；${MOVED_OUT_LABEL} ${t.movedOut} 節` : '') + (t.movedIn ? `；${MOVED_IN_LABEL} ${t.movedIn} 節` : '') + (t.added ? `；加回週末補課 ${t.added} 節` : '') + (t.removed ? `；扣掉不在校期間 ${t.removed} 節` : ''), s: 'td' });
       sum.merge(r, 9, r, NC, { v: t.rule.join('、') || '每節都照常上課', s: 'td' });
       r++;
     }
     sum.merge(r, 1, r, NC, { v: `基準：${model.creditFormula ?? `實際課表逐節計數 ${model.slotTotals.loose} 節`}。課表逐節計數（核對用）：「${name}」${model.slotTotals[mode]} 節。`, s: 'note' });
+    for (const t of model.movedNotes) sum.merge(++r, 1, r, NC, { v: t, s: 'note' });
     r += 2;
   }
   sum.merge(r, 1, r, NC, { v: `全部科目事曠累計（事假＋曠課＋缺，第 1～7 節）：${model.leaveAbsentTotal} 節，其中曠課（含缺）${model.absentTotal} 節（${model.absentAlertText}）`, s: model.absentAlert ? 'badL' : 'note' });

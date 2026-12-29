@@ -33,11 +33,11 @@ test('日期：星期、不存在日期、閏年', () => {
 });
 
 // ───────────── 基本應出席節數 ─────────────
-test('應出席節數：無假日時三模式相同；第0節、課後輔導、無學分科目不計', () => {
+test('應出席節數：無假日時兩種算法相同；第0節、課後輔導、無學分科目不計', () => {
   const r = computeClass(baseInput());
   const got = Object.fromEntries(r.subjects.map((s) => [s.subject, s.totals.loose]));
   assert.deepEqual(got, { 數學: 24, 英文: 16, 國文: 8, 物理: 8, 美術: 4, 音樂: 3 });
-  // 10/30 是休業式（學期結束日），中午以後學期結束，下午第6節的音樂三種算法都不列入（2026-12-27 裁決）
+  // 10/30 是休業式（學期結束日），中午以後學期結束，下午第6節的音樂兩種算法都不列入（2026-12-27 裁決）
   for (const s of r.subjects) assert.deepEqual([s.totals.broad, s.totals.broad], [s.totals.loose, s.totals.loose], s.subject);
   assert.deepEqual(r.nonCreditSubjects, ['國文彈性', '社團', '自主學習']);
   assert.ok(!r.subjects.some((s) => s.subject === '晨讀')); // 第0節
@@ -106,8 +106,8 @@ test('跨過 1/3 的時間點依日期節次排序，與輸入順序無關', () 
   assert.equal(m.crossing.period, '2');
 });
 
-// ───────────── 三種模式 ─────────────
-test('三模式：假日、期中考、模擬考、學校活動的扣除差異', () => {
+// ───────────── 兩種算法 ─────────────
+test('兩種算法：假日、期中考、模擬考、學校活動的扣除差異', () => {
   const input = baseInput({
     dayMarks: [
       { date: '2026-09-28', type: 'holiday', label: '虛構紀念日' },
@@ -280,7 +280,7 @@ test('課表版本缺漏與重疊會列為異常', () => {
 });
 
 // ───────────── 補課日 ─────────────
-test('補課日：週六依週一課表上課，三模式都計入', () => {
+test('補課日：週六依週一課表上課，兩種算法都計入', () => {
   const r = computeClass(baseInput({ dayMarks: [{ date: '2026-10-17', type: 'makeup', followWeekday: 1, label: '補行上課' }] }));
   assert.deepEqual(subjectOf(r, '數學').totals, { broad: 26, loose: 26 });
 });

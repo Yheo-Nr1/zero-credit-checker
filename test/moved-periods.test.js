@@ -1,0 +1,175 @@
+// 使用者 2026-12-29 裁示：正課調到不計節次（第 8、9、0 節與沒勾的節次），分母要扣掉，兩種算法都套用；
+// 反方向（不計節次的課調進第 1～7 節）加回。分母照第 1～7 節實際節數。全部虛構資料。
+//
+// 學期 2026-09-07（一）～10-30（五）共 8 週。數學每週 3 節（週一第1、2節、週三第3節）＝24 節。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeClass, weeklyBreakdown } from '../src/index.js';
+import { crossCheck } from '../src/crosscheck.js';
+import { buildSubjectReport } from '../src/report/model.js';
+import { splitByMonth } from '../app/views/subject.js';
+import { baseInput, baseCells, subjectOf, studentSubject } from './fixtures.js';
+
+const MON = '2026-09-14';
+const WED = '2026-09-16';
+const move = (id, from, to) => ({ id, from: { date: from[0], period: from[1] }, to: { date: to[0], period: to[1] } });
+const input = (o = {}) => baseInput({ totalBasis: 'credits', ...o });
+const run = (o) => {
+  const i = input(o);
+  const r = computeClass(i);
+  const check = crossCheck(i, r);
+  assert.deepEqual(check.mismatches.map((m) => m.message), [], '兩套算法要一致');
+  return r;
+};
+const math = (r) => subjectOf(r, '數學');
+const movedOf = (r) => [math(r).movedOut.length, math(r).movedIn.length];
+
+test('沒有調課：數學 24 節，沒有調出調入', () => {
+  const r = run();
+  assert.deepEqual(math(r).totals, { loose: 24, broad: 24 });
+  assert.deepEqual(movedOf(r), [0, 0]);
+});
+
+for (const [name, period] of [['第8節', 8], ['第9節', 9], ['第0節', 0]]) {
+  test(`正課調到${name}：兩種算法分母各少 1；該節缺席不進分子`, () => {
+    const r = run({
+      moves: [move('m1', [MON, 1], [WED, period])],
+      absences: [{ id: 'a1', studentId: 's1', date: WED, period, type: '曠課' }],
+    });
+    assert.deepEqual(math(r).totals, { loose: 23, broad: 23 });
+    assert.deepEqual(movedOf(r), [1, 0]);
+    assert.equal(studentSubject(r, '數學').modes.broad.noExclusion.numerator, 0);
+    assert.equal(studentSubject(r, '數學').modes.loose.noExclusion.numerator, 0);
+    assert.deepEqual(math(r).movedOut[0], { week: 2, date: MON, period: '1', toDate: WED, toPeriod: String(period) });
+  });
+}
+
+test('設定裡沒勾的節次（只算第1～6節）：調到第 7 節一樣扣', () => {
+  const r = run({ countedPeriods: [1, 2, 3, 4, 5, 6], moves: [move('m1', [MON, 1], [WED, 7])] });
+  assert.equal(math(r).totals.loose, 23);
+  assert.equal(math(r).totals.broad, 23);
+});
+
+test('原定那一節本來就是假日：調到第 8 節只扣一次（不再另扣假日）', () => {
+  const dayMarks = [{ date: MON, type: 'holiday', label: '虛構假日' }];
+  const before = run({ dayMarks });
+  assert.deepEqual(math(before).totals, { loose: 24, broad: 22 });
+  const after = run({ dayMarks, moves: [move('m1', [MON, 1], [WED, 8])] });
+  assert.deepEqual(math(after).totals, { loose: 23, broad: 22 });
+  assert.equal(math(after).deducted.broad, 1);
+});
+
+test('調到假日的第 8 節：只扣一次（調出），不再扣假日', () => {
+  const r = run({ dayMarks: [{ date: WED, type: 'holiday', label: '虛構假日' }], moves: [move('m1', [MON, 1], [WED, 8])] });
+  // 週三第3節的數學本來就在假日扣 1；調出的那節只扣 1
+  assert.deepEqual(math(r).totals, { loose: 23, broad: 22 });
+});
+
+test('第8節調走又調回來：分母不變', () => {
+  const r = run({ moves: [{ ...move('m1', [MON, 1], [WED, 8]), issuedDate: '2026-09-08' }, { ...move('m2', [WED, 8], [MON, 1]), issuedDate: '2026-09-11' }] });
+  assert.deepEqual(math(r).totals, { loose: 24, broad: 24 });
+  assert.deepEqual(movedOf(r), [0, 0]);
+});
+
+test('第 1～7 節之間對調：分母不變', () => {
+  const r = run({ moves: [move('m1', [MON, 1], [WED, 5]), move('m2', [MON, 2], [WED, 6])] });
+  assert.deepEqual(math(r).totals, { loose: 24, broad: 24 });
+  assert.deepEqual(movedOf(r), [0, 0]);
+});
+
+test('反方向：不計節次的課調進第 1～7 節，分母加 1，缺課進分子', () => {
+  const r = run({
+    moves: [move('m1', [MON, 'after1'], [WED, 4])],
+    absences: [{ id: 'a1', studentId: 's1', date: WED, period: 4, type: '事假' }],
+  });
+  assert.deepEqual(math(r).totals, { loose: 25, broad: 25 });
+  assert.deepEqual(movedOf(r), [0, 1]);
+  assert.equal(studentSubject(r, '數學').modes.broad.noExclusion.numerator, 1);
+});
+
+test('無學分科目不受影響', () => {
+  const r = run({ moves: [move('m1', ['2026-09-15', 3], [WED, 8])] });   // 週二第3節自主學習
+  assert.equal(subjectOf(r, '自主學習'), undefined);
+  assert.deepEqual(math(r).totals, { loose: 24, broad: 24 });
+});
+
+test('週末的課（週末補課）調到第 8 節：公式本來就沒有算它，不扣', () => {
+  const r = run({
+    dayMarks: [{ date: '2026-09-19', type: 'makeup', followWeekday: 1, label: '補課日' }],
+    moves: [move('m1', ['2026-09-19', 1], ['2026-09-19', 8])],
+  });
+  assert.equal(math(r).totals.loose, 24);
+  assert.deepEqual(movedOf(r), [0, 0]);
+});
+
+for (const [name, extra, base] of [
+  ['零星週按實際上課日', { weekRule: 'partialActual' }, null],
+  ['指定週數', { semester: { startDate: '2026-09-07', endDate: '2026-10-30', weekCount: 8 } }, 24],
+]) {
+  test(`${name}：一樣扣 1 節`, () => {
+    const plain = run(extra);
+    const after = run({ ...extra, moves: [move('m1', [MON, 1], [WED, 8])] });
+    if (base) assert.equal(math(plain).totals.loose, base);
+    assert.equal(math(after).totals.loose, math(plain).totals.loose - 1);
+  });
+}
+
+test('零星週（開學週沒有那一節的課表）調出：不重複扣', () => {
+  // 開學日在週三：第 1 週是零星週，週一的課不在基準裡
+  const semester = { startDate: '2026-09-09', endDate: '2026-10-30' };
+  const versions = [{ id: 'v1', startDate: '2026-09-09', endDate: '2026-10-30', cells: baseCells() }];
+  const o = { semester, timetableVersions: versions, weekRule: 'partialActual' };
+  const plain = run(o);
+  const after = run({ ...o, moves: [move('m1', ['2026-09-09', 3], ['2026-09-10', 8])] });
+  assert.equal(math(after).totals.loose, math(plain).totals.loose - 1);
+});
+
+test('轉入學生：整週不在校的那一週有調出，扣除量不重複', () => {
+  const students = [{ id: 's1', studentNo: 'T0001', seat: 1, name: '測試生甲', enrolledFrom: '2026-09-21' }];
+  const r = run({ students, moves: [move('m1', [MON, 1], [WED, 8])] });
+  // 在校 6 週 × 3＝18；第 2 週（含調出）整週不在校
+  assert.equal(studentSubject(r, '數學').totals.loose, 18);
+  assert.equal(studentSubject(r, '數學').totals.broad, 18);
+});
+
+test('逐週表與報表：合計等於應出席節數，算式寫得出調課增減', () => {
+  const i = input({
+    moves: [move('m1', [MON, 1], [WED, 8]), move('m2', ['2026-09-21', 'after1'], ['2026-09-23', 4])],
+  });
+  const r = computeClass(i);
+  const bd = weeklyBreakdown(r, 's1', '數學', 'broad');
+  assert.equal(bd.totalSessions, studentSubject(r, '數學').totals.broad);
+  const w2 = bd.rows.find((x) => x.week === 2);
+  assert.deepEqual([w2.allotted, w2.movedOut, w2.movedIn, w2.sessions], [3, 1, 0, 2]);
+  const w3 = bd.rows.find((x) => x.week === 3);
+  assert.deepEqual([w3.allotted, w3.movedOut, w3.movedIn, w3.sessions], [3, 0, 1, 4]);
+  const model = buildSubjectReport(r, { studentId: 's1', subject: '數學', input: i });
+  assert.ok(model.checksOk, JSON.stringify(model.checks));
+  const t = model.totalsDetail[0];
+  assert.equal(t.base, 24);
+  assert.deepEqual([t.movedOut, t.movedIn, t.total], [1, 1, 24]);
+  assert.match(t.formula, /24.*調到不計節次 1.*不計節次調入 1.*＝ 24/);
+});
+
+test('照逐節計數（學分無法確定）：本來就照實數，不再加減', () => {
+  const r = run({ totalBasis: 'slots', moves: [move('m1', [MON, 1], [WED, 8])] });
+  assert.equal(math(r).totals.loose, 23);
+  assert.deepEqual(movedOf(r), [0, 0]);
+});
+
+test('調到第 8 節不再讓「學分公式和逐節計數為什麼不同」出現', () => {
+  const r = run({ moves: [move('m1', [MON, 1], [WED, 8])] });
+  assert.equal(math(r).basisNote, null);
+  assert.equal(math(r).totalDoubt, null);
+  assert.ok(!r.anomalies.some((a) => a.code === 'total_basis_mismatch'));
+});
+
+
+test('跨月的週拆成兩列：原定與各月附註落在發生的那個月，合計不變', () => {
+  // 9/28（一）～10/2（五）跨 9、10 月：9/30（三）第3節數學調到 10/1 第 8 節
+  const r = run({ moves: [move('m1', ['2026-09-30', 3], ['2026-10-01', 8])] });
+  const s = math(r);
+  const w = weeklyBreakdown(r, 's1', '數學', 'loose').rows.find((x) => x.week === 4);
+  const rows = splitByMonth([{ ...w, loose: w.sessions, broad: w.sessions, allotted: w.allotted, absences: [] }], s, { id: 's1' }, input().semester, { mode: 'loose', rules: r.meta.modeRules });
+  assert.deepEqual(rows.map((x) => [x.month, x.allotted, x.loose, x.moved.length]), [['2026-09', 3, 2, 1], ['2026-10', 0, 0, 0]]);
+});

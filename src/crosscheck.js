@@ -227,8 +227,8 @@ export function recompute(input) {
     for (const m of left) if (issuedOf(top) > issuedOf(m)) dropped.add(m);
   }
   // 一張一張套用；同一張先全部移出再全部移入（同張裡調進來又調走的最後取）。
-  // 每節記下「在這一節的科目」清單（通常一科），每一科帶著它原本排課的日期（追週末補課用）
-  const here = new Map();   // 'date|p' -> [{subject, root}]
+  // 每節記下「在這一節的科目」清單（通常一科），每一科帶著它原本排課的日期與節次（追週末補課、跨計入節次用）
+  const here = new Map();   // 'date|p' -> [{subject, root, rootP}]
   // 早於最早版本的日期：調課的科目用最早那一版推定
   let first = null;
   for (const v of versions) if (!first || v.startDate < first.startDate) first = v;
@@ -244,7 +244,7 @@ export function recompute(input) {
     const k = `${iso}|${p}`;
     if (!here.has(k)) {
       const s = actual.get(iso).get(p) ?? guess(iso, p);
-      here.set(k, s ? [{ subject: s, root: iso }] : []);
+      here.set(k, s ? [{ subject: s, root: iso, rootP: p }] : []);
     }
     return here.get(k);
   };
@@ -401,6 +401,31 @@ export function recompute(input) {
     for (let i = 0; i < weeks; i++) sum += allotOf(subject, cr, weekOf(s0) + i);
     return sum;
   };
+  // 調課跨過計入節次（使用者 2026-12-29：分母照第 1～7 節實際節數）：原訂（週一到週五）在計入節次、現在不在＝扣；反過來＝加。
+  // 休業式中午以後不算計入節次。週末原訂的課另由週末補課處理
+  const counts = (iso, p) => counted.has(p) && !noClassAt(iso, p);
+  const crossed = new Map();   // 科目 → [{ week, delta: -1|+1 }]
+  for (const [k, list] of here) {
+    const [iso, p] = k.split('|');
+    list.forEach((item, i) => {
+      const day = dayNo(item.root);
+      if (isoWeekday(day) > 5 || !credited(item.subject)) return;
+      const was = counts(item.root, item.rootP);
+      const now = counts(iso, p);
+      if (was === now || (now && i !== list.length - 1)) return;   // 同節多課被蓋掉的那幾科沒被數到
+      const delta = was ? -1 : 1;
+      const week = weekOf(was ? day : dayNo(iso));
+      // 照實際上課日算的零星週，基準是數原始課表：原訂節次不在課表上（版本推定）就沒算進去
+      if (was && !fixedWeeks && rule === 'partialActual') {
+        const monday = monday0 + (week - 1) * 7;
+        const full = [0, 1, 2, 3, 4].every((d) => monday + d >= s0 && monday + d <= s1);
+        if (!full && plain(day).get(item.rootP) !== item.subject) return;
+      }
+      (crossed.get(item.subject) ?? crossed.set(item.subject, []).get(item.subject)).push({ week, delta });
+    });
+  }
+  const netOf = (subject, week) => (crossed.get(subject) ?? []).reduce((n, x) => n + (week == null || x.week === week ? x.delta : 0), 0);
+
   const totals = new Map();
   const info = new Map();   // 科目 → 學分、各模式有沒有加回補課（算轉入、休學學生的應出席節數用）
   for (const [subject, list] of sessions) {
@@ -411,7 +436,7 @@ export function recompute(input) {
     for (const mode of MODES) {
       const held = [...list.values()].filter((x) => x[mode]).length;
       const anyOff = rules[mode].length > 0 || (mode !== 'loose' && forced);
-      t[mode] = cr == null ? held : baseOf(subject, cr) - (list.size - held) + (anyOff ? extra : 0);
+      t[mode] = cr == null ? held : baseOf(subject, cr) + netOf(subject) - (list.size - held) + (anyOff ? extra : 0);
     }
     totals.set(subject, t);
     info.set(subject, { cr, addsMakeup: Object.fromEntries(MODES.map((m) => [m, cr == null || rules[m].length > 0 || (m !== 'loose' && forced)])) });
@@ -434,6 +459,7 @@ export function recompute(input) {
       const weekly = new Map();   // 週次 → { deducted, makeup, inside, held }
       const of = (w) => (weekly.get(w) ?? weekly.set(w, { deducted: 0, makeup: 0, inside: 0, held: 0 }).get(w));
       if (cr != null) for (let i = 0; i < weeks; i++) of(firstWeek + i);
+      for (const x of crossed.get(subject) ?? []) of(x.week);
       let held = 0;
       for (const [key, x] of list) {
         const iso = key.split('|')[0];
@@ -451,7 +477,7 @@ export function recompute(input) {
         const days = [0, 1, 2, 3, 4].map((d) => monday + d).filter((n) => n >= s0 && n <= s1);
         const away = days.length > 0 && !x.inside && days.every((n) => !here(isoOf(n)));
         const allot = w >= firstWeek && w < firstWeek + weeks ? allotOf(subject, cr, w) : 0;
-        removed += away ? allot - x.deducted + x.makeup : x.held;
+        removed += away ? allot + netOf(subject, w) - x.deducted + x.makeup : x.held;
       }
       out[mode] = Math.max(0, totals.get(subject)[mode] - removed);
     }

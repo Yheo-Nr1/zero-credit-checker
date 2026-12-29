@@ -96,7 +96,7 @@ test('#178 只有報告會用的設定改了不重算；會影響計算或檢查
   const first = run();
   for (const [k, v] of [['schoolName', '虛構高中'], ['signers', '甲、乙'], ['reportSections', ['cover']]]) { d.settings[k] = v; assert.equal(run(), first, k); }
   let last = first;
-  for (const [k, v] of [['near', { numerator: 1, denominator: 5 }], ['officialMode', 'loose'], ['amLast', 3], ['ceremonies', { opening: false }], ['weekCount', 18], ['movesConfirmed', null], ['modeRules', { ...d.settings.modeRules, narrow: [] }], ['markTypes', { custom: '自訂' }]]) {
+  for (const [k, v] of [['near', { numerator: 1, denominator: 5 }], ['officialMode', 'loose'], ['amLast', 3], ['ceremonies', { opening: false }], ['weekCount', 18], ['movesConfirmed', null], ['modeRules', { ...d.settings.modeRules, broad: ['holiday'] }], ['markTypes', { custom: '自訂' }]]) {
     d.settings[k] = v;
     const next = run();
     assert.notEqual(next, last, k);

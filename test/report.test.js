@@ -42,7 +42,7 @@ test('日期格式：民國與西元', () => {
 /** 同一份範例、指定算法的報告 */
 const demoOf = (result, mode) => buildSubjectReport(result, { studentId: 'st01', subject: '數學', input: demoInput, generatedAt: GEN, ...demoOptions, mode });
 
-test('報表數字全部直接取自引擎，三種算法各自出報告、兩種排除方式一致', () => {
+test('報表數字全部直接取自引擎，兩種算法各自出報告、兩種排除方式一致', () => {
   const { result } = demo();
   const sr = result.students[0].subjects.find((s) => s.subject === '數學');
   for (const mode of ['broad', 'loose']) {

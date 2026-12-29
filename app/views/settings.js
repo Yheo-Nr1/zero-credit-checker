@@ -50,7 +50,7 @@ function rulesTab(app) {
   const cal = calRulesOf(s);
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
-    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 勾選類別的不上課節數。休業式上午照常上課，只有下午第 5～7 節固定不列入。</p>
+    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 調到不計節次（第 8、9、0 節等） ＋ 不計節次調入 − 勾選類別的不上課節數。休業式上午照常上課，只有下午第 5～7 節固定不列入。</p>
     <div class="toolbar">${cols.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
     <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${cols.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>

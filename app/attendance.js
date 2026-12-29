@@ -463,7 +463,7 @@ export function attachOtherRecords(att, result) {
       return {
         id: r.id, date: r.date, period, type: r.type, typeLabel: r.typeLabel, status,
         subject: slot?.subject ?? null, teacher: slot?.teacher ?? null, slotOrigin: slot?.origin ?? null, move: slot?.move ?? null,
-        majorEvent: false, note: '', source: '缺曠匯入', deductions: [], counted: { narrow: false, broad: false, loose: false },
+        majorEvent: false, note: '', source: '缺曠匯入', deductions: [], counted: { broad: false, loose: false },
       };
     }).filter((r) => !taken.has(`${r.date}#${r.period}`));
   }
