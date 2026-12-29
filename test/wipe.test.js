@@ -1,11 +1,13 @@
 // 全部刪除：匯入資料清掉、手動資料預設保留、刪除記憶一併清掉。虛構資料。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wipe, wipeCounts, wipeRoster, rosterWipeCounts } from '../app/wipe.js';
+import { wipe, wipeCounts, wipeRoster, rosterWipeCounts, attendanceWipeCounts, hasAttendanceToWipe, wipeClassAttendance } from '../app/wipe.js';
 import { emptyData, newClass } from '../app/model.js';
 import { classesView } from '../app/views/classes.js';
 import { demoData } from './helpers/demo-fixture.js';
-import { wipeDialog, wipeZone, wipeCards, rosterWipeDialog } from '../app/views/wipe.js';
+import { wipeDialog, wipeZone, wipeCards, rosterWipeDialog, attendanceWipeDialog } from '../app/views/wipe.js';
+import { leaveView } from '../app/views/leave.js';
+import { readFileSync } from 'node:fs';
 
 const data = () => ({
   settings: { movesConfirmed: { sig: 'x' } },
@@ -119,4 +121,60 @@ test('第 1 步有「刪除目前名單」，確認窗寫範圍、人數、紀�
   assert.match(String(rosterWipeDialog(app)), /刪除全校的學生名單？[\s\S]*全校 2 班，共 3 人/);
   app.ui.rosterUndo = { name: '高一甲班', rev: 1 };
   assert.match(String(classesView(app, { cross: true })), /已刪除高一甲班的名單。[\s\S]*data-action="roster-wipe-undo"/);
+});
+
+// ---------------- 第 5 步「刪除所有缺曠」（使用者 2026-12-29）
+function attData() {
+  const d = rosterData();
+  const [a] = d.classes;
+  a.absences.push({ id: 'p1', studentId: 'a2', date: '2026-09-07', period: 4, type: 'personal', source: '批次貼上' });
+  a.rollEdits = [{ id: 'r1', studentId: 'a1', date: '2026-09-10', period: 1, code: '曠' }];
+  d.pendingDone = [{ id: 'x', action: 'del', kind: 'absence', classId: 'a', record: {} }, { id: 'y', action: 'del', kind: 'absence', classId: 'b', record: {} }, { id: 'z', action: 'ack', key: 'k' }];
+  return d;
+}
+
+test('刪除一班的所有缺曠：匯入、貼上、手動、補登分開算；別班、名單、課表、調課、行事曆不動', () => {
+  const d = attData();
+  const school = structuredClone(d.school);
+  const before = structuredClone(d);
+  assert.equal(hasAttendanceToWipe(d, ['a']), true);
+  assert.deepEqual(attendanceWipeCounts(d, ['a']), { imported: 2, pasted: 1, manual: 1, roll: 1, total: 5 });
+  assert.deepEqual(d, before, '只是數筆數不改資料');
+  wipeClassAttendance(d, ['a']);
+  const [a, b] = d.classes;
+  assert.deepEqual([a.absences, a.rollEdits, a.majorEventMarks], [[], [], []]);
+  assert.deepEqual([a.students.length, b.students.length, b.absences.length], [2, 1, 1]);
+  assert.deepEqual(d.attendance.imports.map((i) => [i.id, i.rows.length]), [['mixed', 2]]);
+  assert.equal(d.attendance.imports[0].rows[1][1], '高一乙班', '混合檔裡別班的列保留');
+  assert.deepEqual(d.school, school);
+  assert.deepEqual(d.pendingDone.map((x) => x.id), ['y', 'z']);
+  assert.equal(hasAttendanceToWipe(d, ['a']), false);
+  assert.equal(hasAttendanceToWipe(d, ['b']), true);
+});
+
+test('刪除全校的所有缺曠：缺曠檔整批清掉', () => {
+  const d = attData();
+  assert.deepEqual(attendanceWipeCounts(d, ['a', 'b']), { imported: 3, pasted: 1, manual: 2, roll: 1, total: 7 });
+  wipeClassAttendance(d, ['a', 'b']);
+  assert.deepEqual(d.attendance.imports, []);
+  assert.ok(d.classes.every((c) => !c.absences.length && !c.rollEdits.length && c.students.length));
+  assert.equal(hasAttendanceToWipe(d, ['a', 'b']), false);
+});
+
+test('請假與缺曠頁有「刪除所有缺曠」；確認窗分開寫筆數與下載備份，範圍跟著目前查看；刪後可復原', () => {
+  const data = attData();
+  data.currentClassId = 'a';
+  const app = { data, rev: 1, ui: { cross: false, attWipe: true } };
+  assert.match(String(leaveView(app, data.classes[0], null, {})), /class="btn row-del" data-action="att-wipe-open">[\s\S]*?刪除所有缺曠/);
+  const one = String(attendanceWipeDialog(app));
+  assert.match(one, /role="alertdialog"[\s\S]*刪除高一甲班的所有缺曠紀錄？/);
+  assert.match(one, /缺曠檔匯入 <b>2 筆[\s\S]*從 Excel 貼上 <b>1 筆[\s\S]*手動登記 <b>1 筆[\s\S]*週課表補登 <b>1 筆/);
+  assert.match(one, /只拿掉高一甲班的部分，其他班保留/);
+  assert.match(one, /data-action="export-backup"[\s\S]*data-action="att-wipe-cancel"[\s\S]*確定刪除 5 筆/);
+  app.ui.cross = true;
+  assert.match(String(attendanceWipeDialog(app)), /刪除全校的所有缺曠紀錄？[\s\S]*全校 2 班[\s\S]*確定刪除 7 筆/);
+  app.ui.attUndo = { name: '高一甲班', rev: 1 };
+  assert.match(String(leaveView(app, data.classes[0], null, { cross: true, members: data.classes })), /已刪除高一甲班的缺曠紀錄。[\s\S]*data-action="att-wipe-undo"/);
+  const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
+  assert.match(main, /case 'att-wipe-confirm'[\s\S]{0,400}JSON\.stringify\(app\.data\)[\s\S]{0,300}wipeClassAttendance\(data, ids\)/);
 });
