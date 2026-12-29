@@ -237,7 +237,7 @@ export function renderXlsx(model) {
     sum.merge(r, 1, r, NC, { v: `基準：${model.creditFormula ?? `實際課表逐節計數 ${model.slotTotals.loose} 節`}。課表逐節計數（核對用）：「${name}」${model.slotTotals[mode]} 節。`, s: 'note' });
     r += 2;
   }
-  sum.merge(r, 1, r, NC, { v: `全部科目事曠累計（事假＋曠課＋缺，第 1～7 節）：${model.leaveAbsentTotal} 節，其中曠課（含缺）${model.absentTotal} 節${model.absentAlert ? '（已達 42 節，依規定應進行適性輔導）' : '（未達 42 節）'}`, s: model.absentAlert ? 'badL' : 'note' });
+  sum.merge(r, 1, r, NC, { v: `全部科目事曠累計（事假＋曠課＋缺，第 1～7 節）：${model.leaveAbsentTotal} 節，其中曠課（含缺）${model.absentTotal} 節（${model.absentAlertText}）`, s: model.absentAlert ? 'badL' : 'note' });
   r++;
   if (SEC.anomalies && model.anomalies.length) {
     r++;

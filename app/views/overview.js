@@ -2,7 +2,7 @@
 import { setListOrder } from '../listorder.js';
 import { doubtLookup } from '../credits.js';
 import { doubtMark } from './doubt.js';
-import { remindFor } from '../../src/constants.js';
+import { remindFor, absentAlertOf } from '../../src/constants.js';
 import { movesStatus } from './movesconfirm.js';
 import { isMoveProblem, noticeKey } from '../../src/move-notices.js';
 import { rangeName } from './rangecard.js';
@@ -53,7 +53,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const scope = cross ? membersOf(app, cls) : [cls];
   const sem = app.data.semester;
   const near = app.data.settings.near;
-  const absentAlert = app.data.settings.absentAlert;
+  const absentAlert = absentAlertOf(app.data.settings.absentAlert);
 
   const doubt = doubtLookup(app.data, cls, result);
   const reached = [], warn = [], held = [], remindIds = new Set();
@@ -277,7 +277,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
   const opts = { variant, mode, filter };
   const empty = html`<p class="muted">沒有「${filter.label}」的學生。</p>`;
   return html`<div class="seg ov-quick no-print" role="group" aria-label="篩選學生">${FILTERS.map((f) => html`<button type="button" aria-pressed="${f === filter}" data-action="ui" data-key="ovFilter" data-value="${f.k}">${f.label}　<b>${f.list.length}</b></button>`)}</div>
-    <p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課（含缺）達 ${app.data.settings.absentAlert} 節</span><span>事曠累計＝事假＋曠課（含缺）</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
+    <p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課（含缺）達 ${absentAlertOf(app.data.settings.absentAlert)} 節</span><span>事曠累計＝事假＋曠課（含缺）</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
     <div class="mx-switch no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovTable" aria-pressed="${Boolean(app.ui.ovTable)}">${app.ui.ovTable ? '改看學生清單' : '改看表格'}</button></div>
     ${cross ? classTables(app, cls, students, opts) ?? empty : classTable(app, cls, result, students, opts) ?? empty}
     ${result.nonCreditSubjects?.length ? html`<p class="small muted">不列入檢核：${result.nonCreditSubjects.map((s) => s.subject ?? s).join('、')}（可在「設定」修改）。</p>` : ''}`;
@@ -336,7 +336,7 @@ function classTable(app, cls, result, students, { variant, mode, filter }) {
   };
   return html`<div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.map((st) => studentCard(st, subjects, { variant, mode, cross: false }))}</div>
     <div class="mx-wrap ${app.ui.ovTable ? '' : 'off'}"><div class="scroll"><table class="mx compact" data-freeze="3">
-      <thead><tr><th scope="col">座號</th><th scope="col" class="ta-left name-col">姓名</th><th class="nowrap" scope="col">事曠累計<div class="h2">紅底＝曠達 ${app.data.settings.absentAlert}</div></th>${subjects.map(head)}</tr></thead>
+      <thead><tr><th scope="col">座號</th><th scope="col" class="ta-left name-col">姓名</th><th class="nowrap" scope="col">事曠累計<div class="h2">紅底＝曠達 ${absentAlertOf(app.data.settings.absentAlert)}</div></th>${subjects.map(head)}</tr></thead>
       <tbody>${rows.map((st) => html`<tr>
         <td class="seat">${st.student.seat ?? ''}</td>
         <th scope="row" class="name"><a href="${stuHref(st)}">${st.student.name}</a></th>

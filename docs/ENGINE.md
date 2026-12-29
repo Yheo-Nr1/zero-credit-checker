@@ -100,7 +100,7 @@ npm test   # node --test，全部測試（引擎、匯入、報表、介面；�
 
 - 一節缺席只有在該節屬於某模式的分母時，才計入該模式的分子。
 - 重大變故：只排除勾了 `majorEvent` 的「事假」；結果同時給 `noExclusion`（不排除）與 `majorExcluded`（排除）。
-- 曠課 42 節（`absentTotal`）：**曠課＋缺**（使用者 2026-12-11「缺就是曠」；假別集中在 `ABSENT_TALLY_TYPES`），第 1～7 節、全部科目（使用者 2026-12-27：第 0、8、9 節都不算，`ABSENT_TALLY_EXCLUDED_PERIODS`；取代 2026-12-15「第 0 節照算」），含沒有對到科目的節次（同節去重、學期內）。與計入 1/3 無關，1/3 的分子不受影響。另有 `leaveAbsentTotal`＝事假＋曠課＋缺（`COUNTED_LEAVE_TYPES`，同樣的節次與去重規則）：畫面與報表寫「事曠累計 N 節（曠 M）」，42 節提示只看 `absentTotal`（2026-12-29）。
+- 曠課提示（`absentTotal` ≥ `input.absentAlert` 時 `absentAlert: true`；省略或不是正整數用 42，`meta.absentAlert` 記錄用的節數）：**曠課＋缺**（使用者 2026-12-11「缺就是曠」；假別集中在 `ABSENT_TALLY_TYPES`），第 1～7 節、全部科目（使用者 2026-12-27：第 0、8、9 節都不算，`ABSENT_TALLY_EXCLUDED_PERIODS`；取代 2026-12-15「第 0 節照算」），含沒有對到科目的節次（同節去重、學期內）。與計入 1/3 無關，1/3 的分子不受影響。另有 `leaveAbsentTotal`＝事假＋曠課＋缺（`COUNTED_LEAVE_TYPES`，同樣的節次與去重規則）：畫面與報表寫「事曠累計 N 節（曠 M）」，42 節提示只看 `absentTotal`（2026-12-29）。
 
 ## 實際課表還原順序
 

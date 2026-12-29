@@ -2,7 +2,7 @@
 import { DEFAULT_AM_LAST, DEFAULT_MODE_RULES, DEFAULT_OFFICIAL_MODE, MARK_TYPES, computeClass, dates, importers, officialModeOf, MODE_LABELS } from '../src/index.js';
 import { attachOtherRecords, attendanceFor, attendanceSignature, importStamps, reconcileAttendance } from './attendance.js';
 import { inRange } from '../src/attendance/merge.js';
-import { normalizeLeaveType, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
+import { normalizeLeaveType, DEFAULT_COUNTED_PERIODS, ABSENT_ALERT_THRESHOLD, absentAlertOf } from '../src/constants.js';
 import { issuedDateOf, autoSupersede } from '../src/schedule.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { applyHolds } from '../src/gate.js';
@@ -46,7 +46,7 @@ export function emptyData() {
       weekCount: null,
       near: { numerator: 1, denominator: 4 },
       officialMode: DEFAULT_OFFICIAL_MODE,   // 正式判定依哪一種算法（計算設定可改）
-      absentAlert: 42,
+      absentAlert: ABSENT_ALERT_THRESHOLD,   // 曠課（含缺）達幾節提示
       autoSeat: true,
       schoolName: '',
       signers: '',
@@ -507,6 +507,12 @@ export function syncCalendar(data) {
 }
 /** 實際用來算的各算法扣除類別（判讀規則「休業式整天扣」會讓兩種算法都扣休業式上午） */
 export const modeRulesOf = (data) => effectiveModeRules(data.settings.modeRules, calRulesOf(data.settings));
+/** 設定頁的數字欄位：正整數才收。清空曠課提示節數＝回預設；清空週數＝還沒指定 */
+export function numberSetting(key, text) {
+  const n = parseInt(text, 10);
+  if (Number.isFinite(n) && n > 0) return n;
+  return key === 'absentAlert' ? ABSENT_ALERT_THRESHOLD : null;
+}
 /** 目前計入的節次（畫面顯示用） */
 export const countedPeriodsOf = (settings) => customCountedPeriods(settings) ?? [...DEFAULT_COUNTED_PERIODS];
 
@@ -553,6 +559,8 @@ function buildInput(data, clsOrView) {
   if (counted) input.countedPeriods = counted;
   // 有學分的課的排除規則（課名關鍵字）：改過才帶
   if (s.creditRules) input.creditRules = s.creditRules;
+  // 曠課提示節數：改過才帶
+  if (absentAlertOf(s.absentAlert) !== ABSENT_ALERT_THRESHOLD) input.absentAlert = s.absentAlert;
   // 上下午分界（休業式下午沒有課）：改過才帶
   if (s.amLast !== DEFAULT_AM_LAST) input.amLast = s.amLast;
   // 預設值不帶，同上：沒改過正式算法的資料，報告指紋不變

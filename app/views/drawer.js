@@ -4,7 +4,7 @@ import { doubtMark } from './doubt.js';
 import { gapSentence } from '../../src/wording.js';
 import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText } from '../ui.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
-import { DEFAULT_NEAR } from '../../src/constants.js';
+import { DEFAULT_NEAR, absentAlertOf } from '../../src/constants.js';
 
 const nearOf = (result) => result.meta?.near ?? DEFAULT_NEAR;
 const frac = (f) => `${f.numerator}/${f.denominator}`;
@@ -64,7 +64,7 @@ export function drawerView(app, result, { variant, mode, seatName, actions }) {
   return html`<div class="drawer-back no-print" data-action="drawer-close"></div>
   <section class="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="dr-title">
     <div class="row"><h2 id="dr-title" tabindex="-1">${seatName(st.student)}</h2><button type="button" class="btn ghost sm" data-action="drawer-close" aria-label="關閉明細">✕</button></div>
-    <p class="small">事曠累計 <b>${st.leaveAbsentTotal} 節</b>（其中曠課 ${st.absentTotal} 節）${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
+    <p class="small">事曠累計 <b>${st.leaveAbsentTotal} 節</b>（其中曠課 ${st.absentTotal} 節）${st.absentAlert ? html` <span class="pill danger">曠課已達 ${absentAlertOf(app.data.settings.absentAlert)} 節</span>` : ''}${mode === officialOf(app.data) ? '' : `・參考試算（${modeLabel(mode)}）`}</p>
     ${listed.length ? html`<div class="dr-caps" role="group" aria-label="科目">${listed.map(cap)}</div>` : ''}
     <div class="dr-detail">${!sr ? html`<p>沒有任何缺課。</p>` : sr.hold?.length ? html`<h3>${sr.subject}</h3><p class="note danger">✕ 暫停判定：${sr.hold[0].message}</p>` : detail(one, st, sr, mode, variant, totalDoubts(app.data, app.data.classes.find((c) => c.id === (st.classId ?? app.data.currentClassId)) ?? {}, one).get(sr.subject))}</div>
     <div class="actions">${actions(st, sr)}</div>
