@@ -17,6 +17,11 @@ const WORD_FRONT_ROWS = 34;
 /** Excel 第一頁縮放到一頁時，列高總和（點）超過這個值（縮得比約 85% 還小）就把日期明細移到附頁 */
 const XLSX_FRONT_PT = 880;
 const LINE_UNITS = 62;   // 日期欄一行約可放的半形字數
+/** 本校附註最多幾個字（太長會擠到第二頁） */
+export const SCHOOL_NOTE_MAX = 100;
+export const cleanSchoolNote = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, SCHOOL_NOTE_MAX);
+/** 附註約佔第一頁兩列表格的高度 */
+const noteRows = (m) => (m.schoolNote ? 2 : 0);
 
 const CN_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 /** 1～99 的中文數字（十、十一、二十一）；其他回傳 null */
@@ -82,12 +87,12 @@ export function monthLines(items) {
 
 /** 日期明細要不要整段移到附頁（第一頁列不下時；全部日期都列出，不省略） */
 export function needsAppendix(m) {
-  return m.subjects.length + m.detail.reduce((n, d) => n + linesOf([d.dates]), 0) > WORD_FRONT_ROWS;
+  return m.subjects.length + m.detail.reduce((n, d) => n + linesOf([d.dates]), 0) > WORD_FRONT_ROWS - noteRows(m);
 }
 
 /**
  * @param {object} result computeClass 的結果
- * @param {{studentId, mode?, variant?, className?, termLabel?, homeroom?, through?, generatedAt?}} opts
+ * @param {{studentId, mode?, variant?, className?, termLabel?, homeroom?, through?, generatedAt?, schoolNote?}} opts
  *   skipHeld：有科目暫停判定時不停止，改把那些科目拿掉、列在 held（只給儀表板；下載的預警單一律停止輸出）
  */
 export function buildWarningSlip(result, opts) {
@@ -167,6 +172,8 @@ export function buildWarningSlip(result, opts) {
     : held.length ? `${subjects.length ? `其餘科目缺課都未達${nearText}；` : ''}${held.length} 科暫停判定，處理後才知道是否達到。`
       : subjects.length ? `貴子弟目前各科缺課都未達${nearText}，請留意出席。` : '目前沒有計入缺課的紀錄。';
 
+  const schoolNote = cleanSchoolNote(opts.schoolNote);
+
   // 有缺課列在表上的科目若有調課待處理，預警單上寫明（不擋下載）
   const moveNotices = [...new Map(mySubjects.flatMap((s) => s.notices ?? []).map((n) => [n.key, n])).values()];
 
@@ -177,6 +184,7 @@ export function buildWarningSlip(result, opts) {
     dataDates: opts.dataDates ?? '',
     mode, modeLabel: trial ? `${MODE_LABELS[mode]}（參考試算）` : MODE_LABELS[mode], trial,
     nearText, periodText,
+    ...(schoolNote ? { schoolNote } : {}),
     held: held.map((s) => { const r = s.modes[mode][variant]; return { subject: s.subject, counted: r.numerator, absent: r.absent, personal: r.personal, missing: r.missing, reasons: s.hold }; }),
     moveNotices,
     headline: trial ? `【參考試算，非正式判定】${headline}` : headline, subjects, detail: detail.map((d) => ({ ...d, dates: monthLines(d.items).map(([mm, t]) => `${mm} ${t}`).join('\n') })),
@@ -189,6 +197,7 @@ export function buildWarningSlip(result, opts) {
       ...(electives.length ? [`${electives.map((s) => `${s.subject}（${ELECTIVE_NAMES[s.elective]}）`).join('、')}：${ELECTIVE_NOTE}。`] : []),
       `${REGULATIONS[1].title}：${REGULATIONS[1].text}`,
       '學期成績未達及格基準時：依同辦法第10條，及格基準 50～60 分者達 40 分以上、40～49 分者達 30 分以上才予補考；第11條，可申請重修。',
+      ...(schoolNote ? [`本校附註：${schoolNote}`] : []),
     ],
   };
 }
@@ -235,7 +244,7 @@ const wordUnits = (twips, sz) => Math.max(8, Math.floor((twips - 160) / (sz * 10
  */
 export function warningDensity(m) {
   const rows = m.subjects.length + (needsAppendix(m) ? 0 : m.detail.reduce((n, d) => n + linesOf([d.dates]), 0));
-  if (rows > 20) return { rows, tight: true, sz: 13, line: 200, margin: 560, small: 16, gap: 1 };
+  if (rows > 20 - noteRows(m)) return { rows, tight: true, sz: 13, line: 200, margin: 560, small: 16, gap: 1 };
   return { rows, tight: false, margin: 560, small: 16, gap: 1 };
 }
 

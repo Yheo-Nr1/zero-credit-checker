@@ -12,6 +12,7 @@ import { applyRanges, moveItems } from '../src/uncertainty.js';
 import { overlayOf, rollAbsences, cellKey } from './roll.js';
 import { applyCalendarRules, calRulesOf, effectiveModeRules } from '../src/calendar-rules.js';
 import { emptyFixedSettings, gradeEndDate, syncFixed } from './fixed.js';
+import { DEFAULT_KEEP_BACKUPS, DAILY_BACKUP_DAYS } from './storage.js';
 
 // 2：三種節數算法定案（2026-12-11）。新增始業式、休業式扣除類別；「學分×週數」零星週算整週。
 // 3：Issue #9 全校每日正式課表（2026-12-11）。課表、調課、行事曆標記改存全校一份（data.school）；
@@ -51,6 +52,7 @@ export function emptyData() {
       autoSeat: true,
       schoolName: '',
       signers: '',
+      schoolSummarySign: false,     // 全校總表是否印簽核欄
       reportSections: null,        // 證據報告「自選」勾選的項目；null＝尚未自選
       noMoves: false,              // 使用者按了「本學期沒有調課」：調課單這一步算完成
       movesConfirmed: null,        // 「調課單都已匯入」的確認 { sig, at }；調課單或缺曠有新匯入就要再確認
@@ -60,6 +62,11 @@ export function emptyData() {
       countedPeriods: null,        // 第 15 項：計入節次範圍；null＝第 1～7 節
       creditRules: null,           // 有學分的課的排除規則 { keywords }；null＝預設（彈性、充實、自主學習、社團、自治、輔導、課後）；只看課名，不看時段
       attendanceCodes: {},         // 第 15 項：缺曠代碼對照（學校自訂代碼 → 既有假別）
+      semesterCredits: null,       // 分學期的應有學分 { '1-1'…'3-2' }；null＝預設（高一 31、高二高三 30）。只用來提醒學分對不上
+      deliveryMarkers: null,       // 授課標記字樣（陣列）；null＝預設「雙語」，空陣列＝都不拿掉
+      warningNote: '',             // 預警單「三、說明」最後的本校附註
+      backupKeep: DEFAULT_KEEP_BACKUPS,   // 資料夾模式保留最近幾份備份（只能比預設多）
+      backupDays: DAILY_BACKUP_DAYS,      // 更早的每天留一份，保留幾天（只能比預設多）
       defaultScope: 'school',      // 第 15 項：打開時看「全校」或「上次看的班」（'school' | 'last'）
       defaultPage: 'overview',     // 第 15 項：打開時先看「檢核結果」或「待處理」
       defaultSort: 'seat',         // 第 15 項：學生名單預設排序（seat 座號｜counted 計入 1/3｜near 接近 1/3）
@@ -564,6 +571,8 @@ function buildInput(data, clsOrView) {
   if (counted) input.countedPeriods = counted;
   // 有學分的課的排除規則（課名關鍵字）：改過才帶
   if (s.creditRules) input.creditRules = s.creditRules;
+  // 授課標記字樣：改過才帶
+  if (s.deliveryMarkers) input.deliveryMarkers = s.deliveryMarkers;
   // 曠課提示節數：改過才帶
   if (absentAlertOf(s.absentAlert) !== ABSENT_ALERT_THRESHOLD) input.absentAlert = s.absentAlert;
   // 上下午分界（休業式下午沒有課）：改過才帶

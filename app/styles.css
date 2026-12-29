@@ -1843,3 +1843,10 @@ table.t.tw-table :is(th, td):nth-child(2) { text-align: center; white-space: now
 .ov-class > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--sp-sm); flex-wrap: wrap; }
 .ov-class > summary::before { content: "▸"; color: var(--muted); }
 .ov-class[open] > summary::before { content: "▾"; }
+
+/* 設定每一頁的還原列與確認視窗（DESIGN.md §28） */
+.reset-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-sm) var(--sp-lg); padding: var(--sp-sm) var(--sp-sm) var(--sp-sm) var(--sp-lg); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
+.dialog.reset-dialog, .dialog.reset-dialog:has(table.t) { width: min(640px, 100%); }
+.reset-extra { display: flex; }
+.sem-credits { display: grid; grid-template-columns: repeat(3, max-content); align-items: center; gap: var(--sp-sm) var(--sp-md); }
+@media screen and (max-width: 719px) { .reset-bar .btn { width: 100%; justify-content: center; } }

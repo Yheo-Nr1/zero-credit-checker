@@ -1,6 +1,6 @@
 // 0 學分檢核小幫手：網頁介面入口（純前端，資料只存在使用者電腦）
 import { errorHelp } from './errorhelp.js';
-import { remindFor, DEFAULT_COUNTED_PERIODS } from '../src/constants.js';
+import { remindFor, DEFAULT_COUNTED_PERIODS, DELIVERY_MARKERS } from '../src/constants.js';
 import { importers, ENGINE_VERSION, DEFAULT_MODE_RULES, halfDayPeriods, normalizeLeaveType } from '../src/index.js';
 import { FolderStore, AutoSaver, supportsFolderAccess, pickFolder, rememberFolder, recallFolder, forgetFolder, downloadData, readDataFile, unwrap, unsavedCount, needsSwitchConfirm, termFileName, listTermFiles, migrateLegacyFile, DATA_FILE } from './storage.js';
 import { dataTermKey, termKey, parseTermKey, longName, carryOver, termPrompt, suggestTerm, isReadOnly, readOnlySafe, snoozeUntil } from './terms.js';
@@ -34,7 +34,8 @@ import { canStartInDownloads, pickFromDownloads } from './pickfile.js';
 import { expandArchives, isArchiveName } from '../src/import/archive.js';
 import { scanFolder, defaultFolderChoice, folderQueue, filesFromEntries } from './folderimport.js';
 import { pendKey, pendSource, ackPending, deletePending, restorePending, dismissMoveNotice } from './pending.js';
-import { settingsView, SECTION_KEYS } from './views/settings.js';
+import { settingsView, SETTINGS_TABS } from './views/settings.js';
+import { resetPlan, applyReset } from './settings-reset.js';
 import { classesView, parseRoster, fillSeats, skipExisting, rosterIssues } from './views/classes.js';
 import { importDialog, timetableSkipReason } from './views/importview.js';
 import { calendarView } from './views/calendar.js';
@@ -67,7 +68,8 @@ import { reportPickView, customSections, pickedSections, pickedSubjects } from '
 import { REPORT_SECTIONS } from '../src/report/index.js';
 import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip, renderTodoXlsx } from '../src/report/index.js';
 import { daySlots } from '../src/index.js';
-import { creditsInput, setCreditKeywords } from './credits.js';
+import { creditsInput, setCreditKeywords, setSemesterCredits, parseKeywords } from './credits.js';
+import { cleanSchoolNote } from '../src/report/warning.js';
 import { pickState, pickCountText } from './pickall.js';
 import { downloadDialog } from './views/downloaddlg.js';
 import { downloadPrefs, savePrefs, dialogRoster, overKeys, onlyStudent, subjectStats, planDownload, planSummary, buildDownload, zipNameOf, studentKey } from './download.js';
@@ -951,7 +953,7 @@ window.addEventListener('hashchange', () => {
   // 第 14 項：進出明細頁（學生頁、單科明細）時保留名單頁的搜尋字
   const detail = (n) => ['student', 'subject'].includes(n);
   const keepQuery = detail(r.name) || detail(lastRoute.split('/')[0]);
-  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.attWipe = false; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; app.ui.dl = null; app.ui.fxDate = null; app.ui.fxNew = null; app.ui.fxDel = ''; window.scrollTo(0, 0);
+  if (key !== lastRoute) { app.ui.confirmSource = ''; app.ui.armed = ''; app.ui.selAbs = ''; if (!keepQuery) app.ui.dashQuery = ''; app.ui.stepMenu = false; app.ui.calForm = null; app.ui.dedDel = ''; app.ui.stuAt = ''; app.ui.drawer = null; app.ui.attWipe = false; app.ui.peek = null; app.ui.moveAt = null; app.ui.gcal = null; app.ui.helpSide = ''; app.ui.dl = null; app.ui.fxDate = null; app.ui.fxNew = null; app.ui.fxDel = ''; app.ui.resetDlg = ''; window.scrollTo(0, 0);
     if (app.ui.creditFrom && parseRoute().name !== 'settings') { app.ui.cross = true; app.ui.range = app.ui.creditFrom.range; app.ui.creditFrom = null; render(); }
   }
   // 算法比較與重大變故事假切換只在學生頁、科目頁；離開就回到正式判定，不影響其他頁（設計稿第 9 項）
@@ -1173,7 +1175,7 @@ function slipFile(cls, studentId, kind, mode) {
     className: cls.name, termLabel: app.data.semester.label ?? '',
     homeroom: app.data.school?.classes?.[cls.classKey]?.homeroomTeacher ?? cls.homeroomTeacher ?? '',
     through: dates.at(-1) ?? '', generatedAt: todayIso(),
-    dataDates: dataDatesText(dataDates(app.data), formatShortDate),
+    dataDates: dataDatesText(dataDates(app.data), formatShortDate), schoolNote: app.data.settings.warningNote,
   });
   const bytes = kind === 'docx' ? renderWarningDocx(model) : renderWarningXlsx(model);
   const clean = fileNamePart;
@@ -1873,12 +1875,21 @@ root.addEventListener('click', async (e) => {
 
       // 設定
       case 'default-restore': change((data) => { data.settings[d.key] = structuredClone(emptyData().settings[d.key]); if (['calRules', 'amLast'].includes(d.key)) syncCalendar(data); }); toast('已還原預設'); break;
-      case 'section-reset': {
-        // 第 15 項：整區還原預設（按兩次確認）
-        if (!armed(`section-reset:${d.value}`)) break;
-        const keys = SECTION_KEYS[d.value] ?? [];
-        change((data) => { for (const k of keys) data.settings[k] = structuredClone(emptyData().settings[k]); syncCalendar(data); });
-        toast('這區已還原預設'); break;
+      // 本頁還原預設值（使用者 2026-12-30）：確認視窗 → 改 → 復原列
+      case 'reset-open': app.ui.resetDlg = d.value; app.ui.resetPick = []; render(); document.querySelector('[data-action="reset-cancel"]')?.focus(); break;
+      case 'reset-cancel': app.ui.resetDlg = ''; render(); break;
+      case 'reset-backdrop': if (e.target === t) { app.ui.resetDlg = ''; render(); } break;
+      case 'reset-confirm': {
+        const theme = app.theme;
+        const picked = [...(app.ui.resetPick ?? [])];
+        const count = resetPlan(app.data, d.value, theme).changes.length + picked.length;
+        app.ui.resetDlg = '';
+        if (!count) { render(); toast('沒有勾選要清掉的內容'); break; }
+        const undo = applyUndoable((data) => applyReset(data, d.value, picked), () => setTheme(theme));
+        undo.label = `已還原「${SETTINGS_TABS.find(([k]) => k === d.value)[1]}」頁 ${count} 項`;
+        undo.undoText = '復原';
+        if (d.value === 'remind') setTheme('system');
+        render(); break;
       }
       case 'attcode-add': {
         const code = document.getElementById('new-attcode')?.value.trim();
@@ -2210,6 +2221,7 @@ document.addEventListener('keydown', (e) => {
   else if (app.ui.rosterWipe) { app.ui.rosterWipe = false; render(); }
   else if (app.ui.verDlg) { app.ui.verDlg = null; render(); }
   else if (app.ui.openAsk) { app.ui.openAsk = null; render(); }
+  else if (app.ui.resetDlg) { app.ui.resetDlg = ''; render(); }
   else if (app.ui.dl) closeDl();
   else if (app.ui.folderAsk) closeFolderAsk();
   else if (app.ui.termWiz) { app.ui.termWiz = null; app.ui.termWizBase = null; render(); }
@@ -2693,6 +2705,13 @@ async function applyChange(t) {
         data.settings.countedPeriods = list.length && JSON.stringify(list) !== JSON.stringify([...DEFAULT_COUNTED_PERIODS]) ? list : null;
       }); break;
       case 'credit-kw': change((data) => { setCreditKeywords(data.settings, t.value); }); break;
+      case 'sem-credit': change((data) => { setSemesterCredits(data.settings, d.key, t.value); }); break;
+      case 'delivery-markers': change((data) => {
+        const list = parseKeywords(t.value);
+        data.settings.deliveryMarkers = list.join() === DELIVERY_MARKERS.join() ? null : list;
+      }); break;
+      case 'warning-note': change((data) => { data.settings.warningNote = cleanSchoolNote(t.value); }); break;
+      case 'reset-pick': { const rest = (app.ui.resetPick ?? []).filter((x) => x !== d.id); app.ui.resetPick = t.checked ? [...rest, d.id] : rest; break; }
       case 'set-num': change((data) => { data.settings[d.key] = numberSetting(d.key, t.value); }); break;
       case 'am-last': change((data) => { data.settings.amLast = Number(t.value); }); break;
       case 'near': { const [n, den] = t.value.split('/').map(Number); change((data) => { data.settings.near = { numerator: n, denominator: den }; }); toast(`「預警」改成 ${n}/${den}，「提醒」跟著調成 ${n}/${den + 1}`); break; }
