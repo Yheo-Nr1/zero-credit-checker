@@ -1,4 +1,4 @@
-// 外框（DESIGN.md §3、§4）：頂部第一列、流程導覽列、手機步驟選單、步驟頁首、空白狀態選擇卡、上一步／下一步列
+// 外框（DESIGN.md §3、§4）：頂部第一列、流程導覽列、手機步驟選單、步驟頁首、空白狀態選擇卡
 import { html, icon, raw, modeLabel, officialOf } from '../ui.js';
 import { STEPS, canGoNext } from '../flow.js';
 import { trackedStudents, trackedClasses, normGrade } from '../model.js';
@@ -15,33 +15,73 @@ const STATE_WORD = { info: '有資料', done: '已完成', attn: '待處理', to
 /** 目前步驟沒完成時摘要寫「進行中」（模擬頁 第一次準備.html）；完成加 ✓、待處理加 ! */
 const summaryOf = (s, current) => (s.key === current && s.state === 'todo' ? '進行中' : s.state === 'done' ? `✓ ${s.summary}` : s.state === 'attn' ? `! ${s.summary}` : s.summary);
 
-function stepLink(s, current, dates = {}) {
+/**
+ * 目前步驟的完成情形（原本頁首下方的狀態列，2026-12-30 併進導覽列）。
+ * kind：ok 已完成／warn 還差／info 有資料或還沒開始；pageWarn 是這頁自己知道的缺漏（可帶一顆處理按鈕）。
+ */
+export function stepStatus(flow, key, pageWarn = '') {
+  const s = flow?.steps.find((x) => x.key === key);
+  if (!s) return null;
+  if (pageWarn) {
+    const w = typeof pageWarn === 'string' ? { text: pageWarn } : pageWarn;
+    return { kind: 'warn', text: `! 還差${w.count ? ` ${w.count} 件` : ''}：${w.text}`, action: w.action ?? '' };
+  }
+  if (key === 'overview') return { kind: s.state === 'attn' || s.state === 'blocked' ? 'warn' : s.state === 'done' ? 'ok' : 'info', text: summaryOf(s, key) };
+  // 「有資料」不是完成：寫明缺什麼、目前用的是哪些資料，不能說「已完成」
+  if (s.state === 'info') return { kind: 'info', text: `● ${INFO_TITLE[key] ?? STATE_WORD.info}・${s.detail ?? s.summary}` };
+  if (complete(s)) return { kind: 'ok', text: `✓ 已完成・${DONE_WHEN[key]}` };
+  if (s.state === 'todo') return { kind: 'info', text: `● 還沒開始・${NOT_YET[key]?.[0] ?? s.summary}` };
+  return { kind: 'warn', text: `! 還差：${s.summary}` };
+}
+
+/** 導覽列右端的大按鈕：完成＝下一步；沒完成＝去處理（要先跳過就直接點下一張步驟卡） */
+function nextButton(flow, i, status) {
+  const cur = flow.steps[i];
+  const next = flow.steps[i + 1];
+  if (status?.action) return html`<span class="flow-next own">${status.action}</span>`;
+  if (!next) return '';
+  if (complete(cur) && status?.kind !== 'warn') return html`<a class="flow-next go" href="${next.route}" data-nav="root"><small>下一步・第 ${next.num} 步</small><b>${next.label} ›</b></a>`;
+  const href = fixRoute(cur);
+  const inner = html`<small>這一步還沒完成</small><b>${href === cur.route ? '查看清單 ↓' : '去處理 ›'}</b>`;
+  return href === cur.route ? html`<button type="button" class="flow-next fix" data-action="status-go">${inner}</button>` : html`<a class="flow-next fix" href="${href}" data-nav="root">${inner}</a>`;
+}
+
+function stepLink(s, current, dates = {}, status = null) {
   const cur = s.key === current;
   // 摘要已經寫了日期（例如「手動登記到 12/2」）就不重複；日期未知不寫，避免雜訊
   const when = dates[s.key] && !s.summary.includes(dates[s.key].replace(/^\D+/, '').split(' ')[0]) ? dates[s.key] : '';
-  // 六張卡同高：狀態（含資料日期）最多兩行，超過用刪節號；完整文字在 title 與 aria-label（使用者 2026-12-28）
-  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ' on' : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}${when ? `，${when}` : ''}" title="${s.label}：${summaryOf(s, current)}${when ? `（${when}）` : ''}">${numOf(s, current)}<b class="st-t">${s.label}</b><small class="st-sum">${summaryOf(s, current)}${when ? html`<br><span class="st-date">${when}</span>` : ''}</small></a>`;
+  const line = cur && status ? status.text : summaryOf(s, current);
+  const full = `${line}${when ? `（${when}）` : ''}`;
+  return html`<a href="${s.route}" data-nav="root" class="st${cur ? ` on ${status?.kind ?? ''}` : ''}" aria-current="${cur ? 'page' : 'false'}" aria-label="第 ${s.num} 步 ${s.label}：${STATE_WORD[s.state]}，${s.summary}${when ? `，${when}` : ''}" title="${s.label}：${full}">${numOf(s, current)}<b class="st-t">${s.label}</b><small class="st-sum">${line}${when ? html` <span class="st-date">${when}</span>` : ''}</small></a>`;
 }
 
-/** 桌機流程導覽列（DESIGN.md §4）：六步永遠全部顯示，分「一次準備」「每週例行」兩組 */
-/** dates：各步驟的資料更新日（「資料更新」併進步驟卡，使用者 2026-12-28 定案的設計稿） */
-export function flowNav(flow, current, dates = {}) {
-  const arrow = html`<span class="flow-arrow" aria-hidden="true">${icon('right', 16)}</span>`;
-  const group = (phase, label) => {
-    const steps = flow.steps.filter((s) => s.phase === phase);
-    return html`<div class="flow-group" role="group" aria-label="${label}">
-      <span class="lbl">${label}（第 ${steps[0].num}～${steps.at(-1).num} 步）</span>
-      <div class="flow-steps">${steps.map((s, i) => html`${i ? arrow : ''}${stepLink(s, current, dates)}`)}</div></div>`;
-  };
-  // 第 1～3 步和第 4～6 步之間一條淡分隔線，和步驟卡同高；兩組換成上下兩列時藏起來（使用者 2026-12-28）
-  return html`<nav class="flow" aria-label="工作流程">${group('prep', '一次準備')}<span class="flow-div" aria-hidden="true"></span>${group('weekly', '每週例行')}</nav>`;
+/**
+ * 桌機流程導覽列（DESIGN.md §4、§29）：上一步｜六步｜下一步，全在同一列。
+ * 目前步驟加寬並寫完成情形；取代原本頁首下方的狀態列和頁底的「上一步／下一步」列。
+ * dates：各步驟的資料更新日。
+ */
+export function flowNav(flow, current, dates = {}, pageWarn = '') {
+  const i = flow.steps.findIndex((s) => s.key === current);
+  const status = stepStatus(flow, current, pageWarn);
+  const prev = i > 0 ? flow.steps[i - 1] : null;
+  const group = (phase, label) => html`<div class="flow-group" role="group" aria-label="${label}">${flow.steps.filter((s) => s.phase === phase).map((s) => stepLink(s, current, dates, status))}</div>`;
+  return html`<nav class="flow" aria-label="工作流程">${i < 0 ? '' : prev
+    ? html`<a class="flow-prev" href="${prev.route}" data-nav="root" aria-label="上一步：${prev.label}" title="上一步：${prev.label}">${icon('left', 22)}</a>`
+    : html`<span class="flow-prev off" aria-hidden="true">${icon('left', 22)}</span>`}${group('prep', '一次準備')}<span class="flow-div" aria-hidden="true"></span>${group('weekly', '每週例行')}${i < 0 ? '' : nextButton(flow, i, status)}</nav>`;
 }
 
-/** 手機（< 720px）：第二列改成一顆按鈕，點開為底部步驟選單 */
-export function flowMobileButton(flow, current, open, here = false) {
-  const s = flow.steps.find((x) => x.key === current);
-  const right = flow.attention ? `! ${flow.attention} 項待處理` : !flow.prepDone ? `準備 ${flow.prepCount}／3` : '';
-  return html`<button class="btn sm flow-m" data-action="ui-toggle" data-key="stepMenu" aria-expanded="${!!open}" aria-haspopup="dialog">${here ? '工作流程' : s ? html`第 ${s.num} 步／6<span class="m-label">・${s.label}</span>` : '設定'}<span class="small">${right ? html`<span class="right">${right}</span> ` : ''}${open ? '▴' : '▾'}</span></button>`;
+/** 手機（< 720px）：上一步｜第 N 步（點開步驟選單）｜下一步，下面一條六段進度 */
+export function flowMobile(flow, current, open, pageWarn = '') {
+  const i = flow.steps.findIndex((s) => s.key === current);
+  const s = flow.steps[i];
+  const status = stepStatus(flow, current, pageWarn);
+  const prev = i > 0 ? flow.steps[i - 1] : null;
+  return html`<div class="flow-m">
+    <div class="flow-m-row">${prev ? html`<a class="flow-prev" href="${prev.route}" data-nav="root" aria-label="上一步：${prev.label}">${icon('left', 22)}</a>` : html`<span class="flow-prev off" aria-hidden="true">${icon('left', 22)}</span>`}
+      <button type="button" class="flow-m-now ${status?.kind ?? ''}" data-action="ui-toggle" data-key="stepMenu" aria-expanded="${!!open}" aria-haspopup="dialog"><b>${s ? `${s.num}／6 ${s.label}` : '工作流程'} ${open ? '▴' : '▾'}</b>${status ? html`<small>${status.text}</small>` : ''}</button>
+      ${s ? nextButton(flow, i, status) : ''}</div>
+    <div class="flow-m-bar" aria-hidden="true">${flow.steps.map((x) => html`<span class="${x.key === current ? 'now' : x.state}"></span>`)}</div>
+  </div>`;
 }
 
 /** 配色：淺色／深色／跟隨系統（DESIGN.md §2） */
@@ -50,7 +90,7 @@ export function themeSwitch(theme = 'system') {
   return html`<span class="seg theme-seg" role="group" aria-label="配色">${opt('light', '淺色', 'sun')}${opt('dark', '深色', 'moon')}${opt('system', '跟隨系統', 'monitor')}</span>`;
 }
 
-export function stepMenu(flow, current, scope = '', theme = 'system', folder = false, extra = '') {
+export function stepMenu(flow, current, scope = '', theme = 'system', extra = '') {
   const row = (s) => html`<a href="${s.route}" data-nav="root" class="sr" aria-current="${s.key === current ? 'page' : 'false'}" data-action="close-menu">${numOf(s, current)}<span><span class="${s.key === current ? 'strong' : ''}">${s.label}</span><span class="block small muted">${summaryOf(s, current)}</span></span></a>`;
   const weekly = flow.steps.filter((s) => s.phase === 'weekly');
   const prep = flow.steps.filter((s) => s.phase === 'prep');
@@ -62,7 +102,7 @@ export function stepMenu(flow, current, scope = '', theme = 'system', folder = f
     <div class="lbl">每週例行</div>${weekly.map(row)}
     ${extra}
     <div class="sheet-theme"><span class="small muted">配色</span>${themeSwitch(theme)}</div>
-    <div class="actions"><a class="btn" href="#/settings" data-nav="root" data-action="close-menu">設定</a><a class="btn" href="#/settings?backup=1" data-nav="root" data-action="close-menu">備份與還原</a>${folder ? html`<button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>` : ''}</div>
+    <div class="actions"><a class="btn" href="#/settings" data-nav="root" data-action="close-menu">設定</a><a class="btn" href="#/settings?backup=1" data-nav="root" data-action="close-menu">資料位置與備份</a></div>
   </section>`;
 }
 
@@ -105,29 +145,6 @@ export function stepHead(key, title, desc, actions = '', more = [], danger = '')
 
 /** 「這頁怎麼用」按鈕：右上角有字的按鈕，打開右側說明欄 */
 export const helpButton = (key) => (HELP[key] ? html`<button type="button" class="btn sm help-btn" data-action="help-open" data-v="${key}" aria-haspopup="dialog">${icon('help', 16)} 這頁怎麼用</button>` : '');
-
-/**
- * 狀態列（第二層）：取代「做到這樣就完成」。✓ 已完成＋完成條件；! 還差什麼＋處理按鈕；● 還沒開始＋該做的事。
- * flow 是 flowStatus 的結果；回傳空字串＝這頁不畫（檢核結果有自己的結論列）。
- */
-export function statusBar(flow, key, pageWarn = '') {
-  const s = flow?.steps.find((x) => x.key === key);
-  if (!s || key === 'overview') return '';
-  // 這頁還有要決定的事（例如考試怎麼扣）就不寫「已完成」，免得狀態列和頁面上的提醒互相矛盾
-  // pageWarn 可帶一顆按鈕（設計稿 P03：「! 還差 1 件　高一丙班名單是空的　［貼上高一丙班名單］」）
-  if (pageWarn) {
-    const w = typeof pageWarn === 'string' ? { text: pageWarn } : pageWarn;
-    return html`<div class="status-bar warn" role="status"><b>! 還差${w.count ? ` ${w.count} 件` : ''}</b><span>${w.text}</span>${w.action ?? ''}</div>`;
-  }
-  // 「有資料」不是完成：寫明缺什麼、目前用的是哪些資料，不能說「已完成」（設計稿 P07：● 還沒匯入缺曠檔）
-  if (s.state === 'info') return html`<div class="status-bar info" role="status"><b>● ${INFO_TITLE[key] ?? STATE_WORD.info}</b><span>${s.detail ?? s.summary}</span></div>`;
-  if (complete(s)) return html`<div class="status-bar ok" role="status"><b>✓ 已完成</b><span>${DONE_WHEN[key]}</span></div>`;
-  if (s.state === 'todo') return html`<div class="status-bar info" role="status"><b>● 還沒開始</b><span>${NOT_YET[key]?.[0] ?? s.summary}</span></div>`;
-  const href = fixRoute(s);
-  const here = href === s.route;
-  // 要處理的地方就是本頁：按「查看清單」捲到本頁那份清單（沒有就打開待處理清單）
-  return html`<div class="status-bar warn" role="status"><b>! 還差</b><span>${s.summary}</span>${here ? html`<button type="button" class="btn sm no-print" data-action="status-go">查看清單 ↓</button>` : html`<a class="btn sm" href="${href}" data-nav="root">去處理 ${icon('right', 16)}</a>`}</div>`;
-}
 
 /**
  * 第三層「這頁怎麼用」：每頁的完成條件與規則說明。只放說明，不放任何功能（功能都在頁面上）。
@@ -188,28 +205,6 @@ const TODO_NEED = { classes: '選要檢核的班級或學生', timetable: '匯�
 /** 「還差」要連到哪裡；沒有列的就是本頁上方 */
 // 調課單的問題清單就在調課單頁（2026-12-29 第五批第 2 項），不再跳到「待處理」
 const fixRoute = (s) => (s.state !== 'attn' ? s.route : s.summary === '學分合計不符' ? '#/settings' : s.key === 'leave' && s.summary.endsWith('件待處理') ? '#/todo' : s.route);
-
-/**
- * 第 1～5 步頁底固定一個主要按鈕（第三批回饋規則 25）：完成是「下一步：第 N 步 ○○」，沒完成是「還差：○○」並連到該處。
- * 第 6 步只在第一次準備期間留「上一步」。
- */
-export function prevNextBar(flow, current) {
-  const i = flow.steps.findIndex((s) => s.key === current);
-  if (i < 0) return '';
-  const prev = flow.steps[i - 1];
-  const next = flow.steps[i + 1];
-  if (!next && !flow.guide) return '';
-  const cur = flow.steps[i];
-  const complete = cur.state === 'done' || cur.state === 'info';
-  const need = cur.state === 'todo' ? (cur.summary.endsWith('名單是空的') ? cur.summary : TODO_NEED[cur.key]) : cur.key === 'moves' && cur.summary.endsWith('件待處理') ? cur.summary.replace('件', '件調課') : cur.summary;
-  const href = next ? fixRoute(cur) : '';
-  const nextText = next ? `下一步：第 ${next.num} 步 ${next.label}` : '';
-  return html`<footer class="stepbar no-print">
-    ${prev ? html`<a href="${prev.route}" data-nav="root" class="btn ghost">${icon('left', 18)} 上一步：${prev.label}</a>` : html`<span></span>`}
-    <span class="actions">${!next ? '' : complete ? html`<a href="${next.route}" data-nav="root" class="btn primary">${nextText} ${icon('right', 18)}</a>`
-      : html`${canGoNext(cur) ? html`<a href="${next.route}" data-nav="root" class="btn ghost stepbar-skip">先到${nextText.slice(4)}</a>` : ''}<a href="${href}" data-nav="root" class="btn primary" ${href === cur.route ? raw('data-action="page-top"') : ''}>還差：${need} ${icon('right', 18)}</a>`}</span>
-  </footer>`;
-}
 
 /** 每一步要做到什麼（免學習方案第 2 點） */
 const DONE_WHEN = {

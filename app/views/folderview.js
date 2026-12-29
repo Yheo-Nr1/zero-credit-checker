@@ -1,8 +1,8 @@
-// 資料位置浮層與換資料夾對話框（Issue #146；DESIGN.md §5〈資料夾設定〉、mockups/資料夾設定.html）
+// 資料位置卡與換資料夾對話框（Issue #146；DESIGN.md §5〈資料夾設定〉、mockups/資料夾設定.html）
 import { html, icon, fmtDate, todayIso } from '../ui.js';
 import { localDate } from '../dashboard.js';
 import { dataSummary } from '../folder.js';
-import { fileButton, choiceCards } from './shell.js';
+import { choiceCards } from './shell.js';
 
 /** 「今天 09:05」「3/13 09:05」；沒有時間顯示 — */
 export function savedText(savedAt, today = todayIso()) {
@@ -16,17 +16,23 @@ export function savedText(savedAt, today = todayIso()) {
 
 const throughText = (iso) => (iso ? fmtDate(iso, false) : '—');
 
-export function folderPopover(app, savedAt) {
+/** 「上次儲存」：這次開頁後存過就用那個時間，剛載入就用資料檔裡記的時間 */
+function lastSavedAt(app) {
+  if (app.save?.savedAt) return new Date(app.save.savedAt).toISOString();
+  try { return app.store?.lastText ? JSON.parse(app.store.lastText).savedAt ?? '' : ''; } catch { return ''; }
+}
+
+/** 設定 → 資料與備份最上面的「資料位置」卡（2026-12-30 從頁首浮層移過來） */
+export function dataPlaceCard(app) {
+  if (app.mode !== 'folder') return '';
   const s = dataSummary(app.data);
-  return html`<div class="scope-pop folder-pop" role="dialog" aria-labelledby="folder-pop-title">
-    <div class="small muted" id="folder-pop-title" tabindex="-1">資料位置</div>
-    <div class="strong">資料夾「${app.store?.name ?? ''}」</div>
-    <p class="small">上次儲存 ${savedText(savedAt)}・${s.classes} 班、${s.students} 位學生・${s.through ? `缺曠到 ${throughText(s.through)}` : '還沒有缺曠紀錄'}</p>
-    <button class="btn" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button>
-    ${fileButton('backup', '從備份檔載入…', '.json,application/json')}
-    <button class="btn" data-action="export-backup">${icon('download', 18)} 匯出備份</button>
-    <p class="small muted">瀏覽器只讓網頁看到資料夾名稱，看不到完整路徑。</p>
-  </div>`;
+  return html`<section class="card data-place" id="data-place">
+    <div class="card-head"><h2>資料位置</h2></div>
+    <div class="data-place-row"><div><div class="strong">資料夾「${app.store?.name ?? ''}」</div>
+      <p class="small muted">上次儲存 ${savedText(lastSavedAt(app))}・${s.classes} 班、${s.students} 位學生・${s.through ? `缺曠到 ${throughText(s.through)}` : '還沒有缺曠紀錄'}</p></div>
+      <button type="button" class="btn primary" data-action="folder-change">${icon('folder', 18)} 更換資料夾…</button></div>
+    <p class="small muted">瀏覽器只讓網頁看到資料夾名稱，看不到完整路徑。匯出與從備份還原在下面。</p>
+  </section>`;
 }
 
 const dialog = (title, body, foot) => html`<div class="dialog-back" data-action="folder-backdrop">

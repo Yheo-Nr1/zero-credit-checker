@@ -12,6 +12,7 @@ import { classPicker } from './scope.js';
 import { ROSTER_FILES } from './classes.js';
 import { stepHead, fileButton, themeSwitch } from './shell.js';
 import { wipeCards } from './wipe.js';
+import { dataPlaceCard } from './folderview.js';
 import { attFileButton } from './attendance.js';
 import { REPORT_SECTIONS } from '../../src/report/model.js';
 import { pinnedCount } from './deductions.js';
@@ -316,7 +317,7 @@ export function settingsView(app, cls, result, scoped = {}) {
   const n = changedCount(s, tab);
   const armedKey = `section-reset:${tab}`;
   const body = tab === 'rules' ? html`${officialCard(app)}${calRulesCard(app)}${fixedSettingsCard(app)}${fixedNewDialog(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}`
-    : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${unlockCard({ ...(app.termInfo ?? {}), armed: app.ui.armed === 'term-unlock' ? 1 : app.ui.armed === 'term-unlock-2' ? 2 : 0 })}${backupTab(app)}${wipeCards(app, {
+    : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${unlockCard({ ...(app.termInfo ?? {}), armed: app.ui.armed === 'term-unlock' ? 1 : app.ui.armed === 'term-unlock-2' ? 2 : 0 })}${dataPlaceCard(app)}${backupTab(app)}${wipeCards(app, {
       calendar: fileButton('ics', '重新匯入行事曆…', '.ics,text/calendar'),
       moves: fileButton('mv', '匯入調課單…', '.docx'),
       timetable: fileButton('tt', '匯入課表…', '.docx'),
