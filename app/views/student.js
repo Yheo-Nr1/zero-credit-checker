@@ -20,7 +20,7 @@ import { backTo } from '../backto.js';
 import { modeTag } from './shell.js';
 import { locBar } from '../trail.js';
 
-export const STATUS = { counted: '', not_counted_type: '不計入（假別）', activity_skipped: '活動上的曠課，已設為不計', no_class: '該節沒課', non_counted_period: '不計入的節次', non_credit: '無學分科目', duplicate: '重複登記', outside_semester: '學期外', after_term: '學期已結束', not_enrolled: '轉入前／休學期間', superseded: '缺曠檔沒有這筆，未計入', unknown_type: '假別無法辨識', invalid: '資料有誤' };
+export const STATUS = { counted: '', not_counted_type: '不計入（假別）', activity_skipped: '活動上的曠課，已設為不計', no_class: '該節沒課', non_counted_period: '不計入的節次', moved_non_counted: '不計節次調入，不算授課也不算缺課', non_credit: '無學分科目', duplicate: '重複登記', outside_semester: '學期外', after_term: '學期已結束', not_enrolled: '轉入前／休學期間', superseded: '缺曠檔沒有這筆，未計入', unknown_type: '假別無法辨識', invalid: '資料有誤' };
 
 /** 缺課達預警門檻（預設 1/4）的科目（依選定的節數算法） */
 export function warnedSubjects(st, mode, variant) {
@@ -245,7 +245,8 @@ function countedCell(app, a) {
     if (a.counted?.[officialOf(app.data)]) return html`<span class="pill warn">計入 1/3</span>`;
     return a.counted && Object.values(a.counted).some(Boolean) ? html`<span class="pill info">不計入</span><div class="muted">只在參考算法計入</div>` : html`<span class="pill info">不計入</span><div class="muted">當節停課</div>`;
   }
-  const why = STATUS[a.status] ?? a.status;
+  // 不計節次調入的課寫出原訂哪一節，看得出為什麼不計
+  const why = a.movedFrom ? `${STATUS[a.status]}（原訂 ${fmtDate(a.movedFrom.date, false)} 第${a.movedFrom.period}節）` : STATUS[a.status] ?? a.status;
   return html`<span class="pill info">不計入</span>${why ? html`<div class="muted">${String(why).replace(/^不計入（(.+)）$/, '$1')}</div>` : ''}`;
 }
 

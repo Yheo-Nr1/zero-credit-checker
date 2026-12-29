@@ -193,6 +193,7 @@ export function rowEffect(row, { result, mode, covered } = {}) {
   const counted = result?.meta?.countedPeriods ?? DEFAULT_COUNTED_PERIODS;
   if (!counted.map(Number).includes(Number(row.period))) return { text: `第 ${row.period} 節不列入計算`, warn: true };
   if (!row.subject) return { text: '沒有課，請確認日期', warn: true };
+  if (result?.movedFromUncounted?.has(`${row.date}#${Number(row.period)}`)) return { text: '不計節次調入的課，不算授課也不算缺課', warn: true };
   const subject = result?.subjects?.find((x) => x.subject === row.subject);
   if (!subject) return { text: '不計學分的課，不計入 1/3', warn: false };
   if (!COUNTED_LEAVE_TYPES.includes(row.type)) return { text: `${LEAVE_TYPES[row.type]}不計入缺課`, warn: false };

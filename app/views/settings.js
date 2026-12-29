@@ -2,6 +2,8 @@
 import { unlockCard } from './termview.js';
 import { remindFor, absentAlertOf } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
+import { deductedLabels } from '../../src/constants.js';
+import { denominatorFormula, MOVED_IN_NOTE } from '../../src/wording.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
 import { allMarkTypes, emptyData, countedPeriodsOf, modeRulesOf } from '../model.js';
 import { CAL_RULES, FIXED_CAL_PRINCIPLES, calRulesOf } from '../../src/calendar-rules.js';
@@ -50,7 +52,8 @@ function rulesTab(app) {
   const cal = calRulesOf(s);
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${changed(s, 'modeRules')}</h2></div>
-    <p class="small">應出席節數 ＝ 學分 × ${weeksText} − 調到不計節次（第 8、9、0 節等） ＋ 不計節次調入 − 勾選類別的不上課節數。休業式上午照常上課，只有下午第 5～7 節固定不列入。</p>
+    <p class="small">「${modeLabel('broad')}」應出席節數 ＝ ${denominatorFormula(deductedLabels(modeRulesOf(app.data), types, 'broad'))}。</p>
+    <p class="small muted">週數＝${weeksText}。休業式上午照常上課，只有下午第 5～7 節固定不列入。調到第 8 節等不計節次的課扣掉；${MOVED_IN_NOTE}。</p>
     <div class="toolbar">${cols.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
     <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${cols.map((m) => html`<th>${modeLabel(m)}${mark(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
@@ -106,6 +109,7 @@ function officialCard(app) {
       <div class="mode-pick" role="radiogroup" aria-label="正式判定依哪一種算法">${ruleSummary(rules, types).map((x, i) => html`<label class="mode-opt${x.key === official ? ' on' : ''}">
         <span class="mode-opt-head"><input type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${x.key}" ${x.key === official ? 'checked' : ''}><b>${x.mode}</b>${x.key === official ? html`<span class="pill ok">目前正式</span>` : ''}</span>
         <span class="small muted">${SPAN[i]}</span>
+        <span class="small">應出席節數 ＝ ${denominatorFormula(deductedLabels(rules, types, x.key))}</span>
         <span class="mode-opt-list small">${Object.entries(types).map(([k, l]) => (rules[x.key].includes(k) ? html`<span>✓ ${l}</span>` : html`<span class="muted">— ${l}</span>`))}</span>
         <span class="sr-only">${x.text}</span>
       </label>`)}</div>

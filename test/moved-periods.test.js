@@ -1,5 +1,5 @@
-// 使用者 2026-12-29 裁示：正課調到不計節次（第 8、9、0 節與沒勾的節次），分母要扣掉，兩種算法都套用；
-// 反方向（不計節次的課調進第 1～7 節）加回。分母照第 1～7 節實際節數。全部虛構資料。
+// 使用者 2026-12-29／30 裁示：分子分母用同一個標準。原訂或調課後任一邊是不計節次（第 8、9、0 節、沒勾的節次、休業式下午），
+// 那一堂不算授課、也不算缺席，兩種算法都套用。全部虛構資料。
 //
 // 學期 2026-09-07（一）～10-30（五）共 8 週。數學每週 3 節（週一第1、2節、週三第3節）＝24 節。
 import { test } from 'node:test';
@@ -8,6 +8,9 @@ import { computeClass, weeklyBreakdown } from '../src/index.js';
 import { crossCheck } from '../src/crosscheck.js';
 import { buildSubjectReport } from '../src/report/model.js';
 import { splitByMonth } from '../app/views/subject.js';
+import { rowEffect } from '../app/leavepaste.js';
+import { attachOtherRecords } from '../app/attendance.js';
+import { buildWarningSlip } from '../src/report/warning.js';
 import { baseInput, baseCells, subjectOf, studentSubject } from './fixtures.js';
 
 const MON = '2026-09-14';
@@ -77,14 +80,104 @@ test('第 1～7 節之間對調：分母不變', () => {
   assert.deepEqual(movedOf(r), [0, 0]);
 });
 
-test('反方向：不計節次的課調進第 1～7 節，分母加 1，缺課進分子', () => {
-  const r = run({
-    moves: [move('m1', [MON, 'after1'], [WED, 4])],
-    absences: [{ id: 'a1', studentId: 's1', date: WED, period: 4, type: '事假' }],
+// 數學的課後輔導（週一 after1）調到週三第 4 節
+const intoFour = () => move('m1', [MON, 'after1'], [WED, 4]);
+const absentAt = (date, period, type = '曠課', id = 'a1') => ({ id, studentId: 's1', date, period, type });
+const rec = (r, id = 'a1') => r.students[0].absences.find((a) => a.id === id);
+
+for (const totalBasis of ['credits', 'slots']) {
+  test(`不計節次的課調進第 1～7 節：分母不加、缺課不進分子（${totalBasis === 'slots' ? '逐節計數' : '學分×週數'}）`, () => {
+    const plain = run({ totalBasis });
+    const r = run({ totalBasis, moves: [intoFour()], absences: [absentAt(WED, 4)] });
+    assert.deepEqual(math(r).totals, math(plain).totals);
+    assert.deepEqual(movedOf(r), [0, 1]);
+    for (const mode of ['broad', 'loose']) assert.equal(studentSubject(r, '數學').modes[mode].noExclusion.numerator, 0);
+    assert.equal(rec(r).status, 'moved_non_counted');
+    assert.deepEqual(rec(r).movedFrom, { date: MON, period: 'after1' });
+    // 不算缺席：曠課累計、事曠累計也不算
+    assert.equal(r.students[0].absentTotal, 0);
+    assert.equal(r.students[0].leaveAbsentTotal, 0);
+    assert.ok(!math(r).sessions.some((x) => x.date === WED && x.period === '4'));
   });
-  assert.deepEqual(math(r).totals, { loose: 25, broad: 25 });
-  assert.deepEqual(movedOf(r), [0, 1]);
-  assert.equal(studentSubject(r, '數學').modes.broad.noExclusion.numerator, 1);
+}
+
+test('原訂第 8 節的課調進第 3 節：一樣不算；中間多調一次也不算', () => {
+  const cells = baseCells();
+  cells[2][8] = { subject: '數學', teacher: '張老師' };
+  const versions = [{ id: 'v1', startDate: '2026-09-07', endDate: '2026-10-30', cells }];
+  const r = run({
+    timetableVersions: versions, subjectSettings: { 數學: { credits: 3 } },
+    moves: [{ ...move('m1', ['2026-09-15', 8], [WED, 2]), issuedDate: '2026-09-08' }, { ...move('m2', [WED, 2], [WED, 5]), issuedDate: '2026-09-11' }],
+    absences: [absentAt(WED, 5)],
+  });
+  assert.equal(math(r).totals.loose, 24);
+  assert.equal(rec(r).status, 'moved_non_counted');
+  assert.deepEqual(rec(r).movedFrom, { date: '2026-09-15', period: '8' });
+});
+
+test('第 3 節和第 8 節對調：兩堂都不算', () => {
+  const cells = baseCells();
+  cells[2][8] = { subject: '英文', teacher: '陳老師' };
+  const versions = [{ id: 'v1', startDate: '2026-09-07', endDate: '2026-10-30', cells }];
+  const TUE = '2026-09-15';
+  const o = { timetableVersions: versions, subjectSettings: { 數學: { credits: 3 }, 英文: { credits: 2 } } };
+  const plain = run(o);
+  const r = run({
+    ...o, moves: [move('m1', [WED, 3], [TUE, 8]), move('m2', [TUE, 8], [WED, 3])],
+    absences: [absentAt(WED, 3), absentAt(TUE, 8, '曠課', 'a2')],
+  });
+  assert.equal(math(r).totals.loose, math(plain).totals.loose - 1);
+  assert.equal(math(r).totals.broad, math(plain).totals.broad - 1);
+  assert.deepEqual(subjectOf(r, '英文').totals, subjectOf(plain, '英文').totals);
+  for (const name of ['數學', '英文']) assert.equal(studentSubject(r, name).modes.loose.noExclusion.numerator, 0);
+  assert.equal(rec(r, 'a1').status, 'moved_non_counted');
+  assert.equal(rec(r, 'a2').status, 'non_counted_period');
+});
+
+test('無學分的課從不計節次調進來：第26條的修習節數也不算', () => {
+  const cells = baseCells();
+  cells[2][8] = { subject: '自主學習', teacher: '導師甲' };
+  const versions = [{ id: 'v1', startDate: '2026-09-07', endDate: '2026-10-30', cells }];
+  const o = { timetableVersions: versions };
+  const plain = run(o);
+  const r = run({ ...o, moves: [move('m1', ['2026-09-15', 8], [WED, 5])] });
+  assert.equal(r.enrolled.total, plain.enrolled.total);
+  assert.ok(!r.enrolled.slots.has(`${WED}#5`));
+});
+
+test('轉入學生：有調進來的不計節次課，扣除量不受影響', () => {
+  const students = [{ id: 's1', studentNo: 'T0001', seat: 1, name: '測試生甲', enrolledFrom: '2026-09-21' }];
+  const r = run({ students, moves: [intoFour()] });
+  assert.equal(studentSubject(r, '數學').totals.loose, 18);
+});
+
+test('逐週表、報表、登記畫面：看得出為什麼不計', () => {
+  const i = input({ moves: [intoFour()], absences: [absentAt(WED, 4)] });
+  const r = computeClass(i);
+  const w2 = weeklyBreakdown(r, 's1', '數學', 'broad').rows.find((x) => x.week === 2);
+  assert.deepEqual([w2.allotted, w2.sessions, w2.counted], [3, 3, 0]);
+  assert.deepEqual(w2.absences.map((a) => [a.id, a.countsTowardThird]), [['a1', false]]);
+  const model = buildSubjectReport(r, { studentId: 's1', subject: '數學', input: i });
+  assert.ok(model.checksOk, JSON.stringify(model.checks));
+  assert.equal(model.absences[0].week, 2);
+  assert.match(model.absences[0].explainText, /不算授課、也不算缺課.*9\/14.*after1/);
+  assert.doesNotMatch(model.totalsDetail[0].formula, /調入/);
+  assert.match(model.movedNotes.join(), /不計節次調入.*不算/);
+  const effect = rowEffect({ date: WED, period: 4, subject: '數學', type: 'absent' }, { result: r, mode: 'broad' });
+  assert.match(effect.text, /不計節次調入/);
+  assert.equal(effect.warn, true);
+});
+
+test('預警單與其他假別紀錄：分母、缺課節數和明細一致', () => {
+  // 一節照常的缺課（週一第1節）＋一節調入的缺課：預警單只算前一節
+  const r = computeClass(input({ moves: [intoFour()], absences: [absentAt(MON, 1), absentAt(WED, 4, '曠課', 'a2')] }));
+  const slip = buildWarningSlip(r, { studentId: 's1' });
+  const row = slip.subjects.find((x) => x.subject === '數學');
+  assert.deepEqual([row.total, row.counted, row.left], [24, 1, 7]);
+  // 病假等不送進計算的紀錄，一樣寫出是不計節次調入
+  const other = computeClass(input({ moves: [intoFour()] }));
+  attachOtherRecords({ others: [{ id: 'o1', studentId: 's1', date: WED, period: 4, type: 'sick', typeLabel: '病假' }] }, other);
+  assert.equal(other.students[0].otherRecords[0].status, 'moved_non_counted');
 });
 
 test('無學分科目不受影響', () => {
@@ -132,7 +225,7 @@ test('轉入學生：整週不在校的那一週有調出，扣除量不重複',
   assert.equal(studentSubject(r, '數學').totals.broad, 18);
 });
 
-test('逐週表與報表：合計等於應出席節數，算式寫得出調課增減', () => {
+test('逐週表與報表：合計等於應出席節數，算式只寫調出', () => {
   const i = input({
     moves: [move('m1', [MON, 1], [WED, 8]), move('m2', ['2026-09-21', 'after1'], ['2026-09-23', 4])],
   });
@@ -140,15 +233,14 @@ test('逐週表與報表：合計等於應出席節數，算式寫得出調課�
   const bd = weeklyBreakdown(r, 's1', '數學', 'broad');
   assert.equal(bd.totalSessions, studentSubject(r, '數學').totals.broad);
   const w2 = bd.rows.find((x) => x.week === 2);
-  assert.deepEqual([w2.allotted, w2.movedOut, w2.movedIn, w2.sessions], [3, 1, 0, 2]);
+  assert.deepEqual([w2.allotted, w2.movedOut, w2.sessions], [3, 1, 2]);
   const w3 = bd.rows.find((x) => x.week === 3);
-  assert.deepEqual([w3.allotted, w3.movedOut, w3.movedIn, w3.sessions], [3, 0, 1, 4]);
+  assert.deepEqual([w3.allotted, w3.movedOut, w3.sessions], [3, 0, 3]);
   const model = buildSubjectReport(r, { studentId: 's1', subject: '數學', input: i });
   assert.ok(model.checksOk, JSON.stringify(model.checks));
   const t = model.totalsDetail[0];
-  assert.equal(t.base, 24);
-  assert.deepEqual([t.movedOut, t.movedIn, t.total], [1, 1, 24]);
-  assert.match(t.formula, /24.*調到不計節次 1.*不計節次調入 1.*＝ 24/);
+  assert.deepEqual([t.base, t.movedOut, t.total], [24, 1, 23]);
+  assert.match(t.formula, /24 − 調到不計節次 1.*＝ 23/);
 });
 
 test('照逐節計數（學分無法確定）：本來就照實數，不再加減', () => {

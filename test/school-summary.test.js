@@ -64,7 +64,7 @@ test('名單：一人一列歸在最嚴重的一級；超過與還差的寫法�
 
 test('資料狀態、班級分布與資料完整度', () => {
   const formula = table(buildSchoolSummary([klass('高一甲班', [])], OPTS), 'basis').rows.map(rowText).find((r) => r[0] === '應出席節數');
-  assert.match(formula[1], /學分×週數 − 調到不計節次 ＋ 不計節次調入 − 假日/);
+  assert.match(formula[1], /學分 × 週數 − 假日 − 休業式下午 − 調到不計節次 ＋ 週末補課/);
   const m = buildSchoolSummary(PARTS, OPTS);
   const box = m.blocks.find((b) => b.k === 'box');
   assert.match(box.head, /有 3 班要先看資料狀態/);

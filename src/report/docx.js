@@ -123,7 +123,7 @@ export function renderDocx(model) {
     body.push(heading('週次對照表', num()));
     const byCredits = model.basis === 'credits';
     body.push(note(byCredits
-      ? `每週上課節數＝該週表定節數（${h.credits} 學分＝每週 ${h.credits} 節；${model.weekRule === 'partialActual' ? '開學週、休業式週等零星週依原始課表' : '開學週、休業式週等零星週也算整週'}）－該週調到不計節次的節數＋該週不計節次調入的節數－該週被扣除的節數＋該週週末補課節數（只加在有扣除項目的算法）。缺課只計曠課、事假、缺；其他假別列出但不計入。`
+      ? `每週上課節數＝該週表定節數（${h.credits} 學分＝每週 ${h.credits} 節；${model.weekRule === 'partialActual' ? '開學週、休業式週等零星週依原始課表' : '開學週、休業式週等零星週也算整週'}）－該週調到不計節次的節數－該週被扣除的節數${model.totalsDetail[0]?.rule.length ? `（${model.totalsDetail[0].rule.join('、')}）` : '（沒有勾選不上課的類別）'}＋該週週末補課節數（只加在有扣除項目的算法）。缺課只計曠課、事假、缺；其他假別列出但不計入。`
       : '每週上課節數＝該週實際課表（含調課）屬於該模式的節數。缺課只計曠課、事假、缺；其他假別列出但不計入。'));
     const mw = 1500;
     const widths = byCredits ? [700, 0, 900, mw, mw, mw] : [700, 0, mw, mw, mw];
@@ -179,12 +179,12 @@ export function renderDocx(model) {
     body.push(heading('全學期應出席節數明細', num()));
     body.push(para([{ text: '計算基準：', b: true }, model.basisText]));
     if (model.creditFormula) body.push(para([{ text: '基準節數：', b: true }, `${model.creditFormula} 節（${model.weekRuleText}）`]));
-    // 有調到不計節次／不計節次調入時多一欄，「基準＋調課增減−不上課＋補課」才對得到應出席節數
-    const moved = model.totalsDetail.some((t) => t.movedOut || t.movedIn);
+    // 有調到不計節次時多一欄，「基準＋調課增減−不上課＋補課」才對得到應出席節數
+    const moved = model.totalsDetail.some((t) => t.movedOut);
     const trows = [[th('算法'), th('不上課的類別'), th('基準'), ...(moved ? [th('調課增減')] : []), th('不上課'), th('應出席節數'), th('不上課明細')]];
     for (const t of model.totalsDetail) {
       trows.push([td(t.modeLabel, { b: true, fill: C.head, align: 'center' }), td(t.rule.join('、') || '每節都照常上課'), tc(t.base),
-        ...(moved ? [tc([t.movedOut ? `−${t.movedOut}` : '', t.movedIn ? `＋${t.movedIn}` : ''].filter(Boolean).join(' ') || '0')] : []),
+        ...(moved ? [tc(t.movedOut ? `−${t.movedOut}` : '0')] : []),
         tc(t.deducted ? `−${t.deducted}` : '0'), tc(t.total, { b: true }),
         td([...t.byType.map((b) => `${b.label} ${b.count}`), ...(t.added ? [`加回週末補課 ${t.added}`] : []), ...(t.removed ? [`不在校期間 ${t.removed}`] : [])].join('、') || '—')]);
     }
