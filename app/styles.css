@@ -1206,7 +1206,10 @@ a.chip { display: inline-flex; align-items: center; justify-content: center; }
 .ov-verdict h2 { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-lg); }
 .ov-verdict p { margin: 0; }
 .ov-verdict .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); }
-.ov-unknown { font-weight: 700; }
+.ov-lack .fix-link { display: block; width: fit-content; }
+.ov-lacks { display: flex; flex-direction: column; gap: var(--sp-sm); }
+.ov-lacks p { margin: 0; }
+.lack-item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-xs); padding: var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ov-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-sm); }
 .ov-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ov-tile span { font-size: var(--fs-sm); font-weight: 700; }
@@ -1422,6 +1425,7 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .rule { border: 0; border-top: 1px solid var(--line); width: 100%; }
 .key { padding: 0 var(--sp-1h); } .key-holiday { background: var(--holiday-soft); } .key-exam { background: var(--exam-soft); color: var(--exam-text); } .key-event { background: var(--event-soft); color: var(--event-text); }
 .pill-lg { font-size: var(--fs-md); line-height: var(--lh-base); padding: var(--sp-1h) var(--sp-3h); }
+.ov-verdict .pill-lg { font-weight: 700; }
 .unit { font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 400; }
 .btn-icon { justify-content: center; min-width: 44px; min-height: 44px; }
 
@@ -1440,10 +1444,8 @@ table.t.moves-t td .actions { gap: var(--sp-1h); }
 .leave-t td.td-counted { font-weight: 700; }
 .leave-t .actions { flex-wrap: nowrap; }
 /* 調課：待確認卡（依單據分組，真正有問題的在前） */
-.pending-card { }
-.pend-sheet { margin-top: var(--sp-2h); }
-.pend-sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1h) var(--sp-md); margin-bottom: var(--sp-1h); }
-.pend-sheet-head .actions { margin-left: auto; }
+.pending-card > summary { cursor: pointer; }
+.pending-card > .pend-items { margin-top: var(--sp-sm); }
 .pend-t td { vertical-align: top; }
 .pend-linked > td { color: var(--muted); }
 .diff-mark { background: var(--warn-soft); color: var(--warn-text); border-radius: var(--radius-xs); padding: 0 var(--sp-xs); font-weight: 700; box-shadow: inset 0 -2px 0 var(--warn); }
@@ -1510,8 +1512,6 @@ td.cal-all { text-align: start; }
 .cal-chip:hover, .cal-chip:focus-visible { border-color: var(--select); }
 
 /* 第 7 項：待確認調課的當天小課表、換版比對、問題類型篩選 */
-.kind-filter { margin: var(--sp-xs) 0 var(--sp-sm); }
-.pend-t tr.kind-dim { opacity: .5; }
 .pend-t .sub-row > td { background: var(--surface-sunk); }
 .day-pair { display: flex; flex-wrap: wrap; gap: var(--sp-md); }
 .day-t caption { text-align: left; font-weight: 700; padding: var(--sp-xs) 0; }
@@ -1607,6 +1607,19 @@ div.manage h3 { margin: 0; color: var(--muted); }
 .pend-item .actions { align-items: center; }
 .pend-item .spacer { flex: 1; }
 .pend-sub { margin-top: var(--sp-sm); padding-top: var(--sp-sm); border-top: 1px solid var(--line); }
+/* 第五批（2026-12-29）：膠囊篩選與調課單問題清單、缺資料卡共用 */
+.caps { display: flex; flex-wrap: wrap; gap: var(--sp-sm); }
+.caps .cap { font: inherit; font-size: var(--fs-sm); line-height: var(--lh-sm); min-height: 44px; padding: var(--sp-xs) var(--sp-md); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; }
+.caps .cap[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--on-select); font-weight: 700; }
+.mv-issues { display: flex; flex-direction: column; gap: var(--sp-sm); scroll-margin-top: calc(var(--nav-h) + var(--sp-sm)); }
+.mv-issue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-sm); }
+.mv-issue { display: flex; flex-direction: column; gap: var(--sp-sm); padding: var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; }
+.mv-issue.open { border-color: var(--select); }
+.mv-issue p { margin: 0; }
+.mv-issue .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); }
+.mv-issue .row.between { justify-content: space-between; }
+.mv-tag { background: var(--select); color: var(--on-select); border-radius: var(--radius-sm); padding: 0 var(--sp-sm); font-size: var(--fs-sm); line-height: var(--lh-sm); white-space: nowrap; }
+#mv-uncounted { scroll-margin-top: calc(var(--nav-h) + var(--sp-sm)); }
 /* 請假與缺曠（設計稿 P07）：計入 1/3 欄＝上色的數字＋接近門檻長條＋判定標籤 */
 .leave-card .card-head { flex-wrap: wrap; align-items: center; }
 .leave-card .spacer { flex: 1; }

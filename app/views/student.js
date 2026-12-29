@@ -8,7 +8,7 @@ import { daySlots, ELECTIVE_NAMES, ELECTIVE_NOTE, ELECTIVE_REACHED, LEAVE_TYPES,
 import { enrollmentError, enrollmentText, hasEnrollment } from '../../src/enrollment.js';
 import { missingNote } from '../../src/pending-leave.js';
 import { uncertainNote } from '../../src/uncertainty.js';
-import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportGate, splitText, countTypes, gapCell, GAP_HEAD } from '../ui.js';
+import { html, raw, fmtDate, periodLabel, verdictView, todayIso, icon, officialOf, officialResult, modeLabel, reportModeOf, reportGate, blockedNote, splitText, countTypes, gapCell, GAP_HEAD } from '../ui.js';
 import { subjectOrder, attendanceOf, movesConfirmed } from '../model.js';
 import { variantSeg, seatName } from './overview.js';
 import { attendanceTab } from './attendance.js';
@@ -33,9 +33,9 @@ function exportCard(app, st, subs, variant, pend, gate) {
   const id = st.student.id;
   const held = st.subjects.filter((s) => s.hold?.length);
   const flagged = subs.some((sr) => !sr.hold?.length && sr.modes[reportModeOf(app)].noExclusion.reached);
-  const slipOff = pend ? '缺曠驗算不一致' : held.length ? `${held.map((s) => s.subject).join('、')}暫停判定` : '';
-  const sumOff = pend ? '缺曠驗算不一致' : flagged ? '' : '依所選算法沒有達 1/3 的科目';
-  const repOff = pend ? '缺曠驗算不一致' : gate.reason;
+  const slipOff = st.blocked || (pend ? '缺曠驗算不一致' : held.length ? `${held.map((s) => s.subject).join('、')}暫停判定` : '');
+  const sumOff = st.blocked || (pend ? '缺曠驗算不一致' : flagged ? '' : '依所選算法沒有達 1/3 的科目');
+  const repOff = st.blocked || (pend ? '缺曠驗算不一致' : gate.reason);
   const row = (title, text, off, buttons) => html`<div class="export-row"><div><b>${title}</b><p class="small muted">${text}</p>${off ? html`<p class="small st-warn">! 現在不能下載：${off}</p>` : ''}</div><div class="actions">${buttons}</div></div>`;
   const two = (action, off, extra) => ['docx', 'xlsx'].map((k) => html`<button class="btn sm" data-action="${action}" ${extra} data-kind="${k}" data-student="${id}" ${off ? 'disabled' : ''}>${icon('download', 16)} ${k === 'docx' ? 'Word' : 'Excel'}</button>`);
   return html`<section class="card no-print export-card" aria-label="匯出資料">
@@ -127,8 +127,8 @@ export function studentView(app, cls, result, studentId) {
   const from = backTo(app);
   const asOf = dataAsOf(app.data, [cls]).date;
   const heldList = st.subjects.filter((s) => s.hold?.length);
-  const slipOff = pend ? '缺曠驗算不一致' : heldList.length ? `${heldList.map((s) => s.subject).join('、')}暫停判定` : '';
-  const sumOff = pend ? '缺曠驗算不一致' : subs.some((sr) => !sr.hold?.length && sr.modes[mode].noExclusion.reached) ? '' : '依所選算法沒有達 1/3 的科目';
+  const slipOff = st.blocked ? st.blocked : pend ? '缺曠驗算不一致' : heldList.length ? `${heldList.map((s) => s.subject).join('、')}暫停判定` : '';
+  const sumOff = st.blocked ? st.blocked : pend ? '缺曠驗算不一致' : subs.some((sr) => !sr.hold?.length && sr.modes[mode].noExclusion.reached) ? '' : '依所選算法沒有達 1/3 的科目';
   const absences = [...st.absences].sort((a, b) => (b.date + String(b.period).padStart(2, '0')).localeCompare(a.date + String(a.period).padStart(2, '0')));
 
   return html`<div class="page">
@@ -150,6 +150,7 @@ export function studentView(app, cls, result, studentId) {
     ${tab === 'att' ? attendanceTab(app, cls, st, att) : ''}
     ${tab === 'subjects' ? html`
     ${verdictBar(st, mode, variant, pend)}
+    ${blockedNote(st.blocked)}
     ${gate.note}
     ${pend ? html`<div class="note danger">✕ 這位學生的缺曠驗算不一致（${pend}），各科判定先標「待驗算」，不出報告。<button class="btn ghost sm" data-action="ui" data-key="stuTab" data-value="att">看缺曠檢核</button></div>` : ''}
     ${moveAlerts([...new Map(subs.flatMap((sr) => sr.notices ?? []).map((n) => [n.key, n])).values()])}

@@ -72,12 +72,13 @@ test('同節多課衝突：不擋判定，提示掛在兩個相關科目', () =>
   assert.deepEqual(r.moveNotices.flatMap((n) => n.subjects).sort(), ['數學', '英文'].sort());
 });
 
-test('對不到科目的班級錯誤（某上課日沒有課表）：擋整班', () => {
+test('某上課日沒有課表：照算不暫停判定（2026-12-29 第五批第 3 項；正式文件由 app 端擋）', () => {
   const input = baseInput();
   input.timetableVersions[0].startDate = '2026-09-14';
   const r = computeClass(input);
+  assert.ok(r.anomalies.some((a) => a.code === 'no_timetable_version'));
   applyHolds(r);
-  assert.equal(heldSubjects(r).length, r.subjects.length);
+  assert.deepEqual(heldSubjects(r), []);
 });
 
 test('請假記錄的學生不在名單中：不影響被檢核的學生', () => {

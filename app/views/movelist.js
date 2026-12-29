@@ -1,0 +1,83 @@
+// 調課單頁的「待處理的調課單問題」清單（2026-12-29 第五批第 1、2 項，定案 2A）：
+// 項目＝步驟列「④ 調課單」算的每一件（app/issues.js 同一份），所以步驟列、提示、清單三處件數相同。
+// 班級膠囊＋類型膠囊，一次列 5 件，點「前往修正」就地展開。
+import { html, raw } from '../ui.js';
+import { issueStep } from '../issues.js';
+import { sheetEvidence } from './sheetview.js';
+
+export const PAGE_SIZE = 5;
+const KINDS = [['pending', '待確認', 'danger'], ['conflict', '同節多課', 'danger'], ['check', '要核對', 'warn']];
+
+/** 步驟列算在調課單這一步的每一件 */
+export const moveIssues = (issues) => (issues?.open ?? []).filter((x) => issueStep(x) === 'moves');
+
+/** 一件問題對到調課紀錄的哪幾列、屬於哪一類、哪一班 */
+export function describe(app, item, rows) {
+  const cls = app.data.classes.find((c) => c.id === item.classId);
+  const ids = new Set(item.moveIds ?? []);
+  const mine = rows.filter((r) => r.k === cls?.classKey && ids.has(r.m.id));
+  const kind = mine.some((r) => r.m.pending) ? 'pending' : mine.some((r) => r.state === 'conflict') ? 'conflict' : 'check';
+  const name = cls?.name ?? '';
+  const title = name && item.title.startsWith(`${name}：`) ? item.title.slice(name.length + 1) : item.title;
+  return { item, rows: mine, kind, name, classKey: cls?.classKey ?? '', title };
+}
+
+/** 清單沒收到的待確認（不檢核的班、或還算不出結果的班）：照樣要能處理，但不列入件數 */
+export function uncountedRows(app, list, rows, pendingOf) {
+  const seen = new Set(list.flatMap((d) => d.rows.map((r) => `${r.k}|${r.m.id}`)));
+  return pendingOf(rows).filter((r) => !seen.has(`${r.k}|${r.m.id}`) && (r.m.pending || !r.t));
+}
+
+/** 目前展開哪一件：使用者點的 → 從別處指過來的那幾筆 → 第一件 */
+function openId(app, shown) {
+  const at = app.ui.moveAt;
+  const pointed = at && shown.find((d) => d.rows.some((r) => (at === 'pending' ? r.m.pending : at.includes(r.m.id))));
+  if (app.ui.mvIssue && shown.some((d) => d.item.id === app.ui.mvIssue)) return app.ui.mvIssue;
+  return (pointed ?? shown[0])?.item.id ?? '';
+}
+
+const action = (a) => html`<button type="button" class="btn sm ${a.primary ? 'primary' : ''}" data-action="${a.action}" ${Object.entries(a.data).map(([k, v]) => html`data-${k}="${v}" `)}>${a.label}</button>`;
+
+/** 展開的內容：有待確認或同節多課的逐筆處理；其他寫原因、解除提示 */
+function body(app, d, renderRow) {
+  const { item, kind } = d;
+  const fix = d.rows.filter((r) => r.m.pending || r.state === 'conflict');
+  const lines = [...new Set(item.lines ?? [])];
+  const why = kind === 'check' ? (lines.length ? lines : [item.detail].filter(Boolean)) : [];
+  return html`${why.map((l) => html`<p class="small">${l}</p>`)}
+    ${fix.length ? html`<ul class="pend-items">${fix.map(renderRow)}</ul>` : ''}
+    ${item.moveIds?.length ? sheetEvidence(app, item, false) : ''}
+    <div class="actions no-print">${item.actions.map(action)}
+      ${item.moveIds?.length ? html`<a class="btn sm" href="#/moves?move=${item.moveIds.map(encodeURIComponent).join(',')}">在調課紀錄看這${item.moveIds.length > 1 ? '幾' : '一'}筆</a>` : item.href && !item.href.startsWith('#/moves') ? html`<a class="btn sm" href="${item.href}">前往處理</a>` : ''}</div>`;
+}
+
+const cap = (key, value, label, n, pressed) => html`<button type="button" class="cap" aria-pressed="${pressed}" data-action="ui" data-key="${key}" data-value="${value}">${label} ${n}</button>`;
+
+/** @param list describe() 的結果；renderRow＝一筆待確認調課的處理列（app/views/moves.js） */
+export function moveIssueCard(app, list, renderRow) {
+  if (!list.length) return '';
+  const classes = [...new Set(list.map((d) => d.name))];
+  const cls = classes.includes(app.ui.mvCls) ? app.ui.mvCls : '';
+  const inClass = list.filter((d) => !cls || d.name === cls);
+  const kinds = KINDS.filter(([k]) => inClass.some((d) => d.kind === k));
+  const kind = kinds.some(([k]) => k === app.ui.mvKind) ? app.ui.mvKind : '';
+  const picked = inClass.filter((d) => !kind || d.kind === kind);
+  const open = openId(app, picked);
+  // 指過來或點開的那一件要看得到
+  const limit = Math.max(Number(app.ui.mvMore) || PAGE_SIZE, picked.findIndex((d) => d.item.id === open) + 1);
+  const rest = picked.length - Math.min(limit, picked.length);
+  return html`<section class="card mv-issues" id="mv-issues" aria-label="待處理的調課單問題">
+    <div class="card-head"><h2 class="title-bar">待處理的調課單問題 <span class="small muted">（${picked.length === list.length ? `${list.length} 件` : `${picked.length}／${list.length} 件`}）</span></h2></div>
+    ${classes.length > 1 ? html`<div class="caps no-print" role="group" aria-label="依班級篩選">${cap('mvCls', '', '全部班級', list.length, !cls)}${classes.map((n) => cap('mvCls', n, n, list.filter((d) => d.name === n).length, cls === n))}</div>` : ''}
+    ${kinds.length > 1 ? html`<div class="caps no-print" role="group" aria-label="依問題類型篩選">${cap('mvKind', '', '全部類型', inClass.length, !kind)}${kinds.map(([k, label]) => cap('mvKind', k, label, inClass.filter((d) => d.kind === k).length, kind === k))}</div>` : ''}
+    <ul class="mv-issue-list">${picked.slice(0, limit).map((d) => {
+      const on = d.item.id === open;
+      const [, label, tone] = KINDS.find(([k]) => k === d.kind);
+      return html`<li class="mv-issue${on ? ' open' : ''}">
+        <div class="row">${d.name ? html`<span class="mv-tag">${d.name}</span>` : ''}<span class="pill ${tone}">${label}</span><b>${d.title}</b></div>
+        ${on ? body(app, d, renderRow) : html`<div class="row between"><span class="small muted">${d.item.detail}</span><button type="button" class="btn sm no-print" data-action="ui" data-key="mvIssue" data-value="${d.item.id}">前往修正</button></div>`}
+      </li>`;
+    })}</ul>
+    ${rest ? html`<div class="row no-print"><button type="button" class="btn sm" data-action="ui" data-key="mvMore" data-value="${limit + PAGE_SIZE}">再看 ${Math.min(PAGE_SIZE, rest)} 件</button><span class="small muted">一次列 ${PAGE_SIZE} 件，還有 ${rest} 件。</span></div>` : ''}
+  </section>`;
+}

@@ -3,7 +3,8 @@
 //
 // 範圍（寧可多擋，不可漏擋）：
 // - 班級層級的錯誤：有指名科目的（學分無法確定、同節多課衝突）只擋那些科；請假記錄的學生不在名單中不影響任何被檢核的學生；
-//   其餘（課表缺漏、行事曆類別錯誤等）對不到單一科目，擋整班。
+//   其餘（行事曆類別錯誤等）對不到單一科目，擋整班。
+//     課表缺漏例外（2026-12-29）：照算不擋，app 端標「暫定」並擋正式文件（app/model.js 的 docBlock）。
 // - 待確認事項（同節多課、調課、行事曆待確認）不直接擋：只有最好與最壞的結論不同才擋（見 src/uncertainty.js）。
 // - 學生層級的錯誤：能對到當天實際課表的節次，只擋那一科（同節多課衝突擋所有相關科目）；對不到的擋該生全部科目。
 // - 第二套算法不一致（規則 7）：只擋「正式判定的結論兩套不一樣」的學生×科目；結論一樣照常判定、加註。
@@ -36,7 +37,8 @@ export function applyHolds(result, { crosscheck = null, classIssues = [] } = {})
 
   for (const a of result.anomalies ?? []) {
     // 調課問題只提示、不擋判定（src/move-notices.js，2026-12-27）
-    if (a.severity !== 'error' || HARMLESS.has(a.code) || isMoveProblem(a)) continue;
+    // 課表缺漏也不擋（2026-12-29）：照算、標「暫定」，由 app 端擋正式文件
+    if (a.severity !== 'error' || HARMLESS.has(a.code) || a.code === 'no_timetable_version' || isMoveProblem(a)) continue;
     const r = { kind: 'error', code: a.code, message: a.message };
     const subjects = a.subjects?.length ? a.subjects : a.subject ? [a.subject] : null;
     if (subjects) for (const s of subjects) push(bySubject, s, r);

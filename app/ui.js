@@ -110,10 +110,13 @@ export function reportGate(app, confirmed) {
     return { reason: '參考試算不能下載證據報告', note };
   }
   // 沒確認不停用下載鈕：按下去會開確認框（第三批回饋第 28 項）
-  if (!confirmed) return { reason: '', note: html`<div class="note warn">! 還差一步：還沒確認調課單都已匯入。按下載會先跳出確認框。<button type="button" class="btn sm no-print" data-action="moves-confirm">現在確認…</button></div>` };
+  if (!confirmed) return { reason: '', note: html`<p class="small muted no-print">調課單是否都匯入了，下載時會再問一次。<button type="button" class="btn sm" data-action="moves-confirm">現在確認…</button></p>` };
   return { reason: '', note: '' };
 }
 
+
+/** 課表不完整或沒有課表時的提示（2026-12-29 第五批第 3 項）：照算但是暫定，不出正式文件 */
+export const blockedNote = (blocked) => (blocked ? html`<div class="note warn">! ${blocked}，結果是暫定的：不能下載證據報告、預警單與總表。<a class="fix-link no-print" href="#/timetable">到課表匯入 ›</a></div>` : '');
 
 /**
  * 正式判定（依學校選定的算法，預設「到校都算」）→ 樣式與文字。

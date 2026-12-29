@@ -697,6 +697,7 @@ function renderPage() {
   if (r.name === 'moves' && r.query.get('move')) {
     const want = r.query.get('move');
     app.ui.moveAt = want === 'pending' ? 'pending' : want.split(',');
+    app.ui.mvIssue = ''; app.ui.mvCls = ''; app.ui.mvKind = '';   // 清單改展開指到的那一件
     // 頁首選的那一班沒有這幾筆：頁首改看全校（第 8 項：範圍只看頁首）
     const own = classView(app.data, cls())?.moves ?? [];
     if (!app.ui.cross && !own.some((m) => (want === 'pending' ? m.pending : app.ui.moveAt.includes(m.id)))) { app.ui.cross = true; app.ui.range = null; }
@@ -1421,7 +1422,6 @@ root.addEventListener('click', async (e) => {
       case 'help-open': app.ui.helpSide = d.v; app.ui.todoSide = false; render(); document.getElementById('help-side-title')?.focus(); break;
       case 'help-close': app.ui.helpSide = ''; render(); break;
       case 'cal-view': app.ui.calView = d.value; render(); break;
-      case 'mv-kind': app.ui.mvKind = d.value; render(); break;
       case 'mv-day': app.ui.mvDay = app.ui.mvDay === d.value ? '' : d.value; render(); break;
       case 'mv-ver': app.ui.mvVer = app.ui.mvVer === d.value ? '' : d.value; render(); break;
       case 'print': window.print(); break;

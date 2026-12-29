@@ -24,6 +24,7 @@ export function reportOptions(data, cls, studentId, subject, sections, input = e
 export function subjectReport(data, cls, result, studentId, subject, sections, extra = {}) {
   const st = (result.students ?? []).find((x) => x.student.id === studentId);
   if (st?.pendingVerify) throw new Error(`${st.student.name ?? ''}的缺曠待驗算（${st.pendingVerify}），先不出報告`);
+  if (result.blocked) throw new Error(`${result.blocked}，結果是暫定的，先不出報告`);
   const sr = st?.subjects.find((x) => x.subject === subject);
   if (sr?.hold?.length) throw new Error(`${st.student.name ?? ''} ${subject}暫停判定（${sr.hold[0].message}），先不出報告`);
   return exportSubjectReport(result, { ...reportOptions(data, cls, studentId, subject, sections, extra.input), ...extra });
@@ -31,16 +32,18 @@ export function subjectReport(data, cls, result, studentId, subject, sections, e
 
 /** 缺課達 1/3 總表 → { docx, xlsx, model }。studentId 省略＝全班 */
 export function summaryReport(data, cls, result, studentId, extra = {}) {
+  if (result.blocked) throw new Error(`${result.blocked}，結果是暫定的，先不出總表`);
   const { studentId: _s, subject: _j, sections: _x, ...opts } = reportOptions(data, cls, studentId, undefined, undefined, extra.input);
   return exportSummary(result, { ...opts, ...(studentId ? { studentId } : {}), ...extra });
 }
 
-/** 打包清單：flagged＝依所選算法已達 1/3 的科目；student＝本生各科。暫停判定的科目不出報告 */
+/** 打包清單：flagged＝依所選算法已達 1/3 的科目；student＝本生各科。暫停判定與暫定（課表不完整）的科目不出報告 */
 export function reportItems(result, { mode, variant = 'noExclusion', scope = 'flagged', studentId }) {
   const items = [];
   for (const st of result.students ?? []) {
     const one = scope === 'student' || scope === 'student-flagged';
     if (one ? st.student.id !== studentId : st.pendingVerify) continue;
+    if (st.blocked) continue;
     for (const sr of st.subjects) {
       if (sr.hold?.length) continue;
       if (scope === 'student' || sr.modes[mode][variant].reached) items.push({ studentId: st.student.id, subject: sr.subject });

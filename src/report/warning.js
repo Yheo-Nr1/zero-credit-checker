@@ -97,6 +97,7 @@ export function buildWarningSlip(result, opts) {
   const st = result.students.find((s) => s.student.id === studentId);
   if (!st) throw new Error('找不到這位學生');
   if (st.pendingVerify) throw new Error('缺曠驗算不一致，請先處理後再下載');
+  if (st.blocked && !opts.skipHeld) throw new Error(`${st.blocked}，結果是暫定的，請先補齊課表再下載`);
   // 自訂下載可只挑幾科（opts.subjects）；沒給＝全部科目
   const pick = Array.isArray(opts.subjects) ? new Set(opts.subjects) : null;
   const mySubjects = pick ? st.subjects.filter((s) => pick.has(s.subject)) : st.subjects;

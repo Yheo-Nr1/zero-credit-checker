@@ -76,7 +76,7 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     : trackedN ? (noRoster.length ? { state: 'attn', summary: noRosterText } : { state: 'done', summary: `檢核 ${trackedN} 位學生` })
     : { state: 'todo', summary: noRoster.length ? noRosterText : classes.length ? '還沒選要檢核的班' : '尚未開始' };
   st.timetable = !schoolN ? { state: 'todo', summary: '尚未開始' }
-    : noTimetable ? { state: 'attn', summary: `${noTimetable} 班沒有課表` }
+    : noTimetable ? { state: 'info', summary: `${noTimetable} 班沒有課表` }   // 缺資料不算待處理（2026-12-29）
     : creditMismatch ? { state: 'attn', summary: '學分合計不符' }   // ✓ 只代表完成而且沒有會擋判定的問題
     : { state: 'done', summary: `全校 ${schoolN} 班` };
   const calPending = semOk ? calendarBasis(data).pending : 0;
@@ -102,7 +102,7 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
   const missing = !trackedN ? '需要 0 學分檢核對象' : !semOk ? '需要學期日期' : !schoolN ? '需要課表' : '';
   const hasAtt = hasAbsenceData(data, active);
   st.overview = missing ? { state: 'blocked', summary: missing }
-    : !hasAtt ? { state: 'attn', summary: '尚未匯入缺曠' }
+    : !hasAtt ? { state: 'info', summary: '尚未匯入缺曠' }
     : verdicts?.classHeld ? { state: 'attn', summary: '整班暫停判定' }
     : verdicts?.heldSubjects ? { state: 'attn', summary: `${verdicts.heldSubjects} 科暫停判定` }
     : { state: 'info', summary: verdicts ? (verdicts.students ? `已達 ${verdicts.students} 人` : '沒有已達') : '可以檢核' };   // 結果類資訊用中性樣式
@@ -115,7 +115,8 @@ export function flowStatus(data, verdicts = null, issues = null, final = null) {
     st[k] = { state: 'attn', summary: `${n} 件待處理` };
   }
 
-  if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok && !byStep.get('overview') ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: final.ok ? `${byStep.get('overview')} 件待核對` : `${issues.open.length} 件待處理` };
+  if (final && st.overview.state !== 'blocked' && hasAtt && ['temp', 'none'].includes(final.key) && !issues?.open.length) st.overview = { state: 'info', summary: final.key === 'none' ? '還沒有課表' : '暫定' };
+  else if (final && st.overview.state !== 'blocked' && hasAtt) st.overview = final.ok && !byStep.get('overview') ? { state: 'done', summary: '可定案' } : { state: 'attn', summary: final.ok ? `${byStep.get('overview')} 件待核對` : `${issues.open.length} 件待處理` };
 
   const steps = STEPS.map((s) => ({ ...s, ...st[s.key], open: byStep.get(s.key) ?? 0 }));
   const prep = steps.filter((s) => s.phase === 'prep');

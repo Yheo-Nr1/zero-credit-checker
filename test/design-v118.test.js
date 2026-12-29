@@ -44,9 +44,8 @@ test('待處理分組：資料還沒齊／調課單／驗算不一致／缺曠�
   const c = d.classes[0];
   const app = { data: d, rev: 1, ui: freshUi() };
   const issues = issuesFor(app, classView(d, c), compute(d, c, 1));
-  const moves = issues.items.find((x) => x.id.endsWith(':ready|moves_imported'));
-  assert.equal(moves.group, 'ready');
-  assert.equal(moves.title, '還沒確認調課單都已匯入');
+  // 調課單還沒確認匯入完不算待處理（2026-12-29 第五批第 3 項）
+  assert.ok(!issues.items.some((x) => x.id.endsWith(':ready|moves_imported')));
 });
 
 test('判定前檢查沒過時寫「還沒做什麼」，做好了寫完成的樣子（第 22 項）', () => {
@@ -121,13 +120,14 @@ test('檢核結果：結論句的「要預警」不含已達的人，卡片寫�
   assert.doesNotMatch(s, /不含已達的人/);
 });
 
-test('檢核結果：「下載前要先確認調課單」只在頁首講一次（第 33 項）', () => {
+test('檢核結果：調課單還沒確認只用一行灰字提一次（第 33 項；第五批第 3 項）', () => {
   const d = demoData();
   delete d.settings.movesConfirmed;
   const c = d.classes[0];
   const s = String(overviewView({ data: d, rev: 1, ui: freshUi() }, classView(d, c), compute(d, c, 1)));
   assert.doesNotMatch(s, /下載前要先確認調課單/);
-  assert.equal((s.match(/調課單要先確認都匯入了/g) ?? []).length, 1);
+  assert.equal((s.match(/調課單是否都匯入了，下載報告時會再問一次/g) ?? []).length, 1);
+  assert.doesNotMatch(s, /note warn moves-status/);
 });
 
 test('預警卡一科兩行：第一行科目＋關鍵數字，第二行明細，數字不拆行（第 34 項）', () => {

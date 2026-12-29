@@ -6,7 +6,7 @@ import { totalDoubts } from '../credits.js';
 import { doubtMark } from './doubt.js';
 import { remindFor } from '../../src/constants.js';
 import { weeklyBreakdown, LEAVE_TYPES, MODES, dates, isDeducted, deductionText } from '../../src/index.js';
-import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeOf, reportGate, provisionalText, icon } from '../ui.js';
+import { html, fmtDate, periodLabel, modeLabel, verdictView, todayIso, officialOf, officialResult, remainingText, reportModeOf, reportGate, blockedNote, provisionalText, icon } from '../ui.js';
 import { ELECTIVE_NAMES, ELECTIVE_NOTE, ELECTIVE_REACHED } from '../../src/constants.js';
 import { enrollmentText, isEnrolled } from '../../src/enrollment.js';
 import { rangeText, uncertainNote } from '../../src/uncertainty.js';
@@ -68,6 +68,7 @@ export function subjectView(app, cls, result, studentId, subject) {
   const trial = shown !== officialOf(app.data);
   const basis = trial ? '參考試算' : '正式判定';
   const gate = reportGate(app, movesConfirmed(app.data));
+  const off = st.blocked || gate.reason;
   const v = verdictView(sr, variant, shown);
   const vo = verdictView(sr, other, shown);
   const markNames = allMarkTypes(app.data);
@@ -134,13 +135,14 @@ export function subjectView(app, cls, result, studentId, subject) {
       <div><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${subject}</h1>
         <p class="sub">${st.student.studentNo ? `學號 ${st.student.studentNo}・` : ''}${s.credits ?? '?'} 學分・任課 ${(s.teachers ?? []).join('、') || '—'}・${app.data.semester.label || ''}${modeTag(app)}</p></div>
       <div class="actions no-print">
-        <button class="btn primary" data-action="report" data-kind="docx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">${icon('download', 18)} 證據報告 Word</button>
-        <button class="btn" data-action="report" data-kind="xlsx" data-student="${studentId}" data-subject="${subject}" ${held || gate.reason ? 'disabled' : ''} title="${gate.reason}">Excel</button>
-        <button class="btn" data-action="pick-open" data-scope="subject" data-student="${studentId}" data-subject="${subject}" aria-expanded="${app.ui.pick?.scope === 'subject'}" ${gate.reason ? 'disabled' : ''} title="${gate.reason}">選擇項目…</button>
+        <button class="btn primary" data-action="report" data-kind="docx" data-student="${studentId}" data-subject="${subject}" ${held || off ? 'disabled' : ''} title="${off}">${icon('download', 18)} 證據報告 Word</button>
+        <button class="btn" data-action="report" data-kind="xlsx" data-student="${studentId}" data-subject="${subject}" ${held || off ? 'disabled' : ''} title="${off}">Excel</button>
+        <button class="btn" data-action="pick-open" data-scope="subject" data-student="${studentId}" data-subject="${subject}" aria-expanded="${app.ui.pick?.scope === 'subject'}" ${off ? 'disabled' : ''} title="${off}">選擇項目…</button>
         <button class="btn" data-action="print">列印</button>
       </div>
     </div>
 
+    ${blockedNote(st.blocked)}
     ${gate.note}
     ${coverageNote(app, [cls])}
     ${moveAlerts(sr.notices, { showSubjects: false })}
