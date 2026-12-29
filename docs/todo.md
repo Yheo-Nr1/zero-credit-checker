@@ -2,6 +2,15 @@
 
 > 只列還沒做完的。現況與規矩看 [交接事項](交接事項.md)，已完成的看 [CHANGELOG](../CHANGELOG.md) 與 [歷史](歷史/README.md)。裁示見 [2026-12-22](dispatch/使用者裁決-2026-12-22.md)。括號內是認領的對話。
 
+## 設定頁可自訂與還原預設值（v1.35.0，分支 `claude/settings-defaults-1230`）
+
+清單與裁示見 [設定頁可自訂盤點](設定頁可自訂盤點.md)，介面規則見 DESIGN.md §30。
+
+- [x] 每個分頁「本頁還原預設值」、四個開放項目、測試與文件。
+- [x] 併 `main` 發布（使用者 2026-12-30：「完成後直接commit and push github main」）。
+- [ ] 後續（未做、未認領）：PR 229 的導覽列與資料位置模擬頁沒列進 DESIGN.md〈頁面清單〉，稿件核對（`check-manuscript.py`）因此不通過；補列清單即可。
+- [ ] 後續（未做、未認領）：匯入行事曆時沒有帶入課表裡讀到的各節上下課時間（`app/main.js`、`app/folderimport.js`、`app/school.js` 呼叫 `importCalendar` 未傳 `periodTimes`）。
+
 ## UI 問題清單 25 條（v1.33.0，分支 `claude/ui-23-fixes`）
 
 原話與做法見 [清單](交接-2026-12-29-UI問題清單.md)，介面規則見 DESIGN.md §28。

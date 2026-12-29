@@ -5,7 +5,7 @@ import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/inde
 import { deductedLabels } from '../../src/constants.js';
 import { denominatorFormula, MOVED_IN_NOTE } from '../../src/wording.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
-import { allMarkTypes, emptyData, countedPeriodsOf, modeRulesOf, compute } from '../model.js';
+import { allMarkTypes, countedPeriodsOf, modeRulesOf, compute } from '../model.js';
 import { CAL_RULES, FIXED_CAL_PRINCIPLES, calRulesOf } from '../../src/calendar-rules.js';
 import { ATTENDANCE_CODES, ATTENDANCE_TYPE_LABELS } from '../../src/attendance/engine.js';
 import { classPicker } from './scope.js';
@@ -17,7 +17,11 @@ import { attFileButton } from './attendance.js';
 import { REPORT_SECTIONS } from '../../src/report/model.js';
 import { pinnedCount } from './deductions.js';
 import { fixedSettingsCard, fixedNewDialog } from './fixedtable.js';
-import { creditStats, creditCheck, weeklyText, versionNo, SEMESTER_CREDITS, creditDoubt, totalDoubts, whyText } from '../credits.js';
+import { creditStats, creditCheck, weeklyText, versionNo, semesterCreditsOf, creditDoubt, totalDoubts, whyText } from '../credits.js';
+import { SECTION_KEYS, isChanged, countedText, resetPlan } from '../settings-reset.js';
+import { retentionOf, BACKUP_KEEP_CHOICES, BACKUP_DAY_CHOICES } from '../storage.js';
+import { DELIVERY_MARKERS } from '../../src/constants.js';
+import { SCHOOL_NOTE_MAX } from '../../src/report/warning.js';
 import { creditRulesOf } from '../../src/index.js';
 import { creditBadge, creditInput, creditedBox, sortedRows, alsoAs } from './creditstats.js';
 import { pickAll, pickToggle } from '../pickall.js';
@@ -28,14 +32,7 @@ export const SETTINGS_TABS = [['rules', '計算規則'], ['remind', '提醒與�
 export const TAB_DESC = { rules: '算法、不上課的類別、節次', remind: '預警門檻、預設畫面', school: '校名、簽核欄、報表內容', import: '座號、缺曠代碼、科目名稱', data: '備份、整批刪除' };
 /** 舊連結的分頁籤名稱 → 新的五區 */
 export const TAB_ALIAS = { credits: 'rules', report: 'school', backup: 'data' };
-/** 每區有哪些設定（算「已改過」與「本區還原預設」） */
-export const SECTION_KEYS = {
-  rules: ['officialMode', 'calRules', 'modeRules', 'weekRule', 'weekCount', 'amLast', 'countedPeriods'],
-  remind: ['near', 'absentAlert', 'defaultScope', 'defaultPage', 'defaultSort', 'listSize'],
-  school: ['schoolName', 'signers', 'schoolSummarySign', 'reportSections'],
-  import: ['autoSeat', 'attendanceCodes'],
-  data: [],
-};
+export { SECTION_KEYS, isChanged };
 
 /** 扣除節次上方的說明：照實際勾選寫，改了勾選跟著變 */
 export function ruleSummary(modeRules, types) {
@@ -83,10 +80,8 @@ function calRulesCard(app) {
 }
 
 /** 預設值就是學校規定；改過的寫「已改過」並可單獨還原（免學習方案第 5 點） */
-const DEFAULTS = emptyData().settings;
-export const isChanged = (s, key) => JSON.stringify(s[key] ?? DEFAULTS[key]) !== JSON.stringify(DEFAULTS[key]);
 const changed = (s, key) => (!isChanged(s, key) ? ''
-  : html`<span class="changed"><span class="pill info">● 已改過</span> <button type="button" class="btn sm" data-action="default-restore" data-key="${key}">還原預設</button></span>`);
+  : html`<span class="changed"><span class="pill info">● 已改過</span> <button type="button" class="btn sm" data-action="default-restore" data-key="${key}">還原預設值</button></span>`);
 
 /** 正式判定算法：影響全部頁面，放在分頁上面最顯眼的地方（第三批回饋第 26 項） */
 function officialCard(app) {
@@ -137,8 +132,6 @@ function subjectCard(app, cls, result) {
   </section>`;
 }
 
-const countedText = (s) => { const l = countedPeriodsOf(s); return l.length && l.every((p, i) => i === 0 || p === l[i - 1] + 1) ? `第 ${l[0]}～${l.at(-1)} 節` : l.map((p) => `第 ${p} 節`).join('、'); };
-
 /**
  * 學分怎麼算（Issue #210；2026-12-28 審稿「這裡排版很亂」）：原本三張卡（規則清單在上、課名規則在中、
  * 說明寫「看下面」卻排在上面）併成一張：先兩行事實（每學期學分、計入的節次），再一個課名規則輸入框與一行說明。
@@ -147,13 +140,17 @@ const countedText = (s) => { const l = countedPeriodsOf(s); return l.length && l
 function creditRulesCard(app) {
   const s = app.data.settings;
   const r = creditRulesOf(s.creditRules);
+  const per = semesterCreditsOf(s);
   return html`<section class="card credit-rules" id="credit-rules">
-      <div class="card-head"><h2>學分怎麼算</h2>${s.creditRules ? html`<button type="button" class="btn sm ghost" data-action="credit-rules-reset">還原預設</button>` : ''}</div>
+      <h2>學分怎麼算</h2>
+      <h3>每學期應有學分 ${changed(s, 'semesterCredits')}</h3>
+      <div class="sem-credits"><span></span><span class="small muted">上學期</span><span class="small muted">下學期</span>${[['1', '高一'], ['2', '高二'], ['3', '高三']].map(([g, l]) => html`<span>${l}</span>${[['1', '上'], ['2', '下']].map(([t, half]) => html`<input class="w80" type="number" min="1" max="60" value="${per[`${g}-${t}`]}" data-action="sem-credit" data-key="${g}-${t}" aria-label="${l}${half}學期應有學分">`)}`)}</div>
+      <p class="small">三年合計 ${Object.values(per).reduce((a, b) => a + b, 0)}</p>
+      <p class="small muted">只用來提醒某班學分對不上（依目前是上學期或下學期取用），不影響 1/3 判定。</p>
       <dl class="fact-rows">
-        <div><dt>每學期學分</dt><dd>高一 ${SEMESTER_CREDITS[1]}・高二、高三 ${SEMESTER_CREDITS[2]}（三年合計 182）</dd></div>
         <div><dt>計入的節次</dt><dd>${countedText(s)}（在下面「計入的節次」改）</dd></div>
       </dl>
-      <h3 class="sub-head">哪些課沒有學分 ${changed(s, 'creditRules')}</h3>
+      <h3 class="sub-head">哪些課沒有學分 ${s.creditRules ? html`<span class="changed"><span class="pill info">● 已改過</span> <button type="button" class="btn sm" data-action="credit-rules-reset">還原預設值</button></span>` : ''}</h3>
       <label class="field grow">課名含這些字就不算學分（用頓號分開）<input type="text" class="grow" value="${r.keywords.join('、')}" data-action="credit-kw" placeholder="例如：彈性、充實、自主學習、社團、自治"></label>
       <p class="small muted">只看課表上的課名，不看排在星期幾、第幾節。沒有學分的課不會有 0 學分問題，不算進 1/3。某班有學分節數對不上年級標準時，在下面科目表把那一門課的「納入檢核」改掉就好，不用改規則。</p>
     </section>`;
@@ -259,6 +256,10 @@ function schoolTab(app) {
       <div class="pick-grid">${REPORT_SECTIONS.map((x) => html`<label class="check"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${!Array.isArray(s.reportSections) || s.reportSections.includes(x.key) ? 'checked' : ''}>${x.label}</label>`)}</div>
       <div class="toolbar">${pickToggle('pick-all', Array.isArray(s.reportSections) ? REPORT_SECTIONS.filter((x) => s.reportSections.includes(x.key)).length : REPORT_SECTIONS.length, REPORT_SECTIONS.length, { what: '證據報告預設內容' })}</div>
       ${changed(s, 'reportSections')}
+    </section>
+    <section class="card">
+      <h2>預警單本校附註</h2>
+      <label class="field">印在預警單「三、說明」最後，前面加「本校附註：」。空白就不印，最多 ${SCHOOL_NOTE_MAX} 字。<textarea class="w-full" maxlength="${SCHOOL_NOTE_MAX}" data-action="warning-note" placeholder="例如：如有疑問，請於上班時間洽註冊組。">${s.warningNote ?? ''}</textarea></label>
     </section>`;
 }
 
@@ -268,6 +269,15 @@ function seatCard(app) {
     <h2>匯入名單</h2>
     <label class="check"><input type="checkbox" data-action="set-check" data-key="autoSeat" ${app.data.settings.autoSeat ? 'checked' : ''}> 名單沒有座號時自動編號</label>
     ${changed(app.data.settings, 'autoSeat')}
+  </section>`;
+}
+
+/** 授課標記：課名括號裡的這些字不算另一門課（src/subject-names.js） */
+function markerCard(app) {
+  const s = app.data.settings;
+  return html`<section class="card">
+    <h2>授課標記字樣 ${changed(s, 'deliveryMarkers')}</h2>
+    <label class="field">課名括號裡的這些字不算另一門課（用頓號分開）。例如「體育(雙語)」和「體育」算同一科、學分相加。<input type="text" class="w-full" value="${(s.deliveryMarkers ?? DELIVERY_MARKERS).join('、')}" data-action="delivery-markers"></label>
   </section>`;
 }
 
@@ -301,10 +311,50 @@ function aliasCard(app) {
 function backupTab(app) {
   return html`<section class="card" id="backup" tabindex="-1">
     <h2>備份與還原</h2>
-    <p class="small muted">${app.mode === 'folder' ? `資料自動存在資料夾「${app.store?.name ?? ''}」，並在「備份」子資料夾保留最近 10 份。` : app.mode === 'demo' ? '範例資料不會存檔。' : '手動存檔模式：修改後請下載存檔。'}</p>
+    <p class="small muted">${app.mode === 'folder' ? `資料自動存在資料夾「${app.store?.name ?? ''}」，並在「備份」子資料夾保留最近 ${retentionOf(app.data).keep} 份。` : app.mode === 'demo' ? '範例資料不會存檔。' : '手動存檔模式：修改後請下載存檔。'}</p>
     <div class="actions"><button class="btn" data-action="export-backup" ${app.mode === 'demo' ? 'disabled' : ''}>匯出備份</button>${fileButton('backup', '從備份還原…', '.json,application/json')}</div>
     <p class="small muted">學期日期在「第 3 步 學期與行事曆」設定。還原時先出預覽，確認後才取代目前資料。</p>
   </section>`;
+}
+
+/** 備份保留份數與天數：只能比預設多 */
+function retentionCard(app) {
+  const s = app.data.settings;
+  const r = retentionOf(app.data);
+  const select = (key, choices, now, unit) => html`<select class="short" data-action="set-num" data-key="${key}">${choices.map((n, i) => html`<option value="${n}" ${now === n ? 'selected' : ''}>${n} ${unit}${i ? '' : '（預設）'}</option>`)}</select>`;
+  return html`<section class="card">
+    <h2>備份保留份數</h2>
+    <label class="field">最近的備份保留 ${select('backupKeep', BACKUP_KEEP_CHOICES, r.keep, '份')}</label>
+    ${changed(s, 'backupKeep')}
+    <label class="field">更早的每天留一份，保留 ${select('backupDays', BACKUP_DAY_CHOICES, r.days, '天')}</label>
+    ${changed(s, 'backupDays')}
+    <p class="small muted">資料夾模式才有自動備份。只能比預設多；調小後，之後存檔時超過的舊備份會刪掉。</p>
+  </section>`;
+}
+
+/** 每一頁最上方固定的還原列（使用者 2026-12-30） */
+function resetBar(app, tab, plan) {
+  const n = plan.changes.length;
+  return html`<div class="reset-bar no-print">${n ? html`<span class="pill info">● 這頁有 ${n} 項不是預設值</span>` : html`<span class="small muted">✓ 這頁${plan.extras.length ? '的設定' : ''}都是預設值</span>`}
+    <button type="button" class="btn" data-action="reset-open" data-value="${tab}" ${n || plan.extras.length ? '' : 'disabled'}>本頁還原預設值</button></div>`;
+}
+
+/** 還原前的確認：列出「目前 → 改回」，自己填的內容另外勾 */
+function resetDialog(app, tab, plan) {
+  if (app.ui.resetDlg !== tab) return '';
+  const title = SETTINGS_TABS.find(([k]) => k === tab)[1];
+  const picked = new Set(app.ui.resetPick ?? []);
+  return html`<div class="dialog-back no-print" data-action="reset-backdrop"><div class="dialog reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <header><h2 id="reset-title">把「${title}」頁還原預設值？</h2></header>
+    <div class="body">
+      ${plan.changes.length ? html`<h3>會改回預設的設定</h3><table class="t stack"><thead><tr><th scope="col">設定</th><th scope="col">目前</th><th scope="col">改回</th></tr></thead>
+        <tbody>${plan.changes.map((c) => html`<tr><td class="td-head td-full l">${c.label}</td><td class="l" data-label="目前">${c.from}</td><td class="l strong" data-label="改回">${c.to}</td></tr>`)}</tbody></table>` : html`<p class="small muted">這頁的設定都是預設值。</p>`}
+      ${plan.extras.length ? html`<h3>你自己填的內容（預設保留，要清掉才勾）</h3><div>${plan.extras.map((x) => html`<label class="check items-start reset-extra"><input class="mt4" type="checkbox" data-action="reset-pick" data-id="${x.id}" ${picked.has(x.id) ? 'checked' : ''}><span>${x.label}<br><span class="small muted">${x.hint}</span></span></label>`)}</div>` : ''}
+      ${plan.warning ? html`<div class="note warn">! ${plan.warning}</div>` : ''}
+      <p class="small muted">匯入的名冊、課表、缺曠、調課單和手動登記都不會動到。</p>
+    </div>
+    <footer><button type="button" class="btn" data-action="reset-cancel">取消</button><button type="button" class="btn primary" data-action="reset-confirm" data-value="${tab}">還原</button></footer>
+  </div></div>`;
 }
 
 /** 這區改過幾項 */
@@ -314,10 +364,9 @@ export function settingsView(app, cls, result, scoped = {}) {
   const want = TAB_ALIAS[app.ui.setTab] ?? app.ui.setTab;
   const tab = SETTINGS_TABS.some(([k]) => k === want) ? want : 'rules';
   const s = app.data.settings;
-  const n = changedCount(s, tab);
-  const armedKey = `section-reset:${tab}`;
+  const plan = resetPlan(app.data, tab, app.theme);
   const body = tab === 'rules' ? html`${officialCard(app)}${calRulesCard(app)}${fixedSettingsCard(app)}${fixedNewDialog(app)}${rulesTab(app)}${periodsCard(app)}${creditsTab(app, cls, result, scoped)}`
-    : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${unlockCard({ ...(app.termInfo ?? {}), armed: app.ui.armed === 'term-unlock' ? 1 : app.ui.armed === 'term-unlock-2' ? 2 : 0 })}${dataPlaceCard(app)}${backupTab(app)}${wipeCards(app, {
+    : tab === 'remind' ? remindTab(app) : tab === 'school' ? schoolTab(app) : tab === 'import' ? html`${seatCard(app)}${markerCard(app)}${codesCard(app)}${aliasCard(app)}` : html`${unlockCard({ ...(app.termInfo ?? {}), armed: app.ui.armed === 'term-unlock' ? 1 : app.ui.armed === 'term-unlock-2' ? 2 : 0 })}${dataPlaceCard(app)}${backupTab(app)}${retentionCard(app)}${wipeCards(app, {
       calendar: fileButton('ics', '重新匯入行事曆…', '.ics,text/calendar'),
       moves: fileButton('mv', '匯入調課單…', '.docx'),
       timetable: fileButton('tt', '匯入課表…', '.docx'),
@@ -325,12 +374,13 @@ export function settingsView(app, cls, result, scoped = {}) {
       roster: fileButton('roster', '匯入名冊…', ROSTER_FILES),
     })}`;
   return html`<div class="page">
-    ${stepHead(null, '設定', '改了會立即重算，報表會記下用的規則；改過的項目可以單項或整區還原。')}
+    ${stepHead(null, '設定', '改了會立即重算，報表會記下用的規則；每一頁都可以還原預設值。')}
     <div class="set-layout">
     <div class="set-nav no-print" role="tablist" aria-label="設定" aria-orientation="vertical">${SETTINGS_TABS.map(([k, l]) => { const c = changedCount(s, k); return html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}"><b>${l}${c ? html` <span class="pill info" title="這區有 ${c} 項改過">● ${c}</span>` : ''}</b><span class="small">${TAB_DESC[k]}</span></button>`; })}</div>
     <div class="set-body">
-    ${n ? html`<div class="note info no-print">● 這區有 ${n} 項不是預設值。<button class="btn sm" data-action="section-reset" data-value="${tab}">${app.ui.armed === armedKey ? '再按一次確定還原' : '這區全部還原預設'}</button></div>` : ''}
+    ${resetBar(app, tab, plan)}
     ${body}
     </div></div>
+    ${resetDialog(app, tab, plan)}
   </div>`;
 }

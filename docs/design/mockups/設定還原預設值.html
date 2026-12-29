@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定頁還原預設值（定案模擬頁）</title>
+<style>
+:root{--ink:#1E2430;--muted:#5A6372;--ground:#F4F5F7;--surface:#FFFFFF;--sunk:#F8F9FA;--line:#E2E5E9;--line2:#C9CED5;--ctl:#878E99;--select:#2E3A4B;--on:#FFFFFF;--info-soft:#EAEDF1;--info-text:#3A4556;--ok-text:#24583F;--ok-soft:#E5F1EA;--warn-soft:#FBF1DC;--warn-text:#6E4A0C;--scrim:rgba(30,36,48,.45)}
+@media (prefers-color-scheme:dark){:root{--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--ctl:#737B88;--select:#C9D3E2;--on:#13171D;--info-soft:#242B36;--info-text:#C3CDDA;--ok-text:#93D3B1;--ok-soft:#173022;--warn-soft:#362A12;--warn-text:#EDCB86;--scrim:rgba(0,0,0,.6);color-scheme:dark}}
+body{margin:0}
+.pg{background:var(--ground);color:var(--ink);font:15px/24px 'Noto Sans TC','Microsoft JhengHei',sans-serif;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:28px;line-height:36px}h2{margin:0;font-size:20px;line-height:28px}h3{margin:0;font-size:16px;line-height:24px}p{margin:0}
+.sm{font-size:13px;line-height:20px}.mu{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}.end{margin-left:auto}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.bsm{min-height:36px;padding:0 12px;font-size:13px}.pri{background:var(--select);border-color:var(--select);color:var(--on);font-weight:700}.off{opacity:.45;cursor:default}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:8px 8px 8px 16px}
+.pill{display:inline-block;font-size:12px;line-height:16px;padding:4px 8px;border-radius:999px;background:var(--info-soft);color:var(--info-text);font-weight:700}
+.in{height:44px;box-sizing:border-box;border:1px solid var(--ctl);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:0 12px}
+.lay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+.nav{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tab{padding:8px 12px;border-radius:8px;display:flex;flex-direction:column}.sel{background:var(--ink);color:var(--surface)}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted)}
+.ck{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:4px 0}.ck input{width:20px;height:20px;margin:2px 0 0}
+.dlg{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.dh{padding:20px 20px 12px;border-bottom:1px solid var(--line)}.db{padding:16px 20px;display:flex;flex-direction:column;gap:12px}.df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+*{box-sizing:border-box}body{background:var(--ground)}@media (max-width:720px){.lay{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<!-- 全部是虛構資料。定案 2026-12-30；「每學期應有學分」依使用者同日追加改為分學期六格。 -->
+<section class="pg" style="max-width:1280px;width:100%;margin:0 auto;padding:16px">
+<h3 class="mu">計算規則頁</h3>
+<h2>設定</h2>
+<p class="mu">改了會立即重算，報表會記下用的規則；每一頁都可以還原預設值。</p>
+<div class="lay"><div class="nav"><div class="tab sel"><b>計算規則</b><span class="sm">算法、不上課的類別、節次</span></div><div class="tab"><b>提醒與顯示</b><span class="sm">預警門檻、預設畫面</span></div><div class="tab"><b>學校與報表</b><span class="sm">校名、簽核欄、報表內容</span></div><div class="tab"><b>匯入與對應</b><span class="sm">座號、缺曠代碼、科目名稱</span></div><div class="tab"><b>資料與備份</b><span class="sm">備份、整批刪除</span></div></div><div class="col">
+<div class="bar"><span class="pill">● 這頁有 3 項不是預設值</span><button type="button" class="btn end">本頁還原預設值</button></div>
+<div class="card"><h2>正式判定用哪一種算法</h2><p class="sm mu">（內容不變）</p></div>
+<div class="card"><h2>學分怎麼算</h2>
+<div class="row"><h3>每學期應有學分</h3><span class="pill">● 已改過</span> <button type="button" class="btn bsm">還原預設值</button></div>
+<div style="display:grid;grid-template-columns:repeat(3,max-content);align-items:center;gap:8px 12px"><span></span><span class="sm mu">上學期</span><span class="sm mu">下學期</span><span>高一</span><input class="in" style="width:80px" type="number" value="31" aria-label="高一上學期應有學分"><input class="in" style="width:80px" type="number" value="31" aria-label="高一下學期應有學分"><span>高二</span><input class="in" style="width:80px" type="number" value="30" aria-label="高二上學期應有學分"><input class="in" style="width:80px" type="number" value="30" aria-label="高二下學期應有學分"><span>高三</span><input class="in" style="width:80px" type="number" value="30" aria-label="高三上學期應有學分"><input class="in" style="width:80px" type="number" value="28" aria-label="高三下學期應有學分"></div>
+<p class="sm">三年合計 180</p>
+<p class="sm mu">只用來提醒某班學分對不上（依目前是上學期或下學期取用），不影響 1/3 判定。</p></div>
+<div class="card"><div class="row"><h2>不上課的類別</h2><button type="button" class="btn bsm end">還原預設值</button></div>
+<table><tr><th>不上課的類別</th><th style="width: 120px">到校都算</th></tr><tr><td><b>放假</b></td><td>☑</td></tr><tr><td><b>停課</b></td><td>☑</td></tr><tr><td><b>考試</b></td><td>☑</td></tr></table>
+<p class="sm mu">（原有按鈕保留，樣式和其他還原按鈕相同；下面各卡片不變）</p></div>
+</div></div>
+</section>
+<section class="pg" style="max-width:1280px;width:100%;margin:0 auto;padding:16px">
+<h3 class="mu">還原確認與復原</h3>
+<p class="sm mu">按「本頁還原預設值」後先出這個視窗；按「還原」才會改。</p>
+<div style="background: var(--scrim); padding: 40px; border-radius: 12px; display: flex; justify-content: center">
+<div class="dlg" style="width: 640px">
+<div class="dh"><h2>把「計算規則」頁還原預設值？</h2></div>
+<div class="db">
+<h3>會改回預設的設定</h3>
+<table><tr><th>設定</th><th>目前</th><th>改回</th></tr>
+<tr><td>正式判定算法</td><td>照學分算</td><td><b>到校都算</b></td></tr>
+<tr><td>每學期應有學分</td><td>高一上 31・…・高三下 28</td><td><b>高一上 31・…・高三下 30</b></td></tr>
+<tr><td>計入的節次</td><td>第 1～8 節</td><td><b>第 1～7 節</b></td></tr></table>
+<h3 style="margin-top: 8px">你自己填的內容（預設保留，要清掉才勾）</h3>
+<div>
+<label class="ck"><input type="checkbox"><span>自訂扣除類別：校外教學<br><span class="sm mu">勾了會刪掉這個類別和它在課表上的標示</span></span></label>
+<label class="ck"><input type="checkbox"><span>固定行事表：自己新增 1 項、刪掉的內建 1 項<br><span class="sm mu">勾了會刪掉自己新增的，並放回刪掉的內建項目</span></span></label>
+<label class="ck"><input type="checkbox"><span>各班手動改的學分與「納入檢核」<br><span class="sm mu">勾了改回由課表推算</span></span></label>
+</div>
+<p class="sm mu">匯入的名冊、課表、缺曠、調課單和手動登記都不會動到。</p>
+</div>
+<div class="df"><button type="button" class="btn">取消</button><button type="button" class="btn pri">還原</button></div>
+</div></div>
+<p class="sm mu" style="margin-top: 8px">還原完，畫面下方出現復原列，按「復原」整批改回去：</p>
+<div class="bar" style="align-self: center; width: 640px; box-sizing: border-box"><span>已還原「計算規則」頁 3 項設定</span><button type="button" class="btn bsm end">復原</button><button type="button" class="btn bsm" aria-label="關閉">✕</button></div>
+</section>
+<section class="pg" style="max-width:1280px;width:100%;margin:0 auto;padding:16px">
+<h3 class="mu">其他三頁的新項目</h3>
+<h2>學校與報表頁</h2>
+<div class="bar"><span class="pill">● 這頁有 1 項不是預設值</span><button type="button" class="btn end">本頁還原預設值</button></div>
+<div class="card"><h2>預警單本校附註</h2>
+<label for="note" class="sm mu">印在預警單「三、說明」最後，前面加「本校附註：」。空白就不印。最多 100 字。</label>
+<textarea id="note" class="in" style="height: 72px; padding: 8px 12px">如有疑問，請於上班時間洽註冊組（分機 000）。</textarea></div>
+<h2 style="margin-top: 16px">匯入與對應頁</h2>
+<div class="bar"><span class="sm mu">✓ 這頁都是預設值</span><button type="button" class="btn end off">本頁還原預設值</button></div>
+<div class="card"><h2>授課標記字樣</h2>
+<label for="mk" class="sm mu">課名括號裡的這些字不算另一門課（用頓號分開）。例如「體育（雙語）」和「體育」算同一科、學分相加。</label>
+<input id="mk" class="in" value="雙語"></div>
+<h2 style="margin-top: 16px">資料與備份頁</h2>
+<div class="bar"><span class="pill">● 這頁有 2 項不是預設值</span><button type="button" class="btn end">本頁還原預設值</button></div>
+<div class="card"><h2>備份保留份數</h2>
+<div class="row"><label class="row">最近的備份保留 <select class="in"><option>30 份</option><option>10 份（預設）</option><option>20 份</option><option>50 份</option></select></label></div>
+<div class="row"><label class="row">更早的每天留一份，保留 <select class="in"><option>60 天</option><option>14 天（預設）</option><option>30 天</option><option>90 天</option></select></label></div>
+<p class="sm mu">只能比預設多，不能更少。調小後，之後存檔時超過的舊備份會刪掉。資料夾模式才有自動備份。</p></div>
+<p class="sm" style="background: var(--warn-soft); color: var(--warn-text); padding: 12px 16px; border-radius: 8px">這一頁的確認視窗多一行：「! 改回 10 份、14 天後，之後存檔時超過的舊備份會刪掉，刪掉的救不回來。」</p>
+</section>
+<section class="pg" style="max-width:390px;width:100%;margin:0 auto;padding:16px">
+<h3 class="mu">手機版</h3>
+<h2>設定</h2>
+<div class="row" style="flex-wrap: nowrap; overflow: hidden"><div class="tab sel"><b>計算規則</b></div><div class="tab"><b>提醒與顯示</b></div><div class="tab"><b>學校與報表</b></div></div>
+<div class="bar" style="padding: 12px"><span class="pill">● 這頁有 3 項不是預設值</span><button type="button" class="btn" style="width: 100%">本頁還原預設值</button></div>
+<div class="dlg">
+<div class="dh"><h2>把「計算規則」頁還原預設值？</h2></div>
+<div class="db">
+<h3>會改回預設的設定</h3>
+<div><b>正式判定算法</b><br>照學分算 → 到校都算</div>
+<div><b>每學期應有學分</b><br>高三下 28 → 30</div>
+<div><b>計入的節次</b><br>第 1～8 節 → 第 1～7 節</div>
+<h3>你自己填的內容（預設保留）</h3>
+<label class="ck"><input type="checkbox"><span>自訂扣除類別：校外教學</span></label>
+<label class="ck"><input type="checkbox"><span>各班手動改的學分</span></label>
+<p class="sm mu">匯入的資料和手動登記都不會動到。</p>
+</div>
+<div class="df"><button type="button" class="btn">取消</button><button type="button" class="btn pri">還原</button></div>
+</div>
+</section>
+</body>
+</html>

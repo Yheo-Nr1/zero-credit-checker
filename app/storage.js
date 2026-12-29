@@ -23,6 +23,17 @@ export const DEFAULT_KEEP_BACKUPS = 10;
 /** 最近幾份之外，每天第一份另外保留的天數 */
 export const DAILY_BACKUP_DAYS = 14;
 export const DEFAULT_BACKUP_INTERVAL_MS = 10 * 60 * 1000;
+/** 設定頁可以選的保留份數、天數；只能比預設多，改壞也不會比原來少 */
+export const BACKUP_KEEP_CHOICES = Object.freeze([DEFAULT_KEEP_BACKUPS, 20, 30, 50]);
+export const BACKUP_DAY_CHOICES = Object.freeze([DAILY_BACKUP_DAYS, 30, 60, 90]);
+
+const atLeast = (value, floor) => (Number.isInteger(Number(value)) && Number(value) > floor ? Number(value) : floor);
+/** 一份資料的備份保留設定；沒改過就是預設 */
+export const retentionOf = (data) => ({ keep: atLeast(data?.settings?.backupKeep, DEFAULT_KEEP_BACKUPS), days: atLeast(data?.settings?.backupDays, DAILY_BACKUP_DAYS) });
+/** 資料檔內容裡的保留設定；讀不懂就當預設 */
+function retentionOfText(text) {
+  try { return retentionOf(unwrap(text).data); } catch { return retentionOf(null); }
+}
 
 /** 這個瀏覽器能不能直接存到資料夾 */
 export function supportsFolderAccess(g = globalThis) {
@@ -130,7 +141,8 @@ export class FolderStore {
     const disk = await this.readCurrent();
     const changed = !!disk && this.lastText !== undefined && disk !== this.lastText;
     const due = this.lastBackupAt === null || now - this.lastBackupAt >= this.backupIntervalMs;
-    const name = disk && (due || changed) ? await this.backup(disk, now) : null;
+    // 保留份數取「磁碟上」和「要存的」兩邊較大的：剛調小的那一次存檔不刪，下一次才照新的數字清
+    const name = disk && (due || changed) ? await this.backup(disk, now, retentionOf(data)) : null;
     const text = serialize(data, { now, appVersion: this.appVersion });
     await writeText(this.dir, this.file, text);
     const back = await readText(this.dir, this.file);
@@ -149,7 +161,7 @@ export class FolderStore {
     return this.backup(text, now);
   }
 
-  async backup(text, now = this.now()) {
+  async backup(text, now = this.now(), incoming = retentionOf(null)) {
     const bdir = await this.dir.getDirectoryHandle(BACKUP_DIR, { create: true });
     // 同一秒內備份兩次（兩個分頁輪流存）：往後找沒用過的時間，不蓋掉前一份
     const used = new Set(await this.listBackups());
@@ -158,7 +170,8 @@ export class FolderStore {
     const name = backupName(at, this.term);
     await writeText(bdir, name, text);
     this.lastBackupAt = now;
-    await this.pruneBackups(bdir);
+    const onDisk = retentionOfText(text);
+    await this.pruneBackups(bdir, { keep: Math.max(onDisk.keep, incoming.keep), days: Math.max(onDisk.days, incoming.days) });
     return name;
   }
 
@@ -171,15 +184,17 @@ export class FolderStore {
     return names.sort().reverse();   // 新的在前（檔名即時間）
   }
 
-  /** 留最近 keepBackups 份；更早的每天留第一份，保留 DAILY_BACKUP_DAYS 天（連續操作一兩小時就會用完最近幾份） */
-  async pruneBackups(bdir) {
+  /** 留最近幾份；更早的每天留第一份保留幾天（連續操作一兩小時就會用完最近幾份）。預設 keepBackups 份、DAILY_BACKUP_DAYS 天 */
+  async pruneBackups(bdir, retention = retentionOf(null)) {
+    const keep = retention.keep > DEFAULT_KEEP_BACKUPS ? Math.max(retention.keep, this.keepBackups) : this.keepBackups;
+    const days = Math.max(retention.days, DAILY_BACKUP_DAYS);
     const names = await this.listBackups();
     const dayOf = (n) => n.slice(-20, -12);   // …-20261205-160233.json
     const limit = new Date(this.now());
-    limit.setDate(limit.getDate() - DAILY_BACKUP_DAYS);
+    limit.setDate(limit.getDate() - days);
     const oldest = dayOf(backupName(limit));
     const firstOfDay = new Map(names.map((n) => [dayOf(n), n]));   // 新的在前，最後寫入的就是當天最早那份
-    for (const name of names.slice(this.keepBackups)) {
+    for (const name of names.slice(keep)) {
       if (dayOf(name) > oldest && firstOfDay.get(dayOf(name)) === name) continue;
       await bdir.removeEntry(name);
     }

@@ -9,6 +9,6 @@ export function undoBar(app) {
   const warn = notes.some((n) => n.tone === 'warn');
   return html`<div class="undo-bar no-print"><div class="note ${warn ? 'warn' : 'info'}" role="status"><span>✓ ${u.label}</span>
     ${notes.map((n) => html`<span>${n.tone === 'warn' ? '! ' : ''}${n.text}${n.href ? html` <a class="fix-link" href="${n.href}">${n.link ?? '去看'} ›</a>` : ''}</span>`)}
-    <button type="button" class="btn sm" data-action="apply-undo">復原這次套用</button>
+    <button type="button" class="btn sm" data-action="apply-undo">${u.undoText ?? '復原這次套用'}</button>
     <button type="button" class="btn ghost sm" data-action="apply-undo-close">知道了</button></div></div>`;
 }

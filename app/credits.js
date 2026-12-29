@@ -1,9 +1,28 @@
 // 每週節數與學分檢核、學期應有學分驗算（使用者 2026-12-26）。純函式，不碰畫面。
 import { resolveCredits, periodKey, DEFAULT_COUNTED_PERIODS, creditJudge, nonCreditReason, creditRulesOf, subjectAliases, renameVersions, renameSettings } from '../src/index.js';
 import { normGrade, schoolClassOf, countedPeriodsOf } from './model.js';
+import { termOf } from './fixed.js';
 
-/** 每學期應有學分：高一 31、高二與高三 30（三年 182） */
-export const SEMESTER_CREDITS = Object.freeze({ 1: 31, 2: 30, 3: 30 });
+/** 每學期應有學分，鍵是「年級-學期」：高一上下 31，高二、高三 30（三年 182） */
+export const SEMESTER_CREDITS = Object.freeze({ '1-1': 31, '1-2': 31, '2-1': 30, '2-2': 30, '3-1': 30, '3-2': 30 });
+
+/** 設定頁可分學期改應有學分；沒改、填錯的格子用預設 */
+export function semesterCreditsOf(settings) {
+  return Object.fromEntries(Object.entries(SEMESTER_CREDITS).map(([k, d]) => {
+    const n = Number(settings?.semesterCredits?.[k]);
+    return [k, Number.isInteger(n) && n > 0 ? n : d];
+  }));
+}
+/** 改一格（如高二下＝'2-2'）；清空或填錯＝回預設，六格都是預設時存 null */
+export function setSemesterCredits(settings, key, text) {
+  if (!(key in SEMESTER_CREDITS)) return;
+  const next = semesterCreditsOf(settings);
+  const n = parseInt(text, 10);
+  next[key] = n > 0 ? n : SEMESTER_CREDITS[key];
+  settings.semesterCredits = Object.keys(next).every((k) => next[k] === SEMESTER_CREDITS[k]) ? null : next;
+}
+/** 這份資料（目前這學期）某年級的應有學分 */
+export const expectedCredits = (data, grade) => semesterCreditsOf(data.settings)[`${normGrade(grade)}-${termOf(data).term}`] ?? null;
 
 /** 版本依生效日期排序：第一個是原始課表（版本 1），每換一次多一版 */
 export const versionsByDate = (versions = []) => [...versions].sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.endDate).localeCompare(String(b.endDate)));
@@ -39,7 +58,7 @@ export function creditStats(data, cls, version) {
   const school = schoolClassOf(data, cls);
   const raw = school?.timetableVersions ?? cls.timetableVersions ?? [];
   // 同一科的不同寫法（「體育(雙語)」「體育」）照引擎併成一科、學分相加
-  const alias = subjectAliases(raw);
+  const alias = subjectAliases(raw, data.settings?.deliveryMarkers ?? undefined);
   const versions = renameVersions(raw, alias);
   const v = version ? versions.find((x) => x.id === version.id) ?? renameVersions([version], alias)[0] : versionsByDate(versions).at(-1);
   const counted = new Set(countedPeriodsOf(data.settings).map(periodKey));
@@ -57,7 +76,7 @@ export function creditStats(data, cls, version) {
   });
   const total = rows.reduce((n, r) => n + (r.credited && r.credits != null ? r.credits : 0), 0);
   const unfilled = rows.filter((r) => r.credited && r.credits == null).length;
-  const expected = SEMESTER_CREDITS[normGrade(cls.grade ?? school?.grade)] ?? null;
+  const expected = expectedCredits(data, cls.grade ?? school?.grade);
   const merged = [...alias].reduce((m, [from, to]) => m.set(to, [...(m.get(to) ?? []), from]), new Map());
   for (const r of rows) if (merged.has(r.subject)) r.alsoAs = merged.get(r.subject);
   return { rows, total, unfilled, expected, version: v ?? null, versions };
@@ -139,7 +158,7 @@ export function whyText(why, subject, rules) {
 }
 
 /**
- * 一份課表每週有學分的節數，和年級標準比（高一 31、高二高三 30；Issue #210）。
+ * 一份課表每週有學分的節數，和這學期的年級標準比（預設高一 31、高二高三 30，設定頁可分學期改；Issue #210）。
  * 單雙週不同時兩週都要對；對不上＝某門課的有無學分判斷錯了（或課表本身少排），由老師逐科改。
  * @returns {{ odd: number, even: number, expected: number|null, ok: boolean|null }}
  */
@@ -148,7 +167,7 @@ export function creditedWeekly(data, version, grade, { versions = [version], sub
   const judge = creditJudge(subjectSettings, versions, data.settings?.creditRules, counted);
   let odd = 0; let even = 0;
   for (const [subject, n] of weeklyCounts(version, counted)) if (judge(subject)) { odd += n.odd; even += n.even; }
-  const expected = SEMESTER_CREDITS[normGrade(grade)] ?? null;
+  const expected = expectedCredits(data, grade);
   return { odd, even, expected, ok: expected == null ? null : odd === expected && even === expected };
 }
 

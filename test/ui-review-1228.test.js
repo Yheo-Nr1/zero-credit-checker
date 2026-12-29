@@ -220,7 +220,8 @@ test('#210 設定頁「哪些課沒有學分」：只有關鍵字輸入框；改
   assert.match(out, /<h3 class="sub-head">哪些課沒有學分 <\/h3>/);
   // 審稿「這裡排版很亂」：三張卡併成一張，不再有「看下面的課名規則」這種前後顛倒的說明
   assert.doesNotMatch(out, /每週學分規則（檢核用）|看下面的課名規則/);
-  assert.match(out, /<dt>每學期學分<\/dt>/);
+  assert.match(out, /<h3>每學期應有學分 <\/h3>/);
+  assert.match(out, /data-action="sem-credit" data-key="3-2"/);
   // 科目表：表頭寫「納入檢核」，每列只放方塊；有全選按鈕
   assert.match(out, /data-action="pick-group" data-group="credited"/);
   assert.match(out, /data-pick="credited"/);

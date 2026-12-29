@@ -219,7 +219,7 @@ export function buildDownload(data, plan, ctx) {
         studentId: st.student.id, mode: ctx.mode, variant: ctx.variant, subjects: e.subjects,
         className: e.cls.name, termLabel: data.semester?.label ?? '',
         homeroom: data.school?.classes?.[e.cls.classKey]?.homeroomTeacher ?? e.cls.homeroomTeacher ?? '',
-        through, generatedAt: ctx.today, dataDates: dd,
+        through, generatedAt: ctx.today, dataDates: dd, schoolNote: data.settings?.warningNote,
       });
       if (!model.subjects.length) return [];
       return [{ label: label(e, withClass), who, render: (f) => (f === 'docx' ? renderWarningDocx(model) : renderWarningXlsx(model)) }];
