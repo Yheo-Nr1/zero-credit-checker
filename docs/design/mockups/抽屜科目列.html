@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>零學分改版稿</title>
+<meta name="claude:search" content="0 學分檢核小幫手學生明細抽屜：科目列的三種精簡排法，下半部還原成改版前。可切換比較高度與深淺色。全部是虛構資料。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#1E2430;--muted:#5A6372;--ground:#F4F5F7;--surface:#FFF;--sunk:#F8F9FA;--line:#E2E5E9;--line2:#C9CED5;--select:#2E3A4B;--on-select:#FFF;--warn:#B07A1F;--warn-soft:#FBF1DC;--warn-text:#6E4A0C;--danger:#A8382F;--danger-soft:#F9E5E2;--danger-text:#7D2A23;--on-danger:#FFF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--select:#C9D3E2;--on-select:#13171D;--warn:#D9A543;--warn-soft:#362A12;--warn-text:#EDCB86;--danger:#E57A6E;--danger-soft:#3C1F1C;--danger-text:#F4ABA3;--on-danger:#1C0B09}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--select:#C9D3E2;--on-select:#13171D;--warn:#D9A543;--warn-soft:#362A12;--warn-text:#EDCB86;--danger:#E57A6E;--danger-soft:#3C1F1C;--danger-text:#F4ABA3;--on-danger:#1C0B09}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/24px "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px;align-items:center}
+h1{font-size:20px;line-height:28px;margin:0}h2{font-size:20px;line-height:28px;margin:0}h3{font-size:16px;margin:0}p,ul{margin:0}
+.muted{color:var(--muted)}.small{font-size:13px;line-height:20px}
+.top{width:100%;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.btn{font:inherit;font-size:13px;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+.btn[aria-pressed="true"]{background:var(--select);border-color:var(--select);color:var(--on-select);font-weight:700}
+.drawer{width:min(480px,100%);background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pill{display:inline-flex;gap:6px;font-size:13px;line-height:20px;padding:4px 10px;border-radius:999px}
+.pill.danger{background:var(--danger-soft);color:var(--danger-text)}.pill.warn{background:var(--warn-soft);color:var(--warn-text)}
+/* 科目列 */
+#sel button{font:inherit;cursor:pointer;color:var(--ink);background:var(--surface);border:1px solid var(--line2)}
+#sel button.d{background:var(--danger-soft);border-color:var(--danger);color:var(--danger-text)}
+#sel button.w{background:var(--warn-soft);border-color:var(--warn);color:var(--warn-text)}
+#sel button[aria-pressed="true"]{background:var(--select);border-color:var(--select);color:var(--on-select);font-weight:700}
+.sA,.sC{display:flex;flex-wrap:wrap;gap:6px}
+.sD{display:grid;grid-template-columns:44px 1fr 44px;gap:6px}
+.sD button{min-height:40px;border-radius:999px;font-size:15px!important}
+.menu{margin-top:6px}
+.sA button,.sC button{font-size:13px!important;line-height:18px;min-height:30px;padding:0 10px;border-radius:999px;white-space:nowrap}
+.sB{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.sB button{display:flex;justify-content:space-between;align-items:center;gap:2px;min-height:32px;padding:0 6px;border-radius:6px;font-size:13px!important;line-height:18px;min-width:0}
+.sB span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sNow{display:flex;flex-wrap:wrap;gap:8px}
+.sNow button{font-size:13px!important;min-height:44px;padding:4px 12px;border-radius:999px}
+#sel .sNow button.d{background:var(--danger);color:var(--on-danger)}
+#sel .sNow button[aria-pressed="true"]{outline:3px solid var(--select);outline-offset:2px;background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+@media (max-width:640px){.sA button,.sC button,.sB button{min-height:36px}}
+/* 以下照改版前 */
+.detail{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.dr-big{font-size:28px;line-height:36px}
+.dr-split{font-size:15px;font-weight:700}
+.dr-weeks{padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:20px}
+.dr-weeks li{display:grid;grid-template-columns:5em 1fr minmax(9em,max-content);gap:8px;align-items:center}
+.dr-bar{height:10px;background:var(--sunk);border-radius:999px;overflow:hidden}
+.dr-bar i{display:block;height:100%;background:var(--select)}
+.quarter .dr-bar i{background:var(--warn)}.third .dr-bar i{background:var(--danger)}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:center}
+th{background:var(--sunk)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <h1>科目列怎麼排（下面已照改版前還原）</h1>
+  <div class="row between">
+    <div class="row" role="group" aria-label="科目列排法">
+      <button type="button" class="btn" data-s="D" aria-pressed="true">甲 收成一列（建議）</button>
+      <button type="button" class="btn" data-s="B" aria-pressed="false">乙 三欄對齊</button>
+      <button type="button" class="btn" data-s="C" aria-pressed="false">丙 小膠囊只寫科目名</button>
+      <button type="button" class="btn" data-s="Now" aria-pressed="false">現在的（對照）</button>
+    </div>
+    <button type="button" class="btn" id="th">深淺色</button>
+  </div>
+  <p class="small" aria-live="polite">這個排法的科目列高度：<b id="hgt"></b>（現在的版本：<b id="hnow"></b>）。用 15 科、幾乎全部超過的情況量。乙的數字是缺課節數。資料全部虛構。</p>
+</header>
+
+<div class="drawer">
+  <div class="row between"><h2>7 號 王小明</h2><button type="button" class="btn" aria-label="關閉">✕</button></div>
+  <p class="small">事曠累計 <b>210 節</b>（其中曠課 204 節） <span class="pill danger">曠課已達 42 節</span></p>
+  <div id="sel" role="group" aria-label="科目"></div>
+  <div class="detail">
+    <p><span class="pill danger">✕ 已達 1/3</span></p>
+    <p class="dr-big"><b>缺 30 節</b>／應出席節數 70（門檻 24）</p>
+    <p class="dr-split">曠課 30</p>
+    <p class="small">達預警 1/4 是 18 節、達 1/3 是 24 節。已超過 1/3 共 6 節。</p>
+    <h3>每週缺課</h3>
+    <ul class="dr-weeks">
+      <li><span>第 3 週</span><span class="dr-bar"><i style="width:50%"></i></span><span>2 節（曠課 2）</span></li>
+      <li><span>第 4 週</span><span class="dr-bar"><i style="width:75%"></i></span><span>3 節（曠課 3）</span></li>
+      <li class="quarter"><span>第 8 週</span><span class="dr-bar"><i style="width:100%"></i></span><span>4 節（曠課 4）　! 這週達 1/4</span></li>
+      <li class="third"><span>第 11 週</span><span class="dr-bar"><i style="width:75%"></i></span><span>3 節（曠課 3）　✕ 這週達 1/3</span></li>
+      <li><span>第 12 週</span><span class="dr-bar"><i style="width:50%"></i></span><span>2 節（曠課 2）</span></li>
+    </ul>
+    <h3>每次缺席</h3>
+    <table><thead><tr><th>日期</th><th>節次</th><th>假別</th><th>算不算</th></tr></thead>
+      <tbody><tr><td>9/14（一）</td><td>第 1 節</td><td>曠課</td><td>算</td></tr><tr><td>9/18（五）</td><td>第 2 節</td><td>曠課</td><td>算</td></tr><tr><td>9/21（一）</td><td>第 1 節</td><td>曠課</td><td>算</td></tr></tbody></table>
+    <details><summary class="small">不算進應出席節數的節次（4）：依「排除假日」</summary><ul class="small"><li>10/9（五）第 1 節：國定假日</li></ul></details>
+  </div>
+  <div class="row"><button type="button" class="btn">到學生頁下載個人檔案 ›</button><button type="button" class="btn">到學生頁</button></div>
+</div>
+</main>
+<script>
+const S=[['國語文',30,70,'d'],['數學',33,72,'d'],['英語文',29,68,'d'],['公民與社會',13,34,'d'],['地理',14,36,'d'],['歷史',15,34,'d'],['自然科學探究',16,38,'d'],['體育',13,36,'d'],['多元選修',9,18,'d'],['音樂',8,18,'d'],['美術',7,18,'d'],['生活科技',7,18,'d'],['生命教育',5,18,'w'],['英文閱讀',5,18,'w'],['文學選讀',10,36,'w']];
+let kind='D',cur=0,open=false;
+const mark=t=>t==='d'?'✕ ':t==='w'?'! ':'';
+const item=(x,i,k)=>`<button type="button" class="${x[3]}" data-i="${i}" aria-pressed="${i===cur}" aria-label="${x[0]} 缺 ${x[1]} 節，應出席 ${x[2]} 節">${k==='B'?`<span>${mark(x[3])}${x[0]}</span><b>${x[1]}</b>`:k==='C'?mark(x[3])+x[0]:`${mark(x[3])}${x[0]} <b>&nbsp;${x[1]}/${x[2]}</b>`}</button>`;
+const grid=k=>`<div class="s${k}">${S.map((x,i)=>item(x,i,k)).join('')}</div>`;
+const html=k=>k!=='D'?grid(k):`<div class="sD"><button type="button" data-step="-1" aria-label="上一科">‹</button><button type="button" class="${S[cur][3]}" data-open aria-expanded="${open}">${mark(S[cur][3])}${S[cur][0]}　${S[cur][1]}/${S[cur][2]}　▾</button><button type="button" data-step="1" aria-label="下一科">›</button></div>${open?`<div class="menu">${grid('C')}</div>`:''}`;
+const sel=document.getElementById('sel');
+function height(k){sel.innerHTML=html(k);return Math.round(sel.getBoundingClientRect().height)}
+function draw(){const now=height('Now');const h=height(kind);document.getElementById('hnow').textContent=now+' px';document.getElementById('hgt').textContent=h+' px';
+ sel.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.hasAttribute('data-open'))open=!open;else if(b.dataset.step)cur=(cur+ +b.dataset.step+S.length)%S.length;else{cur=+b.dataset.i;open=false}draw()})}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{kind=b.dataset.s;document.querySelectorAll('[data-s]').forEach(o=>o.setAttribute('aria-pressed',o===b));draw()});
+document.getElementById('th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=d?'light':'dark'};
+addEventListener('resize',draw);
+draw();
+</script>
+</body>
+</html>

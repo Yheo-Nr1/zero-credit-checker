@@ -1,11 +1,13 @@
 // 第 5 步 請假與缺曠（DESIGN.md §5「學生缺曠清單」、mockups/學生缺曠.html）
 // 主畫面＝學生缺曠清單（缺曠檔匯入）；從 Excel 貼上（貼上即預覽）與手動登記的請假放在下面。
 import { setListOrder } from '../listorder.js';
-import { html, raw, officialResult, fmtDate } from '../ui.js';
+import { html, raw, officialResult, fmtDate, icon } from '../ui.js';
 import { seatName } from './overview.js';
 import { trackedStudents, attendanceOf, compute } from '../model.js';
 import { stepHead } from './shell.js';
 import { classLacks } from '../lack.js';
+import { hasAttendanceToWipe } from '../wipe.js';
+import { rosterWipeScope } from './wipe.js';
 import { leavePreviewView } from './importview.js';
 import { attendanceEmpty, attFileButton } from './attendance.js';
 import { scopeTag, scopeLabel } from './scope.js';
@@ -21,10 +23,12 @@ export function leaveView(app, cls, result, scoped = {}) {
   const emptyShown = !imports.length && !pasteOpen && !hasManual;
   // 第 12、13 項：匯入缺曠、週課表補登、從 Excel 貼上都是看得到的按鈕，不收在下拉裡
   const rollHref = scoped.cross ? '#/roll' : `#/roll?class=${encodeURIComponent(cls?.id ?? '')}`;
-  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>`;
+  const acts = html`${attFileButton(!emptyShown)}<a class="btn" href="${rollHref}">週課表補登</a><button type="button" class="btn ghost" data-action="ui-toggle" data-key="leavePaste" aria-expanded="${pasteOpen}">從 Excel 貼上…</button>${hasAttendanceToWipe(app.data, rosterWipeScope(app).ids) ? html`<button type="button" class="btn row-del" data-action="att-wipe-open">${icon('trash', 16)}刪除所有缺曠</button>` : ''}`;
+  const undo = app.ui.attUndo;
   const head = stepHead('leave', html`請假與缺曠 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學校系統的缺曠檔，看每位學生計入 1/3 的節數。', classes.length ? acts : '');
   if (!classes.length) return html`<div class="page">${head}<div class="card empty-state">請先到第 1 步匯入名冊。<div class="actions"><a class="btn" href="#/classes">到第 1 步</a></div></div></div>`;
   return html`<div class="page">${head}
+    ${undo && undo.rev === app.rev ? html`<div class="note info no-print" role="status">● 已刪除${undo.name}的缺曠紀錄。<button type="button" class="btn sm" data-action="att-wipe-undo">復原</button></div>` : ''}
     ${scoped.cross ? '' : classLacks(app.data, cls, result).map((x) => html`<div class="note warn no-print">! ${x.banner}${x.href === '#/leave' ? '' : html` <a class="fix-link" href="${x.href}">${x.go} ›</a>`}</div>`)}
     ${emptyShown ? attendanceEmpty() : ''}
     ${pasteOpen ? pasteCard(app, cls, result, scoped) : ''}
