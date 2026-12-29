@@ -1,4 +1,4 @@
-// 第 2 項（v1.19）：行事曆預設年級並排、適用範圍標籤可點、年級待確認、影響幾班、選一班只列適用的
+// 第 2 項（v1.19）：行事曆年級並排（2026-12-29 起預設改逐筆清單）、適用範圍標籤可點、年級待確認、影響幾班、選一班只列適用的
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendarView } from '../app/views/calendar.js';
@@ -7,8 +7,10 @@ import { demoData } from '../app/demo.js';
 
 const page = (ui = {}, cls = null) => { const d = demoData(); return String(calendarView({ data: d, rev: 1, ui: { variant: 'noExclusion', ...ui } }, cls ?? d.classes[0])); };
 
-test('預設是年級並排：每列一天、欄是高一／高二／高三；可切回逐筆清單', () => {
-  const s = page();
+test('預設是逐筆清單（使用者 2026-12-29）；年級並排可切換：每列一天、欄是高一／高二／高三', () => {
+  assert.match(page(), /data-action="cal-view" data-value="list" aria-pressed="true"/);
+  assert.match(page(), /class="t cal-list stack"/);
+  const s = page({ calView: 'grade' });
   assert.match(s, /<table class="t cal-grid"[^>]*>[\s\S]*<th>日期<\/th><th>高一<\/th><th>高二<\/th><th>高三<\/th>/);
   assert.match(s, /data-action="cal-view" data-value="grade" aria-pressed="true"/);
   assert.match(s, /class="cal-chip[^"]*" data-action="cal-edit"/);

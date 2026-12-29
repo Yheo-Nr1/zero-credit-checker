@@ -23,7 +23,10 @@ for (const [name, t] of [['亮色', light], ['暗色', dark]]) {
 }
 
 test('選中狀態一律改用選中文字色，狀態符號用徽章（不再深底配深紅字）', () => {
-  assert.match(css, /\.seg button\[aria-pressed="true"\]\.tab-danger[^{]*\{ color: var\(--on-select\); \}/);
+  assert.match(css, /\.seg button\[aria-pressed="true"\][^{]*\{ color: var\(--on-select\); \}/);
+  // 抽屜的科目膠囊（2026-12-29）：已達是實心 danger 底配 on-danger 字，選中只加外框、不換底色
+  assert.match(css, /\.dr-caps \.cap\.d \{[^}]*background: var\(--danger\)[^}]*color: var\(--on-danger\)/);
+  assert.match(css, /\.dr-caps \.cap\[aria-pressed="true"\] \{ outline:/);
   assert.match(css, /\.mark \{[^}]*background: var\(--surface\)/);
   assert.match(css, /\.seg button, \.tabs button \{ white-space: nowrap; flex: none; \}/);
 });

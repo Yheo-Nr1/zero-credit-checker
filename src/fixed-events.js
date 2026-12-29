@@ -152,7 +152,7 @@ const exam = (id, term, name, grades, kind, n) => ({ id, group: 'exam', term: [t
 const mock = (id, term, name, n) => ({ id, group: 'mock', term: [term], name, grades: [3], deduct: 'none', mock: n });
 export const BUILTIN_ITEMS = Object.freeze([
   { id: 'start', group: 'term', term: ALL, name: '開學日', grades: null, deduct: 'none' },
-  { id: 'end', group: 'term', term: ALL, name: '休業式', grades: null, deduct: 'day' },
+  { id: 'end', group: 'term', term: ALL, name: '休業式', grades: null, deduct: 'pm' },
   ...HOLIDAYS.map((h) => ({ id: h.id, group: 'holiday', term: [h.term], name: h.name, grades: null, deduct: 'day', holiday: true })),
   exam('x1-mid1', 1, '第一次期中考', [1, 2, 3], 'mid', 1),
   exam('x1-mid2-12', 1, '第二次期中考', [1, 2], 'mid', 2),
@@ -203,6 +203,8 @@ const MOCK = /模擬考|模考|學測模|統測模|複習考/;
 /** 年級組合：沒寫年級或三個年級都有＝全校 */
 const gradeKey = (grades) => (!grades?.length || [1, 2, 3].every((g) => grades.map(Number).includes(g)) ? 'all' : [...new Set(grades.map(Number))].sort().join(','));
 const NEAR = 5;   // 同一場考試的兩天最多隔幾天（週五考到下週一＝3 天）
+// 手動填的停課日會取代同一天的這些行事（使用者 2026-12-29）：天災停課類別，或標題寫颱風、地震、豪雨的
+const DISASTER = /颱風|地震|豪雨/;
 const gap = (a, b) => toDayNumber(b) - toDayNumber(a);
 
 /**
@@ -277,15 +279,24 @@ export function resolveFixed({ term, items, marks = [], semester = {}, manual = 
       const k = item.id === 'start' ? 'startDate' : 'endDate';
       const d = semester[k];
       const src = semester.src?.[k];
-      add(d ? { ...base, dates: [d], source: src === 'manual' ? 'manual' : src === 'cal' ? 'cal' : 'rule' }
-        : { ...base, dates: [rule[k]], source: 'rule' });
+      // 休業式上午照常上課，只有下午不列入
+      const extra = item.id === 'end' ? { periods: Array.from({ length: Math.max(0, 7 - amLast) }, (_, i) => amLast + 1 + i) } : {};
+      add(d ? { ...base, ...extra, dates: [d], source: src === 'manual' ? 'manual' : src === 'cal' ? 'cal' : 'rule' }
+        : { ...base, ...extra, dates: [rule[k]], source: 'rule' });
       continue;
     }
     if (item.user) {
       const found = item.id === 'typhoon' ? cal.filter((m) => typeOf(m) === 'typhoon') : cal.filter((m) => typeOf(m) === 'makeup');
       // 停課日可以填連續多天（「到」那一欄）：每一天都扣，週末不算；補行上課日一筆一天
       const span = (x) => (item.id === 'typhoon' && x.endDate && x.endDate > x.date ? eachDay(x.date, x.endDate).filter((d) => !isWeekend(d)) : [x.date]);
-      if (hand.length) add({ ...base, source: 'manual', dates: [...new Set(hand.flatMap(span))].sort(), entries: hand });
+      if (hand.length) {
+        const dates = [...new Set(hand.flatMap(span))].sort();
+        const days = new Set(dates);
+        // 停課日：同一天的天災停課或標題寫颱風、地震、豪雨的行事改由手動這一筆代表（整段都在手動日期內才算，同天其他事項照列）
+        const covered = item.id !== 'typhoon' ? [] : cal.filter((m) => typeOf(m) !== 'makeup' && (typeOf(m) === 'typhoon' || DISASTER.test(m.label ?? ''))
+          && datesOf(m).length && datesOf(m).every((x) => days.has(x)));
+        add({ ...base, source: 'manual', dates, entries: hand, matched: covered.map(key) });
+      }
       else if (found.length) add({ ...base, source: 'cal', dates: [...new Set(found.flatMap((m) => (typeOf(m) === 'makeup' ? [m.date] : datesOf(m))))].sort(), matched: found.map(key) });
       else add({ ...base, source: 'none' });
       continue;

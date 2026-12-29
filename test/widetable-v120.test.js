@@ -28,9 +28,9 @@ test('寬表格（v1.21.3）：水平位置夾在 0～可捲寬度；滾輪橫�
   assert.equal(revealX(300, { cellLeft: 600, cellRight: 700, clientWidth: 1000, frozen: 200 }), 300, '看得到就不動');
 });
 
-test('寬表格：全班每科細節固定班級、座號、姓名、曠課累計；其他寬表固定識別欄', () => {
+test('寬表格：全班每科細節固定座號、姓名、事曠累計（跨班時一班一張）；其他寬表固定識別欄', () => {
   const ov = readFileSync(new URL('../app/views/overview.js', import.meta.url), 'utf8');
-  assert.match(ov, /<table class="mx compact" data-freeze="\$\{cross \? 4 : 3\}">/);
+  assert.match(ov, /<table class="mx compact" data-freeze="3">/);
   for (const [f, re] of [['leave.js', /leave-t" data-freeze/], ['attendance.js', /att-students stack" data-freeze="2"/], ['student.js', /stu-subj" data-freeze="1"/], ['deductions.js', /cal-grid" data-freeze="1"/]]) {
     assert.match(readFileSync(new URL(`../app/views/${f}`, import.meta.url), 'utf8'), re, f);
   }

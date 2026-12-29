@@ -25,9 +25,9 @@ test('第一屏：結論句、狀態標籤、進度與資料範圍；下面是�
 
 test('名單卡：座號姓名、各科缺課與應上節數；「調課單都已匯入」沒確認時下載鈕照常可按，按下去出確認框', () => {
   const s = render();
-  // 休業式依判讀規則整天扣（1/20 週三上午有數學），應出席節數 93→92
+  // 休業式上午照常上課（1/20 週三上午有數學），應出席節數 93
   // 設計稿第二份第 34 項：第一行「科目＋超過 N 節 ›」，第二行明細，數字不拆行
-  assert.match(s, /1 號 林一帆[\s\S]*<b>數學<\/b><span class="ov-key">超過 6 節 ›<\/span>[\s\S]*<span class="nw">缺 37<\/span>（曠課 \d+・事假 \d+）／<span class="nw">應出席節數 92<\/span>・<span class="nw">門檻 31<\/span>/);
+  assert.match(s, /1 號 林一帆[\s\S]*<b>數學<\/b><span class="ov-key">超過 6 節 ›<\/span>[\s\S]*<span class="nw">缺 37<\/span>（曠課 \d+・事假 \d+）／<span class="nw">應出席節數 93<\/span>・<span class="nw">門檻 31<\/span>/);
   assert.doesNotMatch(s, /data-scope="student-flagged"[^>]*disabled/);
   const other = demoData();
   delete other.settings.movesConfirmed;
@@ -46,7 +46,7 @@ test('全班表格預設展開、列全班；有缺課的格子寫合計與曠�
   assert.match(s, /<table class="mx/);
   const count = (html) => (html.match(/<th scope="row" class="name">/g) ?? []).length;
   assert.equal(count(s), result.students.length);
-  assert.match(s, /✕ 缺課 37／92<\/b><span>曠 \d+・事 \d+<\/span>/);
+  assert.match(s, /✕ 缺課 37／93<\/b><span>曠 \d+・事 \d+<\/span>/);
   // 沒達預警、但有缺課的格子也要有數字，而且點得開
   const plain = result.students.flatMap((st) => st.subjects.map((sr) => ({ st, sr, r: sr.modes.narrow.noExclusion })))
     .find((x) => x.r.numerator && !['reached', 'near'].includes(x.r.level));
@@ -73,5 +73,9 @@ test('事假和曠課分開寫：合計旁列出各假別，不把事假算成�
 test('明細抽屜：點姓名打開，寫缺／應上、門檻與每次缺席', () => {
   const id = result.students[0].student.id;
   const s = render({ drawer: { student: id, subject: '數學' } });
-  assert.match(s, /role="dialog"[\s\S]*缺 37 節<\/b>／應出席節數 92（門檻 31）[\s\S]*達 1\/3 是 31 節[\s\S]*每週缺課[\s\S]*每次缺席/);
+  assert.match(s, /role="dialog"[\s\S]*事曠累計 <b>[\s\S]*class="dr-caps"[\s\S]*缺 37 節<\/b><\/span>／應出席節數 93[\s\S]*門檻 31，超過 6 節[\s\S]*class="dr-bar d"[\s\S]*<b>每週<\/b>[\s\S]*class="dr-abs small"/);
+  // 膠囊換行列出有缺課的科目（已達排前面），超過 8 次缺席收起來
+  assert.match(s, /class="cap d" aria-pressed="true"[^>]*>✕ 數學 <b>37／93<\/b>/);
+  assert.match(s, /<summary class="btn sm">看其餘 \d+ 次缺席<\/summary>/);
+  assert.doesNotMatch(s, /seg-scroll/);
 });

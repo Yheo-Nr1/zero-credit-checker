@@ -80,7 +80,7 @@ test('判讀結果卡（設計稿 P05）：預設攤開，直接寫期末考最�
   assert.match(fin.lines, /整天（第 1～7 節）/);
   assert.match(fin.lines, /第 5～7 節/);
   assert.equal(tops.at(-1).title, '休業式');
-  assert.equal(tops.at(-1).lines, '全校 整天（第 1～7 節）');
+  assert.equal(tops.at(-1).lines, '上午照常上課，下午第 5～7 節不列入');
   const html = String(schoolDeductions({ data: d, rev: 1, ui: freshUi() }, d.classes[0]));
   const card = html.slice(html.indexOf('rule-info'), html.indexOf('id="ded-school"'));
   assert.match(html, /<details class="card exam-info rule-info no-print" open>/);
@@ -120,7 +120,7 @@ test('照常上課的行事每一筆都能改成不上課：存成手動項目�
   const before = normalPart();
   const rows = (before.match(/<tr>[\s\S]*?<\/tr>/g) ?? []).filter((x) => !x.includes('<th>'));
   assert.ok(rows.length >= 2, '至少兩筆（模擬考、校慶預演）');
-  for (const r of rows) assert.match(r, /data-action="cal-take"[^>]*>改為不列入教學節數</);
+  for (const r of rows) assert.match(r, /data-action="cal-take"[^>]*>列為不上課節次</);
   assert.match(before, /data-ruled="\d+"/);
   // 一般行事（模擬考）：存成手動項目，預設整天、原本的年級
   const mock = schoolEntries(d).find((e) => /模擬考/.test(e.label) && !deductsActual(d, e));
@@ -131,7 +131,7 @@ test('照常上課的行事每一筆都能改成不上課：存成手動項目�
   assert.ok(takenKeys(d).has(takeKey(mock)));
   assert.doesNotMatch(normalPart(), new RegExp(mock.label), '原本那筆不再列在照常上課');
   assert.match(mainPart(), /手動改/);
-  assert.match(mainPart(), /data-action="cal-untake"[^>]*>改回列入教學節數</);
+  assert.match(mainPart(), /data-action="cal-untake"[^>]*>改回照常上課</);
   // 重新匯入行事曆（同一份）：手動項目保留，原本那筆照樣是照常上課
   const prev = d.school.calendar;
   const imported = (list) => (list ?? []).filter((m) => String(m.source).startsWith('ics:') && !m.edited);
@@ -152,6 +152,26 @@ test('照常上課的行事每一筆都能改成不上課：存成手動項目�
   assert.deepEqual(act.periods, [5, 6, 7]);
   assert.deepEqual(act.grades, [1]);
   assert.ok(deductsActual(d, act));
+});
+
+test('判讀結果卡的活動清單每列有「列為不上課節次」；列了以後「只算授課」「到校都算」都扣（學校活動照常上課規則蓋不掉）', async () => {
+  const { schoolEntries, ruleSummary } = await import('../app/views/deductions.js');
+  const { saveEntry, takeKey, formEntry } = await import('../app/calendar-list.js');
+  const d = demo();
+  const card = () => String(schoolDeductions({ data: d, rev: 1, ui: freshUi() }, null, { cross: true })).split('id="ded-school"')[0];
+  const listed = () => ruleSummary(d).find((g) => g.key === 'activity').list;
+  const n = listed().length;
+  assert.equal((card().match(/data-action="cal-take" data-ruled="\d+">列為不上課節次</g) ?? []).length, n);
+  const r = d.school.calendar.ruled[listed()[0].at];
+  const m = r.mark;
+  const cls = d.classes.find((c) => !m.classes?.length || m.classes.includes(c.name));
+  const totals = (mode, rev) => compute(d, d.classes.find((c) => c.id === cls.id), rev).subjects.reduce((a, s) => a + s.totals[mode], 0);
+  const before = { narrow: totals('narrow', 21), broad: totals('broad', 21) };
+  assert.equal(saveEntry(d, null, formEntry({ date: m.date, endDate: '', type: m.type ?? m.kind, followWeekday: null, label: m.label, periods: [1, 2, 3, 4, 5, 6, 7], grades: [], classes: [], allSchool: true, actual: true, dismiss: false, took: takeKey(m) })), null);
+  assert.ok(schoolEntries(d).some((e) => e.took === takeKey(m)));
+  assert.equal(listed().length, n - 1, '列過的不再出現在照常上課清單');
+  assert.ok(totals('narrow', 22) < before.narrow, '只算授課要扣');
+  assert.ok(totals('broad', 22) < before.broad, '到校都算要扣');
 });
 
 test('點了會打開編輯的格子：整格是 button、右上角固定顯示鉛筆＋「編輯」、有提示；CSS 有移入與聚焦樣式', async () => {

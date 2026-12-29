@@ -25,11 +25,11 @@ const WEEKDAY = ['', '一', '二', '三', '四', '五', '六', '日'];
 export const REGULATIONS = Object.freeze([
   {
     title: '高級中等學校學生學習評量辦法 第5條第2項',
-    text: '每一科目學分之計算，以每學期每週修習一節或應出席節數達十八節，為一學分。',
+    text: '每一科目學分之計算，以每學期每週修習一節或總修習節數達十八節，為一學分。',
   },
   {
     title: '高級中等學校學生學習評量辦法 第25條第1項',
-    text: '學生曠課及事假之缺課節數合計達該科目全學期應出席節數三分之一者，該科目學期學業成績以零分計算。但因學生或其家庭發生重大變故所請事假而缺課之節數，經提學生事務相關會議通過後，得不納入計算。',
+    text: '學生曠課及事假之缺課節數合計達該科目全學期總修習節數三分之一者，該科目學期學業成績以零分計算。但因學生或其家庭發生重大變故所請事假而缺課之節數，經提學生事務相關會議通過後，得不納入計算。',
   },
   {
     title: '高級中等學校學生學習評量辦法 第25條第2項',
@@ -465,7 +465,7 @@ export function buildSubjectReport(result, opts) {
     moves, versions,
     disputes: absences.filter((a) => a.dispute).map((a) => ({ ...a.dispute, raisedOnText: a.dispute.raisedOn ? fd(a.dispute.raisedOn, false) : '', decidedOnText: a.dispute.decidedOn ? fd(a.dispute.decidedOn, false) : '', absence: a })),
     anomalies,
-    absentTotal: st.absentTotal, absentAlert: st.absentAlert,
+    absentTotal: st.absentTotal, absentAlert: st.absentAlert, leaveAbsentTotal: st.leaveAbsentTotal,
     regulations: REGULATIONS,
     regulationNote: subj.basis === 'credits'
       ? '本報表依第5條第2項「每學期每週修習一節……為一學分」，以「學分 × 週數」推算基準節數，本報告依「' + MODE_LABELS[mode] + '」再減去依設定不上課的節數（不上課的類別見計算設定）。缺曠紀錄的「缺」視同曠課，一併計入缺課節數。'

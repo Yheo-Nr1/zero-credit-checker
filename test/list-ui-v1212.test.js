@@ -98,7 +98,8 @@ test('用詞：行事曆只用「不上課／照常上課」，分母一律「�
   const files = [...readdirSync(new URL('../app/views/', import.meta.url)).map((f) => `app/views/${f}`), 'app/main.js', 'app/half.js', 'src/constants.js', 'src/calendar-rules.js',
     ...readdirSync(new URL('../src/report/', import.meta.url)).map((f) => `src/report/${f}`)];
   for (const f of files) {
-    const lines = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n')
+    // 報告的「規定依據」逐字引官方原文（原文就寫「總修習節數」），不受本站用詞限制
+    const lines = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/export const REGULATIONS[\s\S]*?\]\);/, '').split('\n')
       .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && !l.includes('條文'));
     for (const word of ['總節數', '修習總節數', '總修習節數', '教學總節數', '不計入總節數', '列為上課', '不列上課', '整天扣', '扣下午']) {
       const hit = lines.find((l) => l.replace(/\/\/.*$/, '').includes(word));

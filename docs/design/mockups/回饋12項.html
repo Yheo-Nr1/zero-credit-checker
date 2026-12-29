@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>零學分改版稿</title>
+<meta name="claude:search" content="0 學分檢核小幫手的改版設計稿，含學生缺課明細側欄、課表版本管理、班級總表、刪除名單確認窗等畫面。可在頁面上切換方案與深淺色並留言。全部是虛構資料。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#1E2430;--muted:#5A6372;--ground:#F4F5F7;--surface:#FFF;--sunk:#F8F9FA;--line:#E2E5E9;--line2:#C9CED5;--select:#2E3A4B;--select-soft:#E6E9EE;--on-select:#FFF;--ok-soft:#E5F1EA;--ok-text:#24583F;--warn:#B07A1F;--warn-soft:#FBF1DC;--warn-text:#6E4A0C;--danger:#A8382F;--danger-soft:#F9E5E2;--danger-text:#7D2A23;--info-soft:#EAEDF1;--info-text:#3A4556;--scrim:rgba(30,36,48,.45)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--select:#C9D3E2;--select-soft:#2A3340;--on-select:#13171D;--ok-soft:#173022;--ok-text:#93D3B1;--warn:#D9A543;--warn-soft:#362A12;--warn-text:#EDCB86;--danger:#E57A6E;--danger-soft:#3C1F1C;--danger-text:#F4ABA3;--info-soft:#242B36;--info-text:#C3CDDA;--scrim:rgba(0,0,0,.6)}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#E7E9ED;--muted:#A4ABB6;--ground:#13171D;--surface:#1B2028;--sunk:#222833;--line:#2E3540;--line2:#454D5A;--select:#C9D3E2;--select-soft:#2A3340;--on-select:#13171D;--ok-soft:#173022;--ok-text:#93D3B1;--warn:#D9A543;--warn-soft:#362A12;--warn-text:#EDCB86;--danger:#E57A6E;--danger-soft:#3C1F1C;--danger-text:#F4ABA3;--info-soft:#242B36;--info-text:#C3CDDA;--scrim:rgba(0,0,0,.6)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/24px "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:32px}
+h1{font-size:28px;line-height:36px;margin:0}h2{font-size:20px;line-height:28px;margin:0}h3{font-size:16px;margin:0}p{margin:0}
+a{color:var(--select)}
+.muted{color:var(--muted)}.small{font-size:13px;line-height:20px}
+section{display:flex;flex-direction:column;gap:16px;scroll-margin-top:60px}
+nav{position:sticky;top:0;z-index:5;background:var(--ground);padding:8px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav a{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;text-decoration:none;font-size:13px;background:var(--surface)}
+.btn{font:inherit;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn.sm{min-height:36px;padding:0 10px;font-size:13px}
+.btn.primary{background:var(--select);border-color:var(--select);color:var(--on-select)}
+.btn.danger{color:var(--danger);border-color:var(--danger);font-weight:700}
+.btn.solid{background:var(--danger);border-color:var(--danger);color:var(--surface);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.pill{display:inline-flex;gap:4px;font-size:13px;line-height:20px;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.d{background:var(--danger-soft);color:var(--danger-text)}.pill.w{background:var(--warn-soft);color:var(--warn-text)}.pill.ok{background:var(--ok-soft);color:var(--ok-text)}.pill.i{background:var(--info-soft);color:var(--info-text)}
+.note{border-radius:8px;padding:10px 12px;font-size:13px;line-height:20px;background:var(--info-soft);color:var(--info-text)}
+.note.w{background:var(--warn-soft);color:var(--warn-text)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:center;vertical-align:middle}
+thead th{background:var(--sunk);white-space:nowrap}
+td.l,th.l{text-align:left}
+.opt{display:flex;flex-direction:column;gap:8px}
+.opt>h3{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tagn{background:var(--select);color:var(--on-select);border-radius:6px;padding:0 8px;font-size:13px}
+.cols{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:min(390px,100%);background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 24px var(--scrim);padding:16px;display:flex;flex-direction:column;gap:12px}
+.x{width:36px;height:36px;padding:0}
+/* 科目清單 */
+.grp{font-size:13px;font-weight:700;display:flex;justify-content:space-between;padding-top:4px}
+.grp.d{color:var(--danger-text)}.grp.w{color:var(--warn-text)}
+.sj{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.sj.d{border-color:var(--danger)}.sj.w{border-color:var(--warn)}
+.sj>summary,.sj>button{list-style:none;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.sj>summary::-webkit-details-marker{display:none}
+.sj .nm{font-weight:700}
+.sj .num{font-weight:700;white-space:nowrap}
+.bar{grid-column:1/-1;position:relative;height:8px;background:var(--sunk);border-radius:999px;border:1px solid var(--line)}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--select)}
+.d .bar i{background:var(--danger)}.w .bar i{background:var(--warn)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.sj .why{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.body{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.body table td,.body table th{padding:4px 6px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{font:inherit;color:inherit;text-align:left;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:44px}
+.tile.d{background:var(--danger-soft);color:var(--danger-text);border-color:var(--danger)}
+.tile.w{background:var(--warn-soft);color:var(--warn-text);border-color:var(--warn)}
+.tile[aria-pressed="true"]{outline:3px solid var(--select);outline-offset:1px}
+.tile strong{font-size:20px;line-height:28px}
+/* 版本 */
+.line{display:flex;gap:4px}
+.seg{font:inherit;color:inherit;border:1px solid var(--line2);border-radius:8px;background:var(--surface);padding:8px 10px;cursor:pointer;text-align:left;min-width:0}
+.seg[aria-pressed="true"]{background:var(--select);color:var(--on-select);border-color:var(--select)}
+@media (max-width:640px){.line{flex-direction:column}.line .seg{flex:none!important}}
+.diff{background:var(--warn-soft);color:var(--warn-text);font-weight:700}
+.dlg{max-width:520px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 24px var(--scrim)}
+.dlg header{padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+.dlg .b{padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.dlg footer{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+label.ck{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:10px}
+input[type=date]{font:inherit;min-height:44px;padding:0 8px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink)}
+.red{background:var(--danger-soft);color:var(--danger-text);font-weight:700}
+.cols>.opt{width:min(390px,100%)}
+@media (max-width:640px){.stack thead{display:none}.stack,.stack tbody,.stack tr,.stack td,.stack th{display:block;width:100%;text-align:left}.stack tr{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}.stack td,.stack th{border:0;padding:4px}.stack td[data-label]::before{content:attr(data-label)"　";color:var(--muted);font-size:13px}.stack td .row{justify-content:flex-start!important}}
+.ph{position:relative;gap:8px}
+.caps{display:flex;flex-wrap:wrap;gap:6px}
+.cap{font:inherit;font-size:13px;line-height:20px;color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:999px;min-height:44px;padding:0 12px;cursor:pointer}
+.cap span{opacity:1;font-weight:700}
+.cap.d{background:var(--danger);border-color:var(--danger);color:var(--surface)}
+.cap.w{background:var(--warn-soft);border-color:var(--warn);color:var(--warn-text)}
+.cap[aria-pressed="true"]{outline:3px solid var(--select);outline-offset:2px}
+.cdet{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+.cdet .bar{display:block}.cdet .bar.d i{background:var(--danger)}.cdet .bar.w i{background:var(--warn)}
+.big{font-size:20px;font-weight:700}
+.wk{border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.abs{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:13px}
+.abs span{border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.abs span.off{border-style:dashed;color:var(--muted)}
+.fold{position:absolute;left:0;right:0;top:844px;border-top:2px dashed var(--line2);font-size:12px;color:var(--muted);text-align:right;padding-right:8px;pointer-events:none}
+</style>
+</head>
+<body>
+<nav aria-label="本頁目錄">
+  <a href="#s12d">12d 新稿</a><a href="#s12">12 第1輪</a><a href="#s2">2 課表版本</a><a href="#s1">1 刪除名單</a><a href="#s3">3 回首頁</a><a href="#s6">6 改列不上課</a><a href="#s9">9・10 班級總表</a><a href="#sx">其他 5 項</a>
+  <button class="btn sm" id="theme">深淺色</button>
+</nav>
+<main>
+<header>
+  <h1>0 學分檢核：改版稿（第 2 輪）</h1>
+  <p class="muted">2026-12-29・姓名、班級、數字全部虛構。第 2 項已選 2a；第 12 項請看最上面的新稿。其他照現有樣式做。</p>
+</header>
+
+<section id="s12d">
+  <h2>第 2 輪・12d 膠囊切換<span class="pill ok" style="margin-left:8px">照你的意見</span></h2>
+  <p class="muted">膠囊換行排開，不左右捲。實心紅＝已達 1/3、黃框＝預警、灰框＝其他有缺課。點膠囊，下面換內容。12 科加上單科內容，一個手機畫面放得下。</p>
+  <div class="cols">
+    <div class="opt"><h3>手機 390</h3><div class="phone ph">
+      <div class="row between"><h2>7 號 王小明</h2><button class="btn x" aria-label="關閉">✕</button></div>
+      <p class="small">事曠累計 <b>58 節</b>（其中曠課 46 節）</p>
+      <div class="caps" role="group" aria-label="科目"></div><div class="cdet"></div></div></div>
+    <div class="opt"><h3>第 2 項：2a 版本表格</h3><p class="small muted" style="max-width:320px">你已選定，內容在下面第 2 項，不再改。其他項目沒有意見的話照第 1 輪做。</p></div>
+  </div>
+</section>
+
+<section id="s12">
+  <h2>12．學生缺課明細：不再左右捲動</h2>
+  <p class="muted">三個方案都把科目分成「已達 1/3」「預警」「其他有缺課」三組，都能點。長條上的黑線是 1/3 門檻。</p>
+  <div class="cols">
+    <div class="opt" id="12a"><h3><span class="tagn">12a</span>直向清單，點了原地展開<span class="pill ok">我建議</span></h3>
+      <div class="phone"><div class="who"></div><div id="listA"></div></div>
+      <p class="small muted">一眼看到全部科目差幾節；展開多科會變長。</p></div>
+    <div class="opt" id="12b"><h3><span class="tagn">12b</span>上方方塊，下方看細節</h3>
+      <div class="phone"><div class="who"></div><div id="tilesB"></div><div id="detailB"></div></div>
+      <p class="small muted">警示最醒目；科目多時方塊占掉上半部。</p></div>
+    <div class="opt" id="12c"><h3><span class="tagn">12c</span>兩層：先清單，再進單科</h3>
+      <div class="phone"><div class="who"></div><div id="viewC"></div></div>
+      <p class="small muted">每層最清爽；看別科要先按返回。</p></div>
+  </div>
+</section>
+
+<section id="s2">
+  <h2>2．課表版本管理（課表首頁，班級卡片上方）</h2>
+  <div class="opt" id="2a"><h3><span class="tagn">2a</span>版本表格<span class="pill ok">我建議</span></h3>
+    <div class="card">
+      <div class="row between"><h2>課表版本・共 3 版</h2><button class="btn sm">比較勾選的 2 版</button></div>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>比較</th><th>版本</th><th>生效期間</th><th>涵蓋</th><th class="l">來源檔</th><th>操作</th></tr></thead>
+        <tbody id="verRows"></tbody></table></div>
+      <p class="small muted">舊資料沒記匯入日的版本，只列生效期間與來源檔。</p>
+    </div></div>
+  <div class="opt" id="2b"><h3><span class="tagn">2b</span>學期時間軸</h3>
+    <div class="card">
+      <div class="row between"><h2>課表版本・共 3 版</h2><span class="small muted">寬度＝使用期間</span></div>
+      <div class="line">
+        <button class="seg" style="flex:5" aria-pressed="false" data-v="1"><b>第 1 版</b><br><span class="small">8/31～10/11</span></button>
+        <button class="seg" style="flex:7" aria-pressed="true" data-v="2"><b>第 2 版</b><br><span class="small">10/12～11/29</span></button>
+        <button class="seg" style="flex:7" aria-pressed="false" data-v="3"><b>第 3 版</b><br><span class="small">11/30～1/20</span></button>
+      </div>
+      <div class="row between"><span id="pickB"></span><span class="row"><button class="btn sm">看課表</button><button class="btn sm">和前一版比較</button><button class="btn sm">改生效日期</button><button class="btn sm danger">刪除</button></span></div>
+    </div></div>
+  <p class="muted">以下三個小畫面兩個方案共用。</p>
+  <div class="cols">
+    <div class="dlg" style="flex:1 1 320px"><header><h3>比較：第 2 版 → 第 3 版</h3></header><div class="b">
+      <label class="ck" style="min-height:0">班級：高一甲班</label>
+      <div class="scroll"><table><thead><tr><th>節</th><th>一</th><th>二</th><th>三</th></tr></thead><tbody>
+        <tr><th>1</th><td>國語文</td><td>數學</td><td class="diff">歷史→地理</td></tr>
+        <tr><th>2</th><td>英語文</td><td class="diff">物理→化學</td><td>體育</td></tr></tbody></table></div>
+      <p class="small muted">有變的格子標黃，寫「舊→新」。共 2 格不同。</p></div></div>
+    <div class="dlg" style="flex:1 1 320px"><header><h3>改第 2 版的生效日期</h3></header><div class="b">
+      <input type="date" value="2026-10-19" aria-label="新的生效日期">
+      <div class="note w">! 第 1 版會延到 10/18。10/12～10/18 的節數改照第 1 版重算。</div></div>
+      <footer><button class="btn">取消</button><button class="btn primary">儲存</button></footer></div>
+    <div class="dlg" style="flex:1 1 320px"><header><h3>刪除第 2 版？</h3></header><div class="b">
+      <p>這一版用在 <b>10/12～11/29</b>，共 <b>6 班</b>。</p>
+      <div class="note w">! 刪除後這段期間改用第 1 版，應出席節數與判定會重算。可以復原。</div></div>
+      <footer><button class="btn">取消</button><button class="btn solid">確定刪除</button></footer></div>
+  </div>
+</section>
+
+<section id="s1">
+  <h2>1．刪除目前名單</h2>
+  <div class="card">
+    <div class="row between"><div><h2>班級與學生 <span class="pill i">範圍：全校</span></h2><p class="muted">匯入學生名冊，確認每班都有人。</p></div>
+      <span class="row"><button class="btn primary">匯入名單檔…</button><button class="btn danger">刪除目前名單</button></span></div>
+    <div class="note">● 已刪除高一甲班的名單。<button class="btn sm">復原</button>　←刪除後出現這一列</div>
+  </div>
+  <div class="dlg"><header><h3>刪除全校的學生名單？</h3></header><div class="b">
+    <p>範圍：<b>全校 6 班，共 240 人</b>（跟著上方「目前查看」）。</p>
+    <p>一起刪除：這些學生的<b>請假與缺曠紀錄 512 筆</b>。</p>
+    <p class="muted">課表、行事曆、調課單不受影響。</p>
+    <p class="small">建議先下載備份：<button class="btn sm">下載備份</button></p></div>
+    <footer><button class="btn">取消</button><button class="btn solid">確定刪除 240 人</button></footer></div>
+</section>
+
+<section id="s3">
+  <h2>3．從單班課表回到課表首頁</h2>
+  <div class="card">
+    <p class="small muted">第 2 步，共 6 步 › <a href="#s3" style="display:inline-block;padding:10px 6px;margin:-10px -6px;font-weight:700">課表</a> › <span style="color:var(--ink)">高一甲班</span></p>
+    <h2>課表 <span class="pill i">範圍：高一甲班</span></h2>
+    <p class="small muted">點「課表」回到全校首頁，上方「目前查看」同時切回全校。</p>
+  </div>
+</section>
+
+<section id="s6">
+  <h2>6．照常上課的行事，改列為不上課</h2>
+  <div class="card"><h3>學校活動一律照常上課</h3>
+    <div class="row between" style="border-bottom:1px solid var(--line);padding-bottom:8px"><div><b>戶外教學－高一甲</b><p class="small muted">10/13（二）・高一甲班</p></div><span class="row"><span class="small">照常上課</span><button class="btn sm">列為不上課節次</button></span></div>
+    <div class="row between"><div><b>圖書館利用教育（第 7 節）</b><p class="small muted">9/4（五）・高一</p></div><span class="row"><span class="small">照常上課</span><button class="btn sm">列為不上課節次</button></span></div>
+  </div>
+  <div class="cols">
+    <div class="dlg" style="flex:1 1 320px"><header><h3>把「圖書館利用教育」列為不上課</h3></header><div class="b">
+      <div><b>哪些人</b><br><label class="ck"><input type="checkbox">全校</label><label class="ck"><input type="checkbox" checked>高一</label><label class="ck"><input type="checkbox">高二</label><label class="ck"><input type="checkbox">高三</label></div>
+      <div><b>哪幾節</b><div class="row"><button class="btn sm">整天</button><button class="btn sm">上午</button><button class="btn sm">下午</button></div>
+        <label class="ck"><input type="checkbox">1</label><label class="ck"><input type="checkbox">2</label><label class="ck"><input type="checkbox">3</label><label class="ck"><input type="checkbox">4</label><label class="ck"><input type="checkbox">5</label><label class="ck"><input type="checkbox">6</label><label class="ck"><input type="checkbox" checked>7</label></div>
+      <p class="small muted">節次和對象照行事曆帶入，可以改。</p></div>
+      <footer><button class="btn">取消</button><button class="btn primary">列為不上課</button></footer></div>
+    <div class="card" style="flex:1 1 320px"><h3>確認後，出現在「不上課的節次」清單</h3>
+      <div class="row between"><div><b>圖書館利用教育</b> <span class="pill i">你改的</span><p class="small muted">9/4（五）・高一・第 7 節</p></div><button class="btn sm">改回照常上課</button></div></div>
+  </div>
+</section>
+
+<section id="s9">
+  <h2>9・10．班級總表：事曠累計、一班一張表</h2>
+  <p class="small muted">紅底只在「曠（含缺）」達 42 節時出現。每張表只有這一班有上的科目。</p>
+  <div id="matrix" class="opt"></div>
+</section>
+
+<section id="sx">
+  <h2>其他 5 項（畫面不重新設計）</h2>
+  <div class="card scroll"><table>
+    <thead><tr><th>項</th><th class="l">現在</th><th class="l">改完</th></tr></thead>
+    <tbody>
+      <tr><td>4</td><td class="l">同一天「天災停課」和「假日」各列一筆同一個颱風</td><td class="l">只剩手動填的停課日那一筆</td></tr>
+      <tr><td>5</td><td class="l">休業式「整天不上課」</td><td class="l">休業式「第 5～7 節不列入」，上午照常上課</td></tr>
+      <tr><td>7</td><td class="l">不上課清單預設「年級並排」</td><td class="l">預設「逐筆清單」，可切換</td></tr>
+      <tr><td>8</td><td class="l">黃色警告「調課單張次不連續」</td><td class="l">拿掉</td></tr>
+      <tr><td>11</td><td class="l">報告引第 25 條寫「應出席節數」</td><td class="l">照官方原文「總修習節數」</td></tr>
+    </tbody></table></div>
+  <p class="note">可以直接留言，例如：「12 用 a，但分組標題要更大」「2 用 b」「照稿做」。</p>
+</section>
+</main>
+<script>
+const S=[
+ {n:'國語文',a:6,t:17,lv:'d',w:[[7,1],[9,1],[13,2],[16,2]]},
+ {n:'生醫學群／工程學群',a:13,t:36,lv:'d',w:[[5,4],[8,4],[12,5]]},
+ {n:'英語文',a:9,t:34,lv:'w',w:[[6,3],[10,3],[15,3]]},
+ {n:'數學',a:14,t:68,lv:'',w:[[4,6],[11,8]]},
+ {n:'體育',a:3,t:34,lv:'',w:[[9,3]]},
+ {n:'歷史',a:1,t:34,lv:'',w:[[14,1]]}];
+const G=[['d','✕ 已達 1/3'],['w','! 預警（達 1/4）'],['','其他有缺課']];
+const third=s=>Math.ceil(s.t/3);
+const why=s=>s.a>=third(s)?'已達 1/3 門檻':'再缺 '+(third(s)-s.a)+' 節達 1/3';
+const head=s=>`<span class="nm">${s.lv==='d'?'✕ ':s.lv==='w'?'! ':''}${s.n}</span><span class="num">缺 ${s.a}／${s.t}</span><span class="bar"><i style="width:${Math.min(100,s.a/s.t*200)}%"></i><b style="left:${third(s)/s.t*200}%"></b></span><span class="why">${why(s)}（門檻 ${third(s)}）</span>`;
+const detail=s=>`<div><b>每週缺課</b>：${s.w.map(([w,n])=>`第 ${w} 週 ${n} 節`).join('、')}</div><table><thead><tr><th>日期</th><th>節次</th><th>假別</th><th>算不算</th></tr></thead><tbody><tr><td>10/15（四）</td><td>第 5 節</td><td>曠課</td><td>算</td></tr><tr><td>10/30（五）</td><td>第 1 節</td><td>事假</td><td>算</td></tr></tbody></table><div class="row"><button class="btn sm">到學生頁</button></div>`;
+const groups=item=>G.map(([lv,label])=>{const l=S.filter(s=>s.lv===lv);return `<div class="grp ${lv}"><span>${label}</span><span>${l.length} 科</span></div>`+l.map(item).join('')}).join('');
+document.querySelectorAll('.who').forEach(e=>e.outerHTML='<div class="row between"><h2>7 號 王小明</h2><button class="btn x" aria-label="關閉">✕</button></div><p class="small">事曠累計 <b>58 節</b>（其中曠課 46 節）</p>');
+const listA=document.getElementById('listA');listA.style.cssText='display:flex;flex-direction:column;gap:8px';
+listA.innerHTML=groups((s,i)=>`<details class="sj ${s.lv}" ${s.n==='國語文'?'open':''}><summary>${head(s)}</summary><div class="body">${detail(s)}</div></details>`);
+const tiles=document.getElementById('tilesB'),det=document.getElementById('detailB');
+tiles.className='tiles';det.className='body';det.style.padding='0';
+function showB(i){tiles.querySelectorAll('.tile').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));const s=S[i];det.innerHTML=`<h3>${s.n}：缺 ${s.a} 節／應出席 ${s.t}</h3><p>${why(s)}（門檻 ${third(s)}）</p>${detail(s)}`}
+tiles.innerHTML=S.map((s,i)=>`<button class="tile ${s.lv}" data-i="${i}"><span>${s.lv==='d'?'✕ 已達 1/3':s.lv==='w'?'! 預警':'　'}</span><b>${s.n}</b><strong>${s.a}／${s.t}</strong></button>`).join('');
+tiles.onclick=e=>{const b=e.target.closest('.tile');if(b)showB(b.dataset.i)};showB(0);
+const C=document.getElementById('viewC');C.style.cssText='display:flex;flex-direction:column;gap:8px';
+const listC=()=>C.innerHTML=groups(s=>`<div class="sj ${s.lv}"><button data-i="${S.indexOf(s)}">${head(s)}</button></div>`);
+C.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.back)return listC();if(b.dataset.i!==undefined){const s=S[b.dataset.i];C.innerHTML=`<div class="row"><button class="btn sm" data-back="1">‹ 全部科目</button></div><h3>${s.n}：缺 ${s.a} 節／應出席 ${s.t}</h3><p class="small">${why(s)}（門檻 ${third(s)}）</p><div class="body" style="padding:0">${detail(s)}</div>`}};listC();
+document.getElementById('verRows').innerHTML=[[1,'8/31～10/11',false],[2,'10/12～11/29',true],[3,'11/30～1/20',true]].map(([v,d,c])=>`<tr><td data-label="比較"><input type="checkbox" ${c?'checked':''} aria-label="比較第 ${v} 版"></td><th>第 ${v} 版</th><td data-label="生效期間" style="white-space:nowrap">${d}</td><td data-label="涵蓋">6 班</td><td data-label="來源檔" class="l small">課表-第${v}版.zip</td><td><span class="row" style="justify-content:center"><button class="btn sm">看課表</button><button class="btn sm">改生效日期</button><button class="btn sm danger">刪除</button></span></td></tr>`).join('');
+const info={1:'第 1 版・6 班・課表-第1版.zip',2:'第 2 版・6 班・課表-第2版.zip',3:'第 3 版・6 班・課表-第3版.zip'};
+const segs=document.querySelectorAll('.seg'),pick=document.getElementById('pickB');pick.textContent=info[2];
+segs.forEach(b=>b.onclick=()=>{segs.forEach(x=>x.setAttribute('aria-pressed',x===b));pick.textContent=info[b.dataset.v]});
+const cls=[['高一甲班',['國語文','數學','歷史'],[['1','王小明',58,46],['2','陳小華',21,9],['3','林小美',4,0]]],['高一乙班',['國語文','英語文','生活科技'],[['1','張小安',47,30],['2','李小文',0,0]]]];
+document.getElementById('matrix').innerHTML=cls.map(([c,subs,st])=>`<details class="card" open><summary><b>${c}</b>　<span class="muted small">${st.length} 人・${subs.length} 科（示意）</span></summary><div class="scroll"><table><thead><tr><th>座號</th><th class="l">姓名</th><th>事曠累計<br><span class="small">紅底＝曠達 42</span></th>${subs.map(s=>`<th>${s}</th>`).join('')}</tr></thead><tbody>${st.map(([no,n,all,k],i)=>`<tr><td>${no}</td><td class="l"><b>${n}</b></td><td class="${k>=42?'red':''}">${all} 節<br><span class="small">曠 ${k}</span></td>${subs.map((s,j)=>`<td>${(i+j)%2?'—':'缺 '+(2+j)+'／34'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`).join('');
+const D=[['國語文',6,17,'d'],['國防',6,17,'d'],['生醫學群／工程學群',13,36,'d'],['健康與護理',7,18,'d'],['英語文',9,34,'w'],['數學',20,68,'w'],['地理',9,34,'w'],['體育',3,34,''],['歷史',1,34,''],['公民',4,34,''],['美術',2,18,''],['家政',1,19,'']];
+document.querySelectorAll('.caps').forEach(box=>{const det=box.parentElement.querySelector('.cdet');
+ const show=i=>{box.querySelectorAll('.cap').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));const [n,a,t,lv]=D[i],th=Math.ceil(t/3);
+  const ab=[['10/15','四',5,'曠'],['10/30','五',1,'事'],['11/26','四',5,'曠'],['12/3','四',5,'曠'],['12/17','四',4,'缺'],['12/17','四',5,'曠'],['1/7','四',5,'曠'],['1/8','五',1,'事']].slice(0,Math.min(a,8));
+  ab.push(['12/10','四',5,'公（不計）',1]);
+  det.innerHTML=`<div class="row between"><h3>${n}</h3>${lv==='d'?'<span class="pill d">✕ 已達 1/3</span>':lv==='w'?'<span class="pill w">! 預警</span>':''}</div>
+  <p><span class="big">缺 ${a} 節</span>／應出席 ${t}　<span class="small muted">${a===th?'剛好達門檻 '+th:a>th?'門檻 '+th+'，超過 '+(a-th)+' 節':'門檻 '+th+'，再缺 '+(th-a)+' 節達 1/3'}</span></p>
+  <div class="bar ${lv}"><i style="width:${Math.min(100,a/t*200)}%"></i><b style="left:${th/t*200}%"></b></div>
+  <div class="row small"><b>每週</b>${[['7',1],['9',1],['13',1],['14',1],['16',2]].map(([w,c])=>`<span class="wk">${w} 週 ${c}</span>`).join('')}</div>
+  <div class="abs">${ab.map(([d,w,p,k,off])=>`<span class="${off?'off':''}">${d}（${w}）第 ${p} 節 <b>${k}</b></span>`).join('')}</div>
+  ${a>8?`<button class="btn sm">看其餘 ${a-8} 次缺席</button>`:''}
+  <div class="row between"><button class="btn sm">不算進應出席的節次（4）</button><button class="btn sm">到學生頁 ›</button></div>`};
+ box.innerHTML=D.map(([n,a,t,lv],i)=>`<button class="cap ${lv}" data-i="${i}">${lv==='d'?'✕ ':lv==='w'?'! ':''}${n} <span>${a}／${t}</span></button>`).join('');
+ box.onclick=e=>{const b=e.target.closest('.cap');if(b)show(b.dataset.i)};show(0)});
+document.getElementById('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark'};
+</script>
+</body>
+</html>

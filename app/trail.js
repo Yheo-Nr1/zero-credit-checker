@@ -32,7 +32,7 @@ export function nextTrail(trail = [], { from = null, to, kind = '' }) {
  * @param {string} first 沒有上一頁時的第一格文字（可空）
  */
 export function locBar(back, parts, first = '') {
-  const item = (p, last) => (typeof p === 'string' || !p.href ? html`<span ${raw(last ? 'aria-current="page"' : '')}>${typeof p === 'string' ? p : p.label}</span>` : html`<a href="${p.href}">${p.label}</a>`);
+  const item = (p, last) => (typeof p === 'string' || !p.href ? html`<span ${raw(last ? 'aria-current="page"' : '')}>${typeof p === 'string' ? p : p.label}</span>` : p.action ? html`<a href="${p.href}" data-action="${p.action}">${p.label}</a>` : html`<a href="${p.href}">${p.label}</a>`);
   const head = back ? html`<a class="loc-back" href="${back.hash}" data-nav="back">‹ 回${back.label}</a>` : first ? html`<span class="loc-step">${first}</span>` : '';
   const list = parts.filter(Boolean);
   return html`<nav class="crumbs loc no-print" aria-label="位置">${head}${list.map((p, i) => html`${head || i ? html`<span aria-hidden="true">›</span>` : ''}${item(p, i === list.length - 1)}`)}</nav>`;

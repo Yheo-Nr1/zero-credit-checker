@@ -18,7 +18,7 @@ export const shortName = (key) => key;
 export const longName = (key) => { const t = parseTermKey(key); return t ? termName(t) : key; };
 
 /** 開新學期時不帶過去的設定：這學期才有意義的確認、提示、下載記憶 */
-const TERM_SETTINGS = ['noMoves', 'movesConfirmed', 'ceremonies', 'downloadPrefs', 'termSnooze', 'closingNotice', 'denomNotice', 'mockNotice', 'weekNotice'];
+const TERM_SETTINGS = ['noMoves', 'movesConfirmed', 'ceremonies', 'downloadPrefs', 'termSnooze', 'closingNotice', 'denomNotice', 'mockNotice', 'weekNotice', 'morningNotice'];
 
 /** 同一學年換下學期（115-1 → 115-2）；換新學年時名冊預設不帶 */
 export const sameSchoolYear = (from, to) => from.year === to.year;

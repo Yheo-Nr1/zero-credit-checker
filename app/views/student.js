@@ -173,7 +173,7 @@ export function studentView(app, cls, result, studentId) {
     <section class="card stu-summary" aria-label="摘要">
       <dl>
         <div><dt>學號</dt><dd>${st.student.studentNo || '—'}</dd></div>
-        <div><dt>曠課累計</dt><dd>${st.absentTotal} 節${st.absentAlert ? html` <span class="pill danger">已達 ${app.data.settings.absentAlert} 節</span>` : ''}</dd></div>
+        <div><dt>事曠累計</dt><dd>${st.leaveAbsentTotal} 節（其中曠課 ${st.absentTotal} 節）${st.absentAlert ? html` <span class="pill danger">曠課已達 ${app.data.settings.absentAlert} 節</span>` : ''}</dd></div>
         ${arow ? html`<div class="wide"><dt>各假別節數</dt><dd>${countsText(leaveCounts({ row: att.students.find((r) => r.student.id === studentId), student: st.student, cls }))}</dd></div>
         <div class="wide"><dt>第 1～7 節曠事缺</dt><dd>${pend ? html`<b class="st-danger">✕ 無法確定</b>` : html`${arow.counted} 節${arow.counted ? html`<span class="small">（${splitText(countTypes((arow.records ?? []).filter((x) => x.counted)), true)}）</span>` : ''}${row ? html` <span class="pill ok">✓ 驗算通過</span>` : ''}`}</dd></div>
         ${pend ? '' : html`<div class="sub-row"><dt>列入各科</dt><dd>${listed} 節</dd></div>

@@ -1,5 +1,5 @@
 // 休業式只上半天（使用者 2026-12-26），中午以後學期結束（2026-12-27）：下午（預設第 5～7 節）不列入任何模式的節數與缺課。
-// 第 1～4 節照模式（到校都算計、只算授課扣）。
+// 第 1～4 節三種算法都照常上課（使用者 2026-12-29）。
 // 全部虛構資料。學期 2026-09-07～10-30 共 8 週，只有週五有課：第 1、4、5、6 節地理（逐節計數 8×4＝32）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,25 +31,32 @@ const totals = (r) => subjectOf(r, '地理').totals;
 const leave = (date, period) => ({ id: `${date}#${period}`, studentId: 's1', date, period, type: '曠課' });
 
 test('應出席節數：休業式下午兩節三種算法都不列入', () => {
-  assert.deepEqual(totals(run()), { loose: 30, broad: 30, narrow: 28 });
+  assert.deepEqual(totals(run()), { loose: 30, broad: 30, narrow: 30 });
 });
 
-test('缺席：第 5～7 節不計；第 1～4 節到校都算要計、只算授課不計；曠課累計不含下午', () => {
+test('休業式上午照常上課：8 週只有週五 7 節、休業式週五，三種算法應出席節數都是 53（只少下午 3 節）', () => {
+  const cells = { 5: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((p) => [p, T('地理')])) };
+  assert.deepEqual(totals(run({ timetableVersions: [{ id: 'v1', startDate: '2026-09-07', endDate: CLOSING, cells }] })), { loose: 53, broad: 53, narrow: 53 });
+});
+
+test('缺席：第 5～7 節不計；第 1～4 節三種算法都要計；曠課累計不含下午', () => {
   const r = run({ absences: [1, 4, 5, 6].map((p) => leave(CLOSING, p)) });
   const of = (p) => r.students[0].absences.find((a) => a.id === `${CLOSING}#${p}`).counted;
-  for (const p of [1, 4]) assert.deepEqual(of(p), { narrow: false, broad: true, loose: true }, `第${p}節`);
+  for (const p of [1, 4]) assert.deepEqual(of(p), { narrow: true, broad: true, loose: true }, `第${p}節`);
   for (const p of [5, 6]) assert.deepEqual(of(p), { narrow: false, broad: false, loose: false }, `第${p}節`);
   const modes = r.students[0].subjects.find((s) => s.subject === '地理').modes;
-  assert.deepEqual(['narrow', 'broad', 'loose'].map((m) => modes[m].noExclusion.numerator), [0, 2, 2]);
+  assert.deepEqual(['narrow', 'broad', 'loose'].map((m) => modes[m].noExclusion.numerator), [2, 2, 2]);
   assert.equal(r.students[0].absentTotal, 2, '下午沒有課，不算曠課');
 });
 
 test('下午沒有課不受任何設定影響：停用、指定節次、指定不扣、取消勾選休業式', () => {
   const cases = [
     [{ ceremonies: { closing: false } }, { loose: 30, broad: 30, narrow: 30 }],
-    [{ ceremonies: { closing: { periods: [1] } } }, { loose: 30, broad: 30, narrow: 29 }],
+    [{ ceremonies: { closing: { periods: [1] } } }, { loose: 30, broad: 30, narrow: 30 }],
     [{ ceremonies: { closing: { actual: false, actualAt: '2026-12-26' } } }, { loose: 30, broad: 30, narrow: 30 }],
     [{ modeRules: { narrow: ['holiday'], broad: ['holiday'] } }, { loose: 30, broad: 30, narrow: 30 }],
+    // 使用者自己勾回「休業式」類別才扣上午
+    [{ modeRules: { narrow: ['closing'], broad: ['holiday'] } }, { loose: 30, broad: 30, narrow: 28 }],
   ];
   for (const [o, expected] of cases) assert.deepEqual(totals(run(o)), expected, JSON.stringify(o));
 });
@@ -60,14 +67,14 @@ test('休業式那天以行事曆／手動標記為準：下午固定沒有課�
   const of = (date) => r.students[0].absences.find((a) => a.id === `${date}#6`).counted.broad;
   assert.equal(of('2026-10-23'), false);
   assert.equal(of(CLOSING), true, '學期結束日不是休業式時照常上課');
-  assert.deepEqual(totals(r), { loose: 30, broad: 30, narrow: 29 });
-  // 行事曆標整天：只算授課整天扣；下午本來就不列入
-  assert.deepEqual(totals(run({ dayMarks: [{ date: CLOSING, type: 'closing', label: '休業式', source: '人工標示' }] })), { loose: 30, broad: 30, narrow: 28 });
+  assert.deepEqual(totals(r), { loose: 30, broad: 30, narrow: 30 });
+  // 行事曆標整天：預設不扣上午；下午本來就不列入
+  assert.deepEqual(totals(run({ dayMarks: [{ date: CLOSING, type: 'closing', label: '休業式', source: '人工標示' }] })), { loose: 30, broad: 30, narrow: 30 });
 });
 
 test('上午到第幾節跟著設定：amLast＝5 時下午從第 6 節起', () => {
   const r = run({ amLast: 5 });
-  assert.deepEqual(totals(r), { loose: 31, broad: 31, narrow: 28 });
+  assert.deepEqual(totals(r), { loose: 31, broad: 31, narrow: 31 });
   assert.deepEqual(r.meta.ceremonies.at(-1), { type: 'closing', date: CLOSING, periods: ['6', '7'], source: 'fixed', noClass: true });
   const data = emptyData();
   data.settings.amLast = 5;
@@ -90,6 +97,18 @@ test('舊存檔：讀進來提示一次；新資料不提示', () => {
   assert.equal(f.settings.weekRule, 'count');
   assert.equal(f.settings.weekNotice, undefined);
   assert.equal(f.settings.closingNotice, true);
+});
+
+test('舊存檔（第 10 版）：扣除勾選拿掉休業式、判讀規則開關拿掉，提示一次', () => {
+  const old = emptyData();
+  old.dataVersion = 10;
+  old.settings.modeRules = { narrow: ['holiday', 'closing', 'exam'], broad: ['closing', 'holiday'], loose: [] };
+  old.settings.calRules = { closingWholeDay: true, activity: false };
+  const d = normalizeData(old);
+  assert.deepEqual([d.settings.modeRules.narrow, d.settings.modeRules.broad], [['holiday', 'exam'], ['holiday']]);
+  assert.deepEqual(d.settings.calRules, { activity: false });
+  assert.equal(d.settings.morningNotice, true);
+  assert.equal(normalizeData(emptyData()).settings.morningNotice, undefined);
 });
 
 test('扣除節次表：沒有自訂類別時整個「操作」欄隱藏；有自訂類別才顯示，內建列標「內建」', () => {

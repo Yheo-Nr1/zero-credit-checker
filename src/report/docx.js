@@ -97,7 +97,7 @@ export function renderDocx(model) {
       body.push(para(block.rows.map((r) => ({ text: `${r.modeLabel}：${r.formula}　` })), { after: 40, sz: 17, color: C.mute }));
     }
     if (!model.hasMajor) body.push(note('本科沒有勾選「重大變故」的事假，排除與不排除兩種結果相同。'));
-    body.push(note(`全部科目曠課累計（曠課＋缺，第 1～7 節）${model.absentTotal} 節${model.absentAlert ? '，已達 42 節，依規定應進行適性輔導。' : '（未達 42 節）。'}`));
+    body.push(note(`全部科目事曠累計（事假＋曠課＋缺，第 1～7 節）${model.leaveAbsentTotal} 節，其中曠課（含缺）${model.absentTotal} 節${model.absentAlert ? '，已達 42 節，依規定應進行適性輔導。' : '（未達 42 節）。'}`));
   }
 
   // ---------- 二、達標時間點 ----------

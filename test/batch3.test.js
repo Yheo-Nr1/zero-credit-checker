@@ -196,7 +196,7 @@ test('內部代號不出現；調課問題卡帶整張單與原始／現在課�
   assert.match(todo, /找不到剛才那一項[\s\S]*整張調課單與前後課表/);
   const c = d.classes[0];
   const drawer = String(overviewView({ data: d, rev: 7402, ui: { ...freshUi(), drawer: { student: 's1', subject: '數學' } } }, classView(d, c), compute(d, c, 7402)));
-  assert.match(drawer, /class="tab-danger"><span class="mark danger" aria-label="已達 1\/3">✕<\/span>數學/);
+  assert.match(drawer, /class="cap d" aria-pressed="true"[^>]*>✕ 數學 <b>\d+／\d+<\/b>/);
   assert.match(drawer, /pill danger">✕ 已達 1\/3<\/span>/);
 });
 
@@ -212,11 +212,10 @@ test('行事曆判讀規則自動套用（不列要決定）：判讀結果卡�
   assert.match(page, /依行事曆判讀規則整理 \d+ 筆/);
   assert.match(page, /<h3 class="rule-h">期中考、期末考整天不上課/);
   assert.match(page, /<h3 class="rule-h">學校活動一律照常上課[\s\S]*校慶預演[\s\S]*照常上課/);
-  assert.match(page, /<h3 class="rule-h">休業式整天不上課[\s\S]*全校<\/span><\/span><span class="small">整天（第 1～7 節）/);
-  // 沒考的年級扣下午那筆只寫一次「第」；休業式在清單也寫整天（上午依類別扣、下午固定沒課）
+  assert.doesNotMatch(page, /休業式整天不上課/);
+  assert.match(page, /<b>休業式<\/b>[\s\S]*?上午照常上課，下午第 5～7 節不列入/);
+  // 沒考的年級扣下午那筆只寫一次「第」
   assert.doesNotMatch(page, /第第/);
-  const grid = String(calendarView({ data: d, rev: 7499, ui: { ...freshUi(), calView: 'grade' } }, c));
-  assert.match(grid, /<b>休業式<\/b><span>整天/);
   assert.match(page, /href="#\/settings\?tab=rules">改規則/);
   const before = compute(d, c, 7501).subjects.map((s) => s.totals.broad);
   assert.equal(examsToPeriods(d, [1, 2, 3, 4]), n);

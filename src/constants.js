@@ -70,7 +70,7 @@ export const MARK_TYPES = Object.freeze({
   closing: '休業式',
 });
 
-/** 始業式預設扣除的節次（第 1～3 節）。休業式只上半天：扣除類別管上午，下午固定沒有課（見下）。 */
+/** 始業式預設扣除的節次（第 1～3 節）。休業式上午照常上課，下午固定不列入（見下）。 */
 export const DEFAULT_OPENING_PERIODS = Object.freeze([1, 2, 3]);
 
 /** 計算模式（程式代號沿用 narrow／broad／loose，以免舊存檔失效） */
@@ -95,14 +95,14 @@ export function deductionText(modeRules, markTypes, mode) {
  * 各模式要扣除的標記類型（預設，使用者 2026-12-26 定案）。使用者可用 input.modeRules 逐模式改勾，
  * 也可用 input.markTypes 新增自訂類別（例：{ fieldtrip: '校外教學' }）。
  * loose（照學分算）＝完整週×學分＋零星週按實際上課日的節數，不扣任何日子。
- * broad（到校都算，正式判定預設）＝loose − 假日、天災停課、考試節次。始業式、休業式留在分母；
+ * broad（到校都算，正式判定預設）＝loose − 假日、天災停課、考試節次。始業式留在分母；
  *   考試逐節標記時只扣考試的節次，考完當天照常上課的節次照算。
- * narrow（只算授課）＝loose − 假日、天災停課、始業式第 1～3 節、休業式上午、考試、學校活動。
- * 休業式當天下午（預設第 5～7 節）放學、沒有課（使用者 2026-12-26）：是事實不是扣除類別，narrow、broad 一律不算。
+ * narrow（只算授課）＝loose − 假日、天災停課、始業式第 1～3 節、考試、學校活動。
+ * 休業式（使用者 2026-12-29）：三種算法上午第 1～4 節照常上課；下午（預設第 5～7 節）是事實不是扣除類別，一律不列入。
  * 模擬考兩種都不扣（按節實施，歸到課表科目）。預設下 narrow ≤ broad ≤ loose。
  */
 export const DEFAULT_MODE_RULES = Object.freeze({
-  narrow: Object.freeze(['holiday', 'typhoon', 'opening', 'closing', 'exam', 'activity']),
+  narrow: Object.freeze(['holiday', 'typhoon', 'opening', 'exam', 'activity']),
   broad: Object.freeze(['holiday', 'typhoon', 'exam']),
   loose: Object.freeze([]),
 });
