@@ -24,7 +24,7 @@ export const DEFAULT_ATTENDANCE_RULES = Object.freeze({
  */
 export const ATTENDANCE_CODES = Object.freeze({
   曠: 'absent', 事: 'personal', 缺: 'missing', 病: 'sick', 公: 'official', 理: 'menstrual',
-  喪: 'bereavement', 婚: 'bereavement', 遲: 'late', 早: 'early', 自: 'self',
+  喪: 'bereavement', 婚: 'bereavement', 遲: 'late', 早: 'early', 自: 'self', 身: 'wellbeing',   // 身＝身心調適假（使用者 2026-12-29），不計入 1/3
 });
 
 /** 假別顯示名稱與呈現順序（計入的在前） */

@@ -1,7 +1,9 @@
-// 缺曠記錄匯入：學校系統匯出的 .xls（一列＝某生某天，第 0～9 節各一格放假別字）。
+// 缺曠記錄匯入：學校系統匯出的 .xls，或同格式的 .xlsx／.xlsm（一列＝某生某天，第 0～9 節各一格放假別字）。
 // 欄位：班級、班級名稱、座號、學號、姓名、導師姓名、日期（Excel 序號）、週別、星期、o（第0節）、一～九、登錄日期。
 // 結果是「待確認預覽」：每筆記錄附來源列號，所有異常列在 anomalies，不會靜默丟掉任何一格。
 import { readXls, excelSerialToIso } from './xls.js';
+import { isCfb, openCfb, toBytes } from './cfb.js';
+import { readXlsx } from '../import/xlsx.js';
 import { toHalfWidth, parseWeekday } from '../import/common.js';
 import { isValidDate, toDayNumber } from '../date.js';
 import { classifyCode, buildAttendance, normalizeRules } from './engine.js';
@@ -208,12 +210,50 @@ function alignSheet(first, sh) {
   });
 }
 
-/**
- * 讀 .xls 檔並解析缺曠工作表。有好幾張缺曠工作表時全部接成一張讀（只讀第一張會漏掉其他班或後半段）；
- * 欄位對不起來的不猜，整份不匯入並說明原因。
- */
+/** 這個 Excel 檔裡有沒有缺曠格式的工作表（分辨檔案種類用；讀不了就丟出錯誤） */
+export async function hasAttendanceSheet(data) {
+  const wb = await readWorkbook(toBytes(data));
+  return wb.sheets.some((s) => findHeader(s.rows));
+}
+
+/** 依內容分辨 .xls 與 .xlsx／.xlsm，讀成同一種形狀的活頁簿 */
+async function readWorkbook(bytes, opts = {}) {
+  if (isZip(bytes)) return readAttendanceXlsx(bytes);
+  // 設了密碼的 .xlsx 外層是舊版 Office 的容器，裡面沒有活頁簿
+  if (isCfb(bytes) && openCfb(bytes).names.includes('EncryptedPackage')) throw new Error('這個 Excel 檔設了密碼。請用 Excel 開啟、移除密碼後存檔，再匯入');
+  return readXls(bytes, opts);
+}
+
+const isZip = (b) => b[0] === 0x50 && b[1] === 0x4b;
+
+/** 缺曠 .xlsx 一張工作表最多幾列：超過就說明，不默默少讀 */
+const MAX_XLSX_ROWS = 200000;
+
+/** 讀 .xls 檔並解析缺曠工作表 */
 export function parseAttendanceXls(data, opts = {}) {
-  const wb = readXls(data, opts);
+  return parseAttendanceWorkbook(readXls(data, opts), opts);
+}
+
+/** .xlsx／.xlsm → 和 readXls 相同形狀的活頁簿 */
+async function readAttendanceXlsx(bytes) {
+  const { date1904, sheets } = await readXlsx(bytes, { typed: true, maxRows: MAX_XLSX_ROWS });
+  // Excel 把 Big5 造字存成私用區字元：和 .xls 一樣提醒逐字核對
+  const extendedText = new Set(sheets.flatMap((s) => s.rows.flat()).filter((v) => typeof v === 'string' && /[\uE000-\uF8FF\uFFFD]/.test(v)).map((v) => v.trim()));
+  return { biff: null, codepage: null, date1904, sheets, extendedText };
+}
+
+/**
+ * 讀缺曠檔（.xls、.xlsx、.xlsm；依內容分辨，不看副檔名）。同一份內容存成哪一種，解析結果相同。
+ * @param {ArrayBuffer|Uint8Array} data
+ */
+export async function parseAttendanceFile(data, opts = {}) {
+  return parseAttendanceWorkbook(await readWorkbook(toBytes(data), opts), opts);
+}
+
+/**
+ * 有好幾張缺曠工作表時全部接成一張讀（只讀第一張會漏掉其他班或後半段）；欄位對不起來的不猜，整份不匯入並說明原因。
+ */
+function parseAttendanceWorkbook(wb, opts) {
   const sheets = wb.sheets.map((sh) => ({ ...sh, header: findHeader(sh.rows) })).filter((sh) => sh.header);
   if (!sheets.length) throw new Error('檔案裡沒有缺曠記錄格式的工作表（需要「日期」「學號或座號」與節次欄）');
   let rows = sheets[0].rows;

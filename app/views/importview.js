@@ -1,4 +1,4 @@
-// 匯入預覽對話框（DESIGN.md §4，Issue #10）：行事曆 ICS、Word 課表、Word 調課單、缺曠 .xls、備份檔。
+// 匯入預覽對話框（DESIGN.md §4，Issue #10）：行事曆 ICS、Word 課表、Word 調課單、缺曠檔、備份檔。
 // 選好檔案就開對話框；按「套用」前不改動任何資料，Esc 或取消＝放棄。
 import { pickAll, pickToggle } from '../pickall.js';
 import { html, raw, fmtDate, periodLabel, readableDates, modeLabel, officialOf, splitText } from '../ui.js';

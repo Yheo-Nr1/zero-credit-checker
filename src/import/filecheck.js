@@ -5,7 +5,7 @@
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 const KIND_LABEL = { tt: '課表', mv: '調課單', att: '缺曠檔', ics: '行事曆', backup: '備份檔', roster: '名單' };
-const EXPECT = { tt: '.docx（Word 文件）或 .pdf', mv: '.docx（Word 文件）或 .pdf', att: '.xls（學校系統匯出的缺曠檔）', roster: '.xlsx、.xls、.csv、.txt、.docx 或 .pdf', ics: '.ics（行事曆檔）', backup: '.json（本程式的存檔）' };
+const EXPECT = { tt: '.docx（Word 文件）或 .pdf', mv: '.docx（Word 文件）或 .pdf', att: '.xls、.xlsx 或 .xlsm（學校系統匯出的缺曠檔）', roster: '.xlsx、.xls、.csv、.txt、.docx 或 .pdf', ics: '.ics（行事曆檔）', backup: '.json（本程式的存檔）' };
 
 const startsWith = (b, sig) => sig.every((x, i) => b[i] === x);
 const isZip = (b) => startsWith(b, [0x50, 0x4b, 0x03, 0x04]) || startsWith(b, [0x50, 0x4b, 0x05, 0x06]);
@@ -38,9 +38,11 @@ export function checkImportFile(kind, { name, size, head }) {
     if (isOle(b) && ext === 'doc') return `「${name}」是舊版 Word 檔（.doc）。請用 Word 開啟後「另存新檔」成 .docx，再匯入${label}。`;
     if (['jpg', 'jpeg', 'png', 'heic', 'gif', 'bmp', 'webp'].includes(ext)) return `「${name}」是圖片。本工具不做文字辨識（OCR）；${label}要選 ${want}。`;
   } else if (kind === 'att') {
-    if (isZip(b)) return `「${name}」是 .xlsx 或其他壓縮格式的檔案。目前缺曠檔只支援學校系統匯出的 .xls；請用原本匯出的 .xls，不要另存成 .xlsx。`;
-    if (!isOle(b) && ext === 'xls') return `「${name}」的副檔名是 .xls，但內容損壞或不是真正的 Excel 檔。請從學校系統重新匯出缺曠檔再匯入。`;
-    if (!isOle(b)) return `「${name}」不是 .xls 檔（Excel 97-2003）。缺曠檔要選 ${want}${ext ? `；這個檔案的副檔名是 .${ext}` : ''}。`;
+    // .xlsx、.xlsm 是壓縮格式，舊版 .xls 是 Office 容器；副檔名和內容對不起來（.xls 裡其實是 .xlsx）時照內容讀
+    const excel = ['xls', 'xlsx', 'xlsm'].includes(ext);
+    if (isZip(b) && ext && !excel) return `「${name}」不是 Excel 活頁簿。缺曠檔要選 ${want}；這個檔案的副檔名是 .${ext}。`;
+    if (!isZip(b) && !isOle(b) && excel) return `「${name}」的副檔名是 .${ext}，但內容損壞或不是真正的 Excel 檔。請從學校系統重新匯出缺曠檔再匯入。`;
+    if (!isZip(b) && !isOle(b)) return `「${name}」不是 Excel 檔。缺曠檔要選 ${want}${ext ? `；這個檔案的副檔名是 .${ext}` : ''}。`;
   } else if (kind === 'ics') {
     if (isZip(b) || isOle(b)) return `「${name}」不是行事曆文字檔。行事曆要選 ${want}。`;
     const text = new TextDecoder('utf-8', { fatal: false }).decode(b.subarray(0, 64)).replace(/^\ufeff/, '').trimStart();

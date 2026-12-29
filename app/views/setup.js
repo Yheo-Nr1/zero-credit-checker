@@ -8,7 +8,7 @@ const FILES = [
   ['全校課表', '第 2 步', '每學期', 'info', html`Word <code>.docx</code>、文字型 PDF，或整包 <code>.zip</code>`],
   ['學校行事曆', '第 3 步', '每學期', 'info', html`Google 日曆匯出 <code>.ics</code>`],
   ['調課單', '第 4 步', '每週', 'warn', html`Word <code>.docx</code>、文字型 PDF，或整包 <code>.zip</code>`],
-  ['缺曠紀錄', '第 5 步', '每週', 'warn', html`學務處匯出 <code>.xls</code>`],
+  ['缺曠紀錄', '第 5 步', '每週', 'warn', html`學務處匯出的 <code>.xls</code> 或 <code>.xlsx</code>`],
 ];
 
 const fileCards = () => html`<section class="card start-files" aria-labelledby="start-files-h">

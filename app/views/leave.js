@@ -1,5 +1,5 @@
 // 第 5 步 請假與缺曠（DESIGN.md §5「學生缺曠清單」、mockups/學生缺曠.html）
-// 主畫面＝學生缺曠清單（缺曠 .xls 匯入）；從 Excel 貼上（貼上即預覽）與手動登記的請假放在下面。
+// 主畫面＝學生缺曠清單（缺曠檔匯入）；從 Excel 貼上（貼上即預覽）與手動登記的請假放在下面。
 import { setListOrder } from '../listorder.js';
 import { html, raw, officialResult, fmtDate } from '../ui.js';
 import { seatName } from './overview.js';
@@ -33,7 +33,7 @@ export function leaveView(app, cls, result, scoped = {}) {
 function pasteCard(app, cls, result, scoped = {}) {
   if (!result || result.error) {
     return html`<section class="card"><div class="card-head"><h2>從 Excel 貼上</h2></div>
-      <div class="note warn">! 還不能對到科目：需要學期日期與課表。缺曠 .xls 可以先匯入。</div>
+      <div class="note warn">! 還不能對到科目：需要學期日期與課表。缺曠檔可以先匯入。</div>
       <div class="actions"><a class="btn" href="#/calendar">設定學期與行事曆</a><a class="btn" href="#/timetable">匯入課表</a></div></section>`;
   }
   const pv = app.ui.leavePreview;

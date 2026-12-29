@@ -69,7 +69,7 @@ export function emptyData() {
     school: emptySchool(),
     classes: [],
     currentClassId: null,
-    attendance: { imports: [] },   // 學生缺曠 .xls 匯入（存原始格子，每次重新解析驗算；見 app/attendance.js）
+    attendance: { imports: [] },   // 學生缺曠檔匯入（存原始格子，每次重新解析驗算；見 app/attendance.js）
   };
 }
 

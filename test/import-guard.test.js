@@ -19,10 +19,15 @@ test('課表／調課單：舊版 .doc 提示另存 .docx；非 Word 檔說明�
   assert.equal(chk('tt', '課表.docx', ZIP), null);
 });
 
-test('缺曠檔：.xlsx（zip）要說明只支援 .xls；非 .xls 提示', () => {
-  assert.match(chk('att', '缺曠.xlsx', ZIP), /只支援.*\.xls/);
-  assert.match(chk('att', '缺曠.csv', text('a,b,c')), /不是 \.xls/);
-  assert.equal(chk('att', '缺曠.xls', OLE), null);
+test('缺曠檔：.xls、.xlsx、.xlsm 都收；其他格式與壞檔說明原因', () => {
+  for (const name of ['缺曠.xls', '缺曠.xlsx', '缺曠.XLSM']) assert.equal(chk('att', name, name.endsWith('.xls') ? OLE : ZIP), null, name);
+  assert.equal(chk('att', '缺曠.xls', ZIP), null, '副檔名是 .xls、內容其實是 .xlsx：照內容讀');
+  assert.equal(chk('att', '缺曠.xlsx', OLE), null, '設密碼的 .xlsx：讀檔時說明');
+  assert.match(chk('att', '缺曠.docx', ZIP), /不是 Excel 活頁簿.*\.xlsx/);
+  assert.match(chk('att', '缺曠.zip', ZIP), /不是 Excel 活頁簿/);
+  assert.match(chk('att', '缺曠.csv', text('a,b,c')), /不是 Excel 檔.*\.xlsx/);
+  assert.match(chk('att', '缺曠.xlsx', text('a,b,c')), /內容損壞/);
+  assert.match(chk('att', '缺曠.xls', text('a,b,c')), /內容損壞/);
 });
 
 test('行事曆：開頭必須是 BEGIN:VCALENDAR（容許 BOM）', () => {

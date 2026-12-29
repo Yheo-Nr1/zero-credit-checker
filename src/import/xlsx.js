@@ -1,4 +1,4 @@
-// 最小 .xlsx 讀取器：只取每個工作表的儲存格文字，給名單匯入用。無相依套件（用 ./zip.js、./xml.js）。
+// 最小 .xlsx（含 .xlsm）讀取器：只取每個工作表的儲存格值，給名單與缺曠匯入用。無相依套件（用 ./zip.js、./xml.js）。
 // 另外記下有刪除線的格子、隱藏的列與隱藏的工作表：這些多半是已經作廢的資料，不能當成一般資料讀。
 import { openZip } from './zip.js';
 import { parseXml } from './xml.js';
@@ -38,10 +38,13 @@ const MAX_ROWS = 20000;
 const MAX_COLS = 500;
 
 /**
- * @returns {Promise<{ sheets: Array<{ name: string, rows: string[][], struck: Set<string>, hiddenRows: number[], hidden: boolean }> }>}
+ * @param {{ typed?: boolean, maxRows?: number }} [opts]
+ *   typed：數字格給數字、布林格給 true／false（和 .xls 讀取器一樣，缺曠匯入用）；預設全部給文字。
+ *   maxRows：超過就丟出錯誤。不給時維持名單匯入的上限（超過的列不讀）
+ * @returns {Promise<{ date1904: boolean, sheets: Array<{ name: string, rows: Array<Array<string|number|boolean>>, struck: Set<string>, hiddenRows: number[], hidden: boolean }> }>}
  * struck 的鍵＝'列,欄'（0 起算）；hiddenRows＝隱藏列的列號（0 起算）
  */
-export async function readXlsx(data) {
+export async function readXlsx(data, { typed = false, maxRows } = {}) {
   const zip = openZip(data);
   const xml = async (name) => { const t = await zip.readText(name); return t == null ? null : parseXml(t); };
   const book = childOf(await xml('xl/workbook.xml'), 'workbook');
@@ -67,7 +70,10 @@ export async function readXlsx(data) {
     for (const row of childrenOf(childOf(root, 'sheetData'), 'row')) {
       const r = attr(row, 'r') ? Number(attr(row, 'r')) - 1 : next;
       next = r + 1;
-      if (r >= MAX_ROWS) break;
+      if (r >= (maxRows ?? MAX_ROWS)) {
+        if (maxRows) throw new Error(`工作表「${attr(s, 'name') ?? ''}」超過 ${maxRows} 列，請分成幾個檔再匯入`);
+        break;
+      }
       if (['1', 'true'].includes(attr(row, 'hidden'))) hiddenRows.push(r);
       let col = 0;
       for (const c of childrenOf(row, 'c')) {
@@ -82,14 +88,21 @@ export async function readXlsx(data) {
         else if (type === 'inlineStr') ({ text, struck: rich } = richText(childOf(c, 'is')));
         else if (type === 'e') text = '';
         if (!text) continue;
+        let value = text;
+        if (typed) {
+          if (type === 'b') value = text === '1';
+          else if (type === 'd') value = text.slice(0, 10);   // ISO 日期時間：只取日期
+          else if ((type === undefined || type === 'n') && Number.isFinite(Number(text))) value = Number(text);
+        }
         while (rows.length <= r) rows.push([]);
         while (rows[r].length < at) rows[r].push('');
-        rows[r][at] = text;
+        rows[r][at] = value;
         if (rich || struckStyles[Number(attr(c, 's') ?? 0)]) struck.add(`${r},${at}`);
       }
     }
     for (let i = 0; i < rows.length; i++) rows[i] ??= [];
     sheets.push({ name: attr(s, 'name') ?? '', rows, struck, hiddenRows, hidden: (attr(s, 'state') ?? 'visible') !== 'visible' });
   }
-  return { sheets };
+  const date1904 = ['1', 'true'].includes(attr(childOf(book, 'workbookPr'), 'date1904'));
+  return { date1904, sheets };
 }

@@ -26,8 +26,8 @@ const md = (iso) => (iso ? fmtDate(iso, false) : '');
 const WEEKDAY = '日一二三四五六';
 const weekdayOf = (iso) => WEEKDAY[new Date(`${iso}T00:00:00Z`).getUTCDay()];
 
-export const ATT_ACCEPT = '.xls,application/vnd.ms-excel';
-export const attFileButton = (primary = true, label = '匯入缺曠 .xls…') => fileButton('att', label, ATT_ACCEPT, primary);
+export const ATT_ACCEPT = '.xls,.xlsx,.xlsm,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12';
+export const attFileButton = (primary = true, label = '匯入缺曠檔…') => fileButton('att', label, ATT_ACCEPT, primary);
 
 /** 假別名稱：「曠・曠課」；未知代碼「Ｑ・未知代碼「Ｑ」」 */
 function typeName(t) {
@@ -273,7 +273,7 @@ export function attendanceList(app, cls, att, tracked) {
 export function attendanceEmpty() {
   return html`<section class="card empty-state att-empty">
     <h2>還沒有缺曠紀錄</h2>
-    <p class="small muted">選學校系統匯出的缺曠 .xls。匯入前先出預覽，列出假別分布與異常，確認後才匯入。</p>
+    <p class="small muted">選學校系統匯出的缺曠檔（.xls、.xlsx 都可以）。匯入前先出預覽，列出假別分布與異常，確認後才匯入。</p>
     <div class="actions">${attFileButton(true)}<button class="btn" data-action="ui" data-key="leavePaste" data-value="1">從 Excel 貼上</button></div>
     <p class="small muted">每位學生匯入後會自動用兩條路徑驗算計入節數，不一致會標紅並暫停顯示。</p>
   </section>`;
@@ -291,7 +291,7 @@ export function attendanceTab(app, cls, st, att) {
   if (!row?.att && !eff) {
     const manual = (cls.absences ?? []).filter((a) => a.studentId === st.student.id).length;
     return html`<section class="card empty-state"><h2>這位學生沒有匯入的缺曠紀錄</h2>
-      <p class="small muted">${att.imports.length ? '缺曠檔裡沒有這位學生的紀錄，或學號、座號對不到名單。' : '到「請假與缺曠」匯入學校系統的缺曠 .xls 後，這裡會列出假別與節次檢核。'}</p>
+      <p class="small muted">${att.imports.length ? '缺曠檔裡沒有這位學生的紀錄，或學號、座號對不到名單。' : '到「請假與缺曠」匯入學校系統的缺曠檔後，這裡會列出假別與節次檢核。'}</p>
       ${manual ? html`<p class="small">手動登記的 ${manual} 節在上方「請假紀錄」分頁。</p>` : ''}
       <div class="actions"><a class="btn" href="#/leave">到請假與缺曠</a></div></section>`;
   }
@@ -310,7 +310,7 @@ export function attendanceTab(app, cls, st, att) {
         <div class="card-head"><span class="pill danger">✕ 驗算不一致</span><h2>計入節數兩條路徑不同，先不顯示計入數字</h2></div>
         <div class="grid-auto">
           <div class="tile plain"><span class="t">路徑 A：匯入＋彙總</span><span class="n">${baseA.counted} 節</span><span class="d">匯入時逐筆判斷是否計入，依假別與節次彙總</span></div>
-          <div class="tile plain"><span class="t">路徑 B：原始格子逐格重算</span><span class="n">${mism.find((m) => m.item === '計入 1/3（逐格重算）')?.expected ?? row?.countedB ?? 0} 節</span><span class="d">回到各份原始 .xls 的每一格，照匯入順序重新合併、判斷、計算</span></div>
+          <div class="tile plain"><span class="t">路徑 B：原始格子逐格重算</span><span class="n">${mism.find((m) => m.item === '計入 1/3（逐格重算）')?.expected ?? row?.countedB ?? 0} 節</span><span class="d">回到各份原始缺曠檔的每一格，照匯入順序重新合併、判斷、計算</span></div>
         </div>
         <div class="note danger">✕ ${pend}${mism.length ? `：${mism.map((m) => `${m.item}（A ${m.actual}／B ${m.expected}）`).join('；')}` : ''}</div>
         <p class="small muted">修正來源檔後重新匯入。修好前，本生各科判定標「待驗算」，不出報告。</p>

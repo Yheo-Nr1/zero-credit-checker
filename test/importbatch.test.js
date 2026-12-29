@@ -136,7 +136,8 @@ test('Word 檔看內容分辨調課單與課表；看不出來不猜', () => {
 test('拖進來的檔：副檔名對到種類，讀不了的 Word 檔不猜', async () => {
   const file = (name) => ({ name, arrayBuffer: async () => new ArrayBuffer(8) });
   const kinds = await Promise.all(['缺曠.XLS', '缺曠.xlsx', 'a.ics', '備份.json', '舊.doc', '壞.docx', '照片.jpg', '沒有副檔名'].map((n) => kindOfFile(file(n))));
-  assert.deepEqual(kinds, ['att', 'att', 'ics', 'backup', 'mv', null, null, null]);
+  // .xls 讀不出來仍當缺曠檔（預覽會說明原因）；.xlsx 什麼檔都有，讀不出來就不猜
+  assert.deepEqual(kinds, ['att', null, 'ics', 'backup', 'mv', null, null, null]);
 });
 
 test('拖放多個檔：同一種才收（調課單＋缺曠檔例外）；課表可多個，行事曆、備份一次一個', () => {
