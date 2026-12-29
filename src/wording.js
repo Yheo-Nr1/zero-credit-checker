@@ -16,3 +16,24 @@ export const gapCell = (remaining) => { const g = gapOf(remaining); return g == 
 
 /** 句子與清單短句：「還差 3 節達 0 學分」 */
 export const gapSentence = (remaining) => { const g = gapOf(remaining); return g == null ? '' : `還差 ${g} 節達 0 學分`; };
+
+// 調課跨過「計入節次」界線時的說法（使用者 2026-12-29／30：分子分母同一個標準）：原訂或調課後任一邊是不計節次，
+// 那一堂不算授課、也不算缺課。調出的從應出席節數扣掉；調入的本來就沒算進去，只在說明裡寫出來。
+export const MOVED_OUT_LABEL = '調到不計節次';
+export const MOVED_IN_LABEL = '不計節次調入';
+export const MOVED_IN_REASON = '不算授課、也不算缺課';
+/** 公式下方的一句：調進來的那一節為什麼沒有列進公式 */
+export const MOVED_IN_NOTE = `從不計節次調進來的課${MOVED_IN_REASON}`;
+/**
+ * 應出席節數的公式（使用者 2026-12-30：扣除項目依目前勾選逐項列出，含自訂類別，不寫死）。
+ * labels＝這個算法勾選的類別名稱；休業式下午、調到不計節次是固定規則；週末補課只在有扣除類別時加回（和引擎一致）。
+ */
+export const denominatorFormula = (labels) => `學分 × 週數${labels.map((l) => ` − ${l}`).join('')} − 休業式下午 − ${MOVED_OUT_LABEL}${labels.length ? ' ＋ 週末補課' : ''}`;
+/** 算式裡的那一項：「 − 調到不計節次 1」；0 回傳空字串 */
+export const movedText = (out) => (out ? ` − ${MOVED_OUT_LABEL} ${out}` : '');
+/**
+ * 一科的調出／調入逐筆說明（畫面與報表共用）：「調到不計節次：12/4 第3節→12/4 第8節」。
+ * s＝引擎的科目結果（movedOut／movedIn）；pick 篩要哪幾筆；fmt 把日期寫成顯示格式。
+ */
+export const movedNotes = (s, pick, fmt) => [[MOVED_OUT_LABEL, s.movedOut], [`${MOVED_IN_LABEL}（${MOVED_IN_REASON}）`, s.movedIn]]
+  .flatMap(([label, list]) => (list ?? []).filter(pick).map((m) => `${label}：${fmt(m.date)} 第${m.period}節→${fmt(m.toDate)} 第${m.toPeriod}節`));

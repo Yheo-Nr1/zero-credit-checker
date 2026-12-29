@@ -103,7 +103,7 @@ test('改扣除勾選，各頁說明跟著變', () => {
   // 兩種算法並排卡片，寫出公式，扣除項目照目前勾選逐項列（使用者 2026-12-29）
   const set = String(settingsView(s.app, s.cls, s.result));
   const card = set.slice(set.indexOf('<b>到校都算</b>'), set.indexOf('</label>', set.indexOf('<b>到校都算</b>')));
-  assert.match(card, /應出席節數 ＝ 學分 × 週數 − 假日<\/span>/);   // 休業式上午照常上課，不列
+  assert.match(card, /應出席節數 ＝ 學分 × 週數 − 假日 − 休業式下午 − 調到不計節次 ＋ 週末補課<\/span>/);   // 休業式上午照常上課，不列
 });
 
 test('預警單：預設用正式算法；用別的算法標「參考試算」', () => {

@@ -2,6 +2,8 @@
 import { unlockCard } from './termview.js';
 import { remindFor, absentAlertOf } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
+import { deductedLabels } from '../../src/constants.js';
+import { denominatorFormula, MOVED_IN_NOTE } from '../../src/wording.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
 import { allMarkTypes, emptyData, countedPeriodsOf, modeRulesOf, compute } from '../model.js';
 import { CAL_RULES, FIXED_CAL_PRINCIPLES, calRulesOf } from '../../src/calendar-rules.js';
@@ -48,8 +50,8 @@ function rulesTab(app) {
   const effective = modeRulesOf(app.data);   // 勾選狀態照實際算法（判讀規則決定的也算進去）
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${isChanged(s, 'modeRules') ? html`<span class="pill info">● 已改過</span>` : ''}</h2><button type="button" class="btn sm" data-action="rules-default">還原預設值</button></div>
-    <p class="small">${modeLabel('broad')}：<b>${formulaOf(s, effective, types, 'broad')}</b></p>
-    <p class="small muted">${WEEK_NOTE}休業式上午照常上課，只有下午第 5～7 節固定不列入。</p>
+    <p class="small">「${modeLabel('broad')}」應出席節數 ＝ ${denominatorFormula(deductedLabels(effective, types, 'broad'))}。</p>
+    <p class="small muted">${WEEK_NOTE}休業式上午照常上課，只有下午第 5～7 節固定不列入。調到第 8 節等不計節次的課扣掉；${MOVED_IN_NOTE}。</p>
     <div class="toolbar">${cols.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
     <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${cols.map((m) => html`<th>${modeLabel(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
@@ -66,13 +68,6 @@ const ruleNote = (cal, k) => ((k === 'opening' || k === 'activity') && cal.activ
   ? html`<div class="small rule-note">目前依行事曆判讀規則照常上課；勾選後「學校活動一律照常上課」會關閉，以你的勾選為準。</div>` : '');
 
 const WEEK_NOTE = '週數：開學週、休業式週按實際上課日算；週末補課另外加上。';
-/** 某算法的公式，扣除項目照目前實際勾選逐項列出 */
-export function formulaOf(s, rules, types, mode) {
-  const weeks = s.weekRule === 'count' ? `${s.weekCount ?? '指定'} 週` : '週數';
-  const names = Object.entries(types).filter(([k]) => rules[mode].includes(k)).map(([, l]) => l);
-  return `應出席節數 ＝ 學分 × ${weeks}${names.map((n) => ` − ${n}`).join('')}`;
-}
-
 /** 行事曆判讀規則（清單第 17 項，使用者 2026-12-28）：逐條開關，預設全開；關掉的回到逐筆待確認 */
 function calRulesCard(app) {
   const s = app.data.settings;
@@ -104,7 +99,7 @@ function officialCard(app) {
       <div class="mode-pick" role="radiogroup" aria-label="正式判定依哪一種算法">${MODES.map((key, i) => html`<label class="mode-opt${key === official ? ' on' : ''}">
         <span class="mode-opt-head"><input type="radio" name="officialMode" data-action="set" data-key="officialMode" value="${key}" ${key === official ? 'checked' : ''}><b>${modeLabel(key)}</b>${key === official ? html`<span class="pill ok">目前採用</span>` : ''}</span>
         <span class="small muted">${SPAN[i]}</span>
-        <span class="mode-formula small">${formulaOf(app.data.settings, rules, types, key)}</span>
+        <span class="mode-formula small">應出席節數 ＝ ${denominatorFormula(deductedLabels(rules, types, key))}</span>
       </label>`)}</div>
       <p class="small muted">${WEEK_NOTE}總覽、各頁、預警單與證據報告都依這一項。各類別上不上課，在下面「不上課的類別」逐項勾選。</p>
     </section>`;

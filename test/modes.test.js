@@ -64,7 +64,7 @@ test('標準答案：兩種節數與各類扣除（含始業式第1～3節、休
     { type: 'closing', date: '2026-10-30', periods: ['1', '2', '3', '4'], source: 'semester' },
     { type: 'closing', date: '2026-10-30', periods: ['5', '6', '7'], source: 'fixed', noClass: true },
   ]);
-  assert.ok(!r.anomalies.some((a) => a.code === 'mode_rules_not_nested' || a.code.startsWith('ceremony_')));
+  assert.ok(!r.anomalies.some((a) => a.code.startsWith('ceremony_')));
 });
 
 test('表定上課節數：3 學分、學期跨 21 週（兩端零星週）＝63 節', () => {
@@ -141,12 +141,4 @@ test('始業式不是上課日（週六）→ 不扣並提示；日期在學期�
   assert.deepEqual(subjectOf(r, '數學').totals.broad, 24);
   const bad = computeClass(modeInput({ ceremonies: { closing: { date: '2026-11-30' } } }));
   assert.ok(bad.anomalies.some((a) => a.code === 'ceremony_invalid_date' && a.type === 'closing'));
-});
-
-test('使用者改勾讓扣除不再逐層包含 → 提示可能違反 實際 ≤ 應上 ≤ 表定', () => {
-  const r = computeClass(modeInput({ modeRules: { broad: ['holiday'], loose: ['holiday', 'exam'] } }));
-  const w = r.anomalies.find((a) => a.code === 'mode_rules_not_nested');
-  assert.ok(w);
-  assert.deepEqual(w.pairs, [['loose', 'broad']]);
-  assert.deepEqual(codes(computeClass(modeInput()).anomalies).filter((c) => c === 'mode_rules_not_nested'), []);
 });

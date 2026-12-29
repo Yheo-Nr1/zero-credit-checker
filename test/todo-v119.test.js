@@ -53,9 +53,9 @@ test('頁內不再畫「還有 N 件…」那一行；下載報告與總表前�
   const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
   assert.doesNotMatch(main, /nowLine/);
   for (const action of ["'report'", "'report-bundle'", "'pick-download'"]) {
-    assert.match(main, new RegExp(`case ${action}: \\{\\n\\s+if \\(!officialOnly\\(\\) \\|\\| !confirmMoves\\(t\\) \\|\\| !confirmOpen\\(t\\)\\) break;`));
+    assert.match(main, new RegExp(`case ${action}: \\{\\s+if \\(!officialOnly\\(\\) \\|\\| !confirmMoves\\(t\\) \\|\\| !confirmOpen\\(t\\)\\) break;`));
   }
-  assert.match(main, /case 'report-summary': \{\n\s+if \(!confirmMoves\(t\) \|\| !confirmOpen\(t\)\) break;/);
+  assert.match(main, /case 'report-summary': \{\s+if \(!confirmMoves\(t\) \|\| !confirmOpen\(t\)\) break;/);
   const dlg = String(openAskDialog({ ui: { openAsk: { list: [item({ title: 'A' }), item({ title: 'B' })] } } }));
   assert.match(dlg, /還有 2 件沒處理，仍要下載嗎？/);
   assert.match(dlg, /<li>A<\/li><li>B<\/li>/);

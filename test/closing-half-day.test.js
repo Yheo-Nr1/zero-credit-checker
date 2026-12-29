@@ -1,5 +1,5 @@
 // 休業式只上半天（使用者 2026-12-26），中午以後學期結束（2026-12-27）：下午（預設第 5～7 節）不列入任何模式的節數與缺課。
-// 第 1～4 節三種算法都照常上課（使用者 2026-12-29）。
+// 第 1～4 節兩種算法都照常上課（使用者 2026-12-29）。
 // 全部虛構資料。學期 2026-09-07～10-30 共 8 週，只有週五有課：第 1、4、5、6 節地理（逐節計數 8×4＝32）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,16 +30,16 @@ const run = (o) => {
 const totals = (r) => subjectOf(r, '地理').totals;
 const leave = (date, period) => ({ id: `${date}#${period}`, studentId: 's1', date, period, type: '曠課' });
 
-test('應出席節數：休業式下午兩節三種算法都不列入', () => {
+test('應出席節數：休業式下午兩節兩種算法都不列入', () => {
   assert.deepEqual(totals(run()), { loose: 30, broad: 30 });
 });
 
-test('休業式上午照常上課：8 週只有週五 7 節、休業式週五，三種算法應出席節數都是 53（只少下午 3 節）', () => {
+test('休業式上午照常上課：8 週只有週五 7 節、休業式週五，兩種算法應出席節數都是 53（只少下午 3 節）', () => {
   const cells = { 5: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((p) => [p, T('地理')])) };
   assert.deepEqual(totals(run({ timetableVersions: [{ id: 'v1', startDate: '2026-09-07', endDate: CLOSING, cells }] })), { loose: 53, broad: 53 });
 });
 
-test('缺席：第 5～7 節不計；第 1～4 節三種算法都要計；曠課累計不含下午', () => {
+test('缺席：第 5～7 節不計；第 1～4 節兩種算法都要計；曠課累計不含下午', () => {
   const r = run({ absences: [1, 4, 5, 6].map((p) => leave(CLOSING, p)) });
   const of = (p) => r.students[0].absences.find((a) => a.id === `${CLOSING}#${p}`).counted;
   for (const p of [1, 4]) assert.deepEqual(of(p), { broad: true, loose: true }, `第${p}節`);

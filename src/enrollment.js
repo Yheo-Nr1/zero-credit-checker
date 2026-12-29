@@ -27,7 +27,7 @@ export function isEnrolled(st, date) {
 /**
  * 一科的應出席節數裡，這位學生不在校期間要拿掉的節數（依週次）。
  * - 逐節算法：不在校期間、在該模式分母內的節次。
- * - 學分×週數：整週不在校就拿掉那一週的全部份額（含沒有實際排課的零星週）；部分在校的週只拿掉不在校期間有上的節次。
+ * - 學分×週數：整週不在校就拿掉那一週的全部份額（含沒有實際排課的零星週，調到不計節次的照扣）；部分在校的週只拿掉不在校期間有上的節次。
  *   週末補課節次在「不扣除」的模式沒有加進應出席節數，不重複拿掉。
  * @returns {Map<number, number>} 週次 → 拿掉的節數；全學期在校是空的
  */
@@ -39,6 +39,8 @@ export function removedByWeek(s, student, mode, { weekOneMonday, semester }) {
   const weeks = new Map();
   const of = (w) => (weeks.get(w) ?? weeks.set(w, { allot: 0, deducted: 0, added: 0, inside: 0, held: 0, outside: 0 }).get(w));
   if (byCredits) for (const w of s.weekAllotment) of(w.week).allot += w.periods;
+  // 調到不計節次：那一週的份額跟著減
+  for (const m of s.movedOut ?? []) of(m.week).allot--;
   for (const x of s.sessions) {
     const r = of(x.week);
     const inside = isEnrolled(student, x.date);

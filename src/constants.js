@@ -84,10 +84,20 @@ export const MODE_SHORT = MODE_LABELS;
 export const DEFAULT_OFFICIAL_MODE = 'broad';
 export const officialModeOf = (mode) => (MODES.includes(mode) ? mode : DEFAULT_OFFICIAL_MODE);
 
+/** 某算法目前勾選的扣除類別名稱（含自訂類別），順序照類別清單 */
+export function deductedLabels(modeRules, markTypes, mode) {
+  const rule = modeRules?.[mode] ?? [];
+  return [...Object.entries(markTypes).filter(([k]) => rule.includes(k)).map(([, label]) => label), ...rule.filter((k) => !(k in markTypes))];
+}
+
+/** 算式裡逐類的節數 [類別, 節數]：勾選的類別都列（0 節也列）；沒勾但單筆指定扣到的接在後面 */
+export function typeCounts(ticked = [], byType = {}) {
+  return [...ticked, ...Object.keys(byType).filter((t) => !ticked.includes(t))].map((t) => [t, byType[t] ?? 0]);
+}
+
 /** 某算法目前扣哪些類別，照實際勾選寫成一句（畫面與報表共用，不寫死） */
 export function deductionText(modeRules, markTypes, mode) {
-  const rule = modeRules?.[mode] ?? [];
-  const names = [...Object.entries(markTypes).filter(([k]) => rule.includes(k)).map(([, label]) => label), ...rule.filter((k) => !(k in markTypes))];
+  const names = deductedLabels(modeRules, markTypes, mode);
   return names.length ? `不上課：${names.join('、')}` : '每節都照常上課';
 }
 

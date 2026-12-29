@@ -22,7 +22,7 @@ function importAtt(d, dates, id) {
   applyAttendanceImport(d, imp, analysis, { id, now: '2026-12-12T03:00:00Z' });
 }
 
-test('學生的缺課數字和預警單一致，三種算法、是否排除重大變故都是', () => {
+test('學生的缺課數字和預警單一致，兩種算法、是否排除重大變故都是', () => {
   const d = demoData();
   const r = compute(d, d.classes[0], 1);
   for (const mode of ['broad', 'loose']) {

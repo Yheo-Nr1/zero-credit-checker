@@ -10,7 +10,7 @@ const result = compute(data, cls, 1);
 const unzipText = (bytes) => [...readZip(bytes).values()].map((d) => new TextDecoder().decode(d.data ?? d)).join('');
 const slips = () => result.students.filter((s) => !s.pendingVerify).map((s) => buildWarningSlip(result, { studentId: s.student.id, className: cls.name, generatedAt: '2026-12-14' }));
 
-test('每位學生三種算法都能產生，累計和明細節數一致、還差幾節正確', () => {
+test('每位學生兩種算法都能產生，累計和明細節數一致、還差幾節正確', () => {
   for (const mode of ['broad', 'loose']) {
     for (const st of result.students.filter((s) => !s.pendingVerify)) {
       const m = buildWarningSlip(result, { studentId: st.student.id, mode });

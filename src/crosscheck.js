@@ -227,8 +227,8 @@ export function recompute(input) {
     for (const m of left) if (issuedOf(top) > issuedOf(m)) dropped.add(m);
   }
   // 一張一張套用；同一張先全部移出再全部移入（同張裡調進來又調走的最後取）。
-  // 每節記下「在這一節的科目」清單（通常一科），每一科帶著它原本排課的日期（追週末補課用）
-  const here = new Map();   // 'date|p' -> [{subject, root}]
+  // 每節記下「在這一節的科目」清單（通常一科），每一科帶著它原本排課的日期與節次（追週末補課、跨計入節次用）
+  const here = new Map();   // 'date|p' -> [{subject, root, rootP}]
   // 早於最早版本的日期：調課的科目用最早那一版推定
   let first = null;
   for (const v of versions) if (!first || v.startDate < first.startDate) first = v;
@@ -244,7 +244,7 @@ export function recompute(input) {
     const k = `${iso}|${p}`;
     if (!here.has(k)) {
       const s = actual.get(iso).get(p) ?? guess(iso, p);
-      here.set(k, s ? [{ subject: s, root: iso }] : []);
+      here.set(k, s ? [{ subject: s, root: iso, rootP: p }] : []);
     }
     return here.get(k);
   };
@@ -342,11 +342,39 @@ export function recompute(input) {
   const marksOn = (iso, p) => (marks.get(iso) ?? []).filter((m) => m.periods === null || m.periods.has(p));
   const takesOff = (m, mode) => (mode !== 'loose' && m.pin !== null ? m.pin : rules[mode].includes(m.type));
 
+  // 調課跨過計入節次（使用者 2026-12-29／30：分子分母同一個標準）：原訂（週一到週五）在計入節次、現在不在＝分母扣；
+  // 原訂在不計節次、現在落在計入節次＝那一節整堂不收（分子分母都不算）。休業式中午以後不算計入節次
+  const counts = (iso, p) => counted.has(p) && !noClassAt(iso, p);
+  const crossed = new Map();   // 科目 → 調出的週次（每節一筆）
+  const fromUncounted = new Set();   // 'date|p'：調進計入節次的不計節次課
+  for (const [k, list] of here) {
+    const [iso, p] = k.split('|');
+    if (counts(iso, p)) {   // 同節多課只看排在上面的那一科
+      const top = list[list.length - 1];
+      if (top && !counts(top.root, top.rootP)) fromUncounted.add(k);
+      continue;
+    }
+    for (const item of list) {
+      const day = dayNo(item.root);
+      if (isoWeekday(day) > 5 || !credited(item.subject) || !counts(item.root, item.rootP)) continue;
+      const week = weekOf(day);
+      // 照實際上課日算的零星週，基準是數原始課表：原訂節次不在課表上（版本推定）就沒算進去
+      if (!fixedWeeks && rule === 'partialActual') {
+        const monday = monday0 + (week - 1) * 7;
+        const full = [0, 1, 2, 3, 4].every((d) => monday + d >= s0 && monday + d <= s1);
+        if (!full && plain(day).get(item.rootP) !== item.subject) continue;
+      }
+      (crossed.get(item.subject) ?? crossed.set(item.subject, []).get(item.subject)).push(week);
+    }
+  }
+  const awayOf = (subject, week) => (crossed.get(subject) ?? []).filter((w) => week == null || w === week).length;
+
   // 各科每一節在各模式是否上課
   const sessions = new Map();   // subject -> Map('date|p' -> {broad,loose})
   for (const [iso, day] of actual) {
     for (const [p, subject] of day) {
-      if (!counted.has(p) || !credited(subject) || noClassAt(iso, p)) continue;   // 休業式中午以後學期結束
+      // 休業式中午以後學期結束；不計節次調進來的那一堂不收
+      if (!counted.has(p) || !credited(subject) || noClassAt(iso, p) || fromUncounted.has(`${iso}|${p}`)) continue;
       const here = marksOn(iso, p);
       const inMode = {};
       for (const mode of MODES) inMode[mode] = !here.some((m) => takesOff(m, mode));
@@ -401,6 +429,7 @@ export function recompute(input) {
     for (let i = 0; i < weeks; i++) sum += allotOf(subject, cr, weekOf(s0) + i);
     return sum;
   };
+
   const totals = new Map();
   const info = new Map();   // 科目 → 學分、各模式有沒有加回補課（算轉入、休學學生的應出席節數用）
   for (const [subject, list] of sessions) {
@@ -411,7 +440,7 @@ export function recompute(input) {
     for (const mode of MODES) {
       const held = [...list.values()].filter((x) => x[mode]).length;
       const anyOff = rules[mode].length > 0 || (mode !== 'loose' && forced);
-      t[mode] = cr == null ? held : baseOf(subject, cr) - (list.size - held) + (anyOff ? extra : 0);
+      t[mode] = cr == null ? held : baseOf(subject, cr) - awayOf(subject) - (list.size - held) + (anyOff ? extra : 0);
     }
     totals.set(subject, t);
     info.set(subject, { cr, addsMakeup: Object.fromEntries(MODES.map((m) => [m, cr == null || rules[m].length > 0 || (m !== 'loose' && forced)])) });
@@ -434,6 +463,7 @@ export function recompute(input) {
       const weekly = new Map();   // 週次 → { deducted, makeup, inside, held }
       const of = (w) => (weekly.get(w) ?? weekly.set(w, { deducted: 0, makeup: 0, inside: 0, held: 0 }).get(w));
       if (cr != null) for (let i = 0; i < weeks; i++) of(firstWeek + i);
+      for (const w of crossed.get(subject) ?? []) of(w);
       let held = 0;
       for (const [key, x] of list) {
         const iso = key.split('|')[0];
@@ -451,7 +481,7 @@ export function recompute(input) {
         const days = [0, 1, 2, 3, 4].map((d) => monday + d).filter((n) => n >= s0 && n <= s1);
         const away = days.length > 0 && !x.inside && days.every((n) => !here(isoOf(n)));
         const allot = w >= firstWeek && w < firstWeek + weeks ? allotOf(subject, cr, w) : 0;
-        removed += away ? allot - x.deducted + x.makeup : x.held;
+        removed += away ? allot - awayOf(subject, w) - x.deducted + x.makeup : x.held;
       }
       out[mode] = Math.max(0, totals.get(subject)[mode] - removed);
     }
@@ -477,7 +507,7 @@ export function recompute(input) {
       if (d < s0 || d > s1) continue;
       if (here && !here(a.date)) continue;
       const subject = actual.get(a.date)?.get(p);
-      if (!subject || !counted.has(p) || noClassAt(a.date, p) || !credited(subject) || !COUNTED.includes(type)) continue;
+      if (!subject || !counted.has(p) || noClassAt(a.date, p) || !credited(subject) || !COUNTED.includes(type) || fromUncounted.has(key)) continue;
       const inMode = sessions.get(subject).get(key);
       for (const mode of MODES) {
         if (!inMode[mode]) continue;

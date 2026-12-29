@@ -6,6 +6,7 @@ import { gapSentence } from '../../src/wording.js';
 import { html, fmtDate, periodLabel, modeLabel, officialOf, splitText, countTypes } from '../ui.js';
 import { groupByDay, shortType } from './daygrid.js';
 import { weeklyBreakdown, LEAVE_TYPES } from '../../src/index.js';
+import { MOVED_OUT_LABEL } from '../../src/wording.js';
 import { DEFAULT_NEAR, absentAlertOf } from '../../src/constants.js';
 
 const nearOf = (result) => result.meta?.near ?? DEFAULT_NEAR;
@@ -23,6 +24,7 @@ const lines = (result, st, subject, mode, variant, doubt) => {
   const absences = (bd?.rows ?? []).flatMap((w) => w.absences);
   const sessions = result.subjects.find((x) => x.subject === subject)?.sessions ?? [];
   const off = sessions.filter((x) => !x.inMode[mode]);
+  const moved = result.subjects.find((x) => x.subject === subject)?.movedOut ?? [];   // 調到第 8 節等不計節次
   return html`
     ${r.reached ? html`<p><span class="pill danger">✕ 已達 1/3</span></p>` : ''}
     <p class="dr-big"><b>缺 ${r.numerator} 節</b>／應出席節數 ${r.total}（門檻 ${third}）</p>
@@ -38,8 +40,8 @@ const lines = (result, st, subject, mode, variant, doubt) => {
         const n = list.filter((a) => a.countsTowardThird).length;
         return html`<tr><td class="nw">${fmtDate(date)}</td><td class="l">${list.map((a) => html`<span class="dr-slot ${a.countsTowardThird ? '' : 'nc'}" title="${periodLabel(a.period)} ${LEAVE_TYPES[a.type] ?? a.typeLabel ?? a.type}">${a.period}${shortType(a.type, a.typeLabel ?? a.type)}</span>`)}</td><td class="nw">${n === list.length ? '算' : n === 0 ? '不算' : `算 ${n}・不算 ${list.length - n}`}</td></tr>`;
       })}</tbody></table></div><p class="small muted">數字是節次；灰底＝不算。</p>` : html`<p class="small muted">沒有缺席紀錄。</p>`}
-    <details><summary>不算進應出席節數的節次（${off.length}）：依「${modeLabel(mode)}」</summary>
-      <ul class="small">${off.map((x) => html`<li>${fmtDate(x.date)} ${periodLabel(x.period)}：${(x.deductions ?? []).map((d) => d.label || d.type).join('、') || '不列入'}</li>`)}</ul></details>`;
+    <details><summary>不算進應出席節數的節次（${off.length + moved.length}）：依「${modeLabel(mode)}」</summary>
+      <ul class="small">${off.map((x) => html`<li>${fmtDate(x.date)} ${periodLabel(x.period)}：${(x.deductions ?? []).map((d) => d.label || d.type).join('、') || '不列入'}</li>`)}${moved.map((m) => html`<li>${fmtDate(m.toDate)} ${periodLabel(m.toPeriod)}：${MOVED_OUT_LABEL}（原 ${fmtDate(m.date)} ${periodLabel(m.period)}）</li>`)}</ul></details>`;
 };
 
 /** 一科在科目列上的樣子：已達 d、預警 w；暫停判定與其他不上色 */

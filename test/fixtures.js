@@ -28,7 +28,7 @@ export function baseCells() {
 // 既有測試驗證的是「課表逐節計數」機制，因此明確指定 totalBasis: 'slots'；
 // 學分×週數（預設算法）另見 credits.test.js
 // 既有標準答案不含始業式、休業式的扣除（2026-12-11 新增的預設），因此在此關閉自動扣除，
-// 讓這些答案只驗證各自的規則；始業式、休業式與三種節數的定案算法另見 modes.test.js
+// 讓這些答案只驗證各自的規則；始業式、休業式與兩種節數的定案算法另見 modes.test.js
 /** 「到校都算」把所有類別都勾起來（含開學典禮、模擬考、學校活動），給要驗這些類別扣節的測試用 */
 export const ALL_TICKED = Object.freeze({ broad: ['holiday', 'typhoon', 'opening', 'closing', 'exam', 'mock', 'activity'] });
 
