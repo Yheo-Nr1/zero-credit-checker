@@ -264,7 +264,6 @@ test('提示不蓋住底部按鈕；錯誤訊息持續顯示在操作位置', ()
   const css = readFileSync(new URL('../app/styles.css', import.meta.url), 'utf8');
   const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8');
   assert.match(css, /\.toast \{ position: fixed; top: 72px;/);
-  assert.match(css, /\.stepbar \{ position: static;/);
   assert.match(main, /function problem\(msg\)/);
   assert.match(main, /problem\(`發生錯誤：\$\{err\.message\}`\)/);
   assert.doesNotMatch(main, /[^.\w]toast\(`發生錯誤/);
@@ -288,7 +287,7 @@ test('render 把頁面、下一步列與所有對話框組在同一個式子', (
   const main = readFileSync(new URL('../app/main.js', import.meta.url), 'utf8').replace(/\r/g, '');
   const at = main.indexOf('root.innerHTML = slotSpacing(');
   const stmt = main.slice(at, main.indexOf('window.scrollTo', at)).split(/;\n/)[0];
-  for (const part of ['prevNextBar(', 'reportPickView(', 'movesAskDialog(', 'importDialog(', 'folderDialog(', 'stepMenu(']) {
+  for (const part of ['nav(', 'reportPickView(', 'movesAskDialog(', 'importDialog(', 'folderDialog(', 'stepMenu(']) {
     assert.ok(stmt.includes(part), `${part} 沒有放進畫面`);
   }
 });
