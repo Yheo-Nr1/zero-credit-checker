@@ -34,7 +34,7 @@ export function dataAsOf(data, classes, today) {
 export function coverageNote(app, classes, today) {
   const list = coverageThrough(app.data, classes, today);
   if (!list.length) return '';
-  const tail = '之後的節次尚未發生或尚未匯入，不是定案。';
+  const tail = '之後的節次尚未發生或尚未匯入，這不是全學期的最終結果。';
   if (list.every((x) => !x.through)) return html`<p class="note info">● 還沒有匯入缺曠檔；目前只計算手動登記、貼上與補登的缺曠。</p>`;
   const same = list.every((x) => x.through === list[0].through);
   const stale = list.some((x) => x.stale);

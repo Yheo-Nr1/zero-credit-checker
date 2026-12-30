@@ -493,7 +493,7 @@ export function leavePreviewView(pv) {
       <td class="nw" data-label="假別">${typeCell(r)}</td><td class="small" data-label="影響">${r.level === 'skip' ? r.message : r.effect ? html`${r.effect.warn ? '! ' : ''}${r.effect.text}` : r.message}</td>
       <td class="small" data-label="${extra ? '原紀錄' : '備註'}">${extra ? html`原為${r.before}<label class="check"><input type="checkbox" data-action="leave-replace" data-key="${r.key}" ${r.replaceId ? raw('checked') : ''}>取代（不勾就保留原紀錄）</label>` : r.note}</td></tr>`)}</tbody></table></div>`;
   return html`<div class="actions"><span class="pill ok">✓ 可套用 ${n} 節</span>${badLines ? html`<span class="pill danger">✕ 要修正 ${badLines} 列</span>` : ''}${pv.skip ? html`<span class="pill info">● 略過 ${pv.skip} 節</span>` : ''}${pv.conflict ? html`<span class="pill warn">! ${pv.conflict} 節已有別的假別</span>` : ''}</div>
-    ${major.length ? html`<div class="note warn">! 備註提到「重大變故」的事假 ${major.length} 節，先照事假計入：${majorWho.slice(0, 8).join('、')}${majorWho.length > 8 ? `等 ${majorWho.length} 人` : ''}。經學生事務相關會議通過後，請到學生頁的請假紀錄按「標為重大變故」。</div>` : ''}
+    ${major.length ? html`<div class="note warn">! 備註提到「重大變故」的事假 ${major.length} 節，先照事假計入：${majorWho.slice(0, 8).join('、')}${majorWho.length > 8 ? `等 ${majorWho.length} 人` : ''}。經學生事務相關會議通過後，請到學生頁的「缺曠紀錄」分頁按「標為重大變故」。</div>` : ''}
     ${plain.length ? html`<h3>可套用（${n} 節${pv.skip ? `，另略過 ${pv.skip} 節` : ''}）</h3>${fulls.length ? html`<p class="small">${fulls.map((t) => html`<span class="block">${t}</span>`)}</p>` : ''}${table(plain, false)}` : ''}
     ${conflicts.length ? html`<h3>同一節已有紀錄（${conflicts.length} 節）</h3>${table(conflicts, true)}` : ''}
     ${bad.length ? html`<h3>要修正（${badLines} 列）</h3><p class="small muted">套用後這幾列會留在貼上框裡，改好再套用一次。</p>

@@ -64,6 +64,7 @@ import { subjectReport, bundleReports, bundleSchool, summaryReport, reportItems,
 import { MODE_LABELS } from '../src/constants.js';
 import { dataDates, dataDatesText } from './datadates.js';
 import { formatShortDate } from '../src/report/model.js';
+import { pmText } from '../src/wording.js';
 import { reportPickView, customSections, pickedSections, pickedSubjects } from './views/reportpick.js';
 import { REPORT_SECTIONS } from '../src/report/index.js';
 import { downloadFile, buildWarningSlip, renderWarningDocx, renderWarningXlsx, MIME, fileNamePart, createZip, renderTodoXlsx } from '../src/report/index.js';
@@ -509,7 +510,7 @@ function nav(route, flow, issues) {
   ${app.data.settings.denomNotice ? html`<div class="banner note info no-print" role="status">● 應出席節數的算法已更新：「到校都算」只把假日、天災停課、考試節次算不上課（始業式、休業式上午改回照常上課），正式判定改依「到校都算」，應出席節數與判定會跟著變。可到<a href="#/settings">設定</a>查看或改選。<button class="u-ml8 btn sm" data-action="denom-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.weekNotice ? html`<div class="banner note info no-print" role="status">● 節數算法已更新：開學週、休業式週改按實際上課日算（不再算整週），休業式中午以後不列入。應出席節數通常變少、門檻跟著變嚴，判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="week-notice-ok">知道了</button></div>` : ''}
   ${app.data.settings.closingNotice ? html`<div class="banner note info no-print" role="status">● 休業式只上半天：休業式當天下午放學、沒有課，「到校都算」的應出席節數與缺課不再計入下午的節次，應出席節數與判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="closing-notice-ok">知道了</button></div>` : ''}
-  ${app.data.settings.morningNotice ? html`<div class="banner note info no-print" role="status">● 休業式上午改回照常上課：各算法都只有下午第 5～7 節不列入，原本的「休業式整天不上課」規則已拿掉。應出席節數可能增加、判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="morning-notice-ok">知道了</button></div>` : ''}
+  ${app.data.settings.morningNotice ? html`<div class="banner note info no-print" role="status">● 休業式上午改回照常上課：各算法都只有下午${pmText(app.data.settings.amLast)}不列入，原本的「休業式整天不上課」規則已拿掉。應出席節數可能增加、判定可能跟上次不同。<button class="u-ml8 btn sm" data-action="morning-notice-ok">知道了</button></div>` : ''}
   ${narrowNotice(app.data.settings.narrowNotice)}
 `;
 }
@@ -792,7 +793,7 @@ function renderPage() {
   root.innerHTML = slotSpacing(String(nav(r.name, flow, issues)) + String(body) + String(wipeZone(app, r.name)) + String(wipeDialog(app)) + String(rosterWipeDialog(app)) + String(attendanceWipeDialog(app)) + String(versionDialog(app)) + String(appFoot())
     + String(reportPickView(app, pickChoices())) + String(dlView()) + String(movesAskDialog(app)) + String(openAskDialog(app))
     + (app.ui.todoSide ? String(todoSide(issues, { stepOf: issueStep, hrefOf: issueHref })) : '')
-    + (app.ui.helpSide ? String(helpSide(app.ui.helpSide)) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
+    + (app.ui.helpSide ? String(helpSide(app.ui.helpSide, app.data)) : '') + String(importDialog(app)) + String(folderDialog(app.ui.folderAsk))
     + (app.ui.stepMenu ? String(stepMenu(flow, cur, scopeText(app.data), app.theme, raw(String(termSheetRows({ cur: curTerm(), keys: termKeys() })) + String(menuExtra(r.name) ?? '')))) : '')
     + String(termWizard(app.ui.termWiz, app.ui.termWiz ? termWizCtx() : null)));
   root.classList.toggle('read-only', app.termInfo.readOnly);

@@ -298,7 +298,7 @@ const emptyText = () => '這個班還沒有學生。';
 const headCount = (people, times) => (people === times ? `${people} 人` : `${people} 人・${times} 科次`);
 
 /** 窄螢幕預設版型：一位學生一張卡，只列有缺課或待確認的科目（第三批回饋第 29 項） */
-function studentCard(st, subjects, { variant, mode, cross }) {
+function studentCard(st, subjects, { variant, mode, cross, noData }) {
   const lines = subjects.map((s) => {
     const sr = st.subjects.find((x) => x.subject === s.subject);
     if (!sr) return '';
@@ -311,7 +311,7 @@ function studentCard(st, subjects, { variant, mode, cross }) {
     return line(v.cls === 'all' ? 'danger' : v.cls === 'near' ? 'warn' : '', `${v.cls === 'all' ? '✕ ' : v.cls === 'near' ? '! ' : ''}缺 ${r.numerator}／應出席節數 ${r.total}`);
   }).filter(Boolean);
   return html`<div class="ov-person"><div class="row"><a href="${stuHref(st)}" class="ov-name">${cross ? `${st.className} ` : ''}${seatName(st.student)}</a><span class="small muted">事假 ${st.leaveAbsentTotal - st.absentTotal}・曠課 ${st.absentTotal}・合計 ${st.leaveAbsentTotal} 節</span></div>
-    ${st.pendingVerify ? html`<p class="small st-warn">! 待驗算</p>` : lines.length ? lines : html`<p class="small muted">— 沒有缺課</p>`}</div>`;
+    ${st.pendingVerify ? html`<p class="small st-warn">! 待驗算</p>` : lines.length ? lines : html`<p class="small muted">${noData ? '— 還沒有缺曠資料' : '— 沒有缺課紀錄'}</p>`}</div>`;
 }
 
 function matrix(app, cls, result, students, { variant, mode, cross }) {
@@ -323,7 +323,7 @@ function matrix(app, cls, result, students, { variant, mode, cross }) {
   const opts = { variant, mode, filter };
   const empty = html`<p class="muted">沒有「${filter.label}」的學生。</p>`;
   return html`<div class="seg ov-quick no-print" role="group" aria-label="篩選學生">${FILTERS.map((f) => html`<button type="button" aria-pressed="${f === filter}" data-action="ui" data-key="ovFilter" data-value="${f.k}">${f.label}　<b>${f.list.length}</b></button>`)}</div>
-    <p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課（含缺）達 ${absentAlertOf(app.data.settings.absentAlert)} 節</span><span>合計＝事假＋曠課（含缺）</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>—＝沒有缺課</span></p>
+    <p class="small ov-legend"><span><b class="st-danger">✕</b> 已達 1/3</span><span><b class="st-warn">!</b> 預警</span><span><b class="st-danger">紅底</b> 曠課（含缺）達 ${absentAlertOf(app.data.settings.absentAlert)} 節</span><span>合計＝事假＋曠課（含缺）</span><span>暫停判定</span><span>缺課＝曠課＋事假＋缺；格內第二行：曠＝曠課、事＝事假、缺＝缺</span><span>${hasAbsenceData(app.data, cross ? cls.members ?? [] : [cls]) ? '—＝沒有缺課紀錄' : '—＝還沒有缺曠資料，不代表沒有缺課'}</span></p>
     <div class="mx-switch no-print"><button type="button" class="btn sm" data-action="ui-toggle" data-key="ovTable" aria-pressed="${Boolean(app.ui.ovTable)}">${app.ui.ovTable ? '改看學生清單' : '改看表格'}</button></div>
     ${cross ? classTables(app, cls, students, opts) ?? empty : classTable(app, cls, result, students, opts) ?? empty}
     ${result.nonCreditSubjects?.length ? html`<p class="small muted">不列入檢核：${result.nonCreditSubjects.map((s) => s.subject ?? s).join('、')}（可在「設定」修改）。</p>` : ''}`;
@@ -357,6 +357,8 @@ function classTable(app, cls, result, students, { variant, mode, filter }) {
   if (!rows.length) return null;
   const subjects = classSubjects(cls, result, students);
   const doubt = doubtLookup(app.data, cls, result);
+  const noData = !hasAbsenceData(app.data, [cls]);
+  const none = noData ? '還沒有缺曠資料' : '沒有缺課紀錄';
   const head = (s) => {
     // 扣除清單是全班同一份：點標頭用第一位有這一科的學生進單科明細
     const has = (st) => st.subjects.some((x) => x.subject === s.subject);
@@ -378,9 +380,9 @@ function classTable(app, cls, result, students, { variant, mode, filter }) {
     if (v.cls === 'all') return btn('all', `✕ 缺課 ${r.numerator}／${r.total}`, splitText(r), '已達 1/3');
     if (v.cls === 'near') return btn('near', `! 缺課 ${r.numerator}／${r.total}`, splitText(r), '預警');
     if (r.numerator) return btn('plain', `缺課 ${r.numerator}／${r.total}`, splitText(r));
-    return html`<td><span class="c none" title="沒有缺課"><span aria-hidden="true">—</span><span class="sr-only">${who} 沒有缺課</span></span></td>`;
+    return html`<td><span class="c none" title="${none}"><span aria-hidden="true">—</span><span class="sr-only">${who} ${none}</span></span></td>`;
   };
-  return html`<div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.map((st) => studentCard(st, subjects, { variant, mode, cross: false }))}</div>
+  return html`<div class="mx-list ${app.ui.ovTable ? 'off' : ''}">${rows.map((st) => studentCard(st, subjects, { variant, mode, cross: false, noData }))}</div>
     <div class="mx-wrap ${app.ui.ovTable ? '' : 'off'}"><div class="scroll"><table class="mx compact" data-freeze="5">
       <thead><tr><th scope="col">座號</th><th scope="col" class="ta-left name-col">姓名</th><th class="nowrap" scope="col">事假<div class="h2">節</div></th><th class="nowrap" scope="col">曠課<div class="h2">紅底＝達 ${absentAlertOf(app.data.settings.absentAlert)}</div></th><th class="nowrap" scope="col">合計<div class="h2">事＋曠</div></th>${subjects.map(head)}</tr></thead>
       <tbody>${rows.map((st) => html`<tr>

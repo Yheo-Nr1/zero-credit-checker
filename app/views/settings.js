@@ -3,7 +3,7 @@ import { unlockCard } from './termview.js';
 import { remindFor, absentAlertOf } from '../../src/constants.js';
 import { MARK_TYPES, ENGINE_VERSION, MODES, deductionText } from '../../src/index.js';
 import { deductedLabels } from '../../src/constants.js';
-import { denominatorFormula, MOVED_IN_NOTE } from '../../src/wording.js';
+import { denominatorFormula, MOVED_IN_NOTE, pmText, MISSING_RULE } from '../../src/wording.js';
 import { html, modeLabel, fmtDate, officialOf } from '../ui.js';
 import { allMarkTypes, countedPeriodsOf, modeRulesOf, compute } from '../model.js';
 import { CAL_RULES, FIXED_CAL_PRINCIPLES, calRulesOf } from '../../src/calendar-rules.js';
@@ -49,7 +49,7 @@ function rulesTab(app) {
   return html`<section class="card">
     <div class="card-head"><h2>不上課的類別 ${isChanged(s, 'modeRules') ? html`<span class="pill info">● 已改過</span>` : ''}</h2><button type="button" class="btn sm" data-action="rules-default">還原預設值</button></div>
     <p class="small">「${modeLabel('broad')}」應出席節數 ＝ ${denominatorFormula(deductedLabels(effective, types, 'broad'))}。</p>
-    <p class="small muted">${WEEK_NOTE}休業式上午照常上課，只有下午第 5～7 節固定不列入。調到第 8 節等不計節次的課扣掉；${MOVED_IN_NOTE}。</p>
+    <p class="small muted">${WEEK_NOTE}休業式上午照常上課，只有下午${pmText(s.amLast)}固定不列入。調到第 8 節等不計節次的課扣掉；${MOVED_IN_NOTE}。</p>
     <div class="toolbar">${cols.map((m) => pickAll('mode-rules', { what: `${modeLabel(m)}不上課的類別`, unit: '類', only: `[data-mode="${m}"]`, lead: modeLabel(m) }))}</div>
     <div class="scroll" data-pick="mode-rules"><table class="t stack"><thead><tr><th>不上課的類別</th>${cols.map((m) => html`<th>${modeLabel(m)}</th>`)}${custom ? html`<th>操作</th>` : ''}</tr></thead>
       <tbody>${Object.entries(types).map(([k, l]) => html`<tr><td class="td-head td-full l"><div class="strong">${l}</div><div class="small muted">${DESC[k] ?? '自訂類別'}</div>${ruleNote(cal, k)}</td>
@@ -179,7 +179,7 @@ function periodsCard(app) {
       <div class="period-pick" role="group" aria-label="計入的節次" data-pick="counted">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => html`<label class="check"><input type="checkbox" data-action="counted-period" data-p="${p}" ${on.has(p) ? 'checked' : ''}> 第 ${p} 節</label>`)}</div>
       <label class="field">停課半天與休業式的「上午」到第幾節<select class="short" data-action="am-last">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}" ${s.amLast === n ? 'selected' : ''}>${n === 1 ? '只有第 1 節' : `第 1～${n} 節`}（下午＝第 ${n + 1}～7 節）</option>`)}</select></label>
       ${changed(s, 'amLast')}
-      <p class="small muted">計入 1/3 的假別固定是曠課、事假、缺，依學校規定，不能改。</p>
+      <p class="small muted">計入缺課的假別固定是曠課、事假（評量辦法第25條）與缺（本校規定），不能改。${MISSING_RULE}。</p>
     </section>`;
 }
 
@@ -210,7 +210,7 @@ export function creditState(app, c) {
 
 function remindTab(app) {
   const s = app.data.settings;
-  const sorts = [['seat', '座號'], ['counted', '計入 1/3 多的在前'], ['near', '最接近 1/3 的在前']];
+  const sorts = [['seat', '座號'], ['counted', '列入各科節數多的在前'], ['near', '最接近 1/3 的在前']];
   return html`<section class="card">
       <h2>提醒</h2>
       <label class="field">「預警」門檻<select class="short" data-action="near">${[[1, 4], [1, 5], [1, 6]].map(([n, d]) => html`<option value="${n}/${d}" ${s.near.numerator === n && s.near.denominator === d ? 'selected' : ''}>≥ ${n}/${d}</option>`)}</select></label>

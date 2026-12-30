@@ -7,14 +7,14 @@ import { isEnrolled } from '../../src/enrollment.js';
 import { scopeOf } from '../../src/import/calendar.js';
 import { CAL_RULES, calRulesOf } from '../../src/calendar-rules.js';
 import { html, raw, esc, fmtDate, periodLabel, readableDates, icon, editBadge, withMonthRows, modeLabel, officialOf, officialResult, remainingText } from '../ui.js';
-import { allMarkTypes, canCompute, compute, engineInput, modeRulesOf, trackedClasses } from '../model.js';
+import { allMarkTypes, canCompute, compute, engineInput, modeRulesOf, trackedClasses, countedPeriodsOf } from '../model.js';
 import { gradeOfClass } from '../dashboard.js';
 import { ALL_PERIODS, formEntry, quickPressed,
   listEntries, ceremonyEntries, entriesForClass, listTrash, appliesToGrade, byDate, checkValues, saveEntry,
   deductsActual, isPinned, categoryDeducts, ruleModeOf, planActualCarry, CEREMONY_NAMES, pickKey, takeKey, takenKeys,
 } from '../calendar-list.js';
 import { fixedMatchedKeys } from '../fixed.js';
-import { MOVED_OUT_LABEL, movedNotes } from '../../src/wording.js';
+import { MOVED_OUT_LABEL, movedNotes, periodsText } from '../../src/wording.js';
 import { typeCounts } from '../../src/constants.js';
 
 const WD = ['一', '二', '三', '四', '五'];
@@ -111,7 +111,8 @@ export function ruleSummary(data) {
   const marks = [...(cal.dayMarks ?? []), ...(cal.periodMarks ?? [])];
   const imported = (m) => String(m.source ?? '').startsWith('ics:') || String(m.source ?? '').startsWith('rule:');
   const grade = (m) => (m.classes?.length ? m.classes.join('、') : m.grades?.length ? m.grades.map((g) => GRADE[g]).join('、') : '全校');
-  const what = (m) => (m.periods?.length ? periodText(m.periods) : '整天（第 1～7 節）');
+  const whole = `整天（${periodsText(countedPeriodsOf(data.settings))}）`;
+  const what = (m) => (m.periods?.length ? periodText(m.periods) : whole);
   const end = data.semester?.endDate;
   const out = [];
   if (rules.activity) {
@@ -147,7 +148,7 @@ export function ruleHighlights(data) {
     const per = [1, 2, 3].map((g) => {
       const whole = days.some((m) => (m.type ?? m.kind) === 'exam' && covers(m, d) && inGrade(m, g));
       const part = !whole && inGrade(fm, g) ? periodText(fm.periods) : '';
-      return { g, text: whole ? '整天（第 1～7 節）' : part };
+      return { g, text: whole ? `整天（${periodsText(countedPeriodsOf(data.settings))}）` : part };
     }).filter((x) => x.text);
     const groups = [];
     for (const x of per) { const hit = groups.find((y) => y.text === x.text); if (hit) hit.grades.push(x.g); else groups.push({ text: x.text, grades: [x.g] }); }
