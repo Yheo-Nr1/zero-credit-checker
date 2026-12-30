@@ -156,10 +156,11 @@ export function parseLeavePaste(text, ctx) {
       periods = (ctx.countedPeriods ?? DEFAULT_COUNTED_PERIODS).filter((p) => subj.has(p));
       if (!periods.length) { rows.push({ ...base, ...who2, level: 'error', message: st.tracked ? '這天沒有課，「全天」展不開。請確認日期，或直接寫節次' : '不在 0 學分檢核對象，無法展開「全天」；加入後再看', date, type, period: null, untracked: !st.tracked }); continue; }
     }
-    const majorEvent = type === 'personal' && /重大變故/.test(note);
+    // 備註提到重大變故只提醒、不自動標記：要經會議通過才可以不計入（使用者 2026-12-30）
+    const majorNote = type === 'personal' && /重大變故/.test(note);
     for (const p of periods) {
       const key = slotKey(st.student.id, date, p);
-      const row = { ...base, ...who2, key, date, period: p, type, full, majorEvent, subject: subj.get(p) ?? null, level: 'ok', message: '' };
+      const row = { ...base, ...who2, key, date, period: p, type, full, majorNote, subject: subj.get(p) ?? null, level: 'ok', message: '' };
       const old = existing.get(key);
       if (seen.has(key)) Object.assign(row, { level: 'skip', message: '貼上內容重複，略過' });
       else if (old && normalizeLeaveType(old.type) === type) Object.assign(row, { level: 'skip', message: `已經登記過（${LEAVE_TYPES[type]}），略過` });
@@ -206,6 +207,6 @@ export function rowEffect(row, { result, mode, covered } = {}) {
 export function toAbsences(parsed) {
   return parsed.rows.filter((r) => r.level === 'ok' || r.level === 'warn').map((r) => ({
     studentId: r.student.id, ...(r.cls ? { classId: r.cls.id } : {}), date: r.date, period: r.period, type: r.type,
-    ...(r.majorEvent ? { majorEvent: true } : {}), ...(r.note ? { note: r.note } : {}), ...(r.replaceId ? { replaceOf: r.replaceId } : {}), source: '批次貼上',
+    ...(r.note ? { note: r.note } : {}), ...(r.replaceId ? { replaceOf: r.replaceId } : {}), source: '批次貼上',
   }));
 }

@@ -94,7 +94,8 @@ test('請假貼上：逐節展開、標出錯誤與重複、全天依課表展�
   assert.equal(pv.skip, 1); // 已登記的那一節
   const day1 = pv.rows.filter((x) => x.date === date && x.level !== 'error');
   assert.equal(day1.length, 7);
-  assert.ok(day1.every((x) => x.majorEvent && x.type === 'personal'));
+  // 備註寫重大變故只提醒，不自動標成可不計入（#238，使用者 2026-12-30）
+  assert.ok(day1.every((x) => x.majorNote && !x.majorEvent && x.type === 'personal'));
   const full = pv.rows.filter((x) => x.date === '2026-11-04');
   const withClass = daySlots(r.schedule, '2026-11-04').filter((s) => s.period >= 1 && s.period <= 7).length;
   assert.equal(full.length, withClass);
