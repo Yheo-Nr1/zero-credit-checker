@@ -9,16 +9,20 @@
 //   coverClass：這筆紀錄當初匯出檔所屬的班。新檔蓋掉哪一班的日期範圍、舊紀錄會被哪一班的範圍蓋掉，都看 coverClass
 //   （轉班生：甲班檔裡的舊紀錄只會被之後的甲班檔取代，不會被乙班檔取代；與匯入先後無關）。
 
-export const inRange = (range, date) => !!range && ((date >= range.from && date <= range.to) || !!range.extra?.has(date));
+// 檔案沒有某一節的欄位，就不能說那一節沒有缺曠：給了 period 時，range.periods（檔案有的節次）也要包含它。
+// 不是數字的節次（課後輔導等）缺曠檔本來就不會有，照日期判斷。
+const hasPeriod = (range, period) => period == null || !range.periods || !Number.isInteger(Number(period)) || range.periods.has(Number(period));
+export const inRange = (range, date, period = null) => !!range && ((date >= range.from && date <= range.to) || !!range.extra?.has(date)) && hasPeriod(range, period);
 
-/** 一份匯入對每班涵蓋的日期範圍（含沒有任何假別的列） */
+/** 一份匯入對每班涵蓋的日期範圍（含沒有任何假別的列）；periods＝這份檔案有的節次欄 */
 export function coverRanges(source) {
+  const periods = source.preview.periodColumns ? new Set(Object.keys(source.preview.periodColumns).map(Number)) : null;
   const out = new Map();
   for (const { studentKey, date } of source.preview.rowDates) {
     const cls = source.who.get(studentKey)?.coverClass;
     if (!cls) continue;
     const r = out.get(cls);
-    if (!r) out.set(cls, { from: date, to: date });
+    if (!r) out.set(cls, { from: date, to: date, ...(periods ? { periods } : {}) });
     else {
       if (date < r.from) r.from = date;
       if (date > r.to) r.to = date;
@@ -49,7 +53,7 @@ export function mergeSources(sources) {
       const w = src.who.get(r.studentKey);
       if (!w?.sid) continue;
       const coveredBy = [];
-      for (let j = i + 1; j < sources.length; j++) if (inRange(ranges[j].get(w.coverClass), r.date)) coveredBy.push(j);
+      for (let j = i + 1; j < sources.length; j++) if (inRange(ranges[j].get(w.coverClass), r.date, r.period)) coveredBy.push(j);
       const rec = { ...r, sid: w.sid, classId: w.ownerClass, coverClass: w.coverClass, sourceIndex: i };
       if (coveredBy.length) { removed.push({ ...rec, coveredBy }); continue; }
       const k = rawCellKey(w.sid, r.date, r.period);

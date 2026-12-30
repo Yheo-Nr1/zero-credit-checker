@@ -558,7 +558,7 @@ function computeStudent(student, rawAbsences, ctx) {
 
     if (!isValidDate(a.date ?? '') || period == null || period === '') {
       rec.status = 'invalid';
-      flag('absence_invalid', 'error', `請假記錄 ${a.id} 日期或節次錯誤`);
+      flag('absence_invalid', 'error', a.invalidReason ?? `請假記錄 ${a.id} 日期或節次錯誤`);
       continue;
     }
     if (!type) {

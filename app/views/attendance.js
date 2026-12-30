@@ -117,6 +117,9 @@ export function attPreview(app, p) {
 }
 
 const conflictsOf = (analysis) => analysis.preview.anomalies.filter((a) => a.code === 'conflicting_cell');
+/** 不是假別衝突、但要使用者看過才能匯入的事（看不出是誰的列、隱藏的列、刪除線） */
+const asksOf = (analysis) => analysis.preview.anomalies.filter((a) => a.ask);
+const askCheck = (accept) => html`<label class="check"><input type="checkbox" data-action="ui-check" data-key="impAttRows" ${accept ? 'checked' : ''}> 上面標「請確認」的都看過了，照樣匯入</label>`;
 const rowsOf = (analysis) => analysis.preview.stats.dataRows - analysis.preview.stats.invalidRows;
 const conflictCheck = (accept) => html`<label class="check"><input type="checkbox" data-action="ui-check" data-key="impAttConflict" ${accept ? 'checked' : ''}> 以先出現的列為準匯入（後面那列的那一格不計）</label>`;
 
@@ -125,6 +128,8 @@ function attBatch(app, { items, failed, roster }) {
   const accept = !!app.ui.impAttConflict;
   const live = items.filter((x) => !x.skip);
   const conflicts = live.reduce((n, x) => n + conflictsOf(x.analysis).length, 0);
+  const asks = live.reduce((n, x) => n + asksOf(x.analysis).length, 0);
+  const seen = !!app.ui.impAttRows;
   const rows = live.reduce((n, x) => n + rowsOf(x.analysis), 0);
   const sum = (x, k) => x.summary.plan.reduce((n, p) => n + p[k], 0);
   const views = items.map((it) => ({ it, v: attOne(app, it, true) }));
@@ -132,7 +137,7 @@ function attBatch(app, { items, failed, roster }) {
   return {
     title: '匯入缺曠：先確認再匯入',
     sub: `${items.length + failed.length} 個檔案`,
-    pills: html`<span class="pill ok">✓ 可匯入 ${live.length} 個檔</span>${failed.length + items.length - live.length ? html`<span class="pill danger">✕ 不會匯入 ${failed.length + items.length - live.length} 個檔</span>` : ''}${conflicts ? html`<span class="pill danger">✕ 衝突 ${conflicts} 格</span>` : ''}`,
+    pills: html`<span class="pill ok">✓ 可匯入 ${live.length} 個檔</span>${failed.length + items.length - live.length ? html`<span class="pill danger">✕ 不會匯入 ${failed.length + items.length - live.length} 個檔</span>` : ''}${conflicts ? html`<span class="pill danger">✕ 衝突 ${conflicts} 格</span>` : ''}${asks ? html`<span class="pill warn">! 請確認 ${asks} 項</span>` : ''}`,
     body: html`
       <p class="small muted">依檔案的最後日期由舊到新匯入。日期重疊的部分，以後面的檔為準；下面的筆數已照這個順序計算。</p>
       ${items.some((x) => x.byModified) ? html`<div class="note info">● 日期重疊的檔案中，${items.filter((x) => x.byModified).map((x) => `「${x.imp.fileName}」`).join('、')}的檔案修改時間比較晚，當成更正版排在後面。如果不是，請取消，改成一個一個依序匯入。</div>` : ''}
@@ -144,9 +149,10 @@ function attBatch(app, { items, failed, roster }) {
           <td class="small">${it.skip ? '—' : sum(it, 'replaced') ? `取代 ${sum(it, 'replaced')} 筆（移除 ${sum(it, 'removed')} 筆），新增 ${sum(it, 'added')} 筆` : `新增 ${sum(it, 'added')} 筆`}</td>
           <td class="small">${it.skip ? `✕ ${it.skip}，不會匯入` : html`<div class="actions">${v.pills}</div>`}</td></tr>`)}</tbody></table></div>
       ${conflicts ? html`<div class="note danger">✕ 同一學生同一天同一節有兩筆不同假別，共 ${conflicts} 格（見下方各檔明細）。先在學校系統修正後重新匯出較好；要現在匯入，請勾選下面的處理方式，套用到全部檔案。</div>${conflictCheck(accept)}` : ''}
+      ${asks ? html`<div class="note warn">! 有 ${asks} 項要先確認（見下方各檔明細標「請確認」的）。</div>${askCheck(seen)}` : ''}
       ${views.map(({ it, v }) => html`<details><summary class="pick-row strong">${it.imp.fileName} 的明細</summary>${v.body}</details>`)}`,
     note: '按確定前不會改動任何資料。同一節手動登記的請假，以匯入檔為準。',
-    apply: html`<button class="btn primary" data-action="att-apply" ${!live.length || (conflicts && !accept) ? 'disabled' : ''}>確定匯入 ${live.length} 個檔（${rows} 列）</button>`,
+    apply: html`<button class="btn primary" data-action="att-apply" ${!live.length || (conflicts && !accept) || (asks && !seen) ? 'disabled' : ''}>確定匯入 ${live.length} 個檔（${rows} 列）</button>`,
   };
 }
 
@@ -166,6 +172,7 @@ function attOne(app, p, batch = false, roster = null) {
   const pv = analysis.preview;
   const att = analysis.attendance;
   const conflicts = conflictsOf(analysis);
+  const asks = asksOf(analysis);
   const errors = pv.anomalies.filter((a) => a.severity === 'error' && a.code !== 'conflicting_cell');
   const diffs = summary.nameDiffers;
   const differKeys = new Set(diffs.map((x) => x.fixKey));
@@ -175,7 +182,7 @@ function attOne(app, p, batch = false, roster = null) {
   const ok = analysis.verification.ok;
   const mergedOk = summary.mergedCheck?.ok !== false;
   const accept = !!app.ui.impAttConflict;
-  const blocked = (conflicts.length && !accept) || !summary.matched;
+  const blocked = (conflicts.length && !accept) || (asks.length && !app.ui.impAttRows) || !summary.matched || p.skip;
   const rows = rowsOf(analysis);
   const who = recordCount(summary);
   const tile = (t, n, d = '') => html`<div class="tile plain"><span class="t">${t}</span><span class="n">${n}</span>${d ? html`<span class="d">${d}</span>` : ''}</div>`;
@@ -186,8 +193,10 @@ function attOne(app, p, batch = false, roster = null) {
       ${mergedOk ? '' : html`<span class="pill danger">✕ 合併後驗算不一致</span>`}
       <span class="pill ok">✓ ${who}</span>
       ${summary.unmatched.length ? html`<span class="pill warn">! 名單沒有 ${summary.unmatched.length} 人</span>` : ''}
-      ${conflicts.length ? html`<span class="pill danger">✕ 衝突 ${conflicts.length} 格</span>` : ''}`,
+      ${conflicts.length ? html`<span class="pill danger">✕ 衝突 ${conflicts.length} 格</span>` : ''}
+      ${asks.length ? html`<span class="pill warn">! 請確認 ${asks.length} 項</span>` : ''}`,
     body: html`
+      ${p.skip && summary.matched ? html`<div class="note danger">✕ 不能匯入：${p.skip}。請從學校系統重新匯出完整的檔案。</div>` : ''}
       ${batch ? '' : rosterAsk(app, roster)}
       <section class="grid-4" aria-label="摘要">
         ${tile('班級', pv.classes.length, pv.classes.join('、'))}
@@ -198,12 +207,12 @@ function attOne(app, p, batch = false, roster = null) {
       <div><h3>假別分布</h3>
         <div class="chips">${statByType(att).map((t) => html`<span class="cur-default chip ${t.key === 'absent' || t.key === 'missing' ? 'absent' : t.key === 'personal' ? 'personal' : ''} ${t.countedType || !String(t.key).startsWith('?') ? '' : 'other'}">${t.label} ${t.total}${t.countedType ? `（計入 ${t.countedTotal}）` : ''}</span>`)}</div>
         <p class="small muted">計入 1/3＝曠、事、缺的第 1～7 節；其他假別與第 0 節完整記錄、不計入。${NO_STAT_NOTE}</p></div>
-      ${!ok ? html`<div class="note danger">✕ 匯入＋彙總與原始格子逐格重算兩條路徑不一致。可以匯入，但不一致的學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
+      ${!ok && !p.skip ? html`<div class="note danger">✕ 匯入＋彙總與原始格子逐格重算兩條路徑不一致。可以匯入，但不一致的學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
       ${!mergedOk ? html`<div class="note danger">✕ 和之前匯入的合併後，兩條路徑不一致。可以匯入，但相關學生不顯示計入數字、不交給各科判定、也不出報告。</div>` : ''}
       ${conflicts.length ? html`<div class="note danger">✕ 同一學生同一天同一節有兩筆不同假別，共 ${conflicts.length} 格。${batch ? '' : '先在學校系統修正後重新匯出較好；要現在匯入，請勾選下面的處理方式。'}</div>
         <ul class="att-list">${conflicts.slice(0, 20).map((a) => html`<li class="small">${readableDates(a.message)}</li>`)}${conflicts.length > 20 ? html`<li class="small muted">⋯ 另外 ${conflicts.length - 20} 格</li>` : ''}</ul>
         ${batch ? '' : conflictCheck(accept)}` : ''}
-      ${[...errors, ...others].length ? html`<ul class="att-list">${[...errors, ...others].map((a) => { const sev = a.code === 'unknown_code' ? 'warning' : a.severity; return html`<li class="note ${SEV[sev] ?? 'info'}">${SEV_MARK[sev] ?? '●'} ${readableDates(a.message)}</li>`; })}</ul>` : ''}
+      ${[...errors, ...others].length ? html`<ul class="att-list">${[...errors, ...others].map((a) => { const sev = a.code === 'unknown_code' ? 'warning' : a.severity; return html`<li class="note ${SEV[sev] ?? 'info'}">${SEV_MARK[sev] ?? '●'} ${a.ask ? '請確認：' : ''}${readableDates(a.message)}</li>`; })}</ul>${asks.length && !batch ? askCheck(!!app.ui.impAttRows) : ''}` : ''}
       <div><h3>對名單</h3>
         <p class="small">${who}・${summary.classes.map((c) => c.name).join('、') || '沒有對到班級'}。學號優先，其次班級＋座號。</p>
         ${summary.unmatched.length ? html`<div class="note warn">! 名單上找不到 ${summary.unmatched.length} 人，這些人的缺曠不會匯入：${summary.unmatched.slice(0, 12).map((s) => `${s.className || s.classCode || ''} ${s.seat ?? ''} ${s.name ?? ''}`.trim()).join('、')}${summary.unmatched.length > 12 ? '⋯' : ''}。要檢核他們，${roster?.groups.length ? '勾選上面的建名單，或' : ''}到第 1 步加入名單。</div>` : ''}

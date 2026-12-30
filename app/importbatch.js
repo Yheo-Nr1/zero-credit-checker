@@ -189,7 +189,7 @@ export function defaultRosterChoice(data, groups) {
 
 /**
  * 多個缺曠檔的預覽。每一份都以「前面幾份已經匯入」的狀態計算，數字才會和實際匯入一致；不改動 data。
- * 名單上找不到任何人的檔標 skip，不會匯入。
+ * 名單上找不到任何人、或檔案本身不完整（缺節次欄、同一節有兩欄內容不同）的檔標 skip，不會匯入。
  * 每份另附 stale：可能是更正檔漏掉的範圍外舊紀錄（staleOutside）；clearStale＝使用者勾了「一併清掉」。
  * roster：使用者勾了「用缺曠檔建名單」的班（rosterCandidates 的 groups 與勾選的 key），先假設名單已加好再計算。
  * @param {Array<{ imp, analysis, modified?: number }>} reads readAttendanceFile 的結果（或上一次的預覽項目）
@@ -211,7 +211,7 @@ export function prepareAttendance(input, reads, { clearStale = false, roster = n
     for (const s of stale) for (const d of s.recordDates) claimed.add(`${s.classId}|${d}`);
     const imp = clearStale && stale.length ? { ...r.imp, clears: Object.fromEntries(stale.map((s) => [s.classId, s.dates])) } : r.imp;
     const summary = importSummary(sim, r.analysis, imp);
-    const skip = summary.matched ? null : '名單上找不到這個檔案裡的任何人';
+    const skip = summary.matched ? r.analysis.verification.source[0] ?? null : '名單上找不到這個檔案裡的任何人';
     if (!skip) applyAttendanceImport(sim, imp, r.analysis);
     return { ...r, imp, summary, skip, stale };
   });

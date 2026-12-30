@@ -185,7 +185,24 @@ function whoOf(data, analysis) {
 }
 
 function sourceOf(data, imp, analysis) {
-  return { imp, analysis, preview: analysis.preview, attendance: analysis.attendance, rows: imp?.rows, date1904: !!imp?.date1904, who: whoOf(data, analysis) };
+  return { imp, analysis, preview: analysis.preview, attendance: analysis.attendance, rows: imp?.rows, date1904: !!imp?.date1904, who: whoOf(data, analysis), lost: lostOf(data, analysis) };
+}
+
+/**
+ * 沒能採用、但會影響判定的列（日期看不懂、看不出是誰）→ 屬於名單上哪位學生、哪一班。
+ * @returns {Array<{ row, cells, sid: string|null, coverClass: string|null, classIds: string[] }>}
+ *   sid＝null：看不出是誰，或名單上沒有這個人（known＝檔案有寫是誰）；classIds＝可能的班
+ */
+function lostOf(data, analysis) {
+  const lost = analysis.preview.lostRows ?? [];
+  if (!lost.length) return [];
+  const people = new Map(lost.filter((x) => x.student).map((x) => [x.student.key, { student: x.student }]));
+  const matched = matchStudents(data, { attendance: { students: [...people.values()] } });
+  return lost.map((x) => {
+    const inFile = classesOfFile(data.classes, x.student ?? { className: x.className });
+    const m = x.student && matched.get(x.student.key);
+    return { row: x.row, cells: x.cells, known: !!x.student, sid: m?.student.id ?? null, coverClass: inFile.length === 1 ? inFile[0].id : m?.cls.id ?? null, classIds: m ? [m.cls.id] : inFile.map((c) => c.id) };
+  });
 }
 
 // 合併結果快取（Issue #62）：全校合併＋驗算很重，計算、畫面、流程導覽每次都會呼叫。
@@ -254,7 +271,7 @@ export function importSummary(data, analysis, imp) {
   const plan = data.classes.filter((c) => ranges.has(c.id)).map((c) => {
     const range = ranges.get(c.id);
     const old = [...before.merged.records.values()].filter((r) => r.coverClass === c.id);
-    const inside = old.filter((r) => inRange(range, r.date));
+    const inside = old.filter((r) => inRange(range, r.date, r.period));
     const cleared = inside.filter((r) => r.date < range.from || r.date > range.to).length;   // 使用者勾了「一併清掉」的範圍外舊紀錄
     const now = (r) => after.records.get(rawCellKey(r.sid, r.date, r.period));
     const absent = new Map();
@@ -319,14 +336,16 @@ function fullyCovered(old, ranges) {
   const rows = old.preview.rowDates;
   if (!rows.length) return false;
   if (!rows.every((r) => inRange(ranges.get(old.who.get(r.studentKey)?.coverClass), r.date))) return false;
+  // 新檔缺了舊檔有的節次欄：那幾節的紀錄仍要用舊檔的
+  if (Object.keys(old.preview.periodColumns).some((p) => [...ranges.values()].some((r) => !r.periods?.has(Number(p))))) return false;
   // 舊檔自己蓋掉更舊紀錄的範圍也要在新範圍內，否則拿掉它會讓更舊的紀錄跑回來
   return [...coverRanges(old)].every(([cls, r]) => [...eachDay(r.from, r.to), ...(r.extra ?? [])].every((d) => inRange(ranges.get(cls), d)));
 }
 
 /**
  * 存入一份缺曠匯入；整份被新範圍蓋掉的舊匯入移除，其餘保留（合併時只略過範圍內的紀錄）。
- * 新檔驗算沒過（自己的兩條路徑或合併後驗算）時不移除任何舊匯入：舊資料仍被新檔範圍遮住、相關學生待驗算，
- * 但刪掉新檔就能復原。
+ * 新檔驗算沒過（自己的兩條路徑或合併後驗算），或有影響判定的列沒能採用時，不移除任何舊匯入：
+ * 舊資料仍被新檔範圍遮住、相關學生暫停判定，但刪掉新檔就能復原。
  */
 export function applyAttendanceImport(data, imp, analysis, { now = new Date().toISOString(), id = uid('att') } = {}) {
   let preview = reusablePreview(data, analysis, imp);
@@ -334,7 +353,7 @@ export function applyAttendanceImport(data, imp, analysis, { now = new Date().to
   preview ??= reusablePreview(data, analysis, imp);
   const { sources } = mergedAttendance(data);
   const ranges = coverRanges(sourceOf(data, imp, analysis));
-  const trusted = analysis.verification?.ok === true && mergedCheck?.ok !== false;
+  const trusted = analysis.verification?.ok === true && mergedCheck?.ok !== false && !analysis.preview.lostRows?.length;
   const drop = new Set(trusted ? sources.filter((src) => fullyCovered(src, ranges)).map((src) => src.imp.id) : []);
   const saved = { ...imp, id, importedAt: now };
   memo.set(saved, analysis);   // 預覽已解析過，不用再算
@@ -362,11 +381,13 @@ export const importStamps = (imports) => (imports ?? []).map((i) => i.importedAt
  *   pending: Map<string,string>, // 學生 id → 待驗算原因
  *   covered: Set<string>,     // 學生|日期|節次：合併後有記錄的格（手動登記的同一節不再送）
  *   imports: Array<{ imp, analysis }>,
+ *   unreadable: Array,        // 日期看不懂的計入缺席：交給引擎當「日期錯誤」處理（該生全部科目暫停）
+ *   ownerless: Array<{ file, row, cells }>, // 看不出是哪位學生的列（可能是這班的）
  * }}
  */
 export function attendanceFor(data, cls, trackedIds) {
   const all = data.attendance?.imports ?? [];
-  const res = { students: [], absences: [], others: [], pending: new Map(), covered: new Set(), imports: [], coverOf: new Map(), stamps: importStamps(all) };
+  const res = { students: [], absences: [], others: [], pending: new Map(), covered: new Set(), imports: [], unreadable: [], ownerless: [], coverOf: new Map(), stamps: importStamps(all) };
   if (!all.length) return res;
   const { sources, merged, check } = mergedAttendance(data);
   const rules = normalizeRules();
@@ -374,7 +395,7 @@ export function attendanceFor(data, cls, trackedIds) {
 
   // 每份檔案自己能不能用
   const blockOf = sources.map(({ analysis }) => {
-    if (!analysis.verification.ok) return '缺曠驗算兩條路徑不一致';
+    if (!analysis.verification.ok) return analysis.verification.source[0] ?? '缺曠驗算兩條路徑不一致';
     try { toEngineAbsences(analysis); return null; } catch (e) { return e.message; }
   });
 
@@ -405,6 +426,19 @@ export function attendanceFor(data, cls, trackedIds) {
   }
   // 舊紀錄只被驗算沒過的檔案蓋掉：移除本身不可信
   for (const r of merged.removed) if (bySid.has(r.sid) && r.coveredBy.every((j) => blockOf[j])) bySid.get(r.sid).live.add(r.coveredBy.at(-1));
+
+  // 沒能採用的列：之後有一份可用的檔整段蓋掉它所在的範圍（重新匯出的更正檔）就不再算
+  sources.forEach((src, i) => {
+    const file = src.imp.fileName;
+    for (const x of src.lost) {
+      const mine = merged.ranges[i].get(x.coverClass);
+      const redone = mine && merged.ranges.slice(i + 1).some((m, k) => { const r = m.get(x.coverClass); return r && !blockOf[i + 1 + k] && !sources[i + 1 + k].lost.length && r.from <= mine.from && r.to >= mine.to; });
+      if (redone) continue;
+      if (x.sid && roster.has(x.sid) && trackedIds.has(x.sid)) {
+        for (const c of x.cells) res.unreadable.push({ id: `lost-${i}-${x.row}-${c.period}`, studentId: x.sid, date: '', period: c.period, type: 'absent', source: '缺曠匯入', invalidReason: `缺曠檔「${file}」第 ${x.row} 列的日期看不懂（第 ${c.period} 節「${c.code}」），不知道是哪一科；請更正後重新匯入` });
+      } else if (!x.known && (x.classIds.includes(cls.id) || (!x.classIds.length && res.imports.some((m) => m.imp === src.imp)))) res.ownerless.push({ file, row: x.row, cells: x.cells });
+    }
+  });
 
   // 每位學生被缺曠檔涵蓋的日期範圍（手動登記落在範圍內就以缺曠檔為準）：
   // - 本班的檔涵蓋全班，沒出現在檔案裡的學生也算（那幾天沒有缺曠；使用者 2026-12-25 裁示）。驗算沒過的檔不能這樣推論

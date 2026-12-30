@@ -110,7 +110,7 @@ function unicode8(b, o) {
  * @param {ArrayBuffer|Uint8Array} data
  * @param {{ encoding?: string }} [opts] encoding：強制指定 BIFF5／7 文字編碼（預設依 CODEPAGE）
  * @returns {{ biff: 5|8, codepage: number|null, encoding: string, date1904: boolean,
- *            sheets: Array<{ name: string, rows: Array<Array<string|number|boolean|null>> }>, extendedText: Set<string> }}
+ *            sheets: Array<{ name: string, rows: Array<Array<string|number|boolean|null>>, hiddenRows: number[], hidden: boolean }>, extendedText: Set<string> }}
  */
 export function readXls(data, opts = {}) {
   const cfb = openCfb(toBytes(data));
@@ -151,9 +151,10 @@ export function readXls(data, opts = {}) {
   for (const r of glob) {
     if (r.id !== 0x0085) continue;
     const pos = u32(r.data, 0);
+    const hidden = (r.data[4] & 0x03) !== 0; // 0 顯示、1 隱藏、2 深層隱藏
     const kind = r.data[5]; // 0 工作表
     const name = biff === 8 ? unicode8(r.data, 6) : bytes8(r.data, 7, r.data[6]);
-    sheetsMeta.push({ name, pos, kind });
+    sheetsMeta.push({ name, pos, kind, hidden });
   }
 
   const sheets = [];
@@ -162,6 +163,7 @@ export function readXls(data, opts = {}) {
     const recs = records(stream, meta.pos);
     if (recs[0]?.id !== 0x0809) throw new Error(`工作表「${meta.name}」位置錯誤`);
     const rows = [];
+    const hiddenRows = [];
     const put = (r, c, v) => {
       while (rows.length <= r) rows.push([]);
       const row = rows[r];
@@ -188,6 +190,7 @@ export function readXls(data, opts = {}) {
           for (let c = col, o = 4; c <= last; c++, o += 6) put(row, c, rkValue(u32(d, o + 2)));
           break;
         }
+        case 0x0208: if (d[12] & 0x20) hiddenRows.push(row); break; // ROW：高度為零＝隱藏
         case 0x0205: put(row, col, d[7] ? null : !!d[6]); break; // BOOLERR（錯誤值當空白）
         case 0x0006: { // FORMULA：取快取結果
           if (u16(d, 12) === 0xffff) {
@@ -204,7 +207,7 @@ export function readXls(data, opts = {}) {
         default: break;
       }
     }
-    sheets.push({ name: meta.name, rows });
+    sheets.push({ name: meta.name, rows, hiddenRows, hidden: meta.hidden });
   }
   return { biff, codepage, encoding, date1904, sheets, extendedText };
 }

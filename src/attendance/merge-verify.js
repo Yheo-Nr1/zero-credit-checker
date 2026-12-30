@@ -1,9 +1,9 @@
 // 合併後的驗算（路徑 B）：不用 merge.js 的結果與各份的解析紀錄，直接從每份的工作表原始格子，
 // 照匯入先後一份一份重放（先清掉新檔日期範圍內、同一個匯出班級的舊格，再放入新檔的格），再和路徑 A 逐格比對。
-// 與路徑 A 共用的只有：規則、假別代碼表、對名單結果（who）、解析出的無效列清單。
+// 與路徑 A 共用的只有：規則、假別代碼表、對名單結果（who）。無效列由路徑 B 自己判斷（usableRow）。
 // 欄位定位與日期正規化用路徑 B 的 verify.js（與單檔驗算同一套，獨立於匯入解析）。
 import { classifyCode } from './engine.js';
-import { locateColumns, isoOfCell } from './verify.js';   // 路徑 B 自己的欄位定位與日期正規化（不借匯入的判讀）
+import { locateColumns, isoOfCell, usableRow } from './verify.js';   // 路徑 B 自己的欄位定位與日期正規化（不借匯入的判讀）
 
 const txt = (v) => (v == null ? '' : String(v).trim());
 
@@ -13,11 +13,10 @@ function rawRows(source) {
   const loc = locateColumns(rows);
   if (!loc) return null;
   const { hi, cNo, cSeat, cClass, cClassName, cDate, pcols } = loc;
-  const invalid = new Set(source.preview.invalidRows ?? []);
   const out = [];
   for (let i = hi + 1; i < rows.length; i++) {
     const row = rows[i] ?? [];
-    if (invalid.has(i + 1) || row.every((v) => txt(v) === '')) continue;
+    if (!usableRow(row, loc, source.date1904)) continue;
     const no = txt(row[cNo]);
     const key = no || `${txt(row[cClass]) || txt(row[cClassName])}#${txt(row[cSeat])}`;
     out.push({
@@ -25,7 +24,7 @@ function rawRows(source) {
       cells: pcols.filter(({ idx }) => txt(row[idx]) !== '').map(({ p, idx }) => ({ period: p, code: txt(row[idx]) })),
     });
   }
-  return out;
+  return { rows: out, periods: new Set(pcols.map((x) => x.p)) };
 }
 
 /**
@@ -37,7 +36,7 @@ export function verifyMerged(sources, merged, rules) {
   const state = new Map();   // sid|date|period → { sid, date, period, code, classId }
   const mismatches = [];
   for (const src of sources) {
-    const rows = rawRows(src);
+    const { rows, periods } = rawRows(src) ?? {};
     if (!rows) { mismatches.push({ sid: null, item: '驗算路徑找不到標頭列', expected: true, actual: false }); continue; }
     const span = new Map();
     for (const r of rows) {
@@ -48,7 +47,7 @@ export function verifyMerged(sources, merged, rules) {
     }
     for (const [k, v] of state) {
       const s = span.get(v.fileClass);
-      if (s && ((v.date >= s[0] && v.date <= s[1]) || src.imp?.clears?.[v.fileClass]?.includes(v.date))) state.delete(k);
+      if (s && periods.has(v.period) && ((v.date >= s[0] && v.date <= s[1]) || src.imp?.clears?.[v.fileClass]?.includes(v.date))) state.delete(k);
     }
     const seen = new Set();
     for (const r of rows) {
