@@ -194,7 +194,7 @@ const manualDialog = (app, cls) => (app.ui.mvOpen ? html`<div class="dialog-back
   </section></div>` : '');
 
 // ---- 調課紀錄（第 6、7、9 項） ----
-const ST = { applied: ['ok', '✓ 已套用'], cancelled: ['info', '● 已取消'], from_empty: ['danger', '✕ 原訂節次沒課'], outside_semester: ['danger', '✕ 不在學期內'], invalid: ['danger', '✕ 資料不完整'], superseded: ['info', '● 被後發單取代'], duplicate: ['info', '● 重複，只算一次'], corrected: ['info', '● 已被更正'], withdrawn: ['info', '● 已被取消單取消'], notice: ['info', '● 取消單'] };
+export const ST = { applied: ['ok', '✓ 已套用'], cancelled: ['info', '● 已取消'], from_empty: ['danger', '✕ 原訂節次沒課'], outside_semester: ['danger', '✕ 不在學期內'], invalid: ['danger', '✕ 資料不完整'], superseded: ['info', '● 被後發單取代'], duplicate: ['info', '● 重複，只算一次'], corrected: ['info', '● 已被更正'], withdrawn: ['info', '● 已被取消單取消'], notice: ['info', '● 取消單'] };
 const RESOLVED = { superseded: '● 被後發單取代', corrected: '● 已被更正', withdrawn: '● 已被取消單取消', notice: '● 取消單', duplicate: '● 重複，只算一次' };
 const STATE_NAMES = { applied: '已套用', pending: '待確認', conflict: '同節多課', cancelled: '已取消', replaced: '被取代或重複' };
 /** 待確認的問題分類（第 7 項）：科目不符／課表版本不同／同一張單連帶待確認 */

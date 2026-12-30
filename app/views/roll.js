@@ -169,7 +169,7 @@ export function rollView(app, cls, result, scoped = {}) {
           ${menu ? rollMenu(menu, wk, overlay, base) : ''}
           <div class="roll-legend small muted">
             <span class="lg"><i class="sw c-absent"></i>曠</span><span class="lg"><i class="sw c-personal"></i>事</span><span class="lg"><i class="sw c-sick"></i>病</span><span class="lg"><i class="sw c-official"></i>公</span><span class="lg"><i class="sw c-late"></i>遲／早</span><span class="lg"><i class="sw c-menstrual"></i>理</span><span class="lg"><i class="sw c-bereavement"></i>喪</span><span class="lg"><i class="sw c-wellbeing"></i>調</span>
-            <span class="lg">缺視同曠（按「曠」即取消）</span><span class="lg"><i class="sw ed"></i>粗框＋「補登」＝和學務處底稿不同</span><span class="lg">灰字＝學務處底稿</span>
+            <span class="lg">缺和曠一樣先算缺課（本校規定；按「曠」即取消）</span><span class="lg"><i class="sw ed"></i>粗框＋「補登」＝和學務處底稿不同</span><span class="lg">灰字＝學務處底稿</span>
           </div>
           ${copyBar}
           ${mode === 'student' ? html`<details class="roll-help-m small"><summary>操作說明</summary><p class="muted">${tool === 'menu' ? '點格子→選類別；點日期標題＝整天（第 1～7 節），點節次標題＝這一週的這一節；要框選多格開「多選模式」；選到格子現有的同一類別＝擦掉。' : '先選筆刷再點格子；點日期標題刷整天、點節次標題刷整週同一節；同一支筆刷再點一次＝擦掉。'}</p></details>

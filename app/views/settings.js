@@ -218,7 +218,7 @@ function remindTab(app) {
       <p class="small muted">缺課（曠課＋事假＋缺）達應出席節數 ${remindFor(s.near).numerator}/${remindFor(s.near).denominator} 為「提醒」、達 ${s.near.numerator}/${s.near.denominator} 為「預警」、達 1/3 為零分。「提醒」固定比「預警」低一級。</p>
       <label class="field">曠課（含缺）達幾節提示<input class="w100" type="number" min="1" value="${absentAlertOf(s.absentAlert)}" data-action="set-num" data-key="absentAlert"></label>
       ${changed(s, 'absentAlert')}
-      <p class="small muted">預設 42 節，是法規要求適性輔導的節數（進修部是 36 節）。改這裡會改名單、紅底與報告的提示，不影響 1/3 判定。</p>
+      <p class="small muted">預設 42 節，是評量辦法第26條「曠課累積達 42 節」應進行適性輔導的節數（進修部是 36 節）。本工具的累計含本校暫記的「缺」，是否達法定條件以轉曠後的紀錄為準。改這裡只改名單、紅底與報告的提示，不影響 1/3 判定。</p>
     </section>
     <section class="card">
       <h2>打開時先看什麼</h2>
