@@ -162,7 +162,7 @@ function creditsTab(app, cls, result, scoped = {}) {
     ${creditsPart(app, cls, result, scoped)}
     <section class="card">
       <h2>零星週與週數 ${changed(s, 'weekRule')}</h2>
-      ${[['partialActual', '零星週按實際上課日算（預設）', '開學週、休業式週不滿一週時，只算實際有上課那幾天的節數；休業式下午不算'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="items-start check"><input class="mt4" type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'partialActual') === k ? 'checked' : ''}><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
+      ${[['partialActual', '零星週按實際上課日算（預設）', '開學週、休業式週不滿一週時，只算實際有上課那幾天的節數；週中換課表的那一週也照實際節數；休業式下午不算'], ['count', '使用正式週數', '學分 × 指定週數']].map(([k, l, d]) => html`<label class="items-start check"><input class="mt4" type="radio" name="weekRule" data-action="set" data-key="weekRule" value="${k}" ${(s.weekRule === 'count' ? 'count' : 'partialActual') === k ? 'checked' : ''}><span>${l}${d ? html`<br><span class="small muted">${d}</span>` : ''}</span></label>`)}
       ${s.weekRule === 'count' ? html`<label class="check">週數<input class="w80" type="number" min="1" max="30" value="${s.weekCount ?? ''}" data-action="set-num" data-key="weekCount"></label>` : ''}
     </section>`;
 }

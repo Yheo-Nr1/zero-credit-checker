@@ -338,6 +338,16 @@ export function computeClass(rawInput) {
   if (!['fixed', 'partialActual', 'whole'].includes(weekRule)) throw new Error(`weekRule 只能是 fixed、partialActual、whole：${weekRule}`);
   const weeks = weekRule === 'fixed' ? semester.weekCount : weekPlan.length;
   const fullWeeks = weekPlan.filter((w) => w.full).length;
+  /**
+   * 換課表週：完整週的週一到週五用到兩版以上的課表（中間有日子沒有課表是缺資料，不算）。
+   * 這一週照實際上課日數節，不用學分（使用者 2026-12-30：分子分母同一標準）；指定週數、整週算法不適用。
+   */
+  const switchWeek = (w) => {
+    if (!w.full || weekRule !== 'partialActual') return false;
+    const used = new Set(w.days.filter((d) => weekdayOf(d) <= 5).map((d) => schedule.info.get(d)?.versionId ?? null));
+    return used.size > 1 && !used.has(null);
+  };
+  for (const w of weekPlan) w.switched = switchWeek(w);
   /** 某科在某些日子依「原始課表」（不含調課）的節數 */
   const baseCount = (subject, dates) => {
     let n = 0;
@@ -400,19 +410,21 @@ export function computeClass(rawInput) {
           for (const w of weekPlan) {
             // 完整週＝學分（休業式剛好在週五時，扣掉中午以後的節數）；零星週＝實際上課日的節數
             const cut = w.full && weekRule === 'partialActual' ? Math.min(cr.credits, endedCount(s.subject, w.days)) : 0;
-            const periods = w.full || weekRule === 'whole' ? cr.credits - cut : baseCount(s.subject, w.days);
-            weekAllotment.push({ week: w.week, full: w.full && !cut, periods });
+            const periods = !w.switched && (w.full || weekRule === 'whole') ? cr.credits - cut : baseCount(s.subject, w.days);
+            const switched = w.switched && periods !== cr.credits;   // 那週剛好等於學分就和一般完整週一樣
+            weekAllotment.push({ week: w.week, full: w.full && !switched && (!!w.switched || !cut), periods, ...(switched ? { switched } : {}) });
           }
         }
         const base = weekAllotment.reduce((a, w) => a + w.periods, 0);
         // 零星週的基準是照原始課表數的：原訂節次不在那份課表上（例如早於最早版本、用版本推定）就沒算進去，不能再扣
-        const inBase = (m) => weekRule !== 'partialActual' || weekPlan[m.week - firstWeek]?.full !== false
+        const inBase = (m) => weekRule !== 'partialActual' || (weekPlan[m.week - firstWeek]?.full !== false && !weekPlan[m.week - firstWeek]?.switched)
           || schedule.baseDay(m.date).get(m.period)?.subject === s.subject;
         movedOut = (movedAway.get(s.subject) ?? []).filter(inBase);
         for (const mode of MODES) creditTotals[mode] = base - movedOut.length - deducted[mode] + added[mode];
         const partial = weekAllotment.filter((w) => !w.full);
+        const listed = (label, list) => (list.length ? `＋${label}${list.map((w) => `第${w.week}週${w.periods}節`).join('、')}` : '');
         creditFormula = partial.length && weekRule === 'partialActual'
-          ? `${cr.credits}學分×${weeks - partial.length}完整週＋零星週${partial.map((w) => `第${w.week}週${w.periods}節`).join('、')}＝${base}`
+          ? `${cr.credits}學分×${weeks - partial.length}完整週${listed('零星週', partial.filter((w) => !w.switched))}${listed('換課表週', partial.filter((w) => w.switched))}＝${base}`
           : partial.length && weekRule === 'whole'
             ? `${cr.credits}學分×${weeks}週（含零星週${partial.length}週，算整週）＝${base}`
             : `${cr.credits}學分×${weeks}週＝${base}`;

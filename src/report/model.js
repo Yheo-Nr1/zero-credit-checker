@@ -311,6 +311,7 @@ export function buildSubjectReport(result, opts) {
       firstDayText: fd(first, false), lastDayText: fd(lastDay, false),
       full: plan.get(w)?.full ?? true,
       allotted: allot.get(w)?.periods ?? null,
+      switched: !!allot.get(w)?.switched,   // 換課表週：照實際上課日數節
       slotSessions: rowOf('loose')?.slotSessions ?? 0,
       sessions: {}, deducted: {}, counted: {}, cumulativeSessions: {}, cumulativeCounted: {},
       notEnrolled: {},   // 轉入前、休學期間拿掉的節數
@@ -465,7 +466,7 @@ export function buildSubjectReport(result, opts) {
     movedNotes: movedNotes(subj, () => true, formatShortDate),
     slotTotals: subj.slotTotals,
     weekRule: meta.weekRule,
-    weekRuleText: { partialActual: '完整週以學分計；開學週、休業式週等不滿一週的週按實際上課日的課表節數；休業式中午以後學期結束，不列入', whole: '學分 × 學期涵蓋週數，開學週、休業式週等零星週也算整週', fixed: `依行事曆週數 ${meta.weeks} 週` }[meta.weekRule] ?? meta.weekRule,
+    weekRuleText: { partialActual: '完整週以學分計；開學週、休業式週等不滿一週的週按實際上課日的課表節數；週中換課表的那一週也照實際節數；休業式中午以後學期結束，不列入', whole: '學分 × 學期涵蓋週數，開學週、休業式週等零星週也算整週', fixed: `依行事曆週數 ${meta.weeks} 週` }[meta.weekRule] ?? meta.weekRule,
     conclusion, majorCount,
     // 待確認但不影響結論的事項（附錄列出兩種算法的數字）
     ...(sr.uncertain?.length ? { uncertain: sr.uncertain.map((i) => ({ title: i.title, detail: i.detail })), uncertainRange: rangeText(sr.range?.[mode]?.[VARIANTS[0]]) } : {}),
