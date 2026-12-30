@@ -193,7 +193,7 @@ function sourceOf(data, imp, analysis) {
 
 /**
  * 沒能採用、但會影響判定的列（日期看不懂、看不出是誰）→ 屬於名單上哪位學生、哪一班。
- * @returns {Array<{ row, cells, sid: string|null, coverClass: string|null, classIds: string[] }>}
+ * @returns {Array<{ row, date: string|null, cells, sid: string|null, coverClass: string|null, classIds: string[] }>}
  *   sid＝null：看不出是誰，或名單上沒有這個人（known＝檔案有寫是誰）；classIds＝可能的班
  */
 function lostOf(data, analysis) {
@@ -204,7 +204,7 @@ function lostOf(data, analysis) {
   return lost.map((x) => {
     const inFile = classesOfFile(data.classes, x.student ?? { className: x.className });
     const m = x.student && matched.get(x.student.key);
-    return { row: x.row, cells: x.cells, known: !!x.student, sid: m?.student.id ?? null, coverClass: inFile.length === 1 ? inFile[0].id : m?.cls.id ?? null, classIds: m ? [m.cls.id] : inFile.map((c) => c.id) };
+    return { row: x.row, date: x.date, cells: x.cells, known: !!x.student, sid: m?.student.id ?? null, coverClass: inFile.length === 1 ? inFile[0].id : m?.cls.id ?? null, classIds: m ? [m.cls.id] : inFile.map((c) => c.id) };
   });
 }
 
@@ -339,6 +339,8 @@ function fullyCovered(old, ranges) {
   const rows = old.preview.rowDates;
   if (!rows.length) return false;
   if (!rows.every((r) => inRange(ranges.get(old.who.get(r.studentKey)?.coverClass), r.date))) return false;
+  // 沒能採用的列也有寫日期時，新檔要涵蓋到那一天；看不出是哪一班就要每一班都涵蓋到
+  if (!old.lost.every((x) => !x.date || (x.coverClass ? [ranges.get(x.coverClass)] : [...ranges.values()]).every((r) => inRange(r, x.date)))) return false;
   // 新檔缺了舊檔有的節次欄：那幾節的紀錄仍要用舊檔的
   if (Object.keys(old.preview.periodColumns).some((p) => [...ranges.values()].some((r) => !r.periods?.has(Number(p))))) return false;
   // 舊檔自己蓋掉更舊紀錄的範圍也要在新範圍內，否則拿掉它會讓更舊的紀錄跑回來
@@ -435,7 +437,7 @@ export function attendanceFor(data, cls, trackedIds) {
     const file = src.imp.fileName;
     for (const x of src.lost) {
       const mine = merged.ranges[i].get(x.coverClass);
-      const redone = mine && merged.ranges.slice(i + 1).some((m, k) => { const r = m.get(x.coverClass); return r && !blockOf[i + 1 + k] && !sources[i + 1 + k].lost.length && r.from <= mine.from && r.to >= mine.to; });
+      const redone = mine && merged.ranges.slice(i + 1).some((m, k) => { const r = m.get(x.coverClass); return r && !blockOf[i + 1 + k] && !sources[i + 1 + k].lost.length && r.from <= mine.from && r.to >= mine.to && (!x.date || inRange(r, x.date)); });
       if (redone) continue;
       if (x.sid && roster.has(x.sid) && trackedIds.has(x.sid)) {
         for (const c of x.cells) res.unreadable.push({ id: `lost-${i}-${x.row}-${c.period}`, studentId: x.sid, date: '', period: c.period, type: 'absent', source: '缺曠匯入', invalidReason: `缺曠檔「${file}」第 ${x.row} 列的日期看不懂（第 ${c.period} 節「${c.code}」），不知道是哪一科；請更正後重新匯入` });

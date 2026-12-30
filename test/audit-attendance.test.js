@@ -138,6 +138,20 @@ test('#233 看不出是哪位學生的曠課：勾選確認前不能匯入，匯
   assert.match(item.detail ?? item.message, /1 列/);
 });
 
+test('#233 看不出是誰的列有寫日期：之後的檔要涵蓋到那一天才解除，只涵蓋其他日期不算更正', () => {
+  const d = demoData();
+  const lost = () => compute(d, d.classes[0], ++seq).readiness.some((x) => x.code === 'attendance_rows');
+  let seq = 300;
+  const known = (date) => attendanceRow({ ...S1, date, cells: { 1: '曠' } });
+  store(d, read([known('2026-09-07'), known('2026-09-08'), attendanceRow({ ...A, seat: '', no: '', name: '', date: '2026-09-09', cells: { 3: '曠' } })], '一.xls'), 'one');
+  assert.equal(lost(), true);
+  store(d, read([known('2026-09-07'), known('2026-09-08')], '二.xls'), 'two');
+  assert.equal(lost(), true, '第二份只到 9/8，9/9 那列還沒有交代');
+  assert.ok(d.attendance.imports.some((x) => x.id === 'one'));
+  store(d, read([known('2026-09-07'), known('2026-09-09')], '三.xls'), 'three');
+  assert.equal(lost(), false);
+});
+
 test('#233 路徑 B 自己判斷哪些列無效：匯入解析多丟一列時要抓得出來', () => {
   const r = read([attendanceRow({ ...S1, date: '2026-09-07', cells: { 1: '曠' } }), attendanceRow({ ...S2, date: '2026-09-07', cells: {} })]);
   const { preview } = r.analysis;

@@ -110,7 +110,7 @@ export function parseAttendanceRows(rows, opts = {}) {
   const firstCell = new Map(); // 學生|日期|節次 → 第一筆
   const firstRowOfDay = new Map(); // 學生|日期 → 第一列
   const invalidRows = [];
-  const lostRows = []; // 無效列裡會影響判定的格：[{ row, student（看不出是誰＝null）, className, cells }]
+  const lostRows = []; // 無效列裡會影響判定的格：[{ row, date（看不懂＝null）, student（看不出是誰＝null）, className, cells }]
   const rowDates = []; // 每個可採用的資料列（含沒有任何假別的列）：多份匯入依日期範圍合併時用
   let blankRows = 0, droppedCells = 0, dataRows = 0, rawCells = 0;
   const get = (row, f) => (cols[f] == null ? '' : cellText(row[cols[f]]));
@@ -138,7 +138,7 @@ export function parseAttendanceRows(rows, opts = {}) {
       invalidRows.push(excelRow);
       droppedCells += leaveCells.length;
       const cells = leaveCells.filter(matters).map(({ period, text }) => ({ period, code: text }));
-      if (cells.length) lostRows.push({ row: excelRow, className: className || classCode, cells, student: key ? { key, classCode, className, seat, studentNo, name: get(row, 'name') } : null });
+      if (cells.length) lostRows.push({ row: excelRow, date, className: className || classCode, cells, student: key ? { key, classCode, className, seat, studentNo, name: get(row, 'name') } : null });
       add({ code: !key ? 'missing_student' : 'invalid_date', severity: 'error', row: excelRow, ...(!key && cells.length ? { ask: true } : {}), message: `第 ${excelRow} 列：${problems.join('；')}，這列的 ${leaveCells.length} 格假別無法採用${cells.length ? (key ? '；這位學生的各科會暫停判定' : '；不知道要算給誰') : ''}` });
       continue;
     }
