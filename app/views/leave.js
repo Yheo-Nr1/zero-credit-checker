@@ -52,7 +52,7 @@ function pasteCard(app, cls, result, scoped = {}) {
         <div>
           <label for="leave-paste" class="small">貼在這裡，右邊立刻預覽</label>
           <textarea class="w-full" id="leave-paste" data-action="leave-paste" rows="10" placeholder="3	11/3	2-4	事假	家中有事&#10;林一帆	2026-11-05	全天	曠課">${app.ui.leaveText ?? ''}</textarea>
-          <p class="small muted">節次可寫 3、3-5、3,5 或「全天」；日期可寫 11/3、115/11/3、2026-11-03。備註寫「重大變故」的事假會標為重大變故事假。</p>
+          <p class="small muted">節次可寫 3、3-5、3,5 或「全天」；日期可寫 11/3、115/11/3、2026-11-03。備註寫「重大變故」的事假仍會計入，會議通過後再到學生頁標記。</p>
         </div>
         <div aria-live="polite">${leavePreviewView(pv)}</div>
       </div>

@@ -161,7 +161,11 @@ function expandDates(startDate, startTime, rule, { untilKey = null, horizonEnd }
       const iso = fromDayNumber(d);
       if (wds && !wds.has(weekdayOf(iso))) continue;
       if (!monthOk(d)) continue;
-      if (byMonthDay && !byMonthDay.includes(Number(iso.slice(8)))) continue;
+      if (byMonthDay) {
+        const day = Number(iso.slice(8));
+        const fromEnd = day - daysInMonth(Number(iso.slice(0, 4)), Number(iso.slice(5, 7))) - 1;   // -1＝當月最後一天
+        if (!byMonthDay.includes(day) && !byMonthDay.includes(fromEnd)) continue;
+      }
       if (!push(d)) break;
     }
   } else if (freq === 'WEEKLY') {
@@ -242,8 +246,19 @@ export function parseIcs(text, { tzOffsetMinutes = 480, semester = null, referen
 
   const base = [];
   const overrides = new Map(); // uid → Set(date)
+  const nameOf = (P) => unescapeText(P.SUMMARY?.value ?? '?').trim();
   for (const r of raw) {
     const P = r.props;
+    // 取消「重複事件的其中一次」常常只有 RECURRENCE-ID、沒有 DTSTART：把那一天排除
+    if (P['RECURRENCE-ID'] && P.STATUS?.value.trim().toUpperCase() === 'CANCELLED') {
+      const rid = parseIcsDateTime(P['RECURRENCE-ID'].value, P['RECURRENCE-ID'].params, tzOffsetMinutes);
+      if (rid && P.UID) {
+        if (!overrides.has(P.UID.value)) overrides.set(P.UID.value, new Set());
+        overrides.get(P.UID.value).add(rid.date);
+      } else warnings.push({ severity: 'warning', code: 'ics_bad_date', message: `重複事件「${nameOf(P)}」取消了其中一次，但看不出是哪一天，請核對` });
+      if (P['RECURRENCE-ID'].params.RANGE) warnings.push({ severity: 'warning', code: 'ics_range_unsupported', message: `重複事件「${nameOf(P)}」從 ${rid?.date ?? '某一次'} 起全部取消，這裡只取消了那一次，請核對之後的日期` });
+      continue;
+    }
     if (!P.DTSTART) { warnings.push({ severity: 'warning', code: 'ics_no_start', message: `事件「${P.SUMMARY?.value ?? '?'}」沒有開始時間，已略過` }); continue; }
     const s = parseIcsDateTime(P.DTSTART.value, P.DTSTART.params, tzOffsetMinutes);
     if (!s) { warnings.push({ severity: 'warning', code: 'ics_bad_date', message: `事件「${P.SUMMARY?.value ?? '?'}」日期無法解析：${P.DTSTART.value}` }); continue; }
@@ -284,10 +299,12 @@ export function parseIcs(text, { tzOffsetMinutes = 480, semester = null, referen
         if (!overrides.has(ev.uid)) overrides.set(ev.uid, new Set());
         overrides.get(ev.uid).add(rid.date);
       }
+      if (P['RECURRENCE-ID'].params.RANGE) warnings.push({ severity: 'warning', code: 'ics_range_unsupported', message: `重複事件「${ev.summary}」從 ${rid?.date ?? '某一次'} 起全部修改，這裡只改了那一次，請核對之後的日期` });
       ev.recurring = true;
       base.push({ ev, rrule: null, exdates: [] });
       continue;
     }
+    if (P.RDATE) warnings.push({ severity: 'warning', code: 'ics_rdate_unsupported', message: `事件「${ev.summary}」另外列了幾個日期（RDATE），這裡沒有讀，請核對有沒有少` });
     // 重複規則依 DTSTART 自己的時區展開（UTC 的 BYDAY=MO 是 UTC 的星期一），之後再平移成本地日期
     const isUtc = /Z$/i.test(P.DTSTART.value.trim());
     const raw = isUtc ? parseIcsDateTime(P.DTSTART.value, P.DTSTART.params, 0) : s;
@@ -305,7 +322,7 @@ export function parseIcs(text, { tzOffsetMinutes = 480, semester = null, referen
 
   const events = [];
   for (const { ev, rrule, exdates, raw, isUtc, shift } of base) {
-    if (ev.status === 'CANCELLED') continue;
+    if (String(ev.status ?? '').trim().toUpperCase() === 'CANCELLED') continue;
     if (!rrule) { events.push(ev); continue; }
     let untilKey = null;
     if (rrule.UNTIL) {

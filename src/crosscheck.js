@@ -345,6 +345,11 @@ export function recompute(input) {
   // 調課跨過計入節次（使用者 2026-12-29／30：分子分母同一個標準）：原訂（週一到週五）在計入節次、現在不在＝分母扣；
   // 原訂在不計節次、現在落在計入節次＝那一節整堂不收（分子分母都不算）。休業式中午以後不算計入節次
   const counts = (iso, p) => counted.has(p) && !noClassAt(iso, p);
+  /** 這五天天天有課表，而且不是同一版（使用者 2026-12-30：換課表那一週照實際節數） */
+  const changesTable = (days) => {
+    const tables = days.map((n) => versionAt(isoOf(n)));
+    return tables.every(Boolean) && tables.some((v) => v !== tables[0]);
+  };
   const crossed = new Map();   // 科目 → 調出的週次（每節一筆）
   const fromUncounted = new Set();   // 'date|p'：調進計入節次的不計節次課
   for (const [k, list] of here) {
@@ -361,7 +366,8 @@ export function recompute(input) {
       // 照實際上課日算的零星週，基準是數原始課表：原訂節次不在課表上（版本推定）就沒算進去
       if (!fixedWeeks && rule === 'partialActual') {
         const monday = monday0 + (week - 1) * 7;
-        const full = [0, 1, 2, 3, 4].every((d) => monday + d >= s0 && monday + d <= s1);
+        const days = [0, 1, 2, 3, 4].map((d) => monday + d);
+        const full = days.every((n) => n >= s0 && n <= s1) && !changesTable(days);
         if (!full && plain(day).get(item.rootP) !== item.subject) continue;
       }
       (crossed.get(item.subject) ?? crossed.set(item.subject, []).get(item.subject)).push(week);
@@ -408,7 +414,7 @@ export function recompute(input) {
     return seen.size === 1 && !seen.has(0) ? [...seen][0] : null;
   };
   const weeks = fixedWeeks ? sem.weekCount : weekOf(s1) - weekOf(s0) + 1;
-  /** 某科某週的基準節數：完整週＝學分；零星週（含休業式那一週）按週一到週五的課表實際節數 */
+  /** 某科某週的基準節數：完整週＝學分；零星週（含休業式那一週）、換課表那一週按週一到週五的課表實際節數 */
   const allotOf = (subject, cr, w) => {
     if (fixedWeeks || rule === 'whole') return cr;
     const monday = monday0 + (w - 1) * 7;
@@ -422,7 +428,7 @@ export function recompute(input) {
         else held++;
       }
     }
-    return full ? cr - Math.min(cr, cut) : held;
+    return full && !changesTable(days) ? cr - Math.min(cr, cut) : held;
   };
   const baseOf = (subject, cr) => {
     let sum = 0;

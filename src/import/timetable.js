@@ -233,6 +233,14 @@ export function parseTimetableBlocks(blocks, options = {}) {
     const tr = tm ? parseChineseNumber(tm[2]) : null;
     if (ay) academicYear = academicYear ?? ay;
     if (tr) term = term ?? tr;
+    // 少了整天的欄位＝那幾天的缺曠會全部對不到科目，不能當完整課表用；欄位在、整欄空白才是「那天沒課」
+    const lack = missingWeekdays(grid);
+    if (lack.length) {
+      const reason = `課表沒有${lack.map((d) => `星期${'日一二三四五六'[d]}`).join('、')}的欄位`;
+      skipped.push({ tableIndex: idx + 1, className, reason });
+      warn(warnings, 'error', 'timetable_missing_weekdays', `${className}：第 ${idx + 1} 張表${reason.slice(2)}，沒有匯入。請用完整的課表`, { tableIndex: idx + 1 });
+      return;
+    }
     const cls = parseClassTable(grid, {
       className, homeroom: tm?.[4] ?? null, academicYear: ay ?? academicYear, term: tr ?? term,
       remarks: f.remarks, vocab, pairMode, semester, tableIndex: idx + 1, fileName: options.fileName,
@@ -274,9 +282,8 @@ export function parseTimetableBlocks(blocks, options = {}) {
   };
 }
 
-function parseClassTable(grid, ctx) {
-  const warnings = [];
-  // 找標頭列（含週一～週五）
+/** 標頭列（含週一～週五）與各星期的欄位；找不到時 headerRow＝-1 */
+function weekdayHeader(grid) {
   let headerRow = -1;
   const dayCols = new Map(); // gridCol → weekday
   for (let r = 0; r < Math.min(grid.length, 4) && headerRow < 0; r++) {
@@ -289,6 +296,20 @@ function parseClassTable(grid, ctx) {
     });
     if (new Set(seen.values()).size >= 3) { headerRow = r; for (const [c, w] of seen) dayCols.set(c, w); }
   }
+  return { headerRow, dayCols };
+}
+
+/** 標頭列少了星期一～五的哪幾天；整個標頭都找不到時另外報錯，這裡回傳空陣列 */
+function missingWeekdays(grid) {
+  const { headerRow, dayCols } = weekdayHeader(grid);
+  if (headerRow < 0) return [];
+  const have = new Set(dayCols.values());
+  return [1, 2, 3, 4, 5].filter((d) => !have.has(d));
+}
+
+function parseClassTable(grid, ctx) {
+  const warnings = [];
+  const { headerRow, dayCols } = weekdayHeader(grid);
   const cells = {};
   const periodTimes = {};
   const cellNotes = [];
@@ -485,13 +506,18 @@ export function assembleVersions(versions, semester) {
   // 內容相同且生效日相同（沒標日期＝開學日）的版本只留第一份（例如同一份課表匯入兩次）；
   // 排序後只合併「相鄰」且內容相同的版本。中間隔著別的版本時（X → Y → 改回 X）要保留，不能併掉。
   const cellsKey = (v) => JSON.stringify(v.cells ?? {});
-  const seen = new Set();
+  // 寫明提早結束的日期；沒寫＝到學期末
+  const endOf = (v) => ((v.endsAtSemesterEnd ?? !(v.endDate && semester && v.endDate < semester.endDate)) ? '' : v.endDate ?? '');
+  const seen = new Map();
   const uniq = [];
   versions.forEach((v, i) => {
     const k = `${cellsKey(v)}@${startOf(v)}`;
-    if (seen.has(k)) return;
-    seen.add(k);
-    uniq.push({ v, i });
+    const had = seen.get(k);
+    if (!had) { seen.set(k, { v, i }); uniq.push(seen.get(k)); return; }
+    if (endOf(had.v) === endOf(v)) return;
+    // 只有結束日不同：留涵蓋比較久的那一份（和匯入順序無關），並提醒核對
+    warn(warnings, 'warning', 'version_end_differs', `有兩份內容相同、都從 ${startOf(v) || '開學日'} 開始的課表，結束日不同（${[had.v, v].map((x) => endOf(x) || '學期末').sort().join('、')}），採用比較晚的，請確認`);
+    if (endOf(had.v) && (!endOf(v) || endOf(v) > endOf(had.v))) had.v = v;
   });
   const list = [];
   for (const { v } of uniq.sort((a, b) => startOf(a.v).localeCompare(startOf(b.v)) || a.i - b.i)) {

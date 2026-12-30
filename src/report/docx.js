@@ -123,7 +123,7 @@ export function renderDocx(model) {
     body.push(heading('週次對照表', num()));
     const byCredits = model.basis === 'credits';
     body.push(note(byCredits
-      ? `每週上課節數＝該週表定節數（${h.credits} 學分＝每週 ${h.credits} 節；${model.weekRule === 'partialActual' ? '開學週、休業式週等零星週依原始課表' : '開學週、休業式週等零星週也算整週'}）－該週調到不計節次的節數－該週被扣除的節數${model.totalsDetail[0]?.rule.length ? `（${model.totalsDetail[0].rule.join('、')}）` : '（沒有勾選不上課的類別）'}＋該週週末補課節數（只加在有扣除項目的算法）。缺課只計曠課、事假、缺；其他假別列出但不計入。`
+      ? `每週上課節數＝該週表定節數（${h.credits} 學分＝每週 ${h.credits} 節；${model.weekRule === 'partialActual' ? '開學週、休業式週等零星週與換課表的那一週依原始課表' : '開學週、休業式週等零星週也算整週'}）－該週調到不計節次的節數－該週被扣除的節數${model.totalsDetail[0]?.rule.length ? `（${model.totalsDetail[0].rule.join('、')}）` : '（沒有勾選不上課的類別）'}＋該週週末補課節數（只加在有扣除項目的算法）。缺課只計曠課、事假、缺；其他假別列出但不計入。`
       : '每週上課節數＝該週實際課表（含調課）屬於該模式的節數。缺課只計曠課、事假、缺；其他假別列出但不計入。'));
     const mw = 1500;
     const widths = byCredits ? [700, 0, 900, mw, mw, mw] : [700, 0, mw, mw, mw];
@@ -135,7 +135,7 @@ export function renderDocx(model) {
       const hasAbs = w.absences.length > 0;
       const kn = hasAbs || w.deductions.length > 0; // 週列與下方明細列同頁
       wrows.push([
-        tc(`${w.week}`, { fill, b: true, keepNext: kn }), tc(`${w.rangeText}${w.full ? '' : '（零星週）'}`, { fill, keepNext: kn }), ...(byCredits ? [tc(w.allotted ?? '', { fill, keepNext: kn })] : []),
+        tc(`${w.week}`, { fill, b: true, keepNext: kn }), tc(`${w.rangeText}${w.switched ? '（換課表週）' : w.full ? '' : '（零星週）'}`, { fill, keepNext: kn }), ...(byCredits ? [tc(w.allotted ?? '', { fill, keepNext: kn })] : []),
         tc(w.sessions[mode], { fill, keepNext: kn, color: w.deducted[mode] ? C.amber : undefined, b: !!w.deducted[mode] }),
         tc(w.counted[mode] || '·', { keepNext: kn, fill: w.counted[mode] ? C.redBg : fill, color: w.counted[mode] ? C.red : C.mute, b: !!w.counted[mode] }),
         tc(w.cumulativeCounted[mode], { fill, keepNext: kn, color: hasAbs ? C.ink : C.mute }),

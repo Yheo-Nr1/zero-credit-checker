@@ -473,7 +473,7 @@ export function leavePreviewView(pv) {
   if (!pv.rows.length) return html`<div class="empty-state small">沒有讀到資料列。</div>`;
   const multi = pv.multi;
   const who = (r) => (r.student ? `${r.student.seat ?? ''} ${r.student.name}` : r.raw);
-  const typeCell = (r) => html`${r.typeRaw && r.typeRaw !== LEAVE[r.type] ? html`<span class="muted">${r.typeRaw} → </span>` : ''}${LEAVE[r.type]}${r.majorEvent ? '（重大變故）' : ''}`;
+  const typeCell = (r) => html`${r.typeRaw && r.typeRaw !== LEAVE[r.type] ? html`<span class="muted">${r.typeRaw} → </span>` : ''}${LEAVE[r.type]}`;
   const good = pv.rows.filter((r) => r.level === 'ok' || r.level === 'warn' || r.level === 'skip');
   const conflicts = pv.rows.filter((r) => r.level === 'conflict' || r.replaceId);
   const plain = good.filter((r) => !r.replaceId);
@@ -483,6 +483,9 @@ export function leavePreviewView(pv) {
   // 「全天」展開成哪幾節（規則 28）
   const fulls = [...new Map(pv.rows.filter((r) => r.full && r.student && r.date).map((r) => [`${r.line}`, r])).values()]
     .map((r) => `${who(r)} ${fmtDate(r.date)} 全天 → 第 ${pv.rows.filter((x) => x.line === r.line).map((x) => x.period).join('、')} 節`);
+  // 備註提到重大變故：照事假計入，會議通過後由使用者自己標記（#238，使用者 2026-12-30）
+  const major = pv.rows.filter((r) => r.majorNote && ['ok', 'warn', 'conflict'].includes(r.level));
+  const majorWho = [...new Set(major.map((r) => `${multi && r.cls ? `${r.cls.name} ` : ''}${who(r)}`))];
   const table = (rows, extra) => html`${extra ? html`<div class="toolbar">${pickAll('leave-rep', { what: '要取代原紀錄的請假', unit: '筆', only: '[data-action="leave-replace"]' })}</div>` : ''}<div class="scroll" ${extra ? raw('data-pick="leave-rep"') : ''}><table class="t stack leave-prev">
     <thead><tr>${multi ? html`<th>班級</th>` : ''}<th>學生</th><th>日期</th><th>節次</th><th>科目</th><th>假別</th><th>影響</th><th>${extra ? '原紀錄' : '備註'}</th></tr></thead>
     <tbody>${rows.map((r) => html`<tr class="${r.level === 'warn' || r.effect?.warn ? 'row-warn' : r.level === 'skip' ? 'row-skip' : ''}">
@@ -490,6 +493,7 @@ export function leavePreviewView(pv) {
       <td class="nw" data-label="假別">${typeCell(r)}</td><td class="small" data-label="影響">${r.level === 'skip' ? r.message : r.effect ? html`${r.effect.warn ? '! ' : ''}${r.effect.text}` : r.message}</td>
       <td class="small" data-label="${extra ? '原紀錄' : '備註'}">${extra ? html`原為${r.before}<label class="check"><input type="checkbox" data-action="leave-replace" data-key="${r.key}" ${r.replaceId ? raw('checked') : ''}>取代（不勾就保留原紀錄）</label>` : r.note}</td></tr>`)}</tbody></table></div>`;
   return html`<div class="actions"><span class="pill ok">✓ 可套用 ${n} 節</span>${badLines ? html`<span class="pill danger">✕ 要修正 ${badLines} 列</span>` : ''}${pv.skip ? html`<span class="pill info">● 略過 ${pv.skip} 節</span>` : ''}${pv.conflict ? html`<span class="pill warn">! ${pv.conflict} 節已有別的假別</span>` : ''}</div>
+    ${major.length ? html`<div class="note warn">! 備註提到「重大變故」的事假 ${major.length} 節，先照事假計入：${majorWho.slice(0, 8).join('、')}${majorWho.length > 8 ? `等 ${majorWho.length} 人` : ''}。經學生事務相關會議通過後，請到學生頁的請假紀錄按「標為重大變故」。</div>` : ''}
     ${plain.length ? html`<h3>可套用（${n} 節${pv.skip ? `，另略過 ${pv.skip} 節` : ''}）</h3>${fulls.length ? html`<p class="small">${fulls.map((t) => html`<span class="block">${t}</span>`)}</p>` : ''}${table(plain, false)}` : ''}
     ${conflicts.length ? html`<h3>同一節已有紀錄（${conflicts.length} 節）</h3>${table(conflicts, true)}` : ''}
     ${bad.length ? html`<h3>要修正（${badLines} 列）</h3><p class="small muted">套用後這幾列會留在貼上框裡，改好再套用一次。</p>

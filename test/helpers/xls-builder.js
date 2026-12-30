@@ -93,7 +93,7 @@ export function buildBiff(sheets, { biff = 5, sstChunk = 8000, rk = false } = {}
   const globalsLen = head.length + sheets.reduce((n, sh) => n + boundsheetLen(sh), 0) + sstRecs.length + eof.length;
   let pos = globalsLen;
   const bs = [];
-  sheets.forEach((sh, i) => { bs.push(...rec(0x0085, [...u32(pos), 0, 0, ...sheetName(sh.name)])); pos += sheetStreams[i].length; });
+  sheets.forEach((sh, i) => { bs.push(...rec(0x0085, [...u32(pos), sh.hidden ? 1 : 0, 0, ...sheetName(sh.name)])); pos += sheetStreams[i].length; });
   return new Uint8Array([...head, ...bs, ...sstRecs, ...eof, ...sheetStreams.flat()]);
 }
 

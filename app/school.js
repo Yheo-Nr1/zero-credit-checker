@@ -14,6 +14,9 @@ export function defaultTimetableChoice(data, tt) {
 }
 
 const sameCells = (a, b) => JSON.stringify(a.cells ?? {}) === JSON.stringify(b.cells ?? {});
+/** 內容相同、寫明的結束日也相同（沒寫＝到學期末或下一版）。只有結束日不同也是不同的課表，不能當成匯入過 */
+const endNoted = (v) => (v.endsAtSemesterEnd === false ? v.endDate ?? '' : '');
+const sameVersion = (a, b) => sameCells(a, b) && endNoted(a) === endNoted(b);
 
 /**
  * 只排起訖日期，不合併、不刪掉任何版本：使用者另外指定生效日的版本，內容可能和前一版完全相同。
@@ -94,7 +97,10 @@ export function planTimetableImport(data, tt, semester = null, from = '') {
   const recorded = (v) => v.published || (v.source ? fileNameDate(v.source, tt, semester) : null);
   // 再退一步：匯入來的版本至少是它生效那天以前發布的
   const gen = (v) => recorded(v) || (v.source && start(v.startDate) > opening ? v.startDate : null);
-  const sameFile = (v) => !!tt.fileName && v.source === tt.fileName && (!published || !recorded(v) || recorded(v) >= published);
+  // 學校不同版次的課表常用同一個檔名。這份推得出發布日、已存的版本卻沒記時，要找得到「從發布日開始」的同檔名版本，
+  // 才是舊版網站匯入過的同一個檔；找不到＝先前那份根本沒寫日期，是另一版課表
+  const hadDated = () => tt.classes.some((tc) => (data.school?.classes?.[tc.classKey]?.timetableVersions ?? []).some((v) => v.source === tt.fileName && start(v.startDate) === published));
+  const sameFile = (v) => !!tt.fileName && v.source === tt.fileName && (!published || (recorded(v) ? recorded(v) >= published : hadDated()));
 
   const place = (list, tc) => {
     const own = tc.version.startsFromRemark ? tc.version.startDate : null;
@@ -126,8 +132,8 @@ export function planTimetableImport(data, tt, semester = null, from = '') {
       v.startDate = g;
     }
     const here = list.filter((v) => start(v.startDate) === at);
-    const like = here.find((v) => sameCells(v, tc.version)) ?? null;
-    const old = here.filter((v) => !sameCells(v, tc.version));
+    const like = here.find((v) => sameVersion(v, tc.version)) ?? null;
+    const old = here.filter((v) => !sameVersion(v, tc.version));
     return result(startDate, old.length ? 'conflict' : like ? 'same' : 'new', { old, like, duplicate: !!like, usedFrom: taken, moved });
   };
 

@@ -7,7 +7,7 @@ import { readXlsx } from '../import/xlsx.js';
 import { toHalfWidth, parseWeekday } from '../import/common.js';
 import { isValidDate, toDayNumber } from '../date.js';
 import { classifyCode, buildAttendance, normalizeRules } from './engine.js';
-import { verifyAttendance } from './verify.js';
+import { verifyAttendance, countLeaveCells } from './verify.js';
 
 const COLUMN_ALIASES = {
   classCode: ['班級', '班級代碼', '班級代號'],
@@ -99,14 +99,18 @@ export function parseAttendanceRows(rows, opts = {}) {
   const { headerRow, cols, periodCols } = h;
   const anomalies = [];
   const add = (a) => anomalies.push(a);
+  const rules = normalizeRules();
   const missingPeriods = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((p) => !(p in periodCols));
-  if (missingPeriods.length) add({ code: 'missing_period_columns', severity: 'warning', message: `檔案沒有第 ${missingPeriods.join('、')} 節欄位` });
+  if (missingPeriods.length) add({ code: 'missing_period_columns', severity: missingPeriods.some((p) => rules.countedPeriods.includes(p)) ? 'error' : 'warning', message: `檔案沒有第 ${missingPeriods.join('、')} 節欄位` });
+  /** 會影響 1/3 判定的格：計入節次裡，計入的假別或不認得的代碼 */
+  const matters = ({ period, text }) => { const { type } = classifyCode(text); return rules.countedPeriods.includes(period) && (!type || rules.countedTypes.includes(type)); };
 
   const students = new Map();
   const records = [];
   const firstCell = new Map(); // 學生|日期|節次 → 第一筆
   const firstRowOfDay = new Map(); // 學生|日期 → 第一列
   const invalidRows = [];
+  const lostRows = []; // 無效列裡會影響判定的格：[{ row, date（看不懂＝null）, student（看不出是誰＝null）, className, cells }]
   const rowDates = []; // 每個可採用的資料列（含沒有任何假別的列）：多份匯入依日期範圍合併時用
   let blankRows = 0, droppedCells = 0, dataRows = 0, rawCells = 0;
   const get = (row, f) => (cols[f] == null ? '' : cellText(row[cols[f]]));
@@ -133,7 +137,9 @@ export function parseAttendanceRows(rows, opts = {}) {
     if (problems.length) {
       invalidRows.push(excelRow);
       droppedCells += leaveCells.length;
-      add({ code: !key ? 'missing_student' : 'invalid_date', severity: 'error', row: excelRow, message: `第 ${excelRow} 列：${problems.join('；')}，這列的 ${leaveCells.length} 格假別無法採用` });
+      const cells = leaveCells.filter(matters).map(({ period, text }) => ({ period, code: text }));
+      if (cells.length) lostRows.push({ row: excelRow, date, className: className || classCode, cells, student: key ? { key, classCode, className, seat, studentNo, name: get(row, 'name') } : null });
+      add({ code: !key ? 'missing_student' : 'invalid_date', severity: 'error', row: excelRow, ...(!key && cells.length ? { ask: true } : {}), message: `第 ${excelRow} 列：${problems.join('；')}，這列的 ${leaveCells.length} 格假別無法採用${cells.length ? (key ? '；這位學生的各科會暫停判定' : '；不知道要算給誰') : ''}` });
       continue;
     }
     rowDates.push({ studentKey: key, date, row: excelRow });
@@ -193,8 +199,44 @@ export function parseAttendanceRows(rows, opts = {}) {
     dateRange: dates.length ? { from: dates[0], to: dates[dates.length - 1] } : null,
     stats: { dataRows, blankRows, invalidRows: invalidRows.length, rawCells, droppedCells, records: records.length, duplicates: records.filter((r) => r.duplicate).length },
     invalidRows,
+    lostRows,
     anomalies,
   };
+}
+
+/**
+ * 第一張工作表補上「只有後面的工作表才有」的欄（例如第一張寫「班級」、第二張寫「班級名稱」），接起來時才不會遺失。
+ * 補在最右邊，標題列寫欄名：存檔只留原始格子，之後重新解析、路徑 B 都照標題列讀。
+ */
+function widenFirst(sheets) {
+  const [first, ...rest] = sheets;
+  const extra = [...new Set(rest.flatMap((sh) => Object.keys(sh.header.cols)))].filter((f) => !(f in first.header.cols));
+  if (!extra.length) return first;
+  const { headerRow } = first.header;
+  const width = first.rows.reduce((n, row) => Math.max(n, row?.length ?? 0), 0);
+  const head = Array.from({ length: width }, (_, c) => first.rows[headerRow][c] ?? null);
+  const cols = { ...first.header.cols };
+  extra.forEach((f, i) => { cols[f] = width + i; head[width + i] = COLUMN_ALIASES[f][0]; });
+  return { ...first, rows: first.rows.map((row, i) => (i === headerRow ? head : row)), header: { ...first.header, cols } };
+}
+
+/** 隱藏的列、有刪除線的格：照樣計入，但要使用者確認（可能是篩選，也可能是已作廢的紀錄） */
+function doubtfulCells(sheets, startOf) {
+  const hidden = [];
+  const struck = [];
+  sheets.forEach((sh, i) => {
+    const cols = Object.values(sh.header.periodCols);
+    const filled = (r) => cols.filter((c) => cellText(sh.rows[r]?.[c]) !== '');
+    const at = (r) => startOf[i] + r - sh.header.headerRow - 1;
+    for (const r of sh.hiddenRows ?? []) if (r > sh.header.headerRow && filled(r).length) hidden.push(at(r));
+    const rows = new Set([...(sh.struck ?? [])].map((k) => Number(k.split(',')[0])));
+    for (const r of rows) if (r > sh.header.headerRow && filled(r).some((c) => sh.struck.has(`${r},${c}`))) struck.push(at(r));
+  });
+  const list = (rows) => `第 ${rows.sort((a, b) => a - b).slice(0, 10).join('、')} 列${rows.length > 10 ? `等 ${rows.length} 列` : ''}`;
+  return [
+    ...(hidden.length ? [{ code: 'hidden_row', severity: 'warning', ask: true, message: `${list(hidden)}在 Excel 裡是隱藏的（可能只是篩選過），裡面的假別照樣計入` }] : []),
+    ...(struck.length ? [{ code: 'struck_cell', severity: 'warning', ask: true, message: `${list(struck)}有劃刪除線的假別（可能已作廢），照樣計入；已作廢的請先從檔案刪掉再匯入` }] : []),
+  ];
 }
 
 /** 第二張以後的工作表接到第一張後面：依欄名對到第一張的欄位位置；少了日期、學號、座號或節次欄就回傳 null */
@@ -210,14 +252,12 @@ function alignSheet(first, sh) {
   });
 }
 
-/** 這個 Excel 檔裡有沒有缺曠格式的工作表（分辨檔案種類用；讀不了就丟出錯誤） */
-export async function hasAttendanceSheet(data) {
-  const wb = await readWorkbook(toBytes(data));
-  return wb.sheets.some((s) => findHeader(s.rows));
-}
+/** 活頁簿裡有沒有缺曠格式的工作表（分辨檔案種類用） */
+export const hasAttendanceSheet = (wb) => wb.sheets.some((s) => findHeader(s.rows));
 
-/** 依內容分辨 .xls 與 .xlsx／.xlsm，讀成同一種形狀的活頁簿 */
-async function readWorkbook(bytes, opts = {}) {
+/** 依內容分辨 .xls 與 .xlsx／.xlsm，讀成同一種形狀的活頁簿（只有原始格子，和任何設定無關）；讀不了就丟出錯誤 */
+export async function readAttendanceWorkbook(data, opts = {}) {
+  const bytes = toBytes(data);
   if (isZip(bytes)) return readAttendanceXlsx(bytes);
   // 設了密碼的 .xlsx 外層是舊版 Office 的容器，裡面沒有活頁簿
   if (isCfb(bytes) && openCfb(bytes).names.includes('EncryptedPackage')) throw new Error('這個 Excel 檔設了密碼。請用 Excel 開啟、移除密碼後存檔，再匯入');
@@ -247,29 +287,39 @@ async function readAttendanceXlsx(bytes) {
  * @param {ArrayBuffer|Uint8Array} data
  */
 export async function parseAttendanceFile(data, opts = {}) {
-  return parseAttendanceWorkbook(await readWorkbook(toBytes(data), opts), opts);
+  return parseAttendanceWorkbook(await readAttendanceWorkbook(data, opts), opts);
 }
 
 /**
  * 有好幾張缺曠工作表時全部接成一張讀（只讀第一張會漏掉其他班或後半段）；欄位對不起來的不猜，整份不匯入並說明原因。
  */
-function parseAttendanceWorkbook(wb, opts) {
-  const sheets = wb.sheets.map((sh) => ({ ...sh, header: findHeader(sh.rows) })).filter((sh) => sh.header);
-  if (!sheets.length) throw new Error('檔案裡沒有缺曠記錄格式的工作表（需要「日期」「學號或座號」與節次欄）');
+export function parseAttendanceWorkbook(wb, opts = {}) {
+  const found = wb.sheets.map((sh) => ({ ...sh, header: findHeader(sh.rows) })).filter((sh) => sh.header);
+  if (!found.length) throw new Error('檔案裡沒有缺曠記錄格式的工作表（需要「日期」「學號或座號」與節次欄）');
+  // 隱藏的工作表多半是舊稿或備份：和名單匯入一樣不讀，並寫明
+  const hiddenSheets = found.filter((sh) => sh.hidden).map((sh) => `「${sh.name}」`).join('、');
+  const sheets = found.filter((sh) => !sh.hidden);
+  if (!sheets.length) throw new Error(`缺曠記錄都在隱藏的工作表（${hiddenSheets}）。請在 Excel 取消隱藏、存檔後再匯入`);
+  const sheetCells = sheets.length > 1 ? sheets.reduce((n, sh) => n + countLeaveCells(sh.rows), 0) : null;
+  sheets[0] = widenFirst(sheets);
   let rows = sheets[0].rows;
   const parts = [];
+  const startOf = [sheets[0].header.headerRow + 2];   // 各工作表第一筆資料在接好後的列號
   for (const sh of sheets.slice(1)) {
     const more = alignSheet(sheets[0].header, sh);
     if (!more) throw new Error(`工作表「${sheets[0].name}」和「${sh.name}」都是缺曠記錄，但欄位不同，無法一起讀。請刪掉不要的工作表，或分開存成兩個檔再匯入`);
     parts.push(`「${sh.name}」從第 ${rows.length + 1} 列起`);
+    startOf.push(rows.length + 1);
     rows = [...rows, ...more];
   }
   const preview = parseAttendanceRows(rows, { ...opts, date1904: wb.date1904, sheetName: sheets.map((s) => s.name).join('、') });
   if (parts.length) preview.anomalies.unshift({ code: 'multiple_sheets', severity: 'info', message: `檔案有 ${sheets.length} 張缺曠工作表，已接在一起讀：「${sheets[0].name}」之後，${parts.join('、')}（下面的列號是接起來後的列號）` });
+  preview.anomalies.unshift(...doubtfulCells(sheets, startOf));
+  if (hiddenSheets) preview.anomalies.unshift({ code: 'hidden_sheet', severity: 'warning', message: `${hiddenSheets}是隱藏的工作表，沒有讀。裡面若有要用的缺曠，請取消隱藏、存檔後再匯入` });
   const odd = preview.students.filter((s) => wb.extendedText.has(s.name));
   if (odd.length) preview.anomalies.unshift({ code: 'name_extended_chars', severity: 'warning', message: `${odd.map((s) => (s.seat ? `座號 ${s.seat}` : `學號 ${s.studentNo}`)).join('、')} 的姓名含 Big5 擴充字或造字，顯示的字可能不對。請逐字核對：用缺曠檔建名單時可直接改正，或到第 1 步改，改一次就記住`,
     students: odd.map((s) => ({ studentNo: s.studentNo, seat: s.seat, name: s.name, className: s.className })) });
-  return { workbook: { biff: wb.biff, codepage: wb.codepage, date1904: wb.date1904 }, rows, preview };
+  return { workbook: { biff: wb.biff, codepage: wb.codepage, date1904: wb.date1904 }, rows, preview, sheetCells };
 }
 
 /**
@@ -280,7 +330,7 @@ function parseAttendanceWorkbook(wb, opts) {
 export function analyzeAttendance(parsed, rules = {}) {
   const R = normalizeRules(rules);
   const attendance = buildAttendance(parsed.preview, R);
-  const verification = verifyAttendance(parsed.rows, parsed.preview, attendance, R, !!(parsed.workbook?.date1904 ?? parsed.date1904));
+  const verification = verifyAttendance(parsed.rows, parsed.preview, attendance, R, !!(parsed.workbook?.date1904 ?? parsed.date1904), { sheetCells: parsed.sheetCells });
   for (const s of attendance.students) s.verified = verification.studentOk[s.student.key] === true;
   return { preview: parsed.preview, attendance, verification, rules: R };
 }

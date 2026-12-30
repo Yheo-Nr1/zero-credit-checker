@@ -48,7 +48,7 @@ export async function extractArchive(data, { name = '壓縮檔', accept = ['docx
 
 /**
  * 選檔、拖放、資料夾匯入共用：把清單裡的 .zip 換成裡面的 Word／PDF（路徑接在壓縮檔名後面），
- * 讀不了的壓縮檔與略過的檔放 skipped，內容重複的放 duplicates（第一個保留）。其他檔照原樣。
+ * 讀不了的壓縮檔與略過的檔放 skipped，內容重複的放 duplicates（一起選的一般檔優先保留，和選檔順序無關）。其他檔照原樣。
  * @param {Array<{ file: File, path?: string }>} list
  * @returns {Promise<{ list: Array<{ file: File, path: string }>, skipped: Array<{ path, reason }>, duplicates: Array<{ path, sameAs }>, archives: number }>}
  */
@@ -74,12 +74,19 @@ export async function expandArchives(list, { accept = ['docx', 'pdf'] } = {}) {
   // 同內容只算一次：解出來的檔和一起選的一般檔都比
   const seen = new Map();
   const kept = [];
-  // 一般檔之間照舊不比（以前就是一檔一筆）；壓縮檔解出來的才和前面的比
+  // 一般檔之間照舊不比（以前就是一檔一筆）；壓縮檔解出來的才比，先和全部一般檔比，再和前面的壓縮檔比
   const sizes = new Set(out.filter((x) => !x.plain).map((x) => x.file.size));
-  for (const x of out) {
-    const key = sizes.has(x.file.size) ? `${x.file.size}:${await digest(new Uint8Array(await x.file.arrayBuffer()))}` : null;
-    if (key && !x.plain && seen.has(key)) { duplicates.push({ path: x.path, sameAs: seen.get(key) }); continue; }
+  const keyOf = async (x) => (sizes.has(x.file.size) ? `${x.file.size}:${await digest(new Uint8Array(await x.file.arrayBuffer()))}` : null);
+  for (const x of out.filter((y) => y.plain)) {
+    const key = await keyOf(x);
     if (key && !seen.has(key)) seen.set(key, x.path);
+  }
+  for (const x of out) {
+    if (!x.plain) {
+      const key = await keyOf(x);
+      if (seen.has(key)) { duplicates.push({ path: x.path, sameAs: seen.get(key) }); continue; }
+      seen.set(key, x.path);
+    }
     kept.push({ file: x.file, path: x.path });
   }
   return { list: kept, skipped, duplicates, archives };

@@ -253,6 +253,28 @@ function checkShape(d) {
     if (!obj(c)) bad('班級');
     for (const [k, what] of [['students', '名單'], ['absences', '請假'], ['timetableVersions', '課表'], ['moves', '調課']]) need(c[k], Array.isArray, what);
   }
+  checkIds(d);
+}
+
+/**
+ * 班級、學生的內部識別碼不能重複或空白：缺曠靠它對到人，重複時兩個人會共用同一筆缺曠。
+ * 舊存檔有同名的兩個班、同一位學生各一份的情形（migrateToV3 會處理），所以不同班而且是同一人時不擋。
+ */
+function checkIds(d) {
+  const stop = (what) => { throw new Error(`存檔內容不完整（${what}），可能已損壞或被改過，沒有開啟。請改用「備份」資料夾裡的檔案。`); };
+  const classIds = new Map();
+  const people = new Map();
+  for (const c of d.classes ?? []) {
+    if (c.id != null && classIds.has(c.id)) stop(`「${classIds.get(c.id)}」和「${c.name}」的班級識別碼相同`);
+    if (c.id != null) classIds.set(c.id, c.name);
+    for (const s of c.students ?? []) {
+      const who = `${c.name ?? ''} ${s?.name || `座號 ${s?.seat ?? '?'}`}`.trim();
+      if (s?.id == null || s.id === '') stop(`${who} 沒有學生識別碼`);
+      const had = people.get(s.id);
+      if (had && (had.c === c || had.s.name !== s.name || String(had.s.studentNo ?? '') !== String(s.studentNo ?? ''))) stop(`${had.who} 和 ${who} 的學生識別碼相同`);
+      people.set(s.id, { c, s, who });
+    }
+  }
 }
 
 /** 舊資料補齊欄位，並依 dataVersion 遷移。格式不對或版本比程式新時丟出中文訊息 */
@@ -597,7 +619,7 @@ function absencesOf(data, cls, ids) {
   const key = (a) => cellKey(a.studentId, a.date, a.period);
   const all = (cls.absences ?? []).filter((a) => ids.has(a.studentId));
   const manual = all.filter((a) => !att.covered.has(key(a)) && !overlay.has(key(a)))
-    .map((a) => ((att.coverOf.get(a.studentId) ?? []).some((r) => inRange(r, a.date)) ? { ...a, superseded: true } : a));
+    .map((a) => ((att.coverOf.get(a.studentId) ?? []).some((r) => inRange(r, a.date, a.period)) ? { ...a, superseded: true } : a));
   att.skippedManual = all.filter((a) => att.covered.has(key(a)) && !overlay.has(key(a))).length;
   att.supersededManual = manual.filter((a) => a.superseded).length;
   const major = new Set(majorMarksOf(cls).map(key));
@@ -607,7 +629,7 @@ function absencesOf(data, cls, ids) {
   att.absences = att.absences.map(markMajor);
   att.others = att.others.filter((a) => !overlay.has(key(a)));
   att.rollAbsences = rollAbsences(overlay, ids).map(markMajor);
-  return { att, manual: [...manual, ...att.rollAbsences] };
+  return { att, manual: [...manual, ...att.rollAbsences, ...att.unreadable] };
 }
 
 /** 一個行事曆活動的識別：同一天、同名稱 */
@@ -769,6 +791,10 @@ export function readinessChecks(data, cls, result) {
   const pend = (result.students ?? []).filter((st) => st.pendingVerify).length;
   item('attendance', '缺曠匯入驗算通過', pend === 0, false, `${pend} 位學生缺曠驗算不一致（這些學生各自暫停判定）`, '缺曠匯入驗算不一致');
 
+  // 看不出是哪位學生的曠課、事假：匯入時確認過仍要一直列著，直到匯入更正檔
+  const lost = result.attendance?.ownerless ?? [];
+  if (lost.length) item('attendance_rows', '缺曠檔每一列都看得出是誰', false, false, `缺曠檔有 ${lost.length} 列看不出是哪位學生（${lost.slice(0, 3).map((x) => `「${x.file}」第 ${x.row} 列`).join('、')}${lost.length > 3 ? '⋯' : ''}），這些曠課、事假沒有算給任何人；請更正後重新匯入`, '缺曠檔有看不出是誰的列');
+
   const cc = result.crosscheck;
   item('crosscheck', '第二套算法驗算一致', !!cc && cc.ok, false,
     cc?.mismatches?.length ? `${cc.mismatches.length} 處不一致（相關科目暫停判定）` : '沒有執行驗算', cc ? '第二套算法驗算不一致' : '第二套算法還沒驗算');
@@ -833,6 +859,20 @@ function calendarItems(data, cls, input) {
   });
 }
 
+/** 缺曠檔裡不認得的假別代碼：目前算的是不計入，另一種可能是計入（使用者 2026-12-27：結論不同才暫停） */
+function codeItems(data, att, input) {
+  const counted = countedPeriodsOf(data.settings).map(String);
+  const byCode = new Map();
+  for (const r of att.others) {
+    if (r.type || !counted.includes(String(r.period))) continue;
+    byCode.set(r.code, [...(byCode.get(r.code) ?? []), r]);
+  }
+  return [...byCode].map(([code, list]) => ({
+    key: `att-code|${code}`, title: `不認得的假別「${code}」`, detail: '缺曠檔的假別代碼不認得，還不知道要不要計入 1/3；到設定的「缺曠代碼對照」指定', href: '#/settings?tab=import',
+    alts: [{ ...input, absences: [...input.absences, ...list.map(({ id, studentId, date, period }) => ({ id, studentId, date, period, type: 'personal' }))] }],
+  }));
+}
+
 /** 計算。資料版本沒變直接用上次的結果；版本變了但這一班用到的資料沒變（例如改的是別班），也不重算 */
 const cache = new Map();   // 班級 id → { rev, sig, result }
 export function compute(data, cls, rev) {
@@ -861,6 +901,7 @@ export function compute(data, cls, rev) {
     applyRanges(result, input, [
       ...moveItems(input, result, { classId: cls.id, pending: pendingMovesOf(data, real), dismissed: dismissedNotices(data) }),
       ...calendarItems(data, real, input),
+      ...codeItems(data, att, input),
     ]);
     // 驗算機制 A：有錯誤、驗算不一致或檢查沒過時，受影響的科目暫停判定
     applyHolds(result, { crosscheck: result.crosscheck, classIssues: result.readiness.filter((c) => c.blocking && !c.ok) });
