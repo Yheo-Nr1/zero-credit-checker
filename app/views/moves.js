@@ -27,7 +27,7 @@ export function movesView(app, cls, result, scoped = {}) {
   const noMoves = app.data.settings.noMoves;
   const schoolRows = moveRows(app, null, scoped, result);
   if (!schoolRows.length) {
-    return html`<div class="page">${stepHead('moves', noMoves ? '調課單' : '還沒有調課單', '選學校的 Word 調課單，有問題的會列出來讓你確認。', '', [], wipeButton(app, 'moves'))}${wipeUndoNote(app, 'moves')}
+    return html`<div class="page">${stepHead('moves', noMoves ? '調課單' : '還沒有調課單', '選學校的調課單（Word .docx、文字型 PDF 或 ZIP 壓縮檔），有問題的會列出來讓你確認。', '', [], wipeButton(app, 'moves'))}${wipeUndoNote(app, 'moves')}
       ${noMoves ? html`<div class="note ok">✓ 已標記「本學期沒有調課」，這一步算完成。之後有調課單隨時可以匯入。</div>` : ''}
       ${choiceCards(
         { title: '匯入調課單', desc: '調課單的 Word 檔（.docx）、文字型 PDF，或整包壓縮檔（.zip）。可以一次選多個檔，系統會整份讀入全校調課。', action: fileButton('mv', '匯入調課單…', '.docx', true) },

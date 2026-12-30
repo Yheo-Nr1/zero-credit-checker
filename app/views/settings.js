@@ -374,7 +374,7 @@ export function settingsView(app, cls, result, scoped = {}) {
       roster: fileButton('roster', '匯入名冊…', ROSTER_FILES),
     })}`;
   return html`<div class="page">
-    ${stepHead(null, '設定', '改了會立即重算，報表會記下用的規則；每一頁都可以還原預設值。')}
+    ${stepHead(null, '設定', '改了會立即重算，報表會記下用的規則；每個設定分頁都可以還原預設值。')}
     <div class="set-layout">
     <div class="set-nav no-print" role="tablist" aria-label="設定" aria-orientation="vertical">${SETTINGS_TABS.map(([k, l]) => { const c = changedCount(s, k); return html`<button role="tab" aria-selected="${tab === k}" data-action="ui" data-key="setTab" data-value="${k}"><b>${l}${c ? html` <span class="pill info" title="這區有 ${c} 項改過">● ${c}</span>` : ''}</b><span class="small">${TAB_DESC[k]}</span></button>`; })}</div>
     <div class="set-body">

@@ -304,7 +304,7 @@ async function useFolder(dir, { fresh = false, intent = '' } = {}) {
   let data = null;
   try { if (store) { data = await store.load(); if (data) data = loadData(data); } } catch (e) { problem(`讀取失敗：${e.message}`); return; }
   // 要接著做之前的工作卻選到空資料夾：不建立任何東西，請使用者重選
-  if (!data && intent === 'open') { problem(`資料夾「${dir.name}」裡沒有存檔（0學分資料-學期.json），請選放資料的那個資料夾。要建立新資料請按「選資料夾，建立新資料」。`); return; }
+  if (!data && intent === 'open') { problem(`資料夾「${dir.name}」裡沒有存檔（0學分資料-學期.json），請選放資料的那個資料夾。要建立新資料請按「開始建立…」。`); return; }
   await rememberFolder(dir).catch(() => {});
   if (data && intent === 'new') problem('這個資料夾裡已經有資料，已經載入，沒有覆蓋。');
   if (!data && (!app.data || fresh)) { app.data = emptyData(); app.ui = resetUi(app.ui); }   // 沿用目前資料（換到空資料夾）時畫面暫存不動
@@ -751,7 +751,7 @@ function renderPage() {
   const pseudo = crossOn ? { id: '__all__', name: rangeName(app.data, app.ui, c), members, timetableVersions: members.flatMap((x) => classView(app.data, x).timetableVersions) } : null;
   let body;
   const needs = (what, head = '') => html`<div class="page">${head}<div class="card empty-state"><h2>${what}</h2>
-    <div class="actions">${!trackedClasses(app.data).length ? html`<a class="btn primary" href="#/classes">到第 1 步設定 0 學分檢核對象</a>` : ''}
+    <div class="actions">${!trackedClasses(app.data).length ? html`<a class="btn primary" href="#/classes">到第 1 步匯入學生名冊</a>` : ''}
     ${!canCompute(app.data, c) ? html`<a class="btn" href="#/calendar">到第 3 步設定學期</a>` : ''}</div></div></div>`;
   const ready = c && result && !result.error;
   let verdicts = null;

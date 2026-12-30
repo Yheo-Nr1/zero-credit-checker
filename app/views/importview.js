@@ -70,7 +70,7 @@ function rosterFilePreview(app, roster) {
   // 只算勾選班級的讀不準列；空號另列、預設收合（設計稿第二份第 26 項）
   const { problems, vacant } = rosterProblemsFor(roster, [...chosen]);
   return {
-    title: '匯入學生名單：先確認再套用',
+    title: '匯入學生名冊：先確認再套用',
     sub: roster.fileName ?? '',
     pills: html`<span class="pill ok">✓ 可加入 ${groups.length} 班（已勾 ${picked.length} 班）</span>${skipped.length ? html`<span class="pill info">● 重複略過 ${skipped.length}</span>` : ''}${problems.length ? html`<span class="pill warn">! 讀不準 ${problems.length} 列</span>` : ''}`,
     body: html`

@@ -75,7 +75,7 @@ export function classesView(app, scoped = {}) {
   const cls = scoped.cross ? null : app.data.classes.find((c) => c.id === app.data.currentClassId);
   return html`<div class="page">
     ${stepHead('classes', html`班級與學生 ${scopeTag(scopeLabel(app, cls, scoped))}`, '匯入學生名冊，確認每班都有人。',
-      html`${fileButton('roster', '匯入名單檔…', ROSTER_FILES, true)}${cls ? html`<button class="btn" data-action="roster-open" data-id="${cls.id}">貼上${cls.name}名單…</button>` : ''}`, [],
+      html`${fileButton('roster', '匯入名冊檔…', ROSTER_FILES, true)}${cls ? html`<button class="btn" data-action="roster-open" data-id="${cls.id}">貼上${cls.name}名單…</button>` : ''}`, [],
       canWipeRoster(app) ? html`<button class="btn row-del" data-action="roster-wipe-open">${icon('trash', 16)}刪除目前名單</button>` : '')}
     ${app.ui.rosterUndo && app.ui.rosterUndo.rev === app.rev ? html`<div class="note info no-print" role="status">● 已刪除${app.ui.rosterUndo.name}的名單。<button type="button" class="btn sm" data-action="roster-wipe-undo">復原</button></div>` : ''}
     ${(app.data.school?.notes ?? []).map((n) => html`<div class="note warn">! ${n}</div>`)}
