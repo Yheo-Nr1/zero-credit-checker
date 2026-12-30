@@ -97,7 +97,10 @@ export function planTimetableImport(data, tt, semester = null, from = '') {
   const recorded = (v) => v.published || (v.source ? fileNameDate(v.source, tt, semester) : null);
   // 再退一步：匯入來的版本至少是它生效那天以前發布的
   const gen = (v) => recorded(v) || (v.source && start(v.startDate) > opening ? v.startDate : null);
-  const sameFile = (v) => !!tt.fileName && v.source === tt.fileName && (!published || !recorded(v) || recorded(v) >= published);
+  // 學校不同版次的課表常用同一個檔名。這份推得出發布日、已存的版本卻沒記時，要找得到「從發布日開始」的同檔名版本，
+  // 才是舊版網站匯入過的同一個檔；找不到＝先前那份根本沒寫日期，是另一版課表
+  const hadDated = () => tt.classes.some((tc) => (data.school?.classes?.[tc.classKey]?.timetableVersions ?? []).some((v) => v.source === tt.fileName && start(v.startDate) === published));
+  const sameFile = (v) => !!tt.fileName && v.source === tt.fileName && (!published || (recorded(v) ? recorded(v) >= published : hadDated()));
 
   const place = (list, tc) => {
     const own = tc.version.startsFromRemark ? tc.version.startDate : null;

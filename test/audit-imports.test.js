@@ -175,3 +175,27 @@ test('#242 引擎防線：識別碼重複的學生全部科目暫停，其他人
   applyHolds(r);
   assert.deepEqual(r.students.map((s) => s.subjects.every((x) => x.hold.length > 0)), [true, true, false]);
 });
+
+// ---------------------------------------------------------------- 新發現：不同版次的課表檔名相同
+
+test('同檔名的兩版課表：先匯入的沒寫日期、後匯入的只有部分班寫日期，沒寫的班也排在發布日，不當成「改過的同一個檔」', () => {
+  const cells = (s) => ({ 1: { 1: { subject: s } } });
+  const cls = (name, s, date) => ({ className: `${name}班`, classKey: name, grade: 1, version: { label: '課表', cells: cells(s), startsFromRemark: !!date, startDate: date ?? SEM.startDate, endDate: SEM.endDate, endsAtSemesterEnd: true } });
+  const tt = (...classes) => ({ fileName: '課表.docx', academicYear: 115, term: 1, classes });
+  const second = tt(cls('高一甲', '英文', '2026-09-14'), cls('高一乙', '英文'));
+  const d = emptyData();
+  d.semester = { ...d.semester, ...SEM };
+  applyTimetableImport(d, tt(cls('高一甲', '數學'), cls('高一乙', '數學')), [], { semester: SEM });
+  assert.deepEqual(planTimetableImport(d, second, SEM).map((p) => [p.status, p.at]), [['new', '2026-09-14'], ['new', '2026-09-14']]);
+  applyTimetableImport(d, second, [], { semester: SEM });
+  assert.deepEqual(d.school.classes['高一乙'].timetableVersions.map((v) => [v.startDate, v.endDate]), [['2026-09-07', '2026-09-13'], ['2026-09-14', '2026-09-25']]);
+  // 真的是同一個檔再匯入：照舊認得出來
+  assert.deepEqual(planTimetableImport(d, second, SEM).map((p) => p.status), ['same', 'same']);
+  // 舊版網站匯入的（沒記發布日）在網站上改過格子：照舊問取代或保留
+  const old = emptyData();
+  old.semester = { ...old.semester, ...SEM };
+  applyTimetableImport(old, second, [], { semester: SEM });
+  for (const c of Object.values(old.school.classes)) for (const v of c.timetableVersions) delete v.published;
+  old.school.classes['高一乙'].timetableVersions[0].cells = cells('國文');
+  assert.equal(planTimetableImport(old, second, SEM)[1].status, 'conflict');
+});
