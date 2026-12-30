@@ -9,7 +9,7 @@ const JUNK = /^(~\$|\._|\.DS_Store$|desktop\.ini$|Thumbs\.db$)/i;
 const extOf = (name) => (/\.([^.\\/]+)$/.exec(name)?.[1] ?? '').toLowerCase();
 const WHY_EXT = {
   doc: '舊版 Word 檔（.doc）。請用 Word「另存新檔」成 .docx',
-  json: '存檔檔案不跟著資料夾匯入，請用「開啟存檔檔案」',
+  json: '資料檔不跟著資料夾匯入，請用「開啟資料檔…」',
 };
 for (const e of ['jpg', 'jpeg', 'png', 'heic', 'gif', 'bmp', 'webp', 'tif', 'tiff']) WHY_EXT[e] = '圖片。本工具不做文字辨識（OCR）';
 

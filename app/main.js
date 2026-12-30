@@ -198,7 +198,7 @@ async function backupBeforeReplace() {
     await app.store.backupCurrent();
     return true;
   } catch (err) {
-    problem(`無法先備份目前的資料（${err.message}），已取消。請先按「匯出備份」另存一份。`);
+    problem(`無法先備份目前的資料（${err.message}），已取消。請先按「下載備份」另存一份。`);
     return false;
   }
 }

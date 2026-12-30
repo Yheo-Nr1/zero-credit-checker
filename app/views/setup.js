@@ -31,8 +31,8 @@ export function setupView(app, { folderAccess }) {
   const danger = (kind) => (unsaved && ask === kind ? 'danger' : '');
   // 手動開檔是選檔按鈕：有未存的修改時先換成一般按鈕，按一次後才出現選檔
   const openBtn = unsaved && ask !== 'manual-open'
-    ? html`<button class="btn" data-action="confirm-source" data-value="manual-open">${icon('upload')} 開啟存檔檔案</button>`
-    : html`<label class="btn ${unsaved ? 'danger' : ''}">${icon('upload')} ${unsaved ? `再按一次選擇存檔檔案（${lose}）` : '開啟存檔檔案'}<input type="file" accept=".json,application/json" data-action="manual-open" class="hidden"></label>`;
+    ? html`<button class="btn" data-action="confirm-source" data-value="manual-open">${icon('upload')} 開啟資料檔…</button>`
+    : html`<label class="btn ${unsaved ? 'danger' : ''}">${icon('upload')} ${unsaved ? `再按一次選擇資料檔（${lose}）` : '開啟資料檔…'}<input type="file" accept=".json,application/json" data-action="manual-open" class="hidden"></label>`;
   const recalled = fs && app.recalled;
   const newBtn = fs
     ? html`<button class="btn ${recalled ? '' : 'primary'}" data-action="pick-folder" data-intent="new">${icon('folder')} 開始建立…</button>`
