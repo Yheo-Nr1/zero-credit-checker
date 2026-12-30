@@ -1591,7 +1591,7 @@ root.addEventListener('click', async (e) => {
         const result = app.ui.cross ? computeAll(app.data, app.rev) : compute(app.data, c, app.rev);
         const all = [...(result?.moveNotices ?? []), ...trackedClasses(app.data).flatMap((k) => compute(app.data, k, app.rev)?.moveNotices ?? [])];
         const notice = all.find((n) => n.key === d.key) ?? { key: d.key, title: '調課提示' };
-        change((data) => dismissMoveNotice(data, notice)); toast('已解除提示，可在檢核結果下方取回'); break;
+        change((data) => dismissMoveNotice(data, notice)); toast('已確認無誤、收起提示；可在檢核結果下方取回'); break;
       }
       case 'pend-restore': change((data) => { restorePending(data, d.id); }); toast('已取回'); break;
       case 'pend-edit': {
@@ -1708,7 +1708,7 @@ root.addEventListener('click', async (e) => {
       case 'mv-backdrop': if (e.target === t) { app.ui.mvOpen = false; render(); } break;
       case 'move-add-no': app.ui.mv = { ...app.ui.mv, ask: false }; refreshMoveCheck(); break;
       case 'move-cancel': change(() => { const s = d.ck ? app.data.school.classes[d.ck] : sch(c); s.moves = s.moves.map((m) => (m.id === d.id ? { ...m, cancelled: !m.cancelled } : m)); }); break;
-      case 'move-cancel-leftover': { let n = 0; change((data) => { n = cancelMoves(data, d.ck, JSON.parse(d.ids)); }); toast(`已取消 ${n} 筆舊調課；要改回來在調課紀錄按「恢復」`); break; }
+      case 'move-cancel-leftover': { let n = 0; change((data) => { n = cancelMoves(data, d.ck, JSON.parse(d.ids)); }); toast(`已取消 ${n} 筆舊調課；要改回來在調課紀錄按「恢復這筆」`); break; }
       case 'move-del': if (!armed(`move-del:${d.id}`)) break; change((data) => { deleteMove(data, d.ck ?? c.classKey, d.id); }); break;
       case 'mv-filter-clear': app.ui.mvf = {}; render(); break;
       case 'issue-ack': {
@@ -1720,10 +1720,10 @@ root.addEventListener('click', async (e) => {
         if (!acks.length) break;
         app.ui.ackPick = [];
         change((data) => { for (const a of acks) for (const x of a.members ?? [a]) ackPending(data, x); });
-        toast(only ? `已解除 ${only.size} 筆調課的提示，可在待處理頁取回` : '已解除這一項的提示，可在頁面下方取回');
+        toast(only ? `${only.size} 筆調課已確認無誤、收起提示；可在待處理頁取回` : '已確認無誤、收起這一項提示；可在頁面下方取回');
         break;
       }
-      case 'issue-move-cancel': { let n = 0; change((data) => { n = rejectPendingMoves(data, d.ck, d.ids.split(',')); }); toast(`已記成不套用 ${n} 筆；要改回來在調課紀錄按「恢復」`); break; }
+      case 'issue-move-cancel': { let n = 0; change((data) => { n = rejectPendingMoves(data, d.ck, d.ids.split(',')); }); toast(`已記成不套用 ${n} 筆；要改回來在調課紀錄按「恢復這筆」`); break; }
       case 'activity-legacy-ok': {
         // 第 5 項升級說明看過了：舊的活動決定留在存檔（相容），不再套用也不再提示
         change((data) => { const cls2 = data.classes.find((x) => x.id === d.class); if (cls2) cls2.activityDecisionsReviewed = true; });
@@ -1738,7 +1738,7 @@ root.addEventListener('click', async (e) => {
         let n = 0;
         if (d.do === 'confirm') change((data) => { confirmPendingMove(data, d.ck, d.id); });
         else change((data) => { n = cancelPendingSheet(data, d.ck, d.id); });
-        toast(d.do === 'confirm' ? '整張調課單已套用' : `整張取消 ${n} 筆；要改回來在調課紀錄按「恢復」`);
+        toast(d.do === 'confirm' ? '整張調課單已套用' : `整張取消 ${n} 筆；要改回來在調課紀錄按「恢復這筆」`);
         break;
       }
       case 'move-fix': {

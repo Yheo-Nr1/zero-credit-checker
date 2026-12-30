@@ -414,7 +414,7 @@ export function pendingItems(result, students) {
 /** 清單上還要處理的項目：補上班級、拿掉已確認的 */
 export function openItems(app, cls, result, students) {
   const done = dismissedNotices(app.data);
-  // 按過「確認，解除提示」的調課（含同節多課）：清單和每位學生的相同提醒一起消失
+  // 按過「確認無誤」的調課（含同節多課）：清單和每位學生的相同提醒一起消失
   const okSlots = new Set();
   for (const a of result.anomalies) {
     if (isMoveProblem(a) && done.has(noticeKey({ ...a, classId: a.classId ?? cls.id })) && a.code === 'move_target_conflict') okSlots.add(`${a.date}|${a.period}`);
@@ -464,7 +464,7 @@ function pendDetail(a, src) {
   return html`<dl class="pend-detail small">
     <dt>哪裡有問題</dt><dd>${a.message}</dd>
     ${where || source ? html`<dt>日期與來源</dt><dd>${[where, source].filter(Boolean).join('。')}</dd>` : ''}
-    <dt>影響</dt><dd>${isMoveProblem(a) ? '照常判定，受影響的科目提示再確認；按「確認」解除提示，不改任何節數。' : a.severity === 'error' ? '系統算不出確定的結果，相關科目暫停判定，處理後才顯示。' : '系統照目前的資料計算，這一筆只是請您核對。'}</dd>
+    <dt>影響</dt><dd>${isMoveProblem(a) ? '照常判定，受影響的科目提示再確認；按「確認無誤」收起提示，不改任何節數。' : a.severity === 'error' ? '系統算不出確定的結果，相關科目暫停判定，處理後才顯示。' : '系統照目前的資料計算，這一筆只是請您核對。'}</dd>
     <dt>怎麼處理</dt><dd>${how}${a.severity === 'error' && !isMoveProblem(a) ? '' : '核對後沒問題就按「確認」。'}</dd>
   </dl>`;
 }
