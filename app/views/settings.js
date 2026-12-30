@@ -252,7 +252,7 @@ function schoolTab(app) {
     </section>
     <section class="card">
       <h2>證據報告預設內容</h2>
-      <p class="small muted">按「證據報告：選擇項目…」時預先勾好的項目；沒有設定就是完整版。</p>
+      <p class="small muted">按「挑選證據報告項目…」時預先勾好的項目；沒有設定就是完整版。</p>
       <div class="pick-grid">${REPORT_SECTIONS.map((x) => html`<label class="check"><input type="checkbox" data-action="pick-sec" data-key="${x.key}" ${!Array.isArray(s.reportSections) || s.reportSections.includes(x.key) ? 'checked' : ''}>${x.label}</label>`)}</div>
       <div class="toolbar">${pickToggle('pick-all', Array.isArray(s.reportSections) ? REPORT_SECTIONS.filter((x) => s.reportSections.includes(x.key)).length : REPORT_SECTIONS.length, REPORT_SECTIONS.length, { what: '證據報告預設內容' })}</div>
       ${changed(s, 'reportSections')}

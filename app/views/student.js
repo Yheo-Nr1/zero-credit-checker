@@ -157,8 +157,8 @@ export function studentView(app, cls, result, studentId) {
     <div class="page-head">
       <div class="ph-main"><h1><span class="muted">${cls.name}</span> ${seatName(st.student)}・${tabName}</h1><p class="sub">依「${modeLabel(mode)}」${trial ? '（參考試算）' : '（正式）'}${asOf ? `・資料截至 ${fmtDate(asOf, false)}` : ''}</p></div>
       <div class="actions no-print">
-        ${tab === 'subjects' ? html`<button type="button" class="btn" data-action="slip-dl" data-kind="docx" data-student="${studentId}" ${slipOff ? 'disabled' : ''} title="${slipOff ? `現在不能下載：${slipOff}` : 'Word 檔；Excel 與證據報告在頁面下方'}">${icon('download', 18)}下載預警單</button>
-        <button type="button" class="btn" data-action="report-summary" data-scope="student" data-kind="docx" data-student="${studentId}" ${sumOff ? 'disabled' : ''} title="${sumOff ? `現在不能下載：${sumOff}` : 'Word 檔；Excel 與證據報告在頁面下方'}">${icon('download', 18)}下載各科總表</button>
+        ${tab === 'subjects' ? html`<button type="button" class="btn" data-action="slip-dl" data-kind="docx" data-student="${studentId}" ${slipOff ? 'disabled' : ''} title="${slipOff ? `現在不能下載：${slipOff}` : 'Word 檔；Excel 與證據報告在頁面下方'}">${icon('download', 18)}下載預警單（Word）</button>
+        <button type="button" class="btn" data-action="report-summary" data-scope="student" data-kind="docx" data-student="${studentId}" ${sumOff ? 'disabled' : ''} title="${sumOff ? `現在不能下載：${sumOff}` : 'Word 檔；Excel 與證據報告在頁面下方'}">${icon('download', 18)}下載各科總表（Word）</button>
         <button type="button" class="btn" data-action="dl-open-dialog" data-scope="student" data-cls="${cls.id}" data-student="${studentId}" title="挑科目、報表與格式，或加同班其他學生">自訂下載…</button>
         <button type="button" class="btn ghost export-jump" data-action="export-jump">更多下載</button>` : ''}
       </div>

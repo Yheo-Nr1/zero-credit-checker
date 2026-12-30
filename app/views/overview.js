@@ -148,11 +148,11 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
   const row = (name, note, buttons) => html`<li><div class="ov-dl-name"><b>${name}</b>${note ? html`<span class="small muted">${note}</span>` : ''}</div><div class="ov-dl-btns">${buttons}</div></li>`;
   // 全校總表（DESIGN.md §27）：固定出全校，看年級或單一班時寫明
   const viewing = cross ? rangeName(app.data, ui) : cls.name;
-  const schoolRow = row('全校總表', viewing === '全校' ? '一律全校' : `一律全校，不是只有${viewing}`, html`${dl('data-action="school-summary" data-kind="docx"', 'Word')}${dl('data-action="school-summary" data-kind="pdf" title="開啟列印視窗，選「另存為 PDF」"', 'PDF')}`);
+  const schoolRow = row('全校總表', `${viewing === '全校' ? '一律全校' : `一律全校，不是只有${viewing}`}・PDF 從列印視窗另存`, html`${dl('data-action="school-summary" data-kind="docx"', 'Word')}${dl('data-action="school-summary" data-kind="pdf" title="開啟列印視窗，選「另存為 PDF」"', 'PDF')}`);
   const downloads = html`<section class="ov-dl no-print" aria-labelledby="ov-dl-h"><h2 id="ov-dl-h">${cross ? `下載${rangeName(app.data, ui)}報表` : '下載報表'}</h2>
     ${cross ? html`${dl(`data-action="report-bundle" data-scope="school" ${reached.length && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel 加每位學生的總表；每班一個資料夾'}"`, '證據報告（每班一個資料夾）', true)}
       <ul class="ov-dl-list">
-        ${row('預警單', '依班分開', dl(`data-action="slip-school" data-mode="${mode}" data-students="${slips.map((x) => `${x.st.classId}:${x.st.student.id}`).join(',')}" ${slips.length ? '' : 'disabled'} title="每位要預警的學生一份；每班一個資料夾"`, '下載'))}
+        ${row('預警單', '依班分開・Word（ZIP）', dl(`data-action="slip-school" data-mode="${mode}" data-students="${slips.map((x) => `${x.st.classId}:${x.st.student.id}`).join(',')}" ${slips.length ? '' : 'disabled'} title="每位要預警的學生一份；每班一個資料夾"`, '下載'))}
         ${row('班級總表', '依班分開', dl('data-action="summary-school" title="每班一份 Word＋Excel；每班一個資料夾"', '下載'))}
         ${row('待處理清單', 'Excel', dl(`data-action="todo-export" ${issues.open.length ? '' : 'disabled'} title="${issues.open.length ? '待處理事項列成一份 Excel，含班級、分類與說明' : '沒有待處理的事'}"`, '下載'))}
         ${schoolRow}
@@ -160,7 +160,7 @@ export function overviewView(app, cls, result, { cross = false } = {}) {
       <div class="ov-dl-row">${dl('data-action="dl-open-dialog" data-scope="school" title="挑學生、科目、報表與格式再下載"', '自訂下載…')}</div>`
       : html`${dl(`data-action="report-bundle" data-scope="flagged" ${reportCount && !blockReason ? '' : 'disabled'} title="${blockReason || '已達 1/3 的科目，每科一份 Word＋Excel，加上每位學生的總表'}"`, `證據報告（${reportCount} 份）`, true)}
       <ul class="ov-dl-list">
-        ${row('預警單', `${slips.length} 人`, dl(`data-action="slip-all" data-mode="${mode}" data-students="${slips.map((x) => x.st.student.id).join(',')}" ${slips.length ? '' : 'disabled'} title="${sumOff}"`, '下載'))}
+        ${row('預警單', `${slips.length} 人・Word（ZIP）`, dl(`data-action="slip-all" data-mode="${mode}" data-students="${slips.map((x) => x.st.student.id).join(',')}" ${slips.length ? '' : 'disabled'} title="${sumOff}"`, '下載'))}
         ${row('班級總表', cls.name, html`${dl(`data-action="report-summary" data-scope="class" data-kind="docx" ${sumOff ? 'disabled' : ''} title="${sumOff}"`, 'Word')}${dl(`data-action="report-summary" data-scope="class" data-kind="xlsx" ${sumOff ? 'disabled' : ''} title="${sumOff}"`, 'Excel')}`)}
         ${schoolRow}
       </ul>
