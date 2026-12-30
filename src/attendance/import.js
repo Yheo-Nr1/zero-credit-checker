@@ -252,14 +252,12 @@ function alignSheet(first, sh) {
   });
 }
 
-/** 這個 Excel 檔裡有沒有缺曠格式的工作表（分辨檔案種類用；讀不了就丟出錯誤） */
-export async function hasAttendanceSheet(data) {
-  const wb = await readWorkbook(toBytes(data));
-  return wb.sheets.some((s) => findHeader(s.rows));
-}
+/** 活頁簿裡有沒有缺曠格式的工作表（分辨檔案種類用） */
+export const hasAttendanceSheet = (wb) => wb.sheets.some((s) => findHeader(s.rows));
 
-/** 依內容分辨 .xls 與 .xlsx／.xlsm，讀成同一種形狀的活頁簿 */
-async function readWorkbook(bytes, opts = {}) {
+/** 依內容分辨 .xls 與 .xlsx／.xlsm，讀成同一種形狀的活頁簿（只有原始格子，和任何設定無關）；讀不了就丟出錯誤 */
+export async function readAttendanceWorkbook(data, opts = {}) {
+  const bytes = toBytes(data);
   if (isZip(bytes)) return readAttendanceXlsx(bytes);
   // 設了密碼的 .xlsx 外層是舊版 Office 的容器，裡面沒有活頁簿
   if (isCfb(bytes) && openCfb(bytes).names.includes('EncryptedPackage')) throw new Error('這個 Excel 檔設了密碼。請用 Excel 開啟、移除密碼後存檔，再匯入');
@@ -289,13 +287,13 @@ async function readAttendanceXlsx(bytes) {
  * @param {ArrayBuffer|Uint8Array} data
  */
 export async function parseAttendanceFile(data, opts = {}) {
-  return parseAttendanceWorkbook(await readWorkbook(toBytes(data), opts), opts);
+  return parseAttendanceWorkbook(await readAttendanceWorkbook(data, opts), opts);
 }
 
 /**
  * 有好幾張缺曠工作表時全部接成一張讀（只讀第一張會漏掉其他班或後半段）；欄位對不起來的不猜，整份不匯入並說明原因。
  */
-function parseAttendanceWorkbook(wb, opts) {
+export function parseAttendanceWorkbook(wb, opts = {}) {
   const found = wb.sheets.map((sh) => ({ ...sh, header: findHeader(sh.rows) })).filter((sh) => sh.header);
   if (!found.length) throw new Error('檔案裡沒有缺曠記錄格式的工作表（需要「日期」「學號或座號」與節次欄）');
   // 隱藏的工作表多半是舊稿或備份：和名單匯入一樣不讀，並寫明

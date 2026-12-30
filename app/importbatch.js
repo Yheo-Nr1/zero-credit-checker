@@ -1,8 +1,8 @@
 // 一次匯入多個檔案（調課單、缺曠檔）與拖放匯入的判斷。純函式，畫面與測試共用。
 // 結果必須和「一個一個依序匯入」完全相同：這裡只負責排順序、合併預覽，實際寫入仍用單檔的函式。
 import { importers } from '../src/index.js';
-import { hasAttendanceSheet } from '../src/attendance/import.js';
-import { importSummary, applyAttendanceImport, matchStudents, fileRanges, staleOutside, classesOfFile, noOf, nameKey, fixedName, rememberName } from './attendance.js';
+import { hasAttendanceSheet, readAttendanceWorkbook } from '../src/attendance/import.js';
+import { loadAttendanceFile, previewWorkbook, importSummary, applyAttendanceImport, matchStudents, fileRanges, staleOutside, classesOfFile, noOf, nameKey, fixedName, rememberName } from './attendance.js';
 import { applyMovesImport, versionsByClass, trackedKeys, previouslyDeleted, movesContext, missingMoves } from './school.js';
 import { newClass, classKeyOf, uid, trackedClasses, canCompute, compute } from './model.js';
 import { verdictView, officialResult } from './ui.js';
@@ -396,17 +396,27 @@ const extOf = (name) => (/\.([^.\\/]+)$/.exec(String(name ?? ''))?.[1] ?? '').to
 /** 副檔名 → 種類。選錯的格式（.doc）也對到種類，讓檔案檢查給出「該怎麼改」的訊息 */
 const BY_EXT = { ics: 'ics', json: 'backup', doc: 'mv' };
 
-/** 名單檔讀得出學生嗎 */
-async function isRoster(bytes) {
-  try { return (await importers.parseRosterFile(bytes)).classes.length > 0; } catch { return false; }
+/** 名單檔讀得出學生嗎；讀得出來就留下結果給預覽用 */
+async function isRoster(file, bytes) {
+  try {
+    const roster = await importers.parseRosterFile(bytes);
+    if (!roster.classes.length) return false;
+    parsedRosters.set(file, roster);
+    return true;
+  } catch { return false; }
 }
 /** 同上，Word、PDF 已經讀出內容 */
 function isRosterBlocks(blocks) {
   try { return importers.parseRosterBlocks(blocks).classes.length > 0; } catch { return false; }
 }
-/** Excel 檔是不是缺曠檔（有日期、節次欄的標題列）。讀不了時回傳原因文字 */
-async function isAttendance(bytes) {
-  try { return await hasAttendanceSheet(bytes); } catch (err) { return err.message; }
+/** Excel 檔是不是缺曠檔（有日期、節次欄的標題列）。讀不了時回傳原因文字；是的話留下讀好的活頁簿給預覽用 */
+async function isAttendance(file, bytes) {
+  try {
+    const wb = await readAttendanceWorkbook(bytes);
+    const yes = hasAttendanceSheet(wb);
+    if (yes) parsedBooks.set(file, wb);
+    return yes;
+  } catch (err) { return err.message; }
 }
 
 /**
@@ -421,13 +431,13 @@ export async function classifyFile(file) {
   try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { return { kind: null, reason: '讀不到檔案' }; }
   // 缺曠檔也有班級、座號、姓名欄，要先看是不是缺曠檔再看名單。
   // 讀不出來的 .xls 當缺曠檔（讓預覽說明原因）；.xlsx 什麼檔都有，認不出來就不猜
-  if (ext === 'xls') return { kind: await isAttendance(bytes) === true ? 'att' : await isRoster(bytes) ? 'roster' : 'att' };
+  if (ext === 'xls') return { kind: await isAttendance(file, bytes) === true ? 'att' : await isRoster(file, bytes) ? 'roster' : 'att' };
   if (ext === 'xlsx' || ext === 'xlsm') {
-    const att = await isAttendance(bytes);
+    const att = await isAttendance(file, bytes);
     if (att === true) return { kind: 'att' };
-    return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: att || '看不出是缺曠檔還是名單' };
+    return await isRoster(file, bytes) ? { kind: 'roster' } : { kind: null, reason: att || '看不出是缺曠檔還是名單' };
   }
-  if (ext === 'csv' || ext === 'tsv' || ext === 'txt') return await isRoster(bytes) ? { kind: 'roster' } : { kind: null, reason: '裡面沒有認得出的名單欄位' };
+  if (ext === 'csv' || ext === 'tsv' || ext === 'txt') return await isRoster(file, bytes) ? { kind: 'roster' } : { kind: null, reason: '裡面沒有認得出的名單欄位' };
   let blocks;
   try { blocks = await importers.readDocx(bytes); } catch (err) { return { kind: null, reason: err.message }; }
   const kind = importers.docxKindOf(blocks) ?? (isRosterBlocks(blocks) ? 'roster' : null);
@@ -441,17 +451,28 @@ export async function classifyFile(file) {
  * 沒有分辨過的檔（按鈕選檔）照常解析。
  */
 const parsedBlocks = new WeakMap();
-function takeBlocks(file) {
-  const blocks = parsedBlocks.get(file);
-  parsedBlocks.delete(file);
-  return blocks;
+/** 同上：缺曠 Excel 讀好的活頁簿（#240）。只是原始格子，改了代碼對照等設定也不會用到舊的解析結果 */
+const parsedBooks = new WeakMap();
+/** 同上：Excel、CSV 名單的解析結果（和設定無關） */
+const parsedRosters = new WeakMap();
+function takeFrom(map, file) {
+  const parsed = map.get(file);
+  map.delete(file);
+  return parsed;
 }
-const blocksOf = async (file) => takeBlocks(file) ?? importers.readDocx(await file.arrayBuffer());
+/** 讀缺曠檔並驗算；分辨種類時讀過的不再解壓第二次 */
+export async function readAttendance(file) {
+  const wb = takeFrom(parsedBooks, file);
+  return wb ? previewWorkbook(wb, file.name) : loadAttendanceFile(await file.arrayBuffer(), file.name);
+}
+const blocksOf = async (file) => takeFrom(parsedBlocks, file) ?? importers.readDocx(await file.arrayBuffer());
 export const readTimetable = async (file, options) => importers.parseTimetableBlocks(await blocksOf(file), options);
 export const readMoves = async (file, options) => importers.parseMovesBlocks(await blocksOf(file), options);
-/** 名單預覽：Word、PDF 分辨時讀過就沿用；Excel、CSV 或沒分辨過的檔照常讀 */
+/** 名單預覽：分辨時讀過就沿用；沒分辨過的檔（按鈕選檔）照常讀 */
 export async function readRoster(file) {
-  const blocks = takeBlocks(file);
+  const done = takeFrom(parsedRosters, file);
+  if (done) return done;
+  const blocks = takeFrom(parsedBlocks, file);
   return blocks ? importers.parseRosterBlocks(blocks) : importers.parseRosterFile(await file.arrayBuffer());
 }
 

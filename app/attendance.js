@@ -6,7 +6,7 @@
 //   不把計入節數交給每科計算，也不出報告。
 // - 同一節手動登記和匯入檔都有：以匯入檔為準，手動那筆不送進計算（畫面會列出筆數）。
 import {
-  parseAttendanceXls, parseAttendanceFile, parseAttendanceRows, analyzeAttendance, buildAttendance, toEngineAbsences, reconcileWithEngine, normalizeRules, configureAttendance,
+  parseAttendanceXls, parseAttendanceFile, parseAttendanceWorkbook, parseAttendanceRows, analyzeAttendance, buildAttendance, toEngineAbsences, reconcileWithEngine, normalizeRules, configureAttendance,
   mergeSources, coverRanges, inRange, rawCellKey, verifyMerged,
 } from '../src/attendance/index.js';
 import { eachDay } from '../src/date.js';
@@ -24,6 +24,9 @@ export const readAttendanceFile = (buffer, fileName = '') => previewOf(parseAtte
 
 /** 讀缺曠檔：.xls、.xlsx、.xlsm 都可以（選檔、拖放、資料夾匯入走這裡） */
 export const loadAttendanceFile = async (buffer, fileName = '') => previewOf(await parseAttendanceFile(buffer, { fileName }), fileName);
+
+/** 已經讀好的活頁簿（分辨檔案種類時讀過）→ 預覽 */
+export const previewWorkbook = (wb, fileName = '') => previewOf(parseAttendanceWorkbook(wb, { fileName }), fileName);
 
 let memo = new WeakMap();
 /**
