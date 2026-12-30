@@ -237,6 +237,7 @@ export function checkMovesAgainstTimetable(movesPreview, versionsByClass, semest
         const src = info.get(m.id)?.mv;
         const r = results.get(m.id);
         if (src?.struck) problems.push({ row: src.row, why: '原始檔這一列有刪除線（可能已作廢）', cause: 'other', id: m.id });
+        if (src?.classGuess) problems.push({ row: src.row, why: `班級欄寫「${src.classGuess}」，認不出是哪一班，先依表尾署名當成 ${src.className}`, cause: 'other', id: m.id });
         if (src?.unclosed) problems.push({ row: src.row, why: '和同一張單其他列的換課對不上', cause: 'other', id: m.id });
         if (src?.copiesDiffer) problems.push({ row: src.row, why: '教師聯和班級通知單寫的不一樣，請對照原檔', cause: 'copies', id: m.id });
         if (src?.maybeCancelled) problems.push({ row: src.row, why: `可能已取消（${src.maybeCancelled}）`, cause: 'pair', id: m.id });

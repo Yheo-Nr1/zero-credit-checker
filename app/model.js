@@ -253,6 +253,28 @@ function checkShape(d) {
     if (!obj(c)) bad('班級');
     for (const [k, what] of [['students', '名單'], ['absences', '請假'], ['timetableVersions', '課表'], ['moves', '調課']]) need(c[k], Array.isArray, what);
   }
+  checkIds(d);
+}
+
+/**
+ * 班級、學生的內部識別碼不能重複或空白：缺曠靠它對到人，重複時兩個人會共用同一筆缺曠。
+ * 舊存檔有同名的兩個班、同一位學生各一份的情形（migrateToV3 會處理），所以不同班而且是同一人時不擋。
+ */
+function checkIds(d) {
+  const stop = (what) => { throw new Error(`存檔內容不完整（${what}），可能已損壞或被改過，沒有開啟。請改用「備份」資料夾裡的檔案。`); };
+  const classIds = new Map();
+  const people = new Map();
+  for (const c of d.classes ?? []) {
+    if (c.id != null && classIds.has(c.id)) stop(`「${classIds.get(c.id)}」和「${c.name}」的班級識別碼相同`);
+    if (c.id != null) classIds.set(c.id, c.name);
+    for (const s of c.students ?? []) {
+      const who = `${c.name ?? ''} ${s?.name || `座號 ${s?.seat ?? '?'}`}`.trim();
+      if (s?.id == null || s.id === '') stop(`${who} 沒有學生識別碼`);
+      const had = people.get(s.id);
+      if (had && (had.c === c || had.s.name !== s.name || String(had.s.studentNo ?? '') !== String(s.studentNo ?? ''))) stop(`${had.who} 和 ${who} 的學生識別碼相同`);
+      people.set(s.id, { c, s, who });
+    }
+  }
 }
 
 /** 舊資料補齊欄位，並依 dataVersion 遷移。格式不對或版本比程式新時丟出中文訊息 */

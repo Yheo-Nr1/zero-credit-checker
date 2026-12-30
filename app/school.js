@@ -14,6 +14,9 @@ export function defaultTimetableChoice(data, tt) {
 }
 
 const sameCells = (a, b) => JSON.stringify(a.cells ?? {}) === JSON.stringify(b.cells ?? {});
+/** 內容相同、寫明的結束日也相同（沒寫＝到學期末或下一版）。只有結束日不同也是不同的課表，不能當成匯入過 */
+const endNoted = (v) => (v.endsAtSemesterEnd === false ? v.endDate ?? '' : '');
+const sameVersion = (a, b) => sameCells(a, b) && endNoted(a) === endNoted(b);
 
 /**
  * 只排起訖日期，不合併、不刪掉任何版本：使用者另外指定生效日的版本，內容可能和前一版完全相同。
@@ -126,8 +129,8 @@ export function planTimetableImport(data, tt, semester = null, from = '') {
       v.startDate = g;
     }
     const here = list.filter((v) => start(v.startDate) === at);
-    const like = here.find((v) => sameCells(v, tc.version)) ?? null;
-    const old = here.filter((v) => !sameCells(v, tc.version));
+    const like = here.find((v) => sameVersion(v, tc.version)) ?? null;
+    const old = here.filter((v) => !sameVersion(v, tc.version));
     return result(startDate, old.length ? 'conflict' : like ? 'same' : 'new', { old, like, duplicate: !!like, usedFrom: taken, moved });
   };
 

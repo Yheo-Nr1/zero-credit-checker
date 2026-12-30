@@ -473,6 +473,9 @@ export function computeClass(rawInput) {
   // 2) 學生
   const students = input.students ?? [];
   const absencesByStudent = new Map(students.map((s) => [s.id, []]));
+  const idCount = new Map();
+  for (const s of students) idCount.set(s.id, (idCount.get(s.id) ?? 0) + 1);
+  const sharedIds = new Set([...idCount].filter(([, n]) => n > 1).map(([id]) => id));
   for (const a of input.absences ?? []) {
     if (!absencesByStudent.has(a.studentId)) {
       anomalies.push({ code: 'absence_unknown_student', severity: 'error', absenceId: a.id, message: `請假記錄 ${a.id} 的學生 ${a.studentId} 不在名單中` });
@@ -482,6 +485,7 @@ export function computeClass(rawInput) {
   }
 
   const ctx = {
+    sharedIds,
     wholeTerm: new Map(),   // 科目 → 全學期在校學生共用的分母（#177）
     customCounted: !!input.countedPeriods, knownPeriods, semester, schedule, marksAt, countedPeriods, subjectSettings, credited, subjectIndex, subjectList, modeRules, near, remind, officialMode, absentAlert, otherEnrolled, movedFromUncounted,
     weekOneMonday: schedule.weekOneMonday, otherLeaves: input.otherLeaves ?? [], coverage: input.attendanceCoverage ?? {},
@@ -541,6 +545,8 @@ function computeStudent(student, rawAbsences, ctx) {
   const anomalies = [];
   const seen = new Map();
   const mapped = [];
+  // 兩位學生用同一個識別碼：分不出缺曠是誰的，兩人都不能判定（正常存檔不會發生，開檔時也會擋）
+  if (ctx.sharedIds?.has(student.id)) anomalies.push({ code: 'student_id_duplicate', severity: 'error', message: `${student.name ?? student.id} 和另一位學生的內部識別碼相同，分不出缺曠是誰的；請改用備份檔` });
   const badDates = enrollmentError(student);
   if (badDates) anomalies.push({ code: 'enrollment_invalid', severity: 'error', message: `${student.name ?? student.id}：${badDates}，請到學生頁修正` });
 

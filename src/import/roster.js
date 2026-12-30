@@ -151,11 +151,14 @@ export function rosterFromSheets(sheets) {
     const above = rows.slice(0, list.row).flatMap((r) => r ?? []).map((v) => /[高初國][一二三][^\s/／()（）:：,，、]{1,2}班/.exec(flat(v))?.[0]).find(Boolean);
     const fallback = above ?? (CLASS_RE.test(flat(sh.name)) ? flat(sh.name) : null);
     let current = fallback;
+    let unknown = null;   // 上面認不出的班名：底下留白的列是它的延續，不能算到更前面的班
     for (let r = list.row + 1; r < rows.length; r++) {
       const cell = list.cols.className != null ? flat(rows[r]?.[list.cols.className]) : '';
       if (list.cols.className != null) {
-        if (cell && !CLASS_RE.test(cell)) {
-          if (readStudent(rows[r] ?? [], list.cols)) problems.push({ where: `${label}第 ${r + 1} 列`, reason: `班級「${cell}」認不出是哪一班` });
+        if (HEAD.className.test(cell)) continue;   // 換頁重複的標題列
+        if (cell) unknown = CLASS_RE.test(cell) ? null : cell;
+        if (unknown != null) {
+          if (readStudent(rows[r] ?? [], list.cols)) problems.push({ where: `${label}第 ${r + 1} 列`, reason: cell ? `班級「${cell}」認不出是哪一班` : `班級欄空白，上面寫的「${unknown}」認不出是哪一班` });
           continue;
         }
         current = cell || current;   // 合併儲存格只有第一列有班名

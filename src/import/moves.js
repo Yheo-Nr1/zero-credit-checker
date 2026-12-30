@@ -543,6 +543,7 @@ function parseSheet(grid, ctx) {
     const mv = readMove(x, c?.className ?? null, group.moves.length + 1);
     group.moves.push(mv);
     if (inferred) warn(mv.warnings, 'warning', 'move_class_inferred', `${c.className} 第 ${x.r + 1} 列沒寫班級，當成和同一張單的其他列同班，請確認`);
+    if (x.clsText && !own[i] && c) mv.classGuess = x.clsText;   // 核對時整張待確認（movecheck.js）
     if (x.clsText && !own[i] && c) warn(mv.warnings, 'warning', 'move_class_fallback', `${c.className} 第 ${x.r + 1} 列班級欄「${x.clsText}」讀不出班級，依表尾署名當成 ${c.className}，請確認`);
   });
   if (!groups.size) groupOf(signed);
